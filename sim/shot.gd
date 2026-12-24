@@ -16,4 +16,5 @@ var damage := 0.0
 var crit := false
 var empowered := 0.0
 var hit: Array[int] = []
+var split := false      # already fanned out by a crystal
 var dead := false

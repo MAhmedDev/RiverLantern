@@ -21,6 +21,11 @@ const KING_RESPAWN := 330.0
 const KING_BUFF := 150.0
 const CAMP_FIRST := 35.0
 const CAMP_RESPAWN := 95.0
+## Timing rules, the same for the player and the bots.
+const EARLY := 0.30            # a key pressed this much too early still counts
+const SWING_GRACE := 0.07      # an order this close to the end of a wind-up lets the blow land first
+const BROKEN_SWING := 0.25     # share of the attack interval lost by breaking off a wind-up
+const CATCH := 0.40            # a shield that soaks a hero's hit this soon after it appears was timed perfectly
 const TOWER_NAMES := ["outer tower", "inner tower", "gate tower", "lantern tower"]
 
 var map: GameMap
@@ -74,6 +79,7 @@ func dispose() -> void:
 		b.dispose()
 	brains.clear()
 	shots.clear()
+	_fresh.clear()
 	zones.clear()
 	camps.clear()
 	by_id.clear()
@@ -302,8 +308,10 @@ func cmd_move(u: Unit, p: Vector2, avoid := false) -> void:
 		return
 	u.recall_end = -1.0
 	u.order = Unit.Order.MOVE
+	u.order_at = t
 	u.target = null
-	_cancel_windup(u)
+	if not _swing_lands(u):
+		_cancel_windup(u)
 	_path_to(u, p, avoid)
 
 func cmd_attack(u: Unit, v: Unit) -> void:
@@ -312,9 +320,10 @@ func cmd_attack(u: Unit, v: Unit) -> void:
 	if u.order == Unit.Order.ATTACK and u.target == v:
 		return
 	u.recall_end = -1.0
-	if u.windup_target != v:
+	if u.windup_target != v and not _swing_lands(u):
 		_cancel_windup(u)
 	u.order = Unit.Order.ATTACK
+	u.order_at = t
 	u.target = v
 	u.repath_at = 0.0
 
@@ -323,11 +332,13 @@ func cmd_attack_move(u: Unit, p: Vector2) -> void:
 		return
 	u.recall_end = -1.0
 	u.order = Unit.Order.AMOVE
+	u.order_at = t
 	u.target = null
 	_path_to(u, p, false)
 
 func cmd_stop(u: Unit) -> void:
 	u.recall_end = -1.0
+	u.next_slot = -1
 	u.order = Unit.Order.IDLE
 	u.target = null
 	u.path.clear()
@@ -374,18 +385,66 @@ func sell(u: Unit, index: int) -> bool:
 	recalc(u)
 	return true
 
+## Casts now if possible. If the key came slightly early (still casting, dashing, stunned, swinging
+## or on cooldown for a moment), remembers it and casts at the first chance.
+func cmd_cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
+	if cast(u, slot, aim, tgt):
+		u.next_slot = -1
+		return true
+	if not u.alive or u.rank(slot) == 0 or u.mana < u.mana_cost(slot):
+		return false
+	var busy := 0.0
+	if u.casting():
+		busy = u.cast_end - t
+	if u.dash_left > 0.0:
+		busy = maxf(busy, u.dash_left / float(u.ability(u.dash_slot).speed))
+	var wait := maxf(u.cd[slot], u.stun_until) - t
+	if u.ability(slot).kind in ["dash", "blink"]:
+		wait = maxf(wait, u.root_until - t)
+	if wait > EARLY + busy:
+		return false
+	u.next_slot = slot
+	u.next_aim = aim
+	u.next_target = tgt
+	u.next_until = t + EARLY + busy + DT
+	return true
+
+func _run_buffer(u: Unit) -> void:
+	if u.next_slot < 0:
+		return
+	if u.windup_target != null:
+		u.next_until = maxf(u.next_until, u.windup_end + DT * 2.0)   # the swing under way lands first
+	elif t > u.next_until or cast(u, u.next_slot, u.next_aim, u.next_target):
+		u.next_slot = -1
+
+## Most abilities need the hero to be free. A wind-up may start during a dash, so that it is over sooner
+## after landing. Abilities marked "anytime" work in the middle of another cast and carry it along.
+func _can_start(u: Unit, a: Dictionary) -> bool:
+	if can_act(u):
+		return true
+	if not u.alive or u.stunned(t):
+		return false
+	if a.get("anytime", false):
+		return u.dash_left <= 0.0
+	return u.dash_left > 0.0 and not u.casting() and a.kind != "dash"
+
 func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
-	if not can_act(u) or not u.ready(slot, t):
+	if not u.ready(slot, t):
 		return false
 	var a := u.ability(slot)
 	var kind: String = a.kind
+	var ct: float = a.get("cast", 0.0)
+	var breaks: bool = ct > 0.0 or a.has("reset") or not kind in ["buff", "ally", "mend"]   # instant blessings do not interrupt a swing
+	if not _can_start(u, a) or (breaks and _swing_lands(u)):
+		return false
 	if (kind == "dash" or kind == "blink") and u.rooted(t):
 		return false
 	if kind == "ally":
 		if tgt == null or not tgt.alive or tgt.team != u.team or tgt.pos.distance_to(u.pos) > a.range + 0.5:
 			tgt = _pick_ally(u, aim, a.range)
 	u.recall_end = -1.0
-	_cancel_windup(u)
+	if breaks:
+		_cancel_windup(u)
 	u.mana -= u.mana_cost(slot)
 	var cool: float = Heroes.val(a.cd, u.rank(slot))
 	if slot < 4:
@@ -396,14 +455,15 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 		u.facing = (aim - u.pos).normalized()
 	if slot < 4 and u.passive() == "spellblade":
 		u.spellblade = true
+		u.atk_ready = minf(u.atk_ready, t)
 	emit({"t": "cast", "u": u, "slot": slot, "aim": aim, "target": tgt})
 	for b: Object in brains:
 		if b.team != u.team and sees(b.team, u):
 			b.note_cast(u, slot)
-	var ct: float = a.get("cast", 0.0)
 	if ct <= 0.0:
 		_fire(u, slot, aim, tgt)
 	else:
+		u.cast_dash = u.dash_left > 0.0
 		u.cast_slot = slot
 		u.cast_end = t + ct
 		u.cast_aim = aim
@@ -524,7 +584,7 @@ func _update_hero(u: Unit) -> void:
 			if not u.alive:
 				return
 	if u.stunned(t):
-		_cancel_windup(u)
+		_cancel_windup(u, false)
 		u.recall_end = -1.0
 		if u.casting():
 			u.cast_slot = -1
@@ -539,6 +599,9 @@ func _update_hero(u: Unit) -> void:
 			u.cast_slot = -1
 			_fire(u, s, u.cast_aim, u.cast_target)
 			u.cast_target = null
+		return
+	_run_buffer(u)
+	if u.casting() or u.dash_left > 0.0:
 		return
 	if u.recall_end > 0.0:
 		if t >= u.recall_end:
@@ -556,7 +619,7 @@ func _combat_step(u: Unit) -> void:
 		if t >= u.windup_end:
 			_release_attack(u)
 		elif not u.windup_target.alive:
-			_cancel_windup(u)
+			_cancel_windup(u, false)
 		return
 	match u.order:
 		Unit.Order.MOVE:
@@ -649,15 +712,20 @@ func _step_path(u: Unit) -> bool:
 
 func _start_attack(u: Unit, v: Unit) -> void:
 	u.windup_target = v
-	u.windup_end = t + minf(0.32, 0.24 / u.aspd_now)
+	u.windup_end = t + u.windup()
 	u.atk_ready = t + 1.0 / u.aspd_now
 	u.facing = (v.pos - u.pos).normalized()
 	emit({"t": "attack", "u": u, "v": v})
 
-func _cancel_windup(u: Unit) -> void:
+## Breaking off your own swing costs the attack and a little time. A stun or a dead target only costs the attack.
+func _cancel_windup(u: Unit, own_choice := true) -> void:
 	if u.windup_target != null:
 		u.windup_target = null
-		u.atk_ready = t
+		u.atk_ready = t + (BROKEN_SWING / u.aspd_now if own_choice else 0.0)
+
+## True in the last instant of a wind-up, when a new order waits for the blow instead of cancelling it.
+func _swing_lands(u: Unit) -> bool:
+	return u.windup_target != null and u.windup_end - t <= minf(SWING_GRACE, 0.35 * u.windup())
 
 func _release_attack(u: Unit) -> void:
 	var v := u.windup_target
@@ -709,7 +777,7 @@ func _attack_hit(u: Unit, v: Unit, dmg: float, crit: bool, extra: float) -> void
 			"spellblade":
 				if u.spellblade:
 					u.spellblade = false
-					magic += 20.0 + 0.35 * u.ap
+					magic += Heroes.duly_noted(u.level, u.ap)
 		if u.has_unique("giant") and v.kind != Unit.Kind.TOWER and v.kind != Unit.Kind.CORE:
 			dmg += minf(v.hp * 0.04, 120.0)
 		if v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE:
@@ -769,15 +837,28 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			emit({"t": "cone", "u": u, "slot": slot, "dir": dir})
 			for v in _hittable(u.team, u.pos, float(a.range)):
 				if absf(dir.angle_to(v.pos - u.pos)) <= half or v.pos.distance_to(u.pos) < 1.0:
-					_ability_hit(u, slot, v, _ability_power(u, slot, "dmg"))
+					var mult := 1.0
+					if a.has("tip") and v.pos.distance_to(u.pos) >= a.range * a.tip[0]:
+						mult = a.tip[1]
+						_trick(u, v, "Tip")
+					if a.has("from_dash") and u.cast_dash:
+						mult *= a.from_dash
+						_trick(u, v, "Running swing")
+					_ability_hit(u, slot, v, _ability_power(u, slot, "dmg") * mult)
 		"dash":
+			if u.rooted(t):
+				return       # caught during the wind-up
 			u.dash_dir = dir
 			u.dash_left = minf(a.range, maxf(1.5, aim.distance_to(u.pos)))
 			if a.get("stop", false):
 				u.dash_left = a.range
 			u.dash_slot = slot
+			u.dash_at = t
+			u.order_at = -1.0
 			u.dash_hit.clear()
 			u.path.clear()
+			if a.has("empower"):
+				add_effect(u, Unit.Fx.EMPOWER, a.dur, Heroes.val(a.empower, rk) + u.ad * float(a.empower_ad), u)
 			emit({"t": "dash", "u": u, "slot": slot})
 		"buff":
 			var dur: float = a.dur
@@ -798,6 +879,8 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 				heal(u, ally, _ability_power(u, slot, "heal") * mult, false)
 			if a.has("shield"):
 				add_effect(ally, Unit.Fx.SHIELD, a.dur, (_ability_power(u, slot, "shield") + u.max_hp * a.get("shield_hp", 0.0)) * mult, u)
+				if a.get("catch", false):
+					ally.effects.back().catch_slot = slot
 			if u.passive() == "kindle":
 				add_effect(ally, Unit.Fx.HASTE, 2.0, 0.15, u)
 			_credit_help(u, ally)
@@ -812,7 +895,9 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			u.pos = map.clamp_walk(to)
 			u.prev = u.pos
 			u.path.clear()
-			u.order = Unit.Order.IDLE
+			u.repath_at = 0.0
+			if u.order != Unit.Order.ATTACK:
+				u.order = Unit.Order.IDLE
 			emit({"t": "blink", "u": u, "from": from, "to": u.pos})
 		"mend":
 			var low: Unit = null
@@ -824,6 +909,13 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 					heal(u, h, 80.0 + 15.0 * u.level, false)
 					add_effect(h, Unit.Fx.HASTE, 1.5, 0.3, u)
 			emit({"t": "ally", "u": u, "v": u, "slot": 5})
+	if a.has("reset"):
+		u.atk_ready = t       # attack, ability, attack: the ability readies the weapon at once
+
+## Tells the view that a skilful detail came off, so that it can be shown.
+func _trick(u: Unit, v: Unit, word: String) -> void:
+	if v.kind == Unit.Kind.HERO:
+		emit({"t": "trick", "u": u, "v": v, "word": word})
 
 func _credit_help(u: Unit, ally: Unit) -> void:
 	# Helping someone who is fighting counts toward assists on whoever they are hitting.
@@ -860,10 +952,22 @@ func _burst(u: Unit, slot: int, p: Vector2, r: float) -> void:
 	var a := u.ability(slot)
 	emit({"t": "burst", "u": u, "slot": slot, "pos": p, "r": r})
 	var dmg := _ability_power(u, slot, "dmg") if a.has("dmg") else 0.0
+	var landed := false
 	for v in _hittable(u.team, p, r):
-		_ability_hit(u, slot, v, dmg)
+		var mult := 1.0
+		if a.has("core") and v.pos.distance_to(p) <= r * a.core[0]:
+			mult = a.core[1]
+			_trick(u, v, "Direct hit")
+		if a.has("extend") and v.stunned(t):
+			v.stun_until += a.extend
+			mult = 1.4
+			_trick(u, v, "Ringing")
+		landed = landed or v.kind == Unit.Kind.HERO
+		_ability_hit(u, slot, v, dmg * mult)
 		if a.has("heal_per") and v.kind == Unit.Kind.HERO:
 			heal(u, u, Heroes.val(a.heal_per, u.rank(slot)), false)
+	if landed and a.has("grinds") and u.hit_count % 3 < 2:
+		u.hit_count += 1      # brings the every-third-attack bonus closer without wasting it
 	if a.has("ally_heal"):
 		var mult := 1.2 if u.has_unique("healpower") else 1.0
 		for h in allies_of(u.team, p, r):
@@ -917,6 +1021,7 @@ func add_effect(v: Unit, kind: int, dur: float, amount: float, src: Unit) -> voi
 			e2.until = t + dur
 			e2.amount = amount
 			e2.src = src
+			e2.born = t
 			v.effects.append(e2)
 			if kind == Unit.Fx.SHIELD:
 				v.shield += amount
@@ -949,10 +1054,52 @@ func _step_dash(u: Unit) -> void:
 	if u.dash_left <= 0.001:
 		u.dash_left = 0.0
 		u.pos = map.clamp_walk(u.pos)
+		_after_dash(u)
+
+## Orders given during a dash start when it ends; a walk from before it is forgotten.
+func _after_dash(u: Unit) -> void:
+	if u.order_at >= u.dash_at and u.order in [Unit.Order.MOVE, Unit.Order.AMOVE]:
+		_path_to(u, u.goal, false)
+	else:
 		u.goal = u.pos
+
+var _fresh: Array[Shot] = []      # shots created while the list is being walked; they join on the next step
+
+## A shot that passes through the heart of its owner's growing crystal fans out and flies on.
+func _refract(s: Shot, a: Vector2, b: Vector2) -> void:
+	var ab := s.src.ability(s.slot)
+	if s.split or not ab.has("prism"):
+		return
+	for z in zones:
+		if z.src == s.src and z.slot == ab.prism and z.burst and z.pos.distance_to(Geometry2D.get_closest_point_to_segment(z.pos, a, b)) < 1.4:
+			s.split = true
+			s.left += 3.0
+			s.damage *= 1.25
+			for turn: float in [-0.24, 0.24]:
+				var c := Shot.new()
+				c.id = next_id
+				next_id += 1
+				c.src = s.src
+				c.team = s.team
+				c.pos = b
+				c.dir = s.dir.rotated(turn)
+				c.speed = s.speed
+				c.width = s.width
+				c.left = s.left
+				c.slot = s.slot
+				c.damage = s.damage
+				c.born = t
+				c.split = true
+				c.hit = s.hit         # one hit per target, however many shards reach it
+				_fresh.append(c)
+			emit({"t": "refract", "u": s.src, "pos": z.pos, "slot": s.slot})
+			return
 
 func _update_shots() -> void:
 	var any_dead := false
+	if not _fresh.is_empty():
+		shots.append_array(_fresh)
+		_fresh.clear()
 	for s in shots:
 		var step := s.speed * DT
 		if s.homing != null:
@@ -973,6 +1120,7 @@ func _update_shots() -> void:
 		var b := s.pos + s.dir * step
 		s.pos = b
 		s.left -= step
+		_refract(s, a, b)
 		for l: Array in [heroes, minions, monsters]:
 			for v: Unit in l:
 				if not v.alive or v.team == s.team:
@@ -1070,6 +1218,10 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 				e.amount -= soak
 				left -= soak
 				dst.shield -= soak
+				if e.catch_slot >= 0 and src != null and src.kind == Unit.Kind.HERO and not info.has("dot"):
+					if t - e.born <= CATCH:
+						_caught(e, src)
+					e.catch_slot = -1
 	dst.hp -= left
 	dst.last_hurt = t
 	dst.dmg_rate += left * 1.05
@@ -1100,6 +1252,13 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 	if dst.hp <= 0.0:
 		_kill(src, dst)
 	return amount
+
+## A perfectly timed shield dazzles the attacker and gives back half of the ability's remaining cooldown.
+func _caught(e: Unit.Effect, attacker: Unit) -> void:
+	var u := e.src
+	add_effect(attacker, Unit.Fx.SLOW, 1.25, 0.35, u)
+	u.cd[e.catch_slot] = t + maxf(0.0, u.cd[e.catch_slot] - t) * 0.5
+	_trick(u, attacker, "Caught")
 
 func _minions_near(team: int, p: Vector2, r: float) -> bool:
 	for m in minions:
@@ -1161,6 +1320,7 @@ func _kill(killer: Unit, v: Unit) -> void:
 	v.target = null
 	v.windup_target = null
 	v.cast_slot = -1
+	v.next_slot = -1
 	v.dash_left = 0.0
 	v.recall_end = -1.0
 	match v.kind:

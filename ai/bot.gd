@@ -753,7 +753,7 @@ func _stand_point(lane: int, info: Dictionary, group: bool) -> Vector2:
 func _my_hit(m: Unit) -> float:
 	var d := me.ad
 	if me.spellblade:
-		d += (20.0 + 0.35 * me.ap)
+		d += Heroes.duly_noted(me.level, me.ap)
 	for e in me.effects:
 		if e.kind == Unit.Fx.EMPOWER:
 			d += e.amount
@@ -772,7 +772,7 @@ func _farm(lane: int, push: bool) -> bool:
 		for h in friends:
 			if h.role == "carry" and h.pos.distance_to(me.pos) < 13.0:
 				carry_here = true
-	var windup := minf(0.32, 0.24 / me.aspd_now)
+	var windup := me.windup()
 	var best: Unit = null
 	var bv := -INF
 	var soon: Unit = null

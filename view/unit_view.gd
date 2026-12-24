@@ -63,7 +63,7 @@ func attack_anim() -> void:
 	swing = 0.0
 	strike_time = clampf(0.28 / maxf(0.1, unit.aspd_now), 0.16, 0.42)
 	if rig:
-		rig.attack(minf(0.32, 0.24 / maxf(0.1, unit.aspd_now)))
+		rig.attack(unit.windup())
 
 func cast_anim(slot := 0, length := 0.25) -> void:
 	if rig:

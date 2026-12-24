@@ -10,6 +10,8 @@ class Effect:
 	var until: float
 	var amount: float
 	var src: Unit
+	var born := 0.0
+	var catch_slot := -1       # ability slot of a shield that rewards perfect timing, -1 once used or not special
 
 var id := 0
 var kind := Kind.MINION
@@ -75,6 +77,15 @@ var dash_dir := Vector2.ZERO
 var dash_slot := -1
 var dash_hit: Array[int] = []
 var recall_end := -1.0
+var dash_at := -1.0            # when the current dash began
+var order_at := -1.0           # when the current order was given; a dash forgets older orders
+var cast_dash := false         # the ability being cast was started during a dash
+
+# A key pressed slightly early waits here until the hero is free
+var next_slot := -1
+var next_aim := Vector2.ZERO
+var next_target: Unit = null
+var next_until := -1.0
 
 # Hero progress
 var name := ""
@@ -137,6 +148,10 @@ func casting() -> bool:
 func busy() -> bool:
 	return cast_slot >= 0 or dash_left > 0.0 or windup_target != null
 
+## How long a swing takes to land. Moving before that breaks it off; moving after it costs nothing.
+func windup() -> float:
+	return minf(0.28, 0.20 / maxf(0.1, aspd_now)) if kind == Kind.HERO else minf(0.32, 0.24 / maxf(0.1, aspd_now))
+
 func ability(slot: int) -> Dictionary:
 	return Heroes.ability(key, slot)
 
@@ -183,4 +198,5 @@ func clear_refs() -> void:
 	target = null
 	windup_target = null
 	cast_target = null
+	next_target = null
 	effects.clear()
