@@ -55,7 +55,18 @@ func setup(u: Unit, my_team: int) -> void:
 		var c := Color(0.45, 1.0, 0.55) if u.is_player else (Color(0.4, 0.7, 1.0) if u.team == my_team else Color(1.0, 0.35, 0.3))
 		if my_team < 0:
 			c = Game.TEAM_COLOR[u.team]
-		halo = Fx.disc_mesh(0.88, Color(c.r, c.g, c.b, 0.75), 0.05, 0.045)
+		halo = Fx.disc_mesh(0.88, Color(c.r, c.g, c.b, 0.75), 0.05, 0.045) if not u.is_player else Fx.disc_mesh(1.02, Color(c.r, c.g, c.b, 0.95), 0.03, 0.075)
+		halo.material_override.render_priority = 5 if u.is_player else 0
+		if u.is_player:                    # your own hero shows through anyone standing in front
+			var seen := ShaderMaterial.new()
+			seen.shader = load("res://view/seen.gdshader")
+			var through := ShaderMaterial.new()
+			through.shader = load("res://view/through.gdshader")
+			seen.render_priority = 10
+			through.render_priority = 11
+			seen.next_pass = through
+			for m in rig.skins:
+				m.material_overlay = seen
 		halo.position.y = 0.05
 		add_child(halo)
 	if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE:
@@ -87,13 +98,28 @@ func cast_anim(slot := 0, length := 0.25) -> void:
 			length = unit.cast_end - world.t
 		rig.cast(slot, length, unit.ability(slot).get("kind", "line"))
 
-## A hero is hit: rock away from the blow, harder for a bigger one.
+## How heavy a blow is, 0 to 1 and a little over: its share of the victim's health, more for big weapons, critical hits and abilities.
+static func heft(e: Dictionary) -> float:
+	if e.get("u") == null or e.amount <= 0.0:
+		return 0.0
+	var big := 1.0
+	if e.u.kind == Unit.Kind.HERO:
+		big = 1.5 if Rig.style_of(e.u.key).hold == "heavy" else 1.15
+	var share: float = e.amount / e.v.max_hp
+	return minf(1.3, share * 6.0 * big * (1.5 if e.get("crit", false) else 1.0) * (1.2 if e.get("slot", -1) >= 0 else 1.0))
+
+## Freezes the pose for a moment on a heavy hit. Only the picture waits, never the rules, and a hero who is walking is not held.
+func hold_pose(sec: float) -> void:
+	if rig:
+		rig.stall = maxf(rig.stall, sec)
+
+## A hero is hit: rock away from the blow, harder for a heavier one.
 func hurt_anim(e: Dictionary) -> void:
 	if rig == null:
 		return
 	var from: Vector2 = unit.pos - e.u.pos if e.get("u") else -unit.facing
 	var push := from.normalized().rotated(yaw)
-	rig.hurt(push, clampf(0.12 + float(e.amount) / unit.max_hp * 6.0, 0.18, 1.3))
+	rig.hurt(push, clampf(0.15 + heft(e), 0.18, 1.3))
 
 ## How fast and which way the rules are carrying this unit at this moment.
 func _heading() -> Vector2:

@@ -127,6 +127,7 @@ var cast_len := 0.3
 var cast_slot := 0
 var cast_kind := "line"
 var flinch := 0.0
+var stall := 0.0              # seconds the pose stays frozen after a heavy hit
 var dead_t := -1.0
 var springs: Dictionary = {}
 var feet: Array[Foot] = []
@@ -151,10 +152,13 @@ var atk_w := 0.0
 var cst := PackedFloat32Array()
 var cst_w := 0.0
 
+static func style_of(k: String) -> Dictionary:
+	return STYLE.get(k, STYLE.tamsin)
+
 static func make(key_: String, fine := false) -> Rig:
 	var r := Rig.new()
 	r.key = key_
-	r.st = STYLE[key_]
+	r.st = style_of(key_)
 	r.hold = r.st.hold
 	r.sk = Sculpts.spawn(key_, fine)
 	r.add_child(r.sk)
@@ -259,6 +263,10 @@ func hurt(push := Vector2(-1, 0), power := 1.0) -> void:
 	_kick("com_x", push.x * 1.5 * power)
 	_kick("com_z", push.y * 1.5 * power)
 
+	for n: String in ["hit_z", "hit_x", "hit_y"]:      # part of the jolt shows at once, the rest swings through
+		var s: Vector2 = springs.get(n, Vector2.ZERO)
+		springs[n] = Vector2(s.x + s.y * 0.016, s.y)
+
 func _kick(n: String, v: float) -> void:
 	var s: Vector2 = springs.get(n, Vector2.ZERO)
 	springs[n] = Vector2(s.x, s.y + v)
@@ -285,10 +293,16 @@ func _spring(n: String, goal: float, dt: float, stiff := 90.0, damp := 9.0) -> f
 
 func animate(dt: float) -> void:
 	dt = minf(dt, 0.05)
+	sk.position = Vector3.ZERO
+	flinch = maxf(0.0, flinch - dt * 6.5)
+	if stall > 0.0:                      # held on contact, trembling, unless walking
+		stall = maxf(0.0, stall - dt)
+		if vel.length() < 0.35 and dead_t < 0.0:
+			sk.position = Vector3(sin(stall * 330.0), 0, cos(stall * 270.0)) * 0.022 * (1.0 if flinch > 0.0 else 0.35)
+			dt *= 0.06
 	clock += dt
 	swing_t += dt
 	cast_t += dt
-	flinch = maxf(0.0, flinch - dt * 5.0)
 	landed = maxf(0.0, landed - dt * 3.2)
 	if not placed:                       # shown on its own: run on the spot over imaginary ground
 		vel = Vector2(speed, 0)
@@ -324,7 +338,7 @@ func animate(dt: float) -> void:
 		glow_light.position = at + Vector3(0.35, 0.3, 0)
 		glow_light.light_energy = (1.15 + 0.2 * sin(clock * 9.0) * sin(clock * 5.3) + 1.6 * cst_w) * (1.0 - _ease(0.3, 1.2, dead_t))
 	_second_hand(dt)
-	mat.set_shader_parameter("flash", Color(1.0, 0.28, 0.2, flinch * 0.42))
+	mat.set_shader_parameter("flash", Color(1.0, 0.34, 0.22, flinch))
 	last_vel = vel
 
 ## Inertia: the hips trail a sudden start, run on past a sudden stop, and swing wide in a turn.

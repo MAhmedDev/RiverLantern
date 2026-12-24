@@ -140,6 +140,8 @@ func _process(dt: float) -> void:
 	hud.queue_redraw()
 
 var pan_speed := Vector2.ZERO
+var jolt := Vector2.ZERO       # the camera's kick from a heavy hit, in units of ground
+var jolt_v := Vector2.ZERO
 var intro := 0.0           # counts down while the camera settles at the start of a match
 
 func _camera(dt: float) -> void:
@@ -176,6 +178,11 @@ func _camera(dt: float) -> void:
 	var far := lerpf(zoom, 58.0, ease_in)
 	cam.position = Vector3(focus.x + 14.0 * ease_in, far * lerpf(0.84, 0.55, ease_in), focus.y + far * lerpf(0.58, 0.85, ease_in))
 	cam.look_at(Vector3(focus.x + 9.0 * ease_in, 0, focus.y - 0.2))
+	for i in 4:                       # a stiff spring: about a tenth of a second from start to rest
+		var h := minf(dt, 0.05) * 0.25
+		jolt_v += (-jolt * 1500.0 - jolt_v * 42.0) * h
+		jolt += jolt_v * h
+	cam.position += Vector3(jolt.x, 0, jolt.y)
 	scenery.frame(cam, far)
 
 ## The edge the mouse is pushing against. Near a corner it counts as both, so diagonals are easy to hit.
@@ -202,7 +209,7 @@ func drawn_at(u: Unit) -> Vector2:
 	return u.prev.lerp(u.pos, clampf(acc / World.DT, 0.0, 1.0))
 
 func ground_at(screen: Vector2) -> Vector2:
-	var o := cam.project_ray_origin(screen)
+	var o := cam.project_ray_origin(screen) - Vector3(jolt.x, 0, jolt.y)      # a kick never moves the aim
 	var d := cam.project_ray_normal(screen)
 	if d.y >= -0.01:
 		return focus
@@ -496,6 +503,22 @@ func fog_at_point(p: Vector2) -> float:
 func _seen(p: Vector2) -> bool:
 	return me == null or fog_at_point(p) > 0.4
 
+## The weight of a blow: both fighters freeze for an instant, and the camera jolts if the player gave or took it.
+func _impact(e: Dictionary) -> void:
+	var h := UnitView.heft(e)
+	if h < 0.22 or e.u.kind != Unit.Kind.HERO:
+		return
+	var close: bool = e.u.pos.distance_to(e.v.pos) < 3.6
+	if close or e.slot >= 0:
+		var sec := lerpf(0.035, 0.085, minf(1.0, h))
+		if views.has(e.v.id):
+			views[e.v.id].hold_pose(sec)
+		if close and views.has(e.u.id):
+			views[e.u.id].hold_pose(sec)
+	if me and (e.u == me or e.v == me) and settings.get("camera_kick", true):
+		var dir: Vector2 = (e.v.pos - e.u.pos).normalized()
+		jolt_v = (jolt_v + dir * minf(h, 1.0) * (5.5 if e.v == me else 4.0)).limit_length(7.0)
+
 func _consume_events() -> void:
 	for e in world.events:
 		match e.t:
@@ -522,6 +545,7 @@ func _consume_events() -> void:
 						views[e.v.id].hurt = maxf(views[e.v.id].hurt, clampf(e.amount / e.v.max_hp * 5.0, 0.25, 0.9))
 					if e.v.kind == Unit.Kind.HERO and views.has(e.v.id) and e.amount > e.v.max_hp * 0.012:
 						views[e.v.id].hurt_anim(e)
+					_impact(e)
 					if e.v.kind == Unit.Kind.HERO or (e.u and e.u.kind == Unit.Kind.HERO):
 						var c := Color(1.0, 0.75, 0.4) if e.type == "phys" else Color(0.65, 0.6, 1.0)
 						fx.sparks(e.v.pos, c, 5 if e.slot < 0 else 9)

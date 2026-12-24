@@ -31,6 +31,6 @@ void fragment() {
 	ALBEDO = min(c * 1.14, vec3(1.0)); ROUGHNESS = rough; METALLIC = metal;
 	AO = COLOR.a; AO_LIGHT_AFFECT = 0.65;
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.2);
-	EMISSION += rim.rgb * edge * rim_power * (0.35 + 0.65 * COLOR.a) * (0.25 + c) + flash.rgb * flash.a * (0.25 + edge);
+	EMISSION += rim.rgb * edge * rim_power * (0.35 + 0.65 * COLOR.a) * (0.25 + c) + flash.rgb * flash.a * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2) * 2.6;   // a hit lights the outline and leaves the sculpt readable
 	if (dissolve > 0.0) { float q = texture(noise_tex, rest.xy * 1.4 + rest.z * 0.6).g; if (q < dissolve) { discard; } EMISSION += vec3(1.0, 0.6, 0.2) * smoothstep(dissolve + 0.09, dissolve, q) * 4.0; }
 }

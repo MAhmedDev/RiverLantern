@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 // Marks on the ground made by the player's own orders: where a click went, what is being attacked, where the hero is heading.
 uniform vec4 color : source_color = vec4(1.0);
-uniform float style = 0.0;     // 0 four arrowheads closing in, 1 brackets around a target, 2 a small mark at the end of the walk
+uniform float style = 0.0;     // 0 four arrowheads closing in, 1 brackets around a target, 2 a small mark at the end of the walk, 3 the player's own ring
 instance uniform float age = 0.0;
 global uniform sampler2D ground_tex : filter_linear, repeat_disable;
 void vertex() {
@@ -27,6 +27,9 @@ void fragment() {
 		float third = quarter * 4.0 / 3.0; float a = mod(atan(p.y, p.x) + TIME * 0.5, third) - third * 0.5;
 		float arc = max(abs(r - 0.88) - 0.045, (abs(a) - 0.62) * r);
 		al = aa(arc) * 0.85; float dark = aa(arc - 0.03); c = mix(vec3(0.03, 0.01, 0.01), c * 1.5, al); al = max(al, dark * 0.4) * clamp(age, 0.0, 1.0);
+	} else if (style > 2.5) {
+		float d = min(abs(r - 0.86) - 0.05, max(abs(p.y) - (0.98 - p.x) * 0.9, 0.90 - p.x)); al = aa(d); float dark = aa(d - 0.05);
+		c = mix(vec3(0.0, 0.05, 0.02), c * 1.4, al); al = max(al, dark * 0.5) * clamp(age, 0.0, 1.0);
 	} else {
 		float beat = 0.5 + 0.5 * sin(TIME * 5.0); float d = min(abs(r - 0.62 - 0.10 * beat) - 0.07, r - 0.20); al = aa(d); float dark = aa(d - 0.08);
 		c = mix(vec3(0.02, 0.03, 0.04), c * 1.3, al); al = max(al * 0.8, dark * 0.35) * clamp(age, 0.0, 1.0);

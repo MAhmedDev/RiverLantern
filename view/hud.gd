@@ -623,6 +623,7 @@ func _menu() -> void:
 	button(Rect2(x, r.position.y + 186, 220, 30), "Sound: %d%%" % roundi(s.get("sound", 0.8) * 100), _step.bind("sound"), false, 13)
 	button(Rect2(x, r.position.y + 222, 220, 30), "Music: %d%%" % roundi(s.get("music", 0.4) * 100), _step.bind("music"), false, 13)
 	button(Rect2(x, r.position.y + 258, 220, 30), "Graphics: %s" % Menu.GRAPHICS[int(s.get("quality", 1))], _graphics, false, 13)
+	button(Rect2(x, r.position.y + 294, 220, 30), "Camera kick on hits: %s" % ("on" if s.get("camera_kick", true) else "off"), _flip.bind("camera_kick"), false, 13)
 	button(Rect2(x, r.position.y + 340, 220, 34), "Leave match", func() -> void: leave.emit())
 
 func _graphics() -> void:
@@ -631,7 +632,7 @@ func _graphics() -> void:
 	game.sfx.play("click")
 
 func _flip(k: String) -> void:
-	game.settings[k] = not game.settings.get(k, k == "edge_pan")
+	game.settings[k] = not game.settings.get(k, k in ["edge_pan", "camera_kick"])
 	game.sfx.play("click")
 
 func _step(k: String) -> void:
