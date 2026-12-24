@@ -4,7 +4,6 @@ class_name Scenery extends Node3D
 const MARGIN := 40
 const RES := 2                 # height samples per world unit
 const CHUNK := 20.0
-const WATER_Y := -0.16
 
 static var _tex: Dictionary = {}
 var map: GameMap
@@ -18,6 +17,15 @@ var leaves: GPUParticles3D
 var flies: GPUParticles3D
 var sun: DirectionalLight3D
 var rng := RandomNumberGenerator.new()
+var world: World                # read only: the hour, who has fallen, whose Great Lantern still burns
+var places: Landmarks
+var river: River
+var ground: ShaderMaterial
+var stones: Array[ShaderMaterial] = []
+var dusk := -1.0
+var hour_override := -1.0       # tools/look_map.gd sets this to see any hour at once
+var seam := 80.0
+var hearth := Vector2.ONE
 
 static func tex(n: String) -> Texture2D:
 	if not _tex.has(n):
@@ -30,11 +38,18 @@ func build(map_: GameMap, quality_: int, mask: Texture2D) -> void:
 	rng.seed = 4
 	light(self, quality)
 	sun = get_node("Sun")
+	places = Landmarks.new()
+	places.plan(map)
 	_sculpt()
 	_ground(mask)
-	_river()
+	add_child(places)
+	places.build(height_at)
+	river = River.new()
+	add_child(river)
+	river.build(quality)
 	_plant()
 	_air()
+	_hour(0.0)
 
 # ---------------------------------------------------------------- light and sky
 
@@ -181,6 +196,91 @@ func _sculpt() -> void:
 			h -= smoothstep(0.22, 0.95, w) * (0.62 + 0.25 * fine.get_noise_2d(wx * 0.7, wy * 0.7))
 			height[y * hw + x] = h
 			wall_dist[y * hw + x] = d
+	_shape(Rect2(70, 0, 20, 10), func(p: Vector2, h: float) -> float:      # the channel below the dam, and the hill behind it
+		var off := absf(p.x - 80.0)
+		if p.y > 6.0:
+			return lerpf(h, -0.55, smoothstep(5.6, 4.6, off) * smoothstep(6.0, 6.4, p.y))
+		return lerpf(h, 2.1 + 0.25 * (5.0 - p.y), smoothstep(9.0, 6.5, off) * smoothstep(5.2, 4.4, p.y)))
+	_shape(Rect2(50, 91, 60, 36), func(p: Vector2, h: float) -> float:      # the Stillwater
+		var r := Vector2((p.x - 80.0) / 27.0, (p.y - 106.0) / 11.0).length() + broad.get_noise_2d(p.x * 3.0, p.y * 3.0) * 0.22
+		var mouth := smoothstep(5.6, 4.4, absf(p.x - 80.0)) * smoothstep(90.9, 91.6, p.y) * smoothstep(108.0, 100.0, p.y)
+		return minf(h, lerpf(h, -1.6, maxf(smoothstep(1.04, 0.84, r), 0.0))) if mouth <= 0.0 else lerpf(minf(h, lerpf(h, -1.6, smoothstep(1.04, 0.84, r))), minf(h, -0.6), mouth))
+	for by: float in Landmarks.BRIDGES:
+		_shape(Rect2(71, by - 6.5, 18, 13), func(p: Vector2, h: float) -> float:
+			var off := absf(p.x - 80.0)
+			var e := absf(p.y - by)
+			var wet_ := smoothstep(5.4, 4.6, off) * smoothstep(2.9, 3.3, e) * smoothstep(6.4, 4.4, e)
+			h = lerpf(h, minf(h, -0.55), wet_)
+			return maxf(h, 0.30 * smoothstep(7.0, 3.0, off)) if e < 3.0 else h)
+	_shape(Rect2(70, 20, 20, 20), func(p: Vector2, h: float) -> float:      # the drowned court stands higher than the river bed
+		return lerpf(h, maxf(h, -0.33), smoothstep(8.2, 7.4, p.distance_to(GameMap.KING_PIT))))
+	for c: Array in places.clearings:
+		if c[2] < 0.0:
+			continue
+		var at: Vector2 = c[0]
+		var r: float = c[1]
+		_shape(Rect2(at - Vector2.ONE * (r + 2.0), Vector2.ONE * (r + 2.0) * 2.0), func(p: Vector2, h: float) -> float:
+			return h if dist_at(p) < 0.3 else lerpf(h, minf(c[2], 0.25 + dist_at(p) * 0.7), smoothstep(r + 1.6, r * 0.8, p.distance_to(at))))
+
+func _shape(area: Rect2, f: Callable) -> void:
+	for y in range(maxi(0, int((area.position.y + MARGIN) * RES)), mini(hh, int((area.end.y + MARGIN) * RES) + 1)):
+		for x in range(maxi(0, int((area.position.x + MARGIN) * RES)), mini(hw, int((area.end.x + MARGIN) * RES) + 1)):
+			height[y * hw + x] = f.call(Vector2((x + 0.5) / RES - MARGIN, (y + 0.5) / RES - MARGIN), height[y * hw + x])
+
+## What the ground shader needs to lay the roads: how far along its lane a point is, how far from the middle, how deep into blocked
+## ground, and which way the lane runs there.
+func _plan() -> ImageTexture:
+	var px := PackedFloat32Array()
+	px.resize(hw * hh * 4)
+	for i in hw * hh:
+		px[i * 4 + 2] = wall_dist[i]
+	var near := PackedFloat32Array()
+	near.resize(hw * hh)
+	near.fill(5.2)
+	@warning_ignore("integer_division")
+	var mid := hw / 2
+	for l in 3:
+		var pts := map.lanes[l]
+		if l != 1:
+			for pass_ in 3:       # round the corners off, so boards and stones turn with the road instead of folding
+				var soft := PackedVector2Array([pts[0]])
+				for i in pts.size() - 1:
+					soft.append(pts[i].lerp(pts[i + 1], 0.25))
+					soft.append(pts[i].lerp(pts[i + 1], 0.75))
+				soft.append(pts[pts.size() - 1])
+				pts = soft
+		var total := 0.0
+		for i in pts.size() - 1:
+			total += pts[i].distance_to(pts[i + 1])
+		var s0 := 0.0
+		for i in pts.size() - 1:
+			var a := pts[i]
+			var b := pts[i + 1]
+			var d := b - a
+			var len_ := d.length()
+			if a.x > 80.5:
+				break
+			var u := d / len_
+			var ang := u.angle()
+			for y in range(int((minf(a.y, b.y) - 5.0 + MARGIN) * RES), int((maxf(a.y, b.y) + 5.0 + MARGIN) * RES) + 1):
+				for x in range(int((minf(a.x, b.x) - 5.0 + MARGIN) * RES), mini(mid, int((maxf(a.x, b.x) + 5.0 + MARGIN) * RES) + 1)):
+					var q := Vector2((x + 0.5) / RES - MARGIN, (y + 0.5) / RES - MARGIN) - a
+					var k := q.dot(u)
+					var off := (q - u * clampf(k, 0.0, len_)).length()
+					var j := y * hw + x
+					if off < near[j]:
+						near[j] = off
+						var t := q.dot(Vector2(-u.y, u.x))
+						var e := (y * hw + hw - 1 - x) * 4
+						j *= 4
+						px[j] = s0 + k
+						px[j + 1] = t
+						px[j + 3] = ang
+						px[e] = total - s0 - k
+						px[e + 1] = t
+						px[e + 3] = -ang
+			s0 += len_
+	return ImageTexture.create_from_image(Image.create_from_data(hw, hh, false, Image.FORMAT_RGBAF, px.to_byte_array()))
 
 func _lerp2(a: PackedFloat32Array, w: int, h: int, x: float, y: float) -> float:
 	x = clampf(x, 0.0, w - 1.001)
@@ -198,9 +298,9 @@ func height_at(p: Vector2) -> float:
 func dist_at(p: Vector2) -> float:
 	return _lerp2(wall_dist, hw, hh, (p.x + MARGIN) * RES - 0.5, (p.y + MARGIN) * RES - 0.5)
 
-## Where a unit's feet go: on the ground, or wading knee-deep through the river.
+## Where a unit's feet go: on the ground, over the hump of a bridge, or wading knee-deep through the river.
 func foot_y(p: Vector2) -> float:
-	return clampf(height_at(p), -0.42, 0.05)
+	return clampf(height_at(p), -0.42, 0.32)
 
 func _ground(mask: Texture2D) -> void:
 	var img := Image.create_from_data(hw, hh, false, Image.FORMAT_RF, height.to_byte_array())
@@ -211,7 +311,9 @@ func _ground(mask: Texture2D) -> void:
 	RenderingServer.global_shader_parameter_set("ground_tex", ht)
 	sm.set_shader_parameter("mask", mask)
 	sm.set_shader_parameter("noise_tex", tex("noise"))
-	for k: String in ["cobble", "ridge", "marsh", "rock"]:
+	sm.set_shader_parameter("plan", _plan())
+	ground = sm
+	for k: String in ["cobble", "slab", "plank", "ridge", "marsh", "rock"]:
 		sm.set_shader_parameter(k + "_a", tex(k + "_albedo"))
 		sm.set_shader_parameter(k + "_n", tex(k + "_normal"))
 		sm.set_shader_parameter(k + "_o", tex(k + "_orm"))
@@ -227,20 +329,6 @@ func _ground(mask: Texture2D) -> void:
 			mi.material_override = sm
 			mi.position = Vector3(-MARGIN + (x + 0.5) * CHUNK, 0, -MARGIN + (y + 0.5) * CHUNK)
 			add_child(mi)
-
-func _river() -> void:
-	var sm := ShaderMaterial.new()
-	sm.shader = load("res://view/water.gdshader")
-	sm.set_shader_parameter("ripples", tex("ripples_normal"))
-	sm.set_shader_parameter("noise_tex", tex("noise"))
-	var mi := MeshInstance3D.new()
-	var pl := PlaneMesh.new()
-	pl.size = Vector2(26, 92)
-	mi.mesh = pl
-	mi.material_override = sm
-	mi.position = Vector3(80, WATER_Y, 50)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
 
 # ---------------------------------------------------------------- plants and stones
 
@@ -454,21 +542,28 @@ func _plant() -> void:
 		if not bins.has(key):
 			bins[key] = [k, []]
 		bins[key][1].append([Transform3D(basis_, Vector3(p.x, y, p.y)), c])
-	var autumn := [Color(0.90, 0.28, 0.05), Color(0.92, 0.42, 0.06), Color(0.72, 0.12, 0.05), Color(0.84, 0.54, 0.08), Color(0.62, 0.24, 0.07)]
-	var green := [Color(0.19, 0.36, 0.12), Color(0.13, 0.30, 0.15), Color(0.27, 0.42, 0.14), Color(0.11, 0.25, 0.16)]
-	var dense := [0.45, 0.75, 1.0][quality] as float
+	stones.append_array([bark, rock])
+	# One look at the trees tells you which quarter you are in: honey, plum, meadow green, deep teal
+	var autumn := [[Color(0.92, 0.50, 0.07), Color(0.90, 0.40, 0.05), Color(0.86, 0.62, 0.12), Color(0.80, 0.30, 0.05)], [Color(0.40, 0.055, 0.060), Color(0.30, 0.060, 0.120), Color(0.22, 0.085, 0.200), Color(0.50, 0.120, 0.060)]]
+	var green := [[Color(0.24, 0.40, 0.10), Color(0.35, 0.46, 0.12), Color(0.17, 0.33, 0.12), Color(0.45, 0.47, 0.14)], [Color(0.06, 0.21, 0.18), Color(0.07, 0.16, 0.21), Color(0.11, 0.26, 0.20), Color(0.14, 0.13, 0.24)]]
+	var dense := [0.45, 0.75, 1.3][quality] as float
 	for y in range(-MARGIN + 4, GameMap.H + MARGIN - 4):
 		for x in range(-MARGIN + 4, GameMap.W + MARGIN - 4):
 			var inside := x >= 0 and y >= 0 and x < GameMap.W and y < GameMap.H
 			var i := y * GameMap.W + x
 			var south := clampf((y - 42.0 + rng.randfn() * 5.0) / 16.0, 0.0, 1.0)
-			var gc := Color(0.46, 0.37, 0.12).lerp(Color(0.13, 0.30, 0.09), south)
+			var east := clampf((x - 80.0 + rng.randfn() * 5.0) / 22.0 + 0.5, 0.0, 1.0)
+			var gc := Color(0.48, 0.38, 0.12).lerp(Color(0.36, 0.24, 0.20), east).lerp(Color(0.17, 0.31, 0.08).lerp(Color(0.08, 0.25, 0.16), east), south)
+			var side := 1 if rng.randf() < east else 0
 			if inside and map.walk[i] == 1:
 				if map.reeds[i] > 0:
 					for k in 4:
 						var p := Vector2(x + rng.randf(), y + rng.randf())
 						put.call("reed", p, height_at(p) - 0.03, _spin(rng.randf_range(0.75, 1.2)), Color(0.72, 0.56, 0.24).lerp(Color(0.22, 0.42, 0.16), south).darkened(rng.randf() * 0.25))
 				if map.road[i] == 1 and rng.randf() > 0.05 or map.water[i] == 1:
+					continue
+				var paved := minf(Vector2(x, y).distance_to(GameMap.CORE[0]), Vector2(x, y).distance_to(GameMap.CORE[1]))
+				if paved < 13.0 and rng.randf() > smoothstep(8.0, 13.0, paved) * 0.7 or Vector2(x, y).distance_to(GameMap.KING_PIT) < 7.0:
 					continue
 				for k in int(3.6 * dense):
 					var p := Vector2(x + rng.randf(), y + rng.randf())
@@ -477,6 +572,19 @@ func _plant() -> void:
 			var p := Vector2(x + rng.randf(), y + rng.randf())
 			var d := dist_at(p)
 			var h := height_at(p)
+			if h < -0.05:
+				continue
+			var kept := false       # leave room for the landmarks
+			for c: Array in places.clearings:
+				if p.distance_to(c[0]) < float(c[1]) + (0.4 if d < 1.7 else 1.3):
+					kept = true
+			if kept:
+				if rng.randf() < 0.25:
+					put.call("fern", p, h - 0.05, _spin(rng.randf_range(0.6, 1.0)), Color(0.70, 0.40, 0.12).lerp(Color(0.22, 0.40, 0.13), south))
+				for k in int(3.0 * dense):
+					var q := p + Vector2(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.5, 0.5))
+					put.call("grass0", q, height_at(q) - 0.03, _spin(rng.randf_range(0.9, 1.6)), gc.darkened(rng.randf() * 0.3))
+				continue
 			if d < 1.7:
 				if rng.randf() < 0.36:
 					var s := rng.randf_range(0.45, 1.05)
@@ -492,7 +600,7 @@ func _plant() -> void:
 			for k: float in [2.5, 4.0, 5.2]:
 				if dist_at(p + Vector2(0, -k)) < 0.6:
 					hides = true
-			var c: Color = autumn[rng.randi() % 5] if rng.randf() > south else green[rng.randi() % 4]
+			var c: Color = autumn[side][rng.randi() % 4] if rng.randf() > south else green[side][rng.randi() % 4]
 			c = c.darkened(rng.randf() * 0.18)
 			if hides:
 				if rng.randf() < 0.30:
@@ -502,7 +610,7 @@ func _plant() -> void:
 			elif rng.randf() < 0.155:
 				var conifer := rng.randf() < lerpf(0.16, 0.55, south)
 				if conifer:
-					put.call("pine%d" % (rng.randi() % 2), p, h - 0.1, _spin(rng.randf_range(0.8, 1.25)), Color(0.22, 0.32, 0.14).lerp(Color(0.10, 0.25, 0.15), south).darkened(rng.randf() * 0.2))
+					put.call("pine%d" % (rng.randi() % 2), p, h - 0.1, _spin(rng.randf_range(0.8, 1.25)), Color(0.24, 0.32, 0.13).lerp(Color(0.16, 0.20, 0.26), east).lerp(Color(0.12, 0.27, 0.13).lerp(Color(0.06, 0.20, 0.20), east), south).darkened(rng.randf() * 0.2))
 				else:
 					put.call("oak%d" % (rng.randi() % 3), p, h - 0.1, _spin(rng.randf_range(0.8, 1.2)), c)
 			elif rng.randf() < 0.10:
@@ -632,6 +740,31 @@ func frame(cam: Camera3D, zoom: float) -> void:
 	sun.directional_shadow_max_distance = far
 	sun.directional_shadow_split_1 = clampf((zoom * 1.02 + 1.0) / far, 0.1, 0.9)
 
+# ---------------------------------------------------------------- the hour
+
+## Late sun until about minute 4, dusk around 12, lantern night from 20.
+static func dusk_at(t: float) -> float:
+	return smoothstep(200.0, 1200.0, t)
+
+## d = 0 golden hour, 0.5 dusk, 1 lantern night. The ground and trees lose more light than characters do, so fights stay readable.
+func _hour(d: float) -> void:
+	dusk = d
+	var env := ($Env as WorldEnvironment).environment
+	var low := smoothstep(0.0, 0.55, d)
+	var moon := smoothstep(0.50, 1.0, d)
+	sun.light_color = Color(1.0, 0.84, 0.64).lerp(Color(1.0, 0.56, 0.40), low).lerp(Color(0.52, 0.62, 1.0), moon)
+	sun.light_energy = lerpf(lerpf(3.5, 2.3, low), 1.9, moon)
+	sun.rotation_degrees.x = lerpf(lerpf(-43.0, -30.0, low), -50.0, moon)
+	sun.light_volumetric_fog_energy = lerpf(1.4, 0.8, moon)
+	env.ambient_light_color = Color(0.40, 0.52, 0.86).lerp(Color(0.50, 0.44, 0.86), low).lerp(Color(0.34, 0.44, 0.98), moon)
+	env.ambient_light_energy = lerpf(lerpf(1.05, 1.15, low), 1.30, moon)
+	env.tonemap_exposure = lerpf(lerpf(1.34, 1.42, low), 1.55, moon)
+	env.adjustment_saturation = lerpf(1.16, 1.08, moon)
+	env.glow_intensity = lerpf(0.7, 0.95, moon)
+	for m: ShaderMaterial in ([ground, Landmarks.material()] as Array) + plant_mats + stones:
+		if m:
+			m.set_shader_parameter("dusk", d)
+
 func follow(focus: Vector2, heroes: Array[Unit]) -> void:
 	leaves.position = Vector3(focus.x - 4.0, 7.0, focus.y)
 	leaves.amount_ratio = 1.0 - 0.75 * smoothstep(45.0, 62.0, focus.y)
@@ -644,3 +777,18 @@ func follow(focus: Vector2, heroes: Array[Unit]) -> void:
 		w.append(Vector4(-99, -99, 0, 0))
 	for m in plant_mats:
 		m.set_shader_parameter("walkers", w)
+	if world:
+		var d := dusk_at(world.t) if hour_override < 0.0 else hour_override
+		if absf(d - dusk) > 0.004:
+			_hour(d)
+		# The two skies meet further from whoever is winning
+		var lead: float = (world.towers_down[1] - world.towers_down[0]) * 0.8 + (world.team_kills[0] - world.team_kills[1]) * 0.15
+		seam = lerpf(seam, 80.0 + clampf(lead, -3.0, 3.0), minf(1.0, get_process_delta_time() * 0.4))
+		for team in 2:
+			var burns: float = 1.0 if world.cores[team] == null or world.cores[team].alive else 0.0
+			if hearth[team] != burns:
+				hearth[team] = burns
+				places.set_power(team, burns)
+				ground.set_shader_parameter("hearth", hearth)
+		river.water.set_shader_parameter("seam", seam)
+	river.follow(world, get_process_delta_time(), w, maxf(dusk, 0.0))

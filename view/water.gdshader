@@ -1,41 +1,68 @@
 shader_type spatial;
 render_mode depth_draw_always, specular_schlick_ggx, cull_disabled;
-// River: see-through at the banks, darker with depth, moving ripples, foam where it meets stone.
+// The river: see-through at the banks, dark in the middle, and a mirror. It is the only place the sky can be seen: gold from the
+// Dawn bank, violet from the Dusk bank, stars once it is night. The line where the two meet drifts toward the side that is losing.
 uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D ripples : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform vec4 deep : source_color = vec4(0.010, 0.085, 0.105, 1.0);
-uniform vec4 shallow : source_color = vec4(0.08, 0.30, 0.28, 1.0);
+uniform vec4 deep : source_color = vec4(0.008, 0.100, 0.125, 1.0);
+uniform vec4 shallow : source_color = vec4(0.060, 0.270, 0.260, 1.0);
+uniform float dusk = 0.0;
+uniform float seam = 80.0;        // x where the two skies meet
+uniform int mirror_steps = 0;     // Ultra: look for the banks, trees and towers in the reflection as well
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float eye_depth(vec2 uv, mat4 inv) { float d = texture(depth_tex, uv).r; vec4 v = inv * vec4(uv * 2.0 - 1.0, d, 1.0); return -v.z / v.w; }
 void fragment() {
 	vec2 q = wp.xz;
-	vec2 a = textureLod(ripples, q / 19.0 + vec2(TIME * 0.006, TIME * 0.022), 2.0).rg * 2.0 - 1.0;
-	vec2 b = textureLod(ripples, q / 11.0 + vec2(-TIME * 0.010, TIME * 0.030), 2.5).rg * 2.0 - 1.0;
+	vec2 a = textureLod(ripples, q / 19.0 + vec2(TIME * 0.006, -TIME * 0.022), 2.0).rg * 2.0 - 1.0;
+	vec2 b = textureLod(ripples, q / 11.0 + vec2(-TIME * 0.010, -TIME * 0.030), 2.5).rg * 2.0 - 1.0;
 	vec2 rip = a * 0.6 + b * 0.4;
 	float surf = -VERTEX.z;
 	float gap = eye_depth(SCREEN_UV, INV_PROJECTION_MATRIX) - surf;
 	vec2 suv = SCREEN_UV + rip * 0.022 * clamp(gap, 0.0, 1.0);
 	float gap2 = eye_depth(suv, INV_PROJECTION_MATRIX) - surf;
 	if (gap2 < 0.0) { suv = SCREEN_UV; gap2 = gap; }
+	float court = smoothstep(9.5, 6.0, distance(q, vec2(80.0, 30.0)));       // the drowned court: clear and still over its paving
+	float mire = smoothstep(9.5, 5.0, distance(q, vec2(80.0, 70.0)));        // the mire: green and thick
 	vec3 bed = textureLod(screen_tex, suv, clamp(gap2, 0.0, 1.0) * 1.5).rgb;
-	float murk = 1.0 - exp(-gap2 * 1.9);
-	float fog = texture(fog_tex, q / vec2(160.0, 100.0)).r;
-	float lit = mix(0.25, 1.0, fog);
-	vec3 col = mix(shallow.rgb, deep.rgb, smoothstep(0.2, 0.95, murk)) * lit;
-	float ns = texture(noise_tex, q / 5.0 + vec2(0.0, TIME * 0.05)).g;
-	float foam = smoothstep(0.17, 0.01, gap) * smoothstep(0.30, 0.70, ns + 0.12 * sin(TIME * 1.3 + q.y * 1.7));
-	// Slow current: long soft streaks drawn out along the river, and thin nets of light over the shallows
+	float murk = 1.0 - exp(-gap2 * mix(1.9, 1.15, court) * (1.0 + mire * 1.6));
+	float inside = step(q.y, 100.0); float fog = mix(0.75, texture(fog_tex, q / vec2(160.0, 100.0)).r, inside); float lit = mix(0.25, 1.0, fog);
+	// Slow current: long soft streaks drawn out along the river
 	float cur = texture(noise_tex, vec2(q.x / 7.0 + rip.x * 0.10, q.y / 34.0 - TIME * 0.016)).r * 0.6 + texture(noise_tex, vec2(q.x / 3.1 + rip.y * 0.12, q.y / 19.0 - TIME * 0.026)).g * 0.4;
-	float streak = smoothstep(0.52, 0.78, cur); float dark = smoothstep(0.50, 0.24, cur);
+	float streak = smoothstep(0.50, 0.76, cur); float dark = smoothstep(0.50, 0.24, cur);
+	vec3 body = mix(shallow.rgb, deep.rgb, smoothstep(0.2, 0.95, murk)); body = mix(body, vec3(0.020, 0.075, 0.034), mire * 0.85); body = mix(body, vec3(0.030, 0.062, 0.085), court * 0.6); body *= mix(1.0, 0.45, dusk) * lit;
+	// The sky in the water
+	vec3 n = normalize(vec3(rip.x * 0.34, 1.0, -rip.y * 0.34)); vec3 view = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD); vec3 r = reflect(view, n); vec2 sky = r.xz / (r.y + 0.25);
+	float side = smoothstep(-3.4, 3.4, q.x - seam + rip.x * 2.6 + (cur - 0.5) * 5.0 + sin(q.y * 0.19 + TIME * 0.05) * 1.1);
+	float cloud = texture(noise_tex, sky * 0.42 + q * 0.012 + vec2(TIME * 0.003, 0.0)).r * 0.65 + texture(noise_tex, sky * 1.1 + q * 0.030 - vec2(TIME * 0.004, 0.0)).g * 0.35; cloud = smoothstep(0.40, 0.70, cloud);
+	vec3 dawn = mix(mix(vec3(0.30, 0.17, 0.07), vec3(0.72, 0.36, 0.11), cloud), mix(vec3(0.070, 0.036, 0.026), vec3(0.42, 0.18, 0.05), cloud), dusk);
+	vec3 night = mix(mix(vec3(0.13, 0.10, 0.30), vec3(0.36, 0.24, 0.62), cloud), mix(vec3(0.028, 0.022, 0.085), vec3(0.19, 0.11, 0.46), cloud), dusk);
+	vec3 sheen = mix(dawn, night, side); float meet = exp(-pow((side - 0.5) * 3.4, 2.0));
+	float wave = texture(noise_tex, vec2(q.x / 9.0 + rip.x * 0.10, q.y / 3.2 - TIME * 0.020)).g * 0.55 + texture(noise_tex, vec2(q.x / 4.4 - rip.y * 0.10, q.y / 1.5 - TIME * 0.034)).r * 0.45;      // wavelets lie across the view, so the sky breaks into bars
+	float glint = smoothstep(0.46, 0.66, wave + (cloud - 0.5) * 0.20 + meet * 0.05); float mirror = (0.10 + 0.52 * glint) * mix(1.0, 1.25, dusk) * (1.0 - mire * 0.62) * mix(1.0, 0.75, court);
+	if (dusk > 0.45) {      // stars, stretched and broken by the current
+		vec2 g = (sky * 13.0 + q * 0.42); vec2 id = floor(g); float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453); vec2 at = vec2(fract(h * 17.0), fract(h * 53.0)) * 0.6 + 0.2;
+		float s = smoothstep(0.15, 0.02, length((fract(g) - at) * vec2(1.0, 0.7))) * step(0.80, h) * (0.55 + 0.45 * sin(TIME * (1.0 + h * 2.0) + h * 90.0)); sheen += vec3(0.85, 0.90, 1.0) * s * 1.6 * smoothstep(0.45, 0.9, dusk) * (1.0 - cloud * 0.8);
+	}
+	if (mirror_steps > 0) {
+		vec3 rv = (VIEW_MATRIX * vec4(normalize(vec3(r.x, max(r.y, 0.05), r.z)), 0.0)).xyz; vec3 at = VERTEX; float len = 0.35; vec3 found = vec3(0.0); float ok = 0.0;
+		for (int i = 0; i < mirror_steps; i++) {
+			at += rv * len; len *= 1.16; vec4 c = PROJECTION_MATRIX * vec4(at, 1.0); vec2 u = c.xy / c.w * 0.5 + 0.5; if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) { break; }
+			float behind = -at.z - eye_depth(u, INV_PROJECTION_MATRIX); if (behind > 0.0 && behind < len * 2.2 + 0.6) { vec2 e = smoothstep(vec2(0.0), vec2(0.12), u) * smoothstep(vec2(1.0), vec2(0.88), u); ok = e.x * e.y; found = textureLod(screen_tex, u, 1.0).rgb; break; }
+		}
+		sheen = mix(sheen, found * 1.25, ok * 0.85); mirror = mix(mirror, max(mirror, 0.42), ok);
+	}
+	float ns = texture(noise_tex, q / 5.0 + vec2(0.0, -TIME * 0.05)).g;
+	float foam = smoothstep(0.13, 0.01, gap) * smoothstep(0.38, 0.72, ns + 0.12 * sin(TIME * 1.3 + q.y * 1.7)) * (1.0 - court * 0.7);
 	float n1 = texture(noise_tex, q / 6.5 + vec2(TIME * 0.018, TIME * 0.03) + rip * 0.06).r; float n2 = texture(noise_tex, q / 5.3 + vec2(-TIME * 0.022, TIME * 0.021) - rip * 0.05).g;
-	float net = pow(clamp(1.0 - abs(n1 - n2) * 7.0, 0.0, 1.0), 5.0) * (1.0 - smoothstep(0.25, 0.9, gap2));
-	float glance = pow(1.0 - clamp(dot(normalize(VIEW), normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.0, 1.0), 3.0);
-	ALBEDO = mix(col * murk * (1.0 - dark * 0.35), vec3(0.50, 0.56, 0.52) * lit, foam * 0.42);
-	EMISSION = (vec3(0.020, 0.066, 0.076) * (0.55 + streak * 1.1) * murk + vec3(0.42, 0.30, 0.26) * glance * murk + vec3(0.30, 0.42, 0.34) * net * 0.55) * lit + bed * (1.0 - murk) * (1.0 - foam * 0.6) * vec3(0.78, 0.94, 0.92);
+	float net = pow(clamp(1.0 - abs(n1 - n2) * 7.0, 0.0, 1.0), 5.0) * (1.0 - smoothstep(0.25, 0.9, gap2)) * mix(1.0, 0.25, dusk);
+	float scum = mire * smoothstep(0.50, 0.72, ns * 0.55 + cur * 0.5) * 0.45;
+	ALBEDO = mix(mix(body * murk * (1.0 - dark * 0.30), vec3(0.050, 0.095, 0.026) * lit * mix(1.0, 0.5, dusk), scum), vec3(0.34, 0.37, 0.35) * lit * mix(1.0, 0.45, dusk), foam * 0.42);
+	float sk = mirror * smoothstep(0.0, 0.30, murk) * (1.0 - scum); ALBEDO *= 1.0 - sk;
+	EMISSION = (body * (0.32 + streak * 0.40) * murk * (1.0 - sk) + sheen * sk + mix(vec3(0.34, 0.36, 0.26), vec3(0.20, 0.22, 0.36), dusk) * net * 0.45) * lit + bed * (1.0 - murk) * (1.0 - foam * 0.6) * (1.0 - scum) * vec3(0.78, 0.94, 0.92);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(rip.x * 0.28, 1.0, -rip.y * 0.28)), 0.0)).xyz);
-	ROUGHNESS = mix(0.27, 0.7, foam); SPECULAR = 0.36; METALLIC = 0.0;
+	ROUGHNESS = mix(0.24, 0.7, max(foam, scum)); SPECULAR = 0.36; METALLIC = 0.0;
 }

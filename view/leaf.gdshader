@@ -8,6 +8,7 @@ uniform float wind = 0.16;
 uniform float glow_through = 0.30;
 uniform vec4 walkers[10];
 uniform bool use_fog = true;
+uniform float dusk = 0.0;
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 varying vec3 base;
 varying vec3 tint;
@@ -57,7 +58,7 @@ void fragment() {
 	vec2 uv = base.xz / vec2(160.0, 100.0);
 	float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
 	float fog = use_fog ? mix(0.35, texture(fog_tex, uv).r, inside) : 1.0;
-	vec3 shade = mix(vec3(0.20, 0.24, 0.36), vec3(1.0), fog);
+	vec3 shade = mix(vec3(0.20, 0.24, 0.36), vec3(1.0), fog) * mix(vec3(1.0), vec3(0.62, 0.66, 0.76), dusk);
 	c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 1.12) * 0.74;
 	ALBEDO = max(c, vec3(0.0)) * shade;
 	BACKLIGHT = c * shade * glow_through;

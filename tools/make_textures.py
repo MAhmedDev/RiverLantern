@@ -63,6 +63,25 @@ def rock():
     lichen = ss(.70, .82, fbm(26, 1.9, 4)) * crack; rgb = lerp(rgb, np.array([.50, .50, .30]) * (.7 + .5 * fine[..., None]), (lichen * .55)[..., None])
     save("rock", rgb, h, .72 + .25 * fine, 11.0)
 
+def slab():
+    """Dressed flagstones in staggered rows, for the Causeway."""
+    y, x = np.mgrid[0:N, 0:N] / N; fine, mid = fbm(105, 1.3, 8), fbm(106, 2.2); warp = (fbm(107, 2.4, 1, 60) - .5) * .012; r = np.random.default_rng(104); rows = 7; v = (y + warp) * rows; row = np.floor(v).astype(int) % rows
+    gap = np.abs(v - np.rint(v)) / rows; rnd = np.zeros((N, N))
+    for k in range(rows):
+        cuts = np.sort((np.arange(4) + r.uniform(-.22, .22, 4) + r.random()) / 4 % 1.0); q = row == k; xx = (x + warp.T)[q] % 1.0; i = np.searchsorted(cuts, xx) % 4; d = np.min([np.minimum(np.abs(xx - c), 1 - np.abs(xx - c)) for c in cuts], 0); gap[q] = np.minimum(gap[q], d); rnd[q] = r.random(4)[i]
+    chip = (fbm(108, 1.7, 4) - .5) * .010; stone = ss(.002, .011, gap + chip); h = stone * (.66 + .16 * rnd) + (fine - .5) * .08 * stone + (1 - stone) * .18 * mid; crack = ss(.012, .0, np.abs(fbm(109, 2.3, 2) - .5)) * (rnd > .62) * stone; h -= crack * .12
+    base = ramp(rnd, (0, (.36, .33, .30)), (.35, (.44, .405, .355)), (.7, (.50, .455, .395)), (1, (.40, .39, .385))); rgb = base * (.80 + .32 * fine[..., None]) * (.88 + .24 * mid[..., None]) * (1 - .35 * crack[..., None]); rgb = lerp(rgb, np.array([.17, .14, .10]) * (.7 + .6 * fine[..., None]), (1 - stone)[..., None])
+    moss = ss(.60, .80, fbm(110, 2.3, 2)) * ss(.03, .0, gap + (fine - .5) * .02); rgb = lerp(rgb, ramp(fine, (0, (.12, .16, .06)), (1, (.27, .33, .13))), (moss * .8)[..., None]); save("slab", rgb, h, lerp(.92, .60, stone * (1 - moss)), 7.0)
+
+def plank():
+    """Boards laid across the Marsh Walk. Each row of the picture is one board."""
+    rows = 12; y, x = np.mgrid[0:N, 0:N] / N; v = y * rows; row = np.floor(v).astype(int) % rows; r = np.random.default_rng(114); f = v % 1.0; tone, tilt, wide = r.random(rows)[row], r.uniform(-1, 1, rows)[row], r.uniform(.03, .10, rows)[row]
+    fine = fbm(115, 1.2, 12); grain = np.stack([np.interp((x[0] * N + 137 * k) % N, np.arange(N), g) for k, g in enumerate([blur(np.random.default_rng(116).standard_normal((1, N)), (0, 60))[0]] * rows)])[row, np.arange(N)[None, :].repeat(N, 0)]; long_ = gaussian_filter(np.random.default_rng(117).standard_normal((N, N)), (1.3, 90), mode="wrap"); long_ = np.clip((long_ - long_.min()) / np.ptp(long_), 0, 1); long_ = ss(.25, .75, long_)
+    edge = np.minimum(f, 1 - f) + (fbm(118, 1.8, 3) - .5) * .06; wood = ss(wide, wide + .09, edge); h = wood * (.62 + .10 * tone + .12 * long_ + .06 * tilt * (f - .5)) + (1 - wood) * .05; split = ss(.80, .88, long_) * wood; h -= split * .10
+    rgb = ramp(tone * .6 + long_ * .4, (0, (.23, .175, .125)), (.5, (.34, .265, .190)), (1, (.43, .36, .275))) * (.72 + .42 * long_[..., None]) * (.88 + .24 * fine[..., None]); rgb = lerp(rgb, np.array([.05, .045, .035]), (1 - wood)[..., None])
+    for nx in (.10, .90): d = np.hypot((np.abs((x - nx + .5) % 1 - .5)) * N, np.minimum(np.abs(f - .30), np.abs(f - .70)) * N / rows); nail = ss(7, 4, d); rgb = lerp(rgb, np.array([.11, .10, .10]), nail[..., None]); h += nail * .05
+    moss = ss(.62, .82, fbm(119, 2.4, 2)) * wood * (.4 + .6 * ss(.35, .1, np.minimum(f, 1 - f))); rgb = lerp(rgb, ramp(fine, (0, (.10, .16, .06)), (1, (.24, .32, .12))), (moss * .75)[..., None]); save("plank", rgb, h, lerp(.95, .74, wood), 6.0)
+
 def scatter(size, seed, count, scale, palette, shape):
     """Stamps little leaves with wrap-around; returns colour, coverage and height."""
     r = np.random.default_rng(seed); col = Image.new("RGB", (size, size)); cov = Image.new("L", (size, size)); hgt = Image.new("L", (size, size))
@@ -149,7 +168,7 @@ def ripples():
     n = np.stack([-gx, gy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); Image.fromarray(((n * .5 + .5) * 255).astype(np.uint8)).save(f"{OUT}/ripples_normal.png")
     Image.fromarray((np.stack([fbm(73, 2.2, 1), fbm(74, 1.6, 4), fbm(75, 2.8, 1)], -1) * 255).astype(np.uint8)).save(f"{OUT}/noise.png")
 
-ALL = [cobble, rock, ridge, marsh, bark, cloth, metal, foliage, ripples]
+ALL = [cobble, slab, plank, rock, ridge, marsh, bark, cloth, metal, foliage, ripples]
 def job(n): globals()[n](); return n
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True); names = sys.argv[1:] or [f.__name__ for f in ALL]
