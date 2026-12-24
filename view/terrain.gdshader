@@ -79,9 +79,9 @@ void fragment() {
 		if (zone < 37.0) {
 			ra = textureGrad(cobble_a, r, rx, ry).rgb; rn = textureGrad(cobble_n, r, rx, ry).rgb; ro = textureGrad(cobble_o, r, rx, ry).rgb;
 			// Joints packed with earth instead of black gaps; some stretches have sunk almost out of sight; two wheel ruts run through it
-			vec3 fill = vec3(0.150, 0.118, 0.080) * (0.75 + 0.5 * mid.g); float rut = exp(-pow((abs(t) - 1.05) * 3.2, 2.0)) * smoothstep(0.35, 0.6, big.g);
+			vec3 fill = vec3(0.135, 0.112, 0.086) * (0.75 + 0.5 * mid.g); float rut = exp(-pow((abs(t) - 1.05) * 3.2, 2.0)) * smoothstep(0.35, 0.6, big.g);
 			float sunk = smoothstep(0.50, 0.74, big.b * 0.55 + mid.b * 0.45 + rut * 0.22); float joint = smoothstep(0.52 + sunk * 0.22, 0.20 + sunk * 0.22, ro.b);
-			ra = mix(ra, vec3(dot(ra, vec3(0.3, 0.55, 0.15))) * vec3(1.05, 0.97, 0.88), 0.35); ra = mix(ra, fill, joint * 0.72) * (1.0 - rut * 0.16); ro.r = mix(ro.r, 1.0, joint * 0.55); rn = mix(rn, vec3(0.5, 0.5, 1.0), 0.12 + 0.35 * sunk);
+			ra = mix(ra, vec3(dot(ra, vec3(0.3, 0.55, 0.15))) * vec3(1.05, 0.97, 0.88), 0.35); ra = mix(ra, fill, joint * 0.62) * (0.90 - rut * 0.14); ro.r = mix(ro.r, 1.0, joint * 0.55); rn = mix(rn, vec3(0.5, 0.5, 1.0), 0.12 + 0.35 * sunk);
 			road = clamp((m.g * 1.7 - 0.55 + (ro.b - co.b) * 0.75 + (big.g - 0.5) * 0.5) * 2.6, 0.0, 1.0);
 		} else if (zone < 63.0) {
 			r = vec2(t, s) / 6.4; rx = dFdx(r); ry = dFdy(r); ra = textureGrad(slab_a, r, rx, ry).rgb; rn = textureGrad(slab_n, r, rx, ry).rgb; ro = textureGrad(slab_o, r, rx, ry).rgb;
@@ -92,12 +92,12 @@ void fragment() {
 		} else {
 			r = vec2(t, s) / 6.8 + vec2(0.5, 0.0); rx = dFdx(r); ry = dFdy(r); ra = textureGrad(plank_a, r, rx, ry).rgb; rn = textureGrad(plank_n, r, rx, ry).rgb; ro = textureGrad(plank_o, r, rx, ry).rgb;
 			float id = floor(r.y * 12.0); float reach = 2.95 + 0.55 * hash(vec2(id, t > 0.0 ? 1.0 : 2.0)); float gone = step(0.965, hash(vec2(id, 5.0))); float aa = fwidth(t);
-			ra = mix(ra, vec3(dot(ra, vec3(0.3, 0.55, 0.15))) * vec3(1.05, 0.98, 0.88), 0.30) * (0.86 + 0.28 * hash(vec2(id, 9.0))); ra = mix(vec3(0.040, 0.040, 0.026), ra, smoothstep(0.05, 0.30, ro.b));
+			ra = mix(ra, vec3(dot(ra, vec3(0.3, 0.55, 0.15))) * vec3(1.0, 0.98, 0.92), 0.45) * (0.76 + 0.24 * hash(vec2(id, 9.0))); ra = mix(vec3(0.040, 0.040, 0.026), ra, smoothstep(0.05, 0.30, ro.b));
 			road = smoothstep(reach + aa, reach - aa, abs(t)) * smoothstep(0.05, 0.25, m.g) * (1.0 - gone * 0.85); firm = 0.8;
 			float lip = smoothstep(reach + 0.30, reach, abs(t)) * (1.0 - road); ca *= 1.0 - lip * 0.55;      // the shadow under the board ends
 		}
 	}
-	vec3 lay = rn * 2.0 - 1.0; vec2 tilt = across * lay.x - go * lay.y; rn = normalize(vec3(tilt.x, -tilt.y, lay.z)) * 0.5 + 0.5;      // from the road's own axes to the world's
+	vec3 lay = rn * 2.0 - 1.0; vec2 tilt = across * lay.x - go * lay.y; rn = vec3(tilt.x * 0.5 + 0.5, 0.5 - tilt.y * 0.5, 1.0);      // from the road's own axes to the world's
 	vec3 glow = vec3(0.0);
 	// Round each Great Lantern the ground is paved in rings, with that side's emblem set into it
 	float team = step(80.0, p.x); vec2 core = vec2(mix(16.0, 144.0, team), 50.0); vec2 q = p - core; float far = length(q);
@@ -108,7 +108,7 @@ void fragment() {
 		else { float k = 6.2832 / 8.0; float w = floor(an / k) * k + k * 0.5; vec2 c = q - vec2(cos(w), sin(w)) * 7.1; vec2 out_ = vec2(cos(w), sin(w)); inlay = smoothstep(aa, -aa, max(length(c) - 1.05, 0.86 - length(c - out_ * 0.45))); float da = abs(mod(an + k, k) - 0.0); da = min(da, k - da) * far; inlay = max(inlay, smoothstep(aa, -aa, da - 0.30 * (9.6 - far) / 5.0) * step(4.6, far) * step(far, 9.6)); inlay = max(inlay, smoothstep(0.12 + aa, 0.12 - aa, abs(far - 4.1))); inlay = max(inlay, smoothstep(0.12 + aa, 0.12 - aa, abs(far - 10.1))); }
 		vec3 metal = mix(vec3(0.36, 0.215, 0.066), vec3(0.185, 0.165, 0.300), team); pv = mix(pv, metal * (0.75 + 0.5 * mid.r), inlay * 0.80); pv = mix(vec3(0.060, 0.052, 0.040), pv, mix(st.x, 1.0, inlay * 0.7));
 		ra = mix(ra, pv, kept); road = max(road, kept); rn = mix(rn, vec3(0.5, 0.5, 1.0), kept * 0.8); ro = mix(ro, vec3(0.75 + 0.25 * st.x, mix(0.78, 0.45, inlay), 0.6), kept);
-		vec3 fire = team < 0.5 ? vec3(1.0, 0.52, 0.14) : vec3(0.42, 0.26, 1.0); float alive = team < 0.5 ? hearth.x : hearth.y; glow = fire * kept * inlay * 0.10 * mix(0.3, 1.6, dusk) * alive;
+		vec3 fire = team < 0.5 ? vec3(1.0, 0.52, 0.14) : vec3(0.42, 0.26, 1.0); float alive = team < 0.5 ? hearth.x : hearth.y; glow = fire * kept * inlay * 0.10 * mix(0.3, 1.0, dusk) * alive;
 		// the well where heroes come back: rings of light spreading over still water
 		float well = distance(p, vec2(mix(6.0, 154.0, team), 50.0)); if (well < 3.4) { float rim = smoothstep(0.10 + aa, 0.10 - aa, abs(well - 2.75)) + smoothstep(0.32, 0.26, abs(well - 2.95)) * 0.0; float wave = pow(0.5 + 0.5 * sin(well * 5.0 - TIME * 1.6 + mid.r * 3.0), 3.0); float in_ = smoothstep(2.66 + aa, 2.66 - aa, well); ra = mix(ra, fire * 0.03, in_); ra = mix(ra, metal * 1.3, clamp(rim, 0.0, 1.0)); ro = mix(ro, vec3(1.0, 0.12, 0.5), in_); glow += fire * fire * in_ * (0.16 + 0.75 * wave) * (1.0 - well / 3.4 * 0.5) * mix(0.8, 1.4, dusk) * alive; road = max(road, max(in_, clamp(rim, 0.0, 1.0))); }
 	}
@@ -116,7 +116,7 @@ void fragment() {
 	vec2 kq = p - vec2(80.0, 30.0); float kr = length(kq);
 	if (kr < 9.0) {
 		vec2 st = rings(kq, 1.45, 1.9); float kept = clamp((7.9 - kr + (mid.g - 0.5) * 3.4 + (st.y - 0.5) * 2.2) * 1.5, 0.0, 1.0) * smoothstep(0.6, 0.1, land); float an = atan(kq.y, kq.x); float k = 6.2832 / 12.0; float da = abs(mod(an + k * 0.5, k) - k * 0.5) * kr;
-		float sun = max(smoothstep(0.05, -0.05, da - 0.42 * (6.6 - kr) / 3.6) * step(3.0, kr), smoothstep(0.24, 0.16, abs(kr - 2.65))); vec3 pv = vec3(0.066, 0.076, 0.092) * (0.62 + 0.5 * st.y) * (0.75 + 0.45 * mid.g); pv = mix(pv, vec3(0.010, 0.011, 0.016), sun * 0.85); pv = mix(pv, vec3(0.008, 0.009, 0.013), smoothstep(2.45, 2.35, kr) * 0.8); pv = mix(vec3(0.014, 0.018, 0.020), pv, st.x);
+		float sun = max(smoothstep(0.05, -0.05, da - 0.42 * (6.6 - kr) / 3.6) * step(3.0, kr), smoothstep(0.24, 0.16, abs(kr - 2.65))); vec3 pv = vec3(0.036, 0.042, 0.054) * (0.62 + 0.5 * st.y) * (0.75 + 0.45 * mid.g); pv = mix(pv, vec3(0.010, 0.011, 0.016), sun * 0.85); pv = mix(pv, vec3(0.008, 0.009, 0.013), smoothstep(2.45, 2.35, kr) * 0.8); pv = mix(vec3(0.014, 0.018, 0.020), pv, st.x);
 		ra = mix(ra, pv * 1.5, kept); road = max(road, kept); rn = mix(rn, vec3(0.5, 0.5, 1.0), kept); ro = mix(ro, vec3(1.0, 0.7, 0.6), kept);
 	}
 	// Four quarters: honey litter in the west, plum in the east

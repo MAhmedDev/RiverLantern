@@ -10,6 +10,7 @@ global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform float dusk = 0.0;            // 0 late sun, 1 lantern night: windows and lamps come up as the sky goes down
 uniform float moss = 0.55;
 uniform bool use_fog = true;
+instance uniform float mossy = 1.0;
 instance uniform float power = 1.0;  // 0 when this light has been put out
 varying vec3 rest; varying vec4 surf; varying vec3 base; varying float up_n;
 void vertex() { rest = VERTEX; surf = vec4(UV, UV2); base = MODEL_MATRIX[3].xyz; up_n = normalize(mat3(MODEL_MATRIX) * NORMAL).y; }
@@ -36,7 +37,7 @@ void fragment() {
 	if (kind == 5.0) {
 		vec3 r = texture(rock_a, p.zy * 0.34).rgb * w.x + texture(rock_a, p.xz * 0.34).rgb * w.y + texture(rock_a, p.xy * 0.34).rgb * w.z;
 		c *= 0.45 + r * 1.55; d = tri_n(rock_n, p * 0.34, w); k = 0.9; rough = clamp(rough + (nz - 0.5) * 0.2, 0.3, 1.0);
-		float mo = smoothstep(0.66, 1.05, up_n * 0.92 + (grime - 0.5) * 1.3) * moss; c = mix(c, vec3(0.075, 0.095, 0.036) * (0.6 + nz), mo); rough = mix(rough, 0.95, mo);
+		float mo = smoothstep(0.66, 1.05, up_n * 0.92 + (grime - 0.5) * 1.3) * moss * mossy; c = mix(c, vec3(0.075, 0.095, 0.036) * (0.6 + nz), mo); rough = mix(rough, 0.95, mo);
 	}
 	else if (kind == 7.0 || kind == 4.0) { d = tri_n(bark_n, p * vec3(1.1, 0.45, 1.1), w); k = 0.6; c *= 0.74 + 0.50 * nz; }
 	else if (kind == 3.0) { d = tri_n(metal_n, p * 0.6, w); k = 0.7; rough = clamp(rough * (0.8 + nz * 0.5), 0.15, 0.95); c *= 0.76 + 0.38 * grime; }

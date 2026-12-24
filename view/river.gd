@@ -50,7 +50,7 @@ func _falls() -> void:
 	for x: float in [-3.33, 0.0, 3.33]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var rows := [Vector3(0, 0.55, 0.0), Vector3(0, 0.56, 0.55), Vector3(0, 0.46, 0.80), Vector3(0, 0.22, 0.97), Vector3(0, -0.14, 1.06), Vector3(0, -0.13, 2.9)]
+		var rows := [Vector3(0, 0.36, -0.2), Vector3(0, 0.38, 0.80), Vector3(0, 0.32, 0.98), Vector3(0, 0.12, 1.10), Vector3(0, -0.14, 1.18), Vector3(0, -0.13, 2.7)]
 		for i in rows.size():
 			for s: float in [-1.0, 1.0]:
 				st.set_uv(Vector2(s * 0.5 + 0.5, [0.0, 0.22, 0.34, 0.46, 0.60, 1.0][i]))
@@ -193,8 +193,8 @@ func _moor(c: Color) -> void:
 
 func lose_light(team: int, n: int) -> void:
 	var c: Color = Game.TEAM_COLOR[team]
-	for k in n:
-		_launch(next, c, rng.randf_range(9.0, 40.0) if clock > 1.0 else rng.randf_range(9.0, 96.0))
+	for k in n:       # a few at a time set off from the north; a whole match's worth at once is a match joined late, so spread them out
+		_launch(next, c, rng.randf_range(9.0, 34.0) if n <= PER_TOWER * 2 else rng.randf_range(9.0, 96.0))
 		next = next + 1 if next + 1 < MOST else AMBIENT
 	_moor(c)
 

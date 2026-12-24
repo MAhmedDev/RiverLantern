@@ -200,7 +200,7 @@ func _sculpt() -> void:
 		var off := absf(p.x - 80.0)
 		if p.y > 6.0:
 			return lerpf(h, -0.55, smoothstep(5.6, 4.6, off) * smoothstep(6.0, 6.4, p.y))
-		return lerpf(h, 2.1 + 0.25 * (5.0 - p.y), smoothstep(9.0, 6.5, off) * smoothstep(5.2, 4.4, p.y)))
+		return lerpf(h, 2.1 + 0.25 * (5.0 - p.y), smoothstep(9.0, 6.5, off) * smoothstep(4.0, 3.0, p.y)) if p.y < 4.2 or off > 6.0 else -0.6)
 	_shape(Rect2(50, 91, 60, 36), func(p: Vector2, h: float) -> float:      # the Stillwater
 		var r := Vector2((p.x - 80.0) / 27.0, (p.y - 106.0) / 11.0).length() + broad.get_noise_2d(p.x * 3.0, p.y * 3.0) * 0.22
 		var mouth := smoothstep(5.6, 4.4, absf(p.x - 80.0)) * smoothstep(90.9, 91.6, p.y) * smoothstep(108.0, 100.0, p.y)
@@ -525,7 +525,7 @@ static func boulder_mesh(seed_value: int, mat: Material) -> ArrayMesh:
 
 func _plant() -> void:
 	var bark := stone_mat("bark", 1.5, 0.35)
-	var rock := stone_mat("rock", 2.6, 0.7)
+	var rock := stone_mat("rock", 2.6, 0.45)
 	var leaf := leaf_mat(false, 0.20)
 	var grass := leaf_mat(true, 0.13)
 	var reed := leaf_mat(true, 0.30)
@@ -544,8 +544,8 @@ func _plant() -> void:
 		bins[key][1].append([Transform3D(basis_, Vector3(p.x, y, p.y)), c])
 	stones.append_array([bark, rock])
 	# One look at the trees tells you which quarter you are in: honey, plum, meadow green, deep teal
-	var autumn := [[Color(0.92, 0.50, 0.07), Color(0.90, 0.40, 0.05), Color(0.86, 0.62, 0.12), Color(0.80, 0.30, 0.05)], [Color(0.40, 0.055, 0.060), Color(0.30, 0.060, 0.120), Color(0.22, 0.085, 0.200), Color(0.50, 0.120, 0.060)]]
-	var green := [[Color(0.24, 0.40, 0.10), Color(0.35, 0.46, 0.12), Color(0.17, 0.33, 0.12), Color(0.45, 0.47, 0.14)], [Color(0.06, 0.21, 0.18), Color(0.07, 0.16, 0.21), Color(0.11, 0.26, 0.20), Color(0.14, 0.13, 0.24)]]
+	var autumn := [[Color(0.92, 0.50, 0.07), Color(0.90, 0.40, 0.05), Color(0.86, 0.62, 0.12), Color(0.80, 0.30, 0.05)], [Color(0.27, 0.050, 0.070), Color(0.20, 0.060, 0.110), Color(0.17, 0.095, 0.175), Color(0.36, 0.120, 0.055)]]
+	var green := [[Color(0.24, 0.40, 0.10), Color(0.35, 0.46, 0.12), Color(0.17, 0.33, 0.12), Color(0.45, 0.47, 0.14)], [Color(0.06, 0.21, 0.18), Color(0.07, 0.17, 0.19), Color(0.11, 0.26, 0.20), Color(0.14, 0.13, 0.22)]]
 	var dense := [0.45, 0.75, 1.3][quality] as float
 	for y in range(-MARGIN + 4, GameMap.H + MARGIN - 4):
 		for x in range(-MARGIN + 4, GameMap.W + MARGIN - 4):
@@ -610,7 +610,7 @@ func _plant() -> void:
 			elif rng.randf() < 0.155:
 				var conifer := rng.randf() < lerpf(0.16, 0.55, south)
 				if conifer:
-					put.call("pine%d" % (rng.randi() % 2), p, h - 0.1, _spin(rng.randf_range(0.8, 1.25)), Color(0.24, 0.32, 0.13).lerp(Color(0.16, 0.20, 0.26), east).lerp(Color(0.12, 0.27, 0.13).lerp(Color(0.06, 0.20, 0.20), east), south).darkened(rng.randf() * 0.2))
+					put.call("pine%d" % (rng.randi() % 2), p, h - 0.1, _spin(rng.randf_range(0.8, 1.25)), Color(0.24, 0.32, 0.13).lerp(Color(0.16, 0.20, 0.26), east).lerp(Color(0.12, 0.27, 0.13).lerp(Color(0.07, 0.19, 0.16), east), south).darkened(rng.randf() * 0.2))
 				else:
 					put.call("oak%d" % (rng.randi() % 3), p, h - 0.1, _spin(rng.randf_range(0.8, 1.2)), c)
 			elif rng.randf() < 0.10:
@@ -752,14 +752,14 @@ func _hour(d: float) -> void:
 	var env := ($Env as WorldEnvironment).environment
 	var low := smoothstep(0.0, 0.55, d)
 	var moon := smoothstep(0.50, 1.0, d)
-	sun.light_color = Color(1.0, 0.84, 0.64).lerp(Color(1.0, 0.56, 0.40), low).lerp(Color(0.52, 0.62, 1.0), moon)
-	sun.light_energy = lerpf(lerpf(3.5, 2.3, low), 1.9, moon)
+	sun.light_color = Color(1.0, 0.84, 0.64).lerp(Color(1.0, 0.70, 0.52), low).lerp(Color(0.66, 0.74, 0.98), moon)
+	sun.light_energy = lerpf(lerpf(3.5, 2.6, low), 1.55, moon)
 	sun.rotation_degrees.x = lerpf(lerpf(-43.0, -30.0, low), -50.0, moon)
 	sun.light_volumetric_fog_energy = lerpf(1.4, 0.8, moon)
-	env.ambient_light_color = Color(0.40, 0.52, 0.86).lerp(Color(0.50, 0.44, 0.86), low).lerp(Color(0.34, 0.44, 0.98), moon)
-	env.ambient_light_energy = lerpf(lerpf(1.05, 1.15, low), 1.30, moon)
+	env.ambient_light_color = Color(0.40, 0.52, 0.86).lerp(Color(0.42, 0.44, 0.84), low).lerp(Color(0.42, 0.48, 0.80), moon)
+	env.ambient_light_energy = lerpf(lerpf(1.05, 1.10, low), 1.10, moon)
 	env.tonemap_exposure = lerpf(lerpf(1.34, 1.42, low), 1.55, moon)
-	env.adjustment_saturation = lerpf(1.16, 1.08, moon)
+	env.adjustment_saturation = lerpf(lerpf(1.16, 1.04, low), 1.06, moon)
 	env.glow_intensity = lerpf(0.7, 0.95, moon)
 	for m: ShaderMaterial in ([ground, Landmarks.material()] as Array) + plant_mats + stones:
 		if m:

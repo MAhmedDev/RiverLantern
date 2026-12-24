@@ -43,8 +43,11 @@ void vertex() {
 void fragment() {
 	vec3 c = tint;
 	if (!blades) {
-		vec4 t = texture(atlas, UV);
-		ALPHA = t.a; ALPHA_SCISSOR_THRESHOLD = 0.42;
+		// Small copies of the picture blur leaf and gap together, so a fixed cut-off turns far sprays into solid paddles. Read one size
+		// sharper, and raise the cut-off with distance by what keeps the same share of the card covered (measured per cell).
+		vec2 du = dFdx(UV) * vec2(1536.0, 512.0); vec2 dv = dFdy(UV) * vec2(1536.0, 512.0); float lod = clamp(0.5 * log2(max(max(dot(du, du), dot(dv, dv)), 1.0)) - 1.2, 0.0, 5.0);
+		vec4 t = textureLod(atlas, UV, lod); float cell = floor(UV.x * 3.0);
+		ALPHA = t.a; ALPHA_SCISSOR_THRESHOLD = 0.42 + min(lod, 4.0) * (cell < 0.5 ? 0.036 : (cell < 1.5 ? 0.024 : 0.046));
 		c *= t.rgb * 1.25;
 	} else { c *= mix(0.42, 1.18, UV.y); }
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
@@ -58,7 +61,7 @@ void fragment() {
 	vec2 uv = base.xz / vec2(160.0, 100.0);
 	float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
 	float fog = use_fog ? mix(0.35, texture(fog_tex, uv).r, inside) : 1.0;
-	vec3 shade = mix(vec3(0.20, 0.24, 0.36), vec3(1.0), fog) * mix(vec3(1.0), vec3(0.62, 0.66, 0.76), dusk);
+	vec3 shade = mix(vec3(0.20, 0.24, 0.36), vec3(1.0), fog) * mix(vec3(1.0), vec3(0.62, 0.64, 0.68), dusk);
 	c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 1.12) * 0.74;
 	ALBEDO = max(c, vec3(0.0)) * shade;
 	BACKLIGHT = c * shade * glow_through;

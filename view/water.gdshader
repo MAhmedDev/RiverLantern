@@ -33,7 +33,7 @@ void fragment() {
 	// Slow current: long soft streaks drawn out along the river
 	float cur = texture(noise_tex, vec2(q.x / 7.0 + rip.x * 0.10, q.y / 34.0 - TIME * 0.016)).r * 0.6 + texture(noise_tex, vec2(q.x / 3.1 + rip.y * 0.12, q.y / 19.0 - TIME * 0.026)).g * 0.4;
 	float streak = smoothstep(0.50, 0.76, cur); float dark = smoothstep(0.50, 0.24, cur);
-	vec3 body = mix(shallow.rgb, deep.rgb, smoothstep(0.2, 0.95, murk)); body = mix(body, vec3(0.020, 0.075, 0.034), mire * 0.85); body = mix(body, vec3(0.030, 0.062, 0.085), court * 0.6); body *= mix(1.0, 0.45, dusk) * lit;
+	vec3 body = mix(shallow.rgb, deep.rgb, smoothstep(0.2, 0.95, murk)); body = mix(body, vec3(0.020, 0.075, 0.034), mire * 0.85); body = mix(body, vec3(0.012, 0.040, 0.060), court * 0.8); body *= mix(1.0, 0.45, dusk) * lit;
 	// The sky in the water
 	vec3 n = normalize(vec3(rip.x * 0.34, 1.0, -rip.y * 0.34)); vec3 view = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD); vec3 r = reflect(view, n); vec2 sky = r.xz / (r.y + 0.25);
 	float side = smoothstep(-3.4, 3.4, q.x - seam + rip.x * 2.6 + (cur - 0.5) * 5.0 + sin(q.y * 0.19 + TIME * 0.05) * 1.1);
@@ -41,8 +41,9 @@ void fragment() {
 	vec3 dawn = mix(mix(vec3(0.30, 0.17, 0.07), vec3(0.72, 0.36, 0.11), cloud), mix(vec3(0.070, 0.036, 0.026), vec3(0.42, 0.18, 0.05), cloud), dusk);
 	vec3 night = mix(mix(vec3(0.13, 0.10, 0.30), vec3(0.36, 0.24, 0.62), cloud), mix(vec3(0.028, 0.022, 0.085), vec3(0.19, 0.11, 0.46), cloud), dusk);
 	vec3 sheen = mix(dawn, night, side); float meet = exp(-pow((side - 0.5) * 3.4, 2.0));
-	float wave = texture(noise_tex, vec2(q.x / 9.0 + rip.x * 0.10, q.y / 3.2 - TIME * 0.020)).g * 0.55 + texture(noise_tex, vec2(q.x / 4.4 - rip.y * 0.10, q.y / 1.5 - TIME * 0.034)).r * 0.45;      // wavelets lie across the view, so the sky breaks into bars
-	float glint = smoothstep(0.46, 0.66, wave + (cloud - 0.5) * 0.20 + meet * 0.05); float mirror = (0.10 + 0.52 * glint) * mix(1.0, 1.25, dusk) * (1.0 - mire * 0.62) * mix(1.0, 0.75, court);
+	// Wavelets lie across the view, so the sky breaks into fine bars; where the water runs smooth they join up
+	float w1 = texture(noise_tex, vec2(q.x / 5.0 + rip.x * 0.16, q.y / 1.7 - TIME * 0.034)).g; float w2 = texture(noise_tex, vec2(q.x / 2.1 - rip.y * 0.12, q.y / 0.62 - TIME * 0.060)).g; float calm = texture(noise_tex, q / 23.0 + vec2(0.0, -TIME * 0.006)).b;
+	float glint = smoothstep(0.34, 0.86, w1 * 0.55 + w2 * 0.45 + (cloud - 0.5) * 0.16 + (calm - 0.5) * 0.34 + meet * 0.05); float mirror = (0.10 + 0.62 * glint) * mix(1.0, 1.2, dusk) * (1.0 - mire * 0.62) * mix(1.0, 0.40, court);
 	if (dusk > 0.45) {      // stars, stretched and broken by the current
 		vec2 g = (sky * 13.0 + q * 0.42); vec2 id = floor(g); float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453); vec2 at = vec2(fract(h * 17.0), fract(h * 53.0)) * 0.6 + 0.2;
 		float s = smoothstep(0.15, 0.02, length((fract(g) - at) * vec2(1.0, 0.7))) * step(0.80, h) * (0.55 + 0.45 * sin(TIME * (1.0 + h * 2.0) + h * 90.0)); sheen += vec3(0.85, 0.90, 1.0) * s * 1.6 * smoothstep(0.45, 0.9, dusk) * (1.0 - cloud * 0.8);

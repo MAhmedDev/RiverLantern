@@ -144,8 +144,8 @@ def foliage():
             rot = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]); d.polygon([tuple(p) for p in shp(r) @ rot * s + (x, y)], fill=(*[int(255 * min(1, v)) for v in c], 255))
             m = np.array([[-1.0, 0], [.9, 0]]) @ rot * s + (x, y); d.line([tuple(m[0]), tuple(m[1])], fill=(*[int(255 * min(1, v * 1.35)) for v in c], 255), width=3)
         if k == 0:
-            for i in range(230):
-                q = r.random() ** .5 * S * .40; t = r.random() * 6.283; g = .45 + .55 * i / 230 + r.uniform(-.1, .1); leaf(S / 2 + np.cos(t) * q, S / 2 + np.sin(t) * q, r.random() * 6.283, r.uniform(34, 58), (g, g, g), leaf_shape)
+            for i in range(120):      # few and large: on screen a card is only 40 to 60 points wide
+                q = r.random() ** .5 * S * .41; t = r.random() * 6.283; g = .42 + .58 * i / 120 + r.uniform(-.12, .12); leaf(S / 2 + np.cos(t) * q, S / 2 + np.sin(t) * q, r.random() * 6.283, r.uniform(46, 74), (g, g, g), leaf_shape)
         elif k == 1:
             for side in range(-7, 8):
                 a = -np.pi / 2 + side * .19; L = S * (.50 - .012 * abs(side)); x0, y0 = S / 2, S * .95
@@ -153,11 +153,11 @@ def foliage():
                 for j in np.linspace(.12, 1.6, 74):
                     for sg in (-1, 1): g = .5 + .35 * j / 1.6 + r.uniform(-.12, .12); leaf(x0 + np.cos(a) * L * j, y0 + np.sin(a) * L * j, a + sg * .75, r.uniform(20, 34) * (1.25 - .4 * j / 1.6), (g, g, g), blade_shape)
         else:
-            for f in range(7):
-                a = -np.pi / 2 + (f - 3) * .36; x, y = S / 2, S * .97
-                for j in range(46):
-                    a += (f - 3) * .011; x += np.cos(a) * 18; y += np.sin(a) * 18; w = 74 * np.sin(np.pi * min(1, (j + 5) / 50)) ** .8
-                    for sg in (-1, 1): g = .55 + .4 * j / 46 + r.uniform(-.08, .08); leaf(x + np.cos(a + sg * 1.25) * w * .5, y + np.sin(a + sg * 1.25) * w * .5, a + sg * 1.15, max(8, w * .62), (g, g, g), blade_shape)
+            for f in range(5):      # wide gaps between leaflets, so a frond is still a frond when it is small
+                a = -np.pi / 2 + (f - 2) * .50; x, y = S / 2, S * .97
+                for j in range(19):
+                    a += (f - 2) * .030; nx, ny = x + np.cos(a) * 44, y + np.sin(a) * 44; d.line([(x, y), (nx, ny)], fill=(120, 120, 120, 255), width=max(4, 13 - j // 2)); x, y = nx, ny; w = 118 * np.sin(np.pi * min(1, (j + 3) / 22)) ** .8
+                    for sg in (-1, 1): g = .55 + .4 * j / 19 + r.uniform(-.10, .10); leaf(x + np.cos(a + sg * 1.05) * w * .52, y + np.sin(a + sg * 1.05) * w * .52, a + sg * 1.05, max(12, w * .56), (g, g, g), lambda q: blade_shape(q) * np.array([1, 1.7]))
         a = np.asarray(im).copy(); mask = a[..., 3:] / 255.0; bl = [gaussian_filter(a[..., c] * mask[..., 0], 12) / np.maximum(gaussian_filter(mask[..., 0], 12), 1e-3) for c in range(3)]
         for c in range(3): a[..., c] = np.where(a[..., 3] > 8, a[..., c], np.clip(bl[c], 0, 255))   # bleed colour past the edges so mipmaps stay clean
         atlas.paste(Image.fromarray(a), (S * k, 0))
