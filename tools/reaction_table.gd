@@ -7,6 +7,7 @@ extends SceneTree
 ##   - a dangerous ability (stun, root, or an ultimate made to kill) thrown from range can be walked out of
 ##   - one that starts at the caster's own feet costs getting close, so leaving time for a dash is enough
 ##   - nothing allows more than 0.60 s on foot, which would be free to dodge
+##   - a straight shot thrown from 7 units leaves 0 to 0.15 s to spare after a 0.25 s reaction ("at 7"): tight but fair
 
 func _init() -> void:
 	var ms := 3.6
@@ -14,7 +15,7 @@ func _init() -> void:
 		if a.begins_with("speed="):
 			ms = float(a.substr(6))
 	var bad := 0
-	print("%-9s %-17s %-6s %5s %6s %6s %6s %6s %6s  %s" % ["hero", "ability", "kind", "dist", "tell", "travel", "clear", "walk", "dash", "note"])
+	print("%-9s %-17s %-6s %5s %6s %6s %6s %6s %6s %6s  %s" % ["hero", "ability", "kind", "dist", "tell", "travel", "clear", "walk", "dash", "at 7", "note"])
 	for key: String in Heroes.DB:
 		for slot in 4:
 			var a := Heroes.ability(key, slot)
@@ -28,8 +29,11 @@ func _init() -> void:
 				note += "  TOO EASY TO DODGE"
 			elif danger and (r.dash if close else r.walk) < 0.245:
 				note += "  TOO HARD TO DODGE"
+			var seven: float = a.get("cast", 0.0) + 7.0 / a.speed - (a.width + 0.55) / 3.6 - 0.25 if a.kind == "line" else 0.0
+			if seven < -0.005 or seven > 0.155:
+				note += "  TOO FAR FROM THE AGREED WINDOW"
 			bad += 1 if note.contains("TOO") else 0
-			print("%-9s %-17s %-6s %5.1f %6.2f %6.2f %6.2f %6.2f %6.2f  %s" % [key, a.name, a.kind, r.dist, r.tell, r.travel, r.clear, r.walk, r.dash, note])
+			print("%-9s %-17s %-6s %5.1f %6.2f %6.2f %6.2f %6.2f %6.2f %6s  %s" % [key, a.name, a.kind, r.dist, r.tell, r.travel, r.clear, r.walk, r.dash, "%.2f" % seven if a.kind == "line" else "", note])
 	print("OUTSIDE LIMITS ", bad)
 	quit()
 

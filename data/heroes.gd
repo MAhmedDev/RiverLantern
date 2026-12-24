@@ -51,7 +51,7 @@ const DB := {
 		"trick": "Attack, Full Turn, attack. Full Turn readies your weapon and counts toward Grind Down.",
 		"passive": {"id": "third_hit", "name": "Grind Down", "desc": "Every third attack deals bonus damage equal to 5% of the target's maximum health."},
 		"abilities": [
-			{"name": "Rolling Stone", "kind": "line", "desc": "Bowl a grindstone that tears through everything in a line.", "range": 9, "width": 0.75, "speed": 12, "pierce": true, "cast": 0.25, "cd": [9, -0.7], "mana": [45, 3], "dmg": [75, 42], "ad": 0.75, "type": "phys", "slow": [0.3, 1.5]},
+			{"name": "Rolling Stone", "kind": "line", "desc": "Bowl a grindstone that tears through everything in a line.", "range": 9, "width": 0.9, "speed": 13, "pierce": true, "cast": 0.25, "cd": [9, -0.7], "mana": [45, 3], "dmg": [75, 42], "ad": 0.75, "type": "phys", "slow": [0.3, 1.5]},
 			{"name": "Full Turn", "kind": "nova", "desc": "Swing the millstone in a full circle and heal for each hero hit. Readies your weapon, and counts as a hit for Grind Down.", "reset": true, "grinds": true, "radius": 3.4, "cast": 0.3, "cd": [9, -0.8], "mana": [45, 3], "dmg": [60, 35], "ad": 0.8, "type": "phys", "heal_per": [45, 25]},
 			{"name": "Shoulder Through", "kind": "dash", "desc": "Barge forward, damaging enemies in the way.", "range": 5, "speed": 14, "width": 1.0, "cd": [14, -1.2], "mana": [45, 0], "dmg": [50, 30], "ad": 0.5, "type": "phys"},
 			{"name": "Runaway Wheel", "kind": "line", "desc": "Release the great wheel. It stuns every enemy it rolls over.", "range": 17, "width": 1.7, "speed": 14, "pierce": true, "cast": 0.5, "cd": [110, -15], "mana": [100, 0], "dmg": [180, 110], "ad": 0.9, "type": "phys", "stun": 1.25},
@@ -93,7 +93,7 @@ const DB := {
 		"trick": "Send Shard Lance through the heart of a growing Prism Bloom. It splits in three, stronger and longer.",
 		"passive": {"id": "combo", "name": "Refraction", "desc": "Hitting a hero with an ability makes your next ability on them within 4s deal 15% more damage."},
 		"abilities": [
-			{"name": "Shard Lance", "kind": "line", "desc": "Fire a spear of glass at the first enemy hit. Passing through the heart of a growing Prism Bloom splits it in three, each 25% stronger.", "prism": 1, "range": 10.5, "width": 0.5, "speed": 15, "cast": 0.25, "cd": [6.5, -0.6], "mana": [50, 5], "dmg": [100, 55], "ap": 0.85, "type": "magic"},
+			{"name": "Shard Lance", "kind": "line", "desc": "Fire a spear of glass at the first enemy hit. Passing through the heart of a growing Prism Bloom splits it in three, each 25% stronger.", "prism": 1, "range": 10.5, "width": 0.5, "speed": 16, "cast": 0.25, "cd": [6.5, -0.6], "mana": [50, 5], "dmg": [100, 55], "ap": 0.85, "type": "magic"},
 			{"name": "Prism Bloom", "kind": "blast", "desc": "Grow a crystal that bursts after a moment, slowing enemies.", "range": 9.5, "radius": 2.4, "delay": 0.75, "cast": 0.2, "cd": [10, -0.9], "mana": [65, 5], "dmg": [75, 45], "ap": 0.7, "type": "magic", "slow": [0.35, 1.5]},
 			{"name": "Mirror Step", "kind": "dash", "desc": "Step through a pane of glass.", "range": 4.8, "speed": 24, "width": 0.0, "cd": [19, -1.8], "mana": [70, 0]},
 			{"name": "Shatterfall", "kind": "blast", "desc": "Drop a cathedral window on a wide area.", "range": 12, "radius": 3.6, "delay": 1.1, "cast": 0.3, "cd": [95, -13], "mana": [100, 0], "dmg": [240, 135], "ap": 1.0, "type": "magic", "slow": [0.5, 1.5]},
@@ -109,7 +109,7 @@ const DB := {
 		"abilities": [
 			{"name": "Static Memo", "kind": "line", "desc": "Send a crackling memo that passes through every enemy.", "range": 9.5, "width": 0.65, "speed": 14.5, "pierce": true, "cast": 0.25, "cd": [6.5, -0.55], "mana": [50, 5], "dmg": [80, 48], "ap": 0.7, "type": "magic"},
 			{"name": "Filed Thunder", "kind": "blast", "desc": "File a thunderbolt for delivery at a location. Stuns.", "range": 9, "radius": 1.9, "delay": 0.8, "cast": 0.2, "cd": [14, -1.1], "mana": [70, 5], "dmg": [70, 42], "ap": 0.6, "type": "magic", "stun": 1.0},
-			{"name": "Red Tape", "kind": "line", "desc": "Bind the first enemy hit in place.", "range": 9, "width": 0.55, "speed": 15, "cast": 0.25, "cd": [14, -1.1], "mana": [60, 0], "dmg": [55, 35], "ap": 0.5, "type": "magic", "root": 1.3},
+			{"name": "Red Tape", "kind": "line", "desc": "Bind the first enemy hit in place.", "range": 9, "width": 0.55, "speed": 15.5, "cast": 0.25, "cd": [14, -1.1], "mana": [60, 0], "dmg": [55, 35], "ap": 0.5, "type": "magic", "root": 1.3},
 			{"name": "Final Notice", "kind": "line", "desc": "An enormous bolt that crosses the battlefield.", "range": 34, "width": 1.3, "speed": 30, "pierce": true, "cast": 0.6, "cd": [100, -14], "mana": [100, 0], "dmg": [240, 125], "ap": 0.9, "type": "magic"},
 		]},
 	"tamsin": {
@@ -121,10 +121,10 @@ const DB := {
 		"trick": "Attack, Backstep, attack. Backstep readies your weapon at once.",
 		"passive": {"id": "longshot", "name": "Steady Hand", "desc": "Attacks deal up to 15% more damage the farther away the target is."},
 		"abilities": [
-			{"name": "Broadhead", "kind": "line", "desc": "A heavy bolt that pierces everything in its path.", "range": 11.5, "width": 0.5, "speed": 16, "pierce": true, "cast": 0.3, "cd": [8.5, -0.6], "mana": [50, 5], "dmg": [75, 48], "ad": 1.2, "type": "phys"},
+			{"name": "Broadhead", "kind": "line", "desc": "A heavy bolt that pierces everything in its path.", "range": 11.5, "width": 0.5, "speed": 18, "pierce": true, "cast": 0.3, "cd": [8.5, -0.6], "mana": [50, 5], "dmg": [75, 48], "ad": 1.2, "type": "phys"},
 			{"name": "Quick Crank", "kind": "buff", "desc": "Wind the crossbow for a burst of attack speed.", "cast": 0.0, "cd": [15, -1.0], "mana": [40, 0], "aspd": [0.35, 0.10], "dur": 5.0},
 			{"name": "Backstep", "kind": "dash", "desc": "Hop a short distance and ready your weapon at once. Your next attack hits harder.", "reset": true, "empower": [20, 18], "empower_ad": 0.35, "dur": 3.0, "range": 4.2, "speed": 18, "width": 0.0, "cd": [17, -1.5], "mana": [50, 0]},
-			{"name": "Bolt Storm", "kind": "line", "desc": "Loose a fan of seven piercing bolts.", "range": 11, "width": 0.6, "speed": 19, "pierce": true, "count": 7, "spread": 46, "cast": 0.4, "cd": [95, -13], "mana": [100, 0], "dmg": [170, 100], "ad": 1.1, "type": "phys", "slow": [0.3, 1.5]},
+			{"name": "Bolt Storm", "kind": "line", "desc": "Loose a fan of seven piercing bolts.", "range": 11, "width": 0.6, "speed": 22, "pierce": true, "count": 7, "spread": 46, "cast": 0.4, "cd": [95, -13], "mana": [100, 0], "dmg": [170, 100], "ad": 1.1, "type": "phys", "slow": [0.3, 1.5]},
 		]},
 	"fenwick": {
 		"name": "Fenwick", "title": "the Powder Fisher", "role": "carry", "style": "marksman",
@@ -136,7 +136,7 @@ const DB := {
 		"passive": {"id": "burn", "name": "Powder Burn", "desc": "Attacks set heroes alight for 18 + 15% attack damage over 3s."},
 		"abilities": [
 			{"name": "Keg Toss", "kind": "blast", "desc": "Lob a keg that explodes on landing. A direct hit deals 40% more.", "core": [0.45, 1.4], "range": 8.5, "radius": 2.1, "delay": 0.55, "cast": 0.2, "cd": [8, -0.6], "mana": [50, 5], "dmg": [70, 40], "ad": 0.9, "type": "phys"},
-			{"name": "Barbed Line", "kind": "line", "desc": "Cast a hooked line that badly slows the first enemy hit.", "range": 9.5, "width": 0.5, "speed": 15, "cast": 0.25, "cd": [13, -1.0], "mana": [45, 0], "dmg": [65, 36], "ad": 0.6, "type": "phys", "slow": [0.5, 1.75]},
+			{"name": "Barbed Line", "kind": "line", "desc": "Cast a hooked line that badly slows the first enemy hit.", "range": 9.5, "width": 0.5, "speed": 16, "cast": 0.25, "cd": [13, -1.0], "mana": [45, 0], "dmg": [65, 36], "ad": 0.6, "type": "phys", "slow": [0.5, 1.75]},
 			{"name": "Slick Deck", "kind": "buff", "desc": "Slide around the battlefield with extra speed and faster attacks.", "cast": 0.0, "cd": [16, -1.2], "mana": [45, 0], "haste": [0.25, 2.5], "aspd": [0.25, 0.08], "dur": 4.0},
 			{"name": "Depth Charge", "kind": "blast", "desc": "Launch the big one a very long way. A direct hit deals 40% more.", "core": [0.45, 1.4], "range": 18, "radius": 3.4, "delay": 1.0, "cast": 0.35, "cd": [95, -13], "mana": [100, 0], "dmg": [220, 120], "ad": 1.2, "type": "phys", "slow": [0.4, 1.5]},
 		]},
@@ -149,7 +149,7 @@ const DB := {
 		"trick": "Raise Hooded Lamp just before a hit lands. It dazzles the attacker and is ready again sooner.",
 		"passive": {"id": "kindle", "name": "Kindled", "desc": "Allies you heal or shield move 15% faster for 2s."},
 		"abilities": [
-			{"name": "Flicker", "kind": "line", "desc": "Throw a spark that slows the first enemy hit.", "range": 9.5, "width": 0.5, "speed": 15, "cast": 0.25, "cd": [8, -0.6], "mana": [45, 4], "dmg": [85, 45], "ap": 0.6, "type": "magic", "slow": [0.35, 1.75]},
+			{"name": "Flicker", "kind": "line", "desc": "Throw a spark that slows the first enemy hit.", "range": 9.5, "width": 0.5, "speed": 16, "cast": 0.25, "cd": [8, -0.6], "mana": [45, 4], "dmg": [85, 45], "ap": 0.6, "type": "magic", "slow": [0.35, 1.75]},
 			{"name": "Warm Glow", "kind": "ally", "desc": "Heal an allied hero.", "range": 8, "cast": 0.15, "cd": [10, -0.6], "mana": [65, 6], "heal": [70, 34], "ap": 0.45},
 			{"name": "Hooded Lamp", "kind": "ally", "desc": "Shield an allied hero. If it stops a hero's hit within 0.4s, the attacker is dazzled and half the cooldown returns.", "catch": true, "range": 8, "cast": 0.0, "cd": [11, -0.8], "mana": [55, 4], "shield": [70, 38], "ap": 0.45, "dur": 2.5},
 			{"name": "Daybreak", "kind": "nova", "desc": "Flare brightly: heal nearby allies and slow enemies.", "radius": 7.0, "cast": 0.25, "cd": [120, -16], "mana": [100, 0], "dmg": [120, 70], "ap": 0.5, "type": "magic", "slow": [0.45, 2.0], "ally_heal": [160, 100]},
@@ -163,7 +163,7 @@ const DB := {
 		"trick": "Stun with Clapper Throw, then Toll before it wears off. Toll makes the stun last longer.",
 		"passive": {"id": "aura", "name": "Resonance", "desc": "Nearby allied heroes gain 12 armor and 12 magic resist."},
 		"abilities": [
-			{"name": "Clapper Throw", "kind": "line", "desc": "Hurl the bell's clapper, stunning the first enemy hit.", "range": 9, "width": 0.6, "speed": 15.5, "cast": 0.3, "cd": [15, -1.1], "mana": [60, 3], "dmg": [80, 42], "ap": 0.5, "type": "magic", "stun": 1.1},
+			{"name": "Clapper Throw", "kind": "line", "desc": "Hurl the bell's clapper, stunning the first enemy hit.", "range": 9, "width": 0.6, "speed": 17, "cast": 0.3, "cd": [15, -1.1], "mana": [60, 3], "dmg": [80, 42], "ap": 0.5, "type": "magic", "stun": 1.1},
 			{"name": "Bronze Vow", "kind": "ally", "desc": "Shield an allied hero with ringing bronze.", "range": 7.5, "cast": 0.0, "cd": [13, -0.9], "mana": [55, 3], "shield": [75, 40], "shield_hp": 0.04, "ap": 0.3, "dur": 3.0},
 			{"name": "Toll", "kind": "nova", "desc": "Strike the bell. Enemies around you are slowed, and any that are stunned take 40% more and stay stunned 0.6s longer.", "extend": 0.6, "radius": 4.0, "cast": 0.2, "cd": [10, -0.7], "mana": [45, 3], "dmg": [60, 34], "ap": 0.4, "type": "magic", "slow": [0.4, 1.5]},
 			{"name": "Last Bell", "kind": "nova", "desc": "One deafening note stuns every enemy nearby.", "radius": 5.2, "delay": 0.45, "cast": 0.2, "cd": [120, -16], "mana": [100, 0], "dmg": [150, 100], "ap": 0.6, "type": "magic", "stun": 1.5},
