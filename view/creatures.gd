@@ -1,0 +1,70 @@
+class_name Creatures extends RefCounted
+## Loads what tools/make_creatures.py sculpts: minions, monsters, bosses, towers, the Great Lanterns and river lanterns.
+static var _mesh: Dictionary = {}
+static var _mat: Dictionary = {}
+
+const LOOK := {
+	"melee": {"melts": 1.0, "bob": 0.055, "leg_swing": 0.85, "grain": 1.6}, "ranged": {"melts": 1.0, "bob": 0.045, "leg_swing": 0.7, "grain": 1.6}, "siege": {"bob": 0.02, "grain": 1.4},
+	"boar": {"beast": 1.0, "bob": 0.07, "leg_swing": 0.55}, "toad": {"beast": 1.0, "bob": 0.16, "leg_swing": 0.35}, "shell": {"beast": 1.0, "bob": 0.03, "leg_swing": 0.35, "moss": 0.5},
+	"mire": {"bob": 0.05, "leg_swing": 0.0, "grain": 0.6}, "king": {"bob": 0.10, "leg_swing": 0.45, "grain": 0.55},
+	"tower": {"building": 1.0, "moss": 0.55, "grain": 0.75}, "core": {"building": 1.0, "moss": 0.35, "grain": 0.7}, "post": {"building": 1.0, "moss": 0.8},
+	"p_wheel": {}, "p_arrow": {}, "p_dart": {}, "p_harpoon": {}, "p_shard": {}, "p_letter": {}}
+
+static func exists(key: String) -> bool:
+	return FileAccess.file_exists("res://art/creatures/%s.bin" % key)
+
+static func _load(key: String) -> Dictionary:
+	if _mesh.has(key):
+		return _mesh[key]
+	var f := FileAccess.open("res://art/creatures/%s.bin" % key, FileAccess.READ)
+	var head: Dictionary = JSON.parse_string(f.get_buffer(f.get_32()).get_string_from_utf8())
+	var n := int(head.verts)
+	var floats := func(c: int) -> PackedFloat32Array: return f.get_buffer(n * c * 4).to_float32_array()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	var pos: PackedFloat32Array = floats.call(3)
+	arr[Mesh.ARRAY_VERTEX] = Sculpts._v3(pos)
+	arr[Mesh.ARRAY_NORMAL] = Sculpts._v3(floats.call(3))
+	var c: PackedFloat32Array = floats.call(4)
+	var col := PackedColorArray()
+	var rest := PackedFloat32Array()
+	col.resize(n)
+	rest.resize(n * 4)
+	for i in n:
+		col[i] = Color(c[i * 4], c[i * 4 + 1], c[i * 4 + 2], c[i * 4 + 3])
+		for k in 3:
+			rest[i * 4 + k] = pos[i * 3 + k]
+	arr[Mesh.ARRAY_COLOR] = col
+	arr[Mesh.ARRAY_TEX_UV] = Sculpts._v2(floats.call(2))
+	arr[Mesh.ARRAY_TEX_UV2] = Sculpts._v2(floats.call(2))
+	arr[Mesh.ARRAY_CUSTOM0] = rest
+	arr[Mesh.ARRAY_CUSTOM1] = floats.call(4)
+	arr[Mesh.ARRAY_INDEX] = f.get_buffer(int(head.tris) * 12).to_int32_array()
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+	m.custom_aabb = m.get_aabb().grow(0.6)   # limbs reach past the resting shape
+	_mesh[key] = {"mesh": m, "hip": head.hip, "top": head.top}
+	return _mesh[key]
+
+static func material(key: String) -> ShaderMaterial:
+	var base := key.trim_suffix("0").trim_suffix("1")
+	if not _mat.has(base):
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://view/creature.gdshader")
+		for t: Array in [["cloth_n", "cloth_normal"], ["metal_n", "metal_normal"], ["metal_o", "metal_orm"], ["rock_a", "rock_albedo"], ["rock_n", "rock_normal"], ["noise_tex", "noise"]]:
+			sm.set_shader_parameter(t[0], Scenery.tex(t[1]))
+		sm.set_shader_parameter("hip", _load(key).hip)
+		var look: Dictionary = LOOK[base]
+		for k: String in look:
+			sm.set_shader_parameter(k, look[k])
+		_mat[base] = sm
+	return _mat[base]
+
+static func spawn(key: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _load(key).mesh
+	mi.material_override = material(key)
+	return mi
+
+static func top(key: String) -> float:
+	return _load(key).top

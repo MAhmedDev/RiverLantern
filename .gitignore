@@ -1,0 +1,8 @@
+# Godot
+.godot/
+*.translation
+
+# Working files
+tmp/
+review/*.mp4
+__pycache__/

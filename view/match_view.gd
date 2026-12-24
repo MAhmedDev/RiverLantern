@@ -1,0 +1,742 @@
+class_name MatchView extends Node3D
+## Runs a match in real time: steps the simulation, draws it, and turns input into commands.
+
+signal finished(world: World)
+
+var world: World
+var me: Unit
+var my_team := 0
+var settings: Dictionary
+var sfx: Sfx
+var fx: Fx
+var scenery: Scenery
+var hud: Hud
+var cam: Camera3D
+var focus := Vector2(20, 50)
+var zoom := 25.0
+var locked := true
+var paused := false
+var speed := 1.0
+var acc := 0.0
+var views: Dictionary = {}
+var shot_views: Dictionary = {}
+var zone_views: Dictionary = {}
+var lantern_views: Array = []
+var fog_now := PackedFloat32Array()
+var fog_goal := PackedFloat32Array()
+var fog_static: Dictionary = {}
+var fog_tex: ImageTexture
+var fog_at := 0.0
+var aim_slot := -1
+var attack_cursor := false
+var aim_ring: MeshInstance3D
+var aim_mark: MeshInstance3D
+var hold_move_at := 0.0
+var over := false
+var drag_from := Vector2.ZERO
+var dragging := false
+var cost := {}   # smoothed microseconds per stage, printed by the test run
+const FW := 80
+const FH := 50
+
+func setup(world_: World, me_: Unit, settings_: Dictionary, sfx_: Sfx) -> void:
+	world = world_
+	me = me_
+	my_team = me.team if me else 0
+	settings = settings_
+	sfx = sfx_
+
+func _ready() -> void:
+	_terrain()
+	fx = Fx.new()
+	add_child(fx)
+	cam = Camera3D.new()
+	cam.fov = 34
+	cam.far = 160
+	add_child(cam)
+	cam.make_current()
+	focus = me.pos if me else Vector2(80, 50)
+	fog_now.resize(FW * FH)
+	fog_goal.resize(FW * FH)
+	fog_tex = ImageTexture.create_from_image(Image.create_empty(FW, FH, false, Image.FORMAT_L8))
+	RenderingServer.global_shader_parameter_set("fog_tex", fog_tex)
+	for l in world.lanterns:
+		var post := Creatures.spawn("post")
+		post.position = Vector3(l.pos.x, 0, l.pos.y)
+		add_child(post)
+		var li := OmniLight3D.new()
+		li.position = Vector3(0.1, 2.0, 0.35)
+		li.omni_range = 9
+		li.light_energy = 0.0
+		post.add_child(li)
+		lantern_views.append({"post": post, "light": li, "lit": 0.0})
+	aim_ring = Fx.disc_mesh(1.0, Color(0.7, 0.9, 1.0, 0.55), 0.03, 0.012)
+	aim_mark = Fx.disc_mesh(1.0, Color(0.7, 0.9, 1.0, 0.8), 0.20, 0.06)
+	for m: MeshInstance3D in [aim_ring, aim_mark]:
+		m.visible = false
+		m.position.y = 0.08
+		add_child(m)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = Hud.new()
+	hud.game = self
+	layer.add_child(hud)
+	sfx.play("horn", 0.7)
+
+func _terrain() -> void:
+	var map := world.map
+	var img := Image.create_empty(GameMap.W, GameMap.H, false, Image.FORMAT_RGBA8)
+	for y in GameMap.H:
+		for x in GameMap.W:
+			var i := y * GameMap.W + x
+			img.set_pixel(x, y, Color(map.walk[i], map.road[i], map.water[i], 1.0 if map.reeds[i] > 0 else 0.0))
+	scenery = Scenery.new()
+	add_child(scenery)
+	Scenery.view_quality(get_tree().root, int(settings.get("quality", 1)))
+	scenery.build(map, int(settings.get("quality", 1)), ImageTexture.create_from_image(img))
+
+# ---------------------------------------------------------------- frame
+
+var _t0 := 0
+func _lap(k: String) -> void:
+	var now := Time.get_ticks_usec()
+	cost[k] = lerpf(cost.get(k, 0.0), now - _t0, 0.05)
+	_t0 = now
+
+func _process(dt: float) -> void:
+	_t0 = Time.get_ticks_usec()
+	if not paused and not over:
+		acc += minf(dt, 0.1) * speed
+		var guard := 0
+		while acc >= World.DT and guard < 8 * maxf(1.0, speed):
+			acc -= World.DT
+			guard += 1
+			world.step()
+			_consume_events()
+			if world.winner >= 0:
+				break
+	_held_mouse()
+	_camera(dt)
+	var alpha := clampf(acc / World.DT, 0.0, 1.0)
+	_lap("sim")
+	_sync_units(alpha, dt)
+	_lap("units")
+	_sync_shots(alpha)
+	_sync_zones()
+	_sync_lanterns(dt)
+	_sync_threads()
+	_lap("fx")
+	_sync_fog(dt)
+	_lap("fog")
+	_sync_aim()
+	scenery.follow(focus, world.heroes)
+	sfx.focus = focus
+	hud.queue_redraw()
+
+var intro := 0.0           # counts down while the camera settles at the start of a match
+
+func _camera(dt: float) -> void:
+	if intro > 0.0:
+		intro = maxf(0.0, intro - dt / 2.6)
+		if intro == 0.0 and me and me.is_player and world.t < 20.0:
+			hud.shop_open = true      # the camera has settled: time to buy a first item
+	var mp := get_viewport().get_mouse_position()
+	var size := get_viewport().get_visible_rect().size
+	var follow := me != null and (locked or Input.is_key_pressed(KEY_SPACE))
+	if follow and (me.alive or Input.is_key_pressed(KEY_SPACE)):
+		focus = focus.lerp(me.prev.lerp(me.pos, clampf(acc / World.DT, 0, 1)), minf(1.0, dt * 14.0))
+	elif not over:
+		var pan := Vector2.ZERO
+		if get_window().has_focus() and settings.get("edge_pan", true):
+			if mp.x <= 3: pan.x -= 1
+			if mp.x >= size.x - 4: pan.x += 1
+			if mp.y <= 3: pan.y -= 1
+			if mp.y >= size.y - 4: pan.y += 1
+		if Input.is_key_pressed(KEY_LEFT): pan.x -= 1
+		if Input.is_key_pressed(KEY_RIGHT): pan.x += 1
+		if Input.is_key_pressed(KEY_UP): pan.y -= 1
+		if Input.is_key_pressed(KEY_DOWN): pan.y += 1
+		focus += pan * dt * 34.0
+	focus = focus.clamp(Vector2(4, 4), Vector2(GameMap.W - 4, GameMap.H - 2))
+	var ease_in := intro * intro * (3.0 - 2.0 * intro)
+	var far := lerpf(zoom, 58.0, ease_in)
+	cam.position = Vector3(focus.x + 14.0 * ease_in, far * lerpf(0.84, 0.55, ease_in), focus.y + far * lerpf(0.58, 0.85, ease_in))
+	cam.look_at(Vector3(focus.x + 9.0 * ease_in, 0, focus.y - 0.2))
+	scenery.frame(cam, far)
+
+func ground_at(screen: Vector2) -> Vector2:
+	var o := cam.project_ray_origin(screen)
+	var d := cam.project_ray_normal(screen)
+	if d.y >= -0.01:
+		return focus
+	var k := -o.y / d.y
+	return Vector2(o.x + d.x * k, o.z + d.z * k)
+
+func screen_of(p: Vector2, h := 0.0) -> Vector2:
+	return cam.unproject_position(Vector3(p.x, h, p.y))
+
+func shown(u: Unit) -> bool:
+	return me == null or world.sees(my_team, u)
+
+func unit_under(screen: Vector2, want_enemy := true) -> Unit:
+	var best: Unit = null
+	var bd := INF
+	var px := (screen_of(focus + Vector2(1, 0)) - screen_of(focus)).length()
+	for l: Array in [world.heroes, world.monsters, world.minions, world.structures]:
+		for u: Unit in l:
+			if not u.alive or not shown(u) or (want_enemy and u.team == my_team) or u == me:
+				continue
+			var tall := 1.9 if u.kind == Unit.Kind.HERO else (3.6 if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE or u.radius > 1.4 else 0.9)
+			var a := screen_of(u.pos)
+			var b := screen_of(u.pos, tall)
+			var d := screen.distance_to(Geometry2D.get_closest_point_to_segment(screen, a, b))
+			var r := (u.radius + (0.45 if u.kind == Unit.Kind.HERO else 0.25)) * px
+			if d < r and d - (px if u.kind == Unit.Kind.HERO else 0.0) < bd:
+				bd = d - (px if u.kind == Unit.Kind.HERO else 0.0)
+				best = u
+	return best
+
+func _sync_units(alpha: float, dt: float) -> void:
+	for l: Array in [world.heroes, world.monsters, world.minions, world.structures]:
+		for u: Unit in l:
+			if not u.alive:
+				continue
+			var v: UnitView = views.get(u.id)
+			if v == null or v.dying >= 0.0:
+				v = UnitView.new()
+				add_child(v)
+				v.setup(u, my_team if me else -1)
+				views[u.id] = v
+			v.stun = u.stunned(world.t)
+			v.sync(alpha, dt, shown(u))
+			if u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE and v.visible:
+				v.position.y = lerpf(v.position.y, scenery.foot_y(u.pos), minf(1.0, dt * 12.0))
+	for id: int in views.keys():
+		var v: UnitView = views[id]
+		if not v.unit.alive:
+			if v.dying < 0.0:
+				v.dying = 0.0
+				if v.halo:
+					v.halo.visible = false
+				if v.light:
+					v.light.light_energy = 0.0
+				if not shown(v.unit):
+					v.visible = false
+			v.sync(alpha, dt, true)
+			if v.dying > 2.2:
+				v.queue_free()
+				views.erase(id)
+
+func _sync_shots(alpha: float) -> void:
+	var live := {}
+	for s in world.shots:
+		live[s.id] = true
+		var n: Node3D = shot_views.get(s.id)
+		if n == null:
+			n = _make_shot(s)
+			add_child(n)
+			shot_views[s.id] = n
+		var p := s.pos - s.dir * s.speed * World.DT * (1.0 - alpha)
+		var h := 1.0
+		if s.src.kind == Unit.Kind.TOWER and s.homing:
+			h = lerpf(1.0, 4.6, clampf(p.distance_to(s.homing.pos) / 8.0, 0.0, 1.0))
+		n.position = Vector3(p.x, h, p.y)
+		if s.slot >= 0 and s.src.key in ["ondra", "iveth", "quill"]:
+			var thing := n.get_node_or_null("thing")
+			if thing:
+				thing.rotation = Vector3(0, 0, -world.t * s.speed / maxf(0.4, s.width)) if s.src.key == "ondra" else Vector3(world.t * 9.0, 0, 0)
+		n.rotation.y = -s.dir.angle()
+		n.visible = me == null or s.team == my_team or fog_at_point(p) > 0.4
+	for id: int in shot_views.keys():
+		if not live.has(id):
+			shot_views[id].queue_free()
+			shot_views.erase(id)
+
+## What each hero's straight shots look like: a sculpted object inside a streaming glow.
+const SHOT_LOOK := {"ondra": "p_wheel", "kessa": "p_dart", "tamsin": "p_arrow", "fenwick": "p_harpoon", "iveth": "p_shard", "quill": "p_letter"}
+
+func _make_shot(s: Shot) -> Node3D:
+	var n := Node3D.new()
+	var c: Color = Game.TEAM_COLOR[s.team] if s.team < 2 else Game.NEUTRAL
+	if s.slot >= 0:
+		var w := s.width
+		c = Fx.vivid(Heroes.DB[s.src.key].color.lerp(Heroes.DB[s.src.key].accent, 0.25))
+		var look: String = SHOT_LOOK.get(s.src.key, "")
+		if look != "":
+			var m := Creatures.spawn(look)
+			m.name = "thing"
+			m.scale = Vector3.ONE * (w if look == "p_wheel" else clampf(w * 1.5, 0.75, 1.9))
+			if look == "p_wheel":
+				m.position.y = w - 1.0
+			n.add_child(m)
+		n.add_child(Fx.bolt_mesh(w * 5.5 + 1.2, w * (1.6 if look != "" else 2.6), c, 0.9 if look != "" else 1.5))
+		var l := OmniLight3D.new()
+		l.light_color = c
+		l.light_energy = 1.8
+		l.omni_range = 3.0 + w * 2.0
+		n.add_child(l)
+	elif s.src.kind == Unit.Kind.TOWER:
+		n.add_child(Fx.bolt_mesh(3.6, 1.5, c, 2.2))
+		var l := OmniLight3D.new()
+		l.light_color = c
+		l.light_energy = 2.6
+		l.omni_range = 5.0
+		n.add_child(l)
+	elif s.src.kind == Unit.Kind.HERO:
+		var key := s.src.key
+		if key in ["tamsin", "fenwick"]:
+			var m := Creatures.spawn("p_arrow")
+			m.scale = Vector3.ONE * 0.7
+			n.add_child(m)
+		n.add_child(Fx.bolt_mesh(1.7 if not s.crit else 2.6, 0.55 if not s.crit else 0.9, Fx.vivid(Heroes.DB[key].accent), 1.0 if not s.crit else 2.0))
+	else:
+		n.add_child(Fx.bolt_mesh(1.25, 0.55, Color(1.0, 0.55, 0.16) if s.team == 0 else Color(0.55, 0.32, 1.0), 1.5))
+	return n
+
+func _sync_zones() -> void:
+	var live := {}
+	for z in world.zones:
+		live[z.id] = true
+		var n: MeshInstance3D = zone_views.get(z.id)
+		if n == null:
+			var friendly := z.team == my_team
+			var c: Color = Game.TEAM_COLOR[z.team] if me == null else (Color(0.45, 0.8, 1.0) if friendly else Color(1.0, 0.35, 0.22))
+			if not z.burst:
+				c = Fx.vivid(c.lerp(Heroes.DB[z.src.key].color, 0.45))
+			n = Fx.disc_mesh(z.radius, c, 0.16 if z.burst else 0.30, 0.03, 6.3, 1 if z.burst else 2)
+			n.position.y = 0.07
+			add_child(n)
+			zone_views[z.id] = n
+		n.position.x = z.pos.x
+		n.position.z = z.pos.y
+		n.visible = z.team == my_team or fog_at_point(z.pos) > 0.3
+		if z.burst:
+			n.material_override.set_shader_parameter("fill", clampf((world.t - z.born) / maxf(0.01, z.at - z.born), 0.0, 1.0))
+	for id: int in zone_views.keys():
+		if not live.has(id):
+			zone_views[id].queue_free()
+			zone_views.erase(id)
+
+var threads: Dictionary = {}
+var tower_ring: MeshInstance3D
+
+## Shows who each tower is aiming at, and how far the nearest hostile tower reaches when you are close to it.
+func _sync_threads() -> void:
+	var near: Unit = null
+	for s in world.structures:
+		var t: Unit = s.target if s.alive and s.kind == Unit.Kind.TOWER else null
+		var on: bool = t != null and t.alive and t.kind == Unit.Kind.HERO and shown(s) and shown(t)
+		var m: MeshInstance3D = threads.get(s.id)
+		if on and m == null:
+			m = MeshInstance3D.new()
+			var q := QuadMesh.new()
+			q.size = Vector2(1, 1)
+			m.mesh = q
+			m.material_override = Fx.shader_mat("thread")
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40))
+			add_child(m)
+			threads[s.id] = m
+		if m:
+			m.visible = on
+			if on:
+				m.position = Vector3(s.pos.x, 4.1, s.pos.y)
+				var sm: ShaderMaterial = m.material_override
+				sm.set_shader_parameter("reach", Vector3(t.pos.x, 1.0, t.pos.y) - m.position)
+				sm.set_shader_parameter("color", Color(1.0, 0.16, 0.10) if t == me else Game.TEAM_COLOR[s.team])
+				sm.set_shader_parameter("power", 1.0 if t == me else 0.45)
+		if me and me.alive and s.alive and s.team != my_team and s.kind == Unit.Kind.TOWER and s.pos.distance_to(me.pos) < World.TOWER_RANGE + 5.0:
+			near = s
+	if tower_ring == null:
+		tower_ring = Fx.disc_mesh(World.TOWER_RANGE + 0.5, Color(1.0, 0.30, 0.20, 0.55), 0.0, 0.012)
+		tower_ring.position.y = 0.09
+		add_child(tower_ring)
+	tower_ring.visible = near != null
+	if near:
+		tower_ring.position = Vector3(near.pos.x, 0.09, near.pos.y)
+		var inside := me.pos.distance_to(near.pos) < World.TOWER_RANGE + 0.5
+		tower_ring.material_override.set_shader_parameter("color", Color(1.0, 0.22, 0.14, 0.9) if near.target == me else Color(1.0, 0.45, 0.25, 0.55 if inside else 0.28))
+
+func _sync_lanterns(dt: float) -> void:
+	for i in world.lanterns.size():
+		var l := world.lanterns[i]
+		var v: Dictionary = lantern_views[i]
+		var c := Color(0.25, 0.25, 0.28)
+		if l.team >= 0:
+			c = Game.TEAM_COLOR[l.team]
+		v.light.light_color = c
+		v.light.light_energy = lerpf(v.light.light_energy, 2.6 if l.team >= 0 else 0.0, dt * 4.0)
+		v.lit = lerpf(v.lit, 1.0 if l.team >= 0 else 0.0, minf(1.0, dt * 4.0))
+		if l.team >= 0:
+			v.post.set_instance_shader_parameter("flame_tint", c)
+		v.post.set_instance_shader_parameter("state", Vector4(0, 0, v.lit, 0))
+		v.light.light_energy *= 1.0 + 0.02 * sin(Time.get_ticks_msec() * 0.013 + i)
+
+# ---------------------------------------------------------------- fog of war
+
+func _stamp(eye: Vector2, r: float, buf: PackedFloat32Array) -> PackedFloat32Array:
+	var cr := int(r / 2.0) + 1
+	var cx := int(eye.x / 2.0)
+	var cy := int(eye.y / 2.0)
+	for y in range(maxi(0, cy - cr), mini(FH, cy + cr + 1)):
+		for x in range(maxi(0, cx - cr), mini(FW, cx + cr + 1)):
+			if buf[y * FW + x] >= 1.0:
+				continue
+			var p := Vector2(x * 2 + 1, y * 2 + 1)
+			var d := p.distance_to(eye)
+			if d > r:
+				continue
+			if world.map.clear_line(eye, p) or (not world.map.walkable(p) and world.map.clear_line(eye, p.move_toward(eye, 2.0))):
+				buf[y * FW + x] = 1.0
+	return buf
+
+func _sync_fog(dt: float) -> void:
+	if me == null:
+		if fog_at == 0.0:
+			fog_at = 1.0
+			var white := Image.create_empty(FW, FH, false, Image.FORMAT_L8)
+			white.fill(Color.WHITE)
+			fog_now.fill(1.0)
+			fog_tex.update(white)
+		return
+	fog_at -= dt
+	if fog_at <= 0.0:
+		fog_at = 0.18
+		fog_goal.fill(0.0)
+		for s in world.structures:
+			if s.alive and s.team == my_team:
+				if not fog_static.has(s.id):
+					var b := PackedFloat32Array()
+					b.resize(FW * FH)
+					fog_static[s.id] = _cells(_stamp(s.pos, s.sight, b))
+				for i: int in fog_static[s.id]:
+					fog_goal[i] = 1.0
+		for i in world.lanterns.size():
+			var l := world.lanterns[i]
+			if l.team == my_team:
+				var k := -1 - i
+				if not fog_static.has(k):
+					var b := PackedFloat32Array()
+					b.resize(FW * FH)
+					fog_static[k] = _cells(_stamp(l.pos, World.LANTERN_SIGHT, b))
+				for c: int in fog_static[k]:
+					fog_goal[c] = 1.0
+		for h in world.heroes:
+			if h.alive and h.team == my_team:
+				fog_goal = _stamp(h.pos, h.sight, fog_goal)
+		for l in 3:
+			var last := Vector2(-99, -99)
+			for m: Unit in world.lane_minions[l][my_team]:
+				if m.alive and m.pos.distance_to(last) > 4.0:
+					last = m.pos
+					fog_goal = _stamp(m.pos, m.sight, fog_goal)
+	var bytes := PackedByteArray()
+	bytes.resize(FW * FH)
+	var k2 := minf(1.0, dt * 7.0)
+	for i in FW * FH:
+		var v := fog_now[i] + (fog_goal[i] - fog_now[i]) * k2
+		fog_now[i] = v
+		bytes[i] = int(v * 255.0)
+	fog_tex.update(Image.create_from_data(FW, FH, false, Image.FORMAT_L8, bytes))
+
+func _cells(buf: PackedFloat32Array) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for i in buf.size():
+		if buf[i] > 0.5:
+			out.append(i)
+	return out
+
+func fog_at_point(p: Vector2) -> float:
+	return fog_now[clampi(int(p.y / 2.0), 0, FH - 1) * FW + clampi(int(p.x / 2.0), 0, FW - 1)]
+
+# ---------------------------------------------------------------- events -> effects and sound
+
+func _seen(p: Vector2) -> bool:
+	return me == null or fog_at_point(p) > 0.4
+
+func _consume_events() -> void:
+	for e in world.events:
+		match e.t:
+			"attack":
+				if shown(e.u) and views.has(e.u.id):
+					views[e.u.id].attack_anim()
+					if e.u.kind == Unit.Kind.TOWER:
+						sfx.at("tower_shot", e.u.pos, 0.6)
+					elif e.u.kind == Unit.Kind.HERO and e.u.atk_range > 3.0:
+						sfx.at("shoot", e.u.pos, 0.5)
+			"cast":
+				if shown(e.u) and views.has(e.u.id):
+					var a: Dictionary = e.u.ability(e.slot)
+					views[e.u.id].cast_anim(e.slot, a.get("cast", 0.2))
+					if e.slot == 3:
+						sfx.at("ult", e.u.pos, 1.0)
+						fx.ring(e.u.pos, 2.4, Heroes.DB[e.u.key].color, 0.6)
+					else:
+						sfx.at("cast_phys" if a.get("type", "magic") == "phys" else "cast_magic", e.u.pos, 0.6)
+			"dmg":
+				if shown(e.v):
+					hud.number(e)
+					if e.v.kind != Unit.Kind.HERO and views.has(e.v.id):
+						views[e.v.id].hurt = maxf(views[e.v.id].hurt, clampf(e.amount / e.v.max_hp * 5.0, 0.25, 0.9))
+					if e.v.kind == Unit.Kind.HERO and views.has(e.v.id) and views[e.v.id].rig and e.amount > e.v.max_hp * 0.04:
+						views[e.v.id].rig.hurt()
+					if e.v.kind == Unit.Kind.HERO or (e.u and e.u.kind == Unit.Kind.HERO):
+						var c := Color(1.0, 0.75, 0.4) if e.type == "phys" else Color(0.65, 0.6, 1.0)
+						fx.sparks(e.v.pos, c, 5 if e.slot < 0 else 9)
+						if e.slot < 0:
+							sfx.at("hit_big" if e.crit else "hit", e.v.pos, 0.55)
+			"heal":
+				if shown(e.v):
+					hud.number({"heal": true, "v": e.v, "amount": e.amount, "u": e.u})
+					sfx.at("heal", e.v.pos, 0.4)
+			"ally":
+				if shown(e.v):
+					fx.ring(e.v.pos, 1.7, Heroes.DB[e.u.key].color)
+					fx.sparks(e.v.pos, Heroes.DB[e.u.key].color, 8, 2.5)
+			"burst":
+				if _seen(e.pos):
+					fx.burst(e.pos, e.r, Heroes.DB[e.u.key].color)
+					sfx.at("burst", e.pos, 0.95 if e.slot == 3 else 0.6)
+			"cone":
+				if shown(e.u):
+					var a: Dictionary = e.u.ability(e.slot)
+					fx.cone(e.u.pos, e.dir, a.range, a.angle, Heroes.DB[e.u.key].color)
+			"impact":
+				if _seen(e.pos):
+					fx.sparks(e.pos, Heroes.DB[e.u.key].color, 10, 4.5)
+					sfx.at("hit_big", e.pos, 0.5)
+			"dash":
+				if shown(e.u):
+					sfx.at("dash", e.u.pos, 0.8)
+					fx.ring(e.u.pos, 1.2, Heroes.DB[e.u.key].color, 0.3)
+			"blink":
+				if _seen(e.from) or _seen(e.to):
+					fx.pillar(e.from, Color(1.0, 0.95, 0.6), 2.6, 0.4)
+					fx.pillar(e.to, Color(1.0, 0.95, 0.6), 2.6, 0.5)
+					sfx.at("lantern", e.to, 0.9, 1.4)
+			"stun", "root":
+				if e.u.kind == Unit.Kind.HERO and shown(e.u):
+					fx.ring(e.u.pos, 1.1, Color(1.0, 0.95, 0.4) if e.t == "stun" else Color(0.5, 1.0, 0.5), 0.5)
+			"gold":
+				if e.u == me:
+					hud.number({"gold": true, "pos": e.pos, "amount": e.amount})
+					sfx.play("gold", 0.5)
+			"level":
+				if shown(e.u):
+					fx.pillar(e.u.pos, Color(1.0, 0.85, 0.4), 4.0, 0.7)
+				if e.u == me:
+					sfx.play("level", 0.7)
+			"recall":
+				if shown(e.u):
+					sfx.at("recall", e.u.pos, 0.7)
+			"recalled", "respawn":
+				if shown(e.u):
+					fx.pillar(e.u.pos, Game.TEAM_COLOR[e.u.team], 6.0, 0.8)
+				if e.u == me:
+					focus = me.pos
+			"kill":
+				hud.feed_kill(e)
+				if shown(e.v):
+					fx.pillar(e.v.pos, Game.TEAM_COLOR[1 - e.v.team], 5.0, 0.9)
+				if e.v == me:
+					sfx.play("death", 0.9)
+				else:
+					sfx.play("kill", 0.75 if e.u == me else 0.4)
+			"tower":
+				hud.announce("%s %s destroyed" % [Game.TEAM[e.v.team], e.v.name], Game.TEAM_COLOR[1 - e.v.team])
+				fx.burst(e.v.pos, 4.0, Game.TEAM_COLOR[e.v.team])
+				sfx.play("tower_fall", 0.8)
+			"spawn":
+				hud.announce("Mother Mire has surfaced" if e.key == "mire" else "The Unlit King walks", Color(0.6, 1.0, 0.7) if e.key == "mire" else Color(0.6, 0.8, 1.0))
+				sfx.play("boss", 0.8)
+			"objective":
+				hud.announce("%s claimed %s" % [Game.TEAM[e.team], "Mother Mire" if e.key == "mire" else "the Unlit King"], Game.TEAM_COLOR[e.team])
+				sfx.play("boss", 0.8, 1.3)
+			"lantern":
+				if e.team == my_team or _seen(world.lanterns[e.i].pos):
+					sfx.at("lantern", world.lanterns[e.i].pos, 0.8)
+					fx.ring(world.lanterns[e.i].pos, 4.0, Game.TEAM_COLOR[e.team], 0.8)
+			"say":
+				if e.team == my_team:
+					hud.chat(e.u, e.text)
+			"buy":
+				if e.u == me:
+					sfx.play("buy", 0.7)
+			"win":
+				over = true
+				hud.show_result(e.team == my_team)
+				sfx.play("win" if e.team == my_team else "lose", 0.9)
+				finished.emit(world)
+	world.events.clear()
+
+# ---------------------------------------------------------------- input
+
+func _held_mouse() -> void:
+	if me == null or over or paused or hud.modal() or not me.alive:
+		return
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and world.t > hold_move_at and not hud.over_ui(get_viewport().get_mouse_position()):
+		hold_move_at = world.t + 0.15
+		var mp := get_viewport().get_mouse_position()
+		if unit_under(mp) == null and me.order != Unit.Order.ATTACK:
+			world.cmd_move(me, ground_at(mp))
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed:
+		_mouse(e)
+	elif e is InputEventKey and not e.echo:
+		_key(e)
+
+func _mouse(e: InputEventMouseButton) -> void:
+	match e.button_index:
+		MOUSE_BUTTON_WHEEL_UP: zoom = maxf(15.0, zoom - 1.5)
+		MOUSE_BUTTON_WHEEL_DOWN: zoom = minf(36.0 if me else 80.0, zoom + 1.5)
+		MOUSE_BUTTON_RIGHT:
+			if me == null or over:
+				return
+			attack_cursor = false
+			aim_slot = -1
+			var u := unit_under(e.position)
+			var p := ground_at(e.position)
+			if u and world.can_target(me, u):
+				world.cmd_attack(me, u)
+				fx.click(u.pos, true)
+			else:
+				world.cmd_move(me, p)
+				fx.click(p, false)
+				hold_move_at = world.t + 0.25
+		MOUSE_BUTTON_LEFT:
+			if me == null or over:
+				return
+			if attack_cursor:
+				attack_cursor = false
+				_attack_move(e.position)
+			elif aim_slot >= 0:
+				_cast(aim_slot)
+				aim_slot = -1
+
+func _attack_move(mp: Vector2) -> void:
+	var u := unit_under(mp)
+	if u and world.can_target(me, u):
+		world.cmd_attack(me, u)
+	else:
+		world.cmd_attack_move(me, ground_at(mp))
+	fx.click(ground_at(mp), true)
+
+const KEYS := {KEY_Q: 0, KEY_W: 1, KEY_E: 2, KEY_R: 3, KEY_D: 4, KEY_F: 5}
+
+func _key(e: InputEventKey) -> void:
+	if e.pressed and e.keycode == KEY_ESCAPE:
+		if aim_slot >= 0 or attack_cursor:
+			aim_slot = -1
+			attack_cursor = false
+		else:
+			hud.escape()
+		return
+	if e.keycode == KEY_TAB:
+		hud.show_board = e.pressed
+		return
+	if e.pressed and e.keycode == KEY_Y:
+		locked = not locked
+		hud.announce("Camera locked" if locked else "Camera free", Color.WHITE, 1.0)
+	if me == null:
+		if e.pressed and e.keycode == KEY_EQUAL: speed = minf(8.0, speed * 2.0)
+		if e.pressed and e.keycode == KEY_MINUS: speed = maxf(0.5, speed * 0.5)
+		return
+	if over or paused:
+		return
+	if KEYS.has(e.keycode):
+		var slot: int = KEYS[e.keycode]
+		if e.pressed and e.ctrl_pressed and slot < 4:
+			if world.rank_up(me, slot):
+				sfx.play("click")
+			return
+		var on_release: bool = settings.get("cast_on_release", false)
+		if e.pressed:
+			if on_release:
+				aim_slot = slot
+			else:
+				_cast(slot)
+		elif on_release and aim_slot == slot:
+			aim_slot = -1
+			_cast(slot)
+		return
+	if not e.pressed:
+		return
+	match e.keycode:
+		KEY_A: attack_cursor = true
+		KEY_S, KEY_H: world.cmd_stop(me)
+		KEY_B: world.cmd_recall(me)
+		KEY_P: hud.toggle_shop()
+		KEY_G:
+			var p := hud.minimap_point(get_viewport().get_mouse_position())
+			rally(p if p != Vector2.INF else ground_at(get_viewport().get_mouse_position()))
+
+func rally(p: Vector2) -> void:
+	var b: TeamBrain = world.brains[my_team]
+	b.rally = {"pos": world.map.clamp_walk(p), "until": world.t + 14.0}
+	fx.ring(p, 3.0, Color(0.5, 0.9, 1.0), 1.2)
+	fx.pillar(p, Color(0.5, 0.9, 1.0), 6.0, 1.2)
+	hud.ping(p)
+	hud.chat(me, "Group on my mark.")
+	sfx.play("lantern", 0.7)
+
+func _cast(slot: int) -> void:
+	var mp := get_viewport().get_mouse_position()
+	var aim := ground_at(mp)
+	var tgt: Unit = null
+	if me.ability(slot).kind == "ally":
+		var u := unit_under(mp, false)
+		if u and u.team == me.team and u.kind == Unit.Kind.HERO:
+			tgt = u
+	else:
+		var u := unit_under(mp)
+		if u and u.kind != Unit.Kind.TOWER:
+			aim = u.pos
+	var before := me.order
+	var goal := me.goal
+	if world.cast(me, slot, aim, tgt):
+		# Keep walking afterwards if we were on the move.
+		if before == Unit.Order.MOVE and me.ability(slot).kind in ["buff", "ally", "nova", "zone", "mend"]:
+			world.cmd_move(me, goal)
+	elif me.alive:
+		if me.rank(slot) == 0:
+			hud.announce("Not learned yet (Ctrl + key to learn)", Color(1, 0.8, 0.6), 1.0)
+		elif world.t < me.cd[slot]:
+			hud.announce("Not ready", Color(1, 0.8, 0.6), 0.6)
+		elif me.mana < me.mana_cost(slot):
+			hud.announce("Not enough mana", Color(0.6, 0.8, 1.0), 0.8)
+
+func _sync_aim() -> void:
+	var slot := aim_slot if aim_slot >= 0 else hud.hover_slot
+	aim_ring.visible = false
+	aim_mark.visible = false
+	if me == null or not me.alive:
+		return
+	if attack_cursor:
+		aim_ring.visible = true
+		aim_ring.scale = Vector3.ONE * (me.atk_range + 0.5)
+		aim_ring.position = Vector3(me.pos.x, 0.08, me.pos.y)
+		return
+	if slot < 0:
+		return
+	var a := me.ability(slot)
+	var r: float = a.get("range", 0.0)
+	if a.kind == "nova" or a.get("self", false):
+		r = a.radius
+	if r <= 0.0:
+		return
+	aim_ring.visible = true
+	aim_ring.scale = Vector3.ONE * r
+	aim_ring.position = Vector3(me.pos.x, 0.08, me.pos.y)
+	if aim_slot >= 0 and a.kind == "blast":
+		var p := ground_at(get_viewport().get_mouse_position())
+		p = me.pos + (p - me.pos).limit_length(r)
+		aim_mark.visible = true
+		aim_mark.scale = Vector3.ONE * float(a.radius)
+		aim_mark.position = Vector3(p.x, 0.08, p.y)
+	elif aim_slot >= 0 and a.kind in ["line", "dash", "cone"]:
+		var dir := (ground_at(get_viewport().get_mouse_position()) - me.pos).normalized()
+		var p := me.pos + dir * r
+		aim_mark.visible = true
+		aim_mark.scale = Vector3.ONE * maxf(0.4, a.get("width", 0.8))
+		aim_mark.position = Vector3(p.x, 0.08, p.y)

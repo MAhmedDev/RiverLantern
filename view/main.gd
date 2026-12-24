@@ -1,0 +1,223 @@
+extends Node
+## Entry point: menu, hero selection, starting and ending matches.
+##
+## Test options (after --): pick=maren (menu only) quality=0-2 hero=tamsin auto=1 enemy=hard ally=hard skip=120 shot=/path.png quit=1
+
+const SAVE := "user://settings.json"
+const HABITS := "user://how_you_dodge.json"
+var settings := {"hero": "tamsin", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.4, "cast_on_release": false, "quality": 1, "edge_pan": true, "shadows": true}
+var sfx: Sfx
+var menu: Menu
+var match_view: MatchView
+var portraits: Dictionary = {}
+var habits := {}
+var opts := {}
+
+func _ready() -> void:
+	randomize()
+	for a in OS.get_cmdline_user_args():
+		var kv := a.split("=", true, 1)
+		if kv.size() == 2:
+			opts[kv[0]] = kv[1]
+	_load()
+	sfx = Sfx.new()
+	add_child(sfx)
+	sfx.set_levels(settings.sound, settings.music)
+	await _make_portraits()
+	if opts.has("hero") or opts.has("watch"):
+		settings.merge({"hero": opts.get("hero", "tamsin"), "enemy": opts.get("enemy", "hard"), "ally": opts.get("ally", "hard")}, true)
+		start(opts.has("watch"))
+		await _test_run()
+	else:
+		show_menu()
+		if opts.has("shot"):
+			await get_tree().create_timer(1.0).timeout
+			await _snap(opts.shot)
+			get_tree().quit()
+
+func _load() -> void:
+	if FileAccess.file_exists(SAVE):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+		if d is Dictionary:
+			settings.merge(d, true)
+	settings.side = int(settings.side)
+	settings.quality = int(opts.get("quality", settings.quality))
+	if opts.has("pick"):
+		settings.hero = opts.pick
+	if FileAccess.file_exists(HABITS):
+		var h: Variant = JSON.parse_string(FileAccess.get_file_as_string(HABITS))
+		if h is Dictionary:
+			habits = h
+
+func _save() -> void:
+	if not opts.is_empty():
+		return
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(settings))
+	if not habits.is_empty():
+		var g := FileAccess.open(HABITS, FileAccess.WRITE)
+		if g:
+			g.store_string(JSON.stringify(habits))
+
+func _make_portraits() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for key: String in Heroes.DB:
+		var vp := SubViewport.new()
+		vp.size = Vector2i(160, 160)
+		vp.own_world_3d = true
+		vp.transparent_bg = true
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(vp)
+		var m := Rig.make(key)
+		vp.add_child(m)
+		for i in 40:
+			m.animate(0.03)
+		m.rotation_degrees.y = -58
+		var c := Camera3D.new()
+		vp.add_child(c)
+		var at := Vector3(0, 1.62, 0)
+		m.force_update_transform()
+		at = m.transform * (m.sk.get_bone_global_pose(m.id.head).origin + Vector3(0.03, 0.05, 0))
+		c.fov = {"hobb": 21.0, "brannoc": 16.0, "osk": 14.0}.get(key, 12.5)
+		c.position = at + Vector3(0, 0.35, 3.4)
+		c.look_at(at)
+		var l := DirectionalLight3D.new()
+		l.rotation_degrees = Vector3(-35, 30, 0)
+		l.light_energy = 1.6
+		vp.add_child(l)
+		var env := WorldEnvironment.new()
+		env.environment = Environment.new()
+		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.environment.ambient_light_color = Color(0.7, 0.72, 0.9)
+		env.environment.ambient_light_energy = 0.7
+		vp.add_child(env)
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		portraits[key] = ImageTexture.create_from_image(vp.get_texture().get_image())
+		vp.queue_free()
+
+func show_menu() -> void:
+	menu = Menu.new()
+	menu.main = self
+	var layer := CanvasLayer.new()
+	layer.name = "MenuLayer"
+	add_child(layer)
+	layer.add_child(menu)
+
+func start(watch := false) -> void:
+	_save()
+	if has_node("MenuLayer"):
+		get_node("MenuLayer").queue_free()
+		menu = null
+	var world := World.new(int(opts.get("seed", str(randi()))))
+	var side: int = settings.side
+	var levels := [settings.ally, settings.enemy] if side == 0 else [settings.enemy, settings.ally]
+	for team in 2:
+		world.brains.append(TeamBrain.new(world, team, _weights()))
+	var me: Unit = null
+	for role: String in Heroes.ROLES:
+		var two := Heroes.for_role(role)
+		if world.rng.randf() < 0.5:
+			two.reverse()
+		if not watch and two.has(settings.hero) and two[side] != settings.hero:
+			two.reverse()
+		for team in 2:
+			var mine: bool = not watch and two[team] == settings.hero
+			var u := world.add_hero(two[team], team, mine and not opts.has("auto"))
+			if mine:
+				me = u
+			if not mine or opts.has("auto"):
+				world.brains[team].add_bot(u, levels[team])
+	if me and habits.has("k"):
+		# Enemy bots remember how you tended to dodge in earlier matches.
+		world.brains[1 - side].habits[me.id] = {"k": float(habits.k), "n": int(habits.n)}
+	match_view = MatchView.new()
+	match_view.setup(world, me, settings, sfx)
+	if opts.is_empty() or opts.has("intro"):
+		match_view.intro = 1.0
+	add_child(match_view)
+	match_view.hud.portraits = portraits
+	match_view.hud.leave.connect(leave)
+	match_view.finished.connect(_remember)
+	if me and me.is_player:
+		match_view.hud.shop_open = match_view.intro <= 0.0
+		match_view.hud.announce("Learn an ability and buy a first item", Color(1, 0.9, 0.7), 4.0)
+
+func _weights() -> Dictionary:
+	if FileAccess.file_exists("res://data/ai_weights.json"):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/ai_weights.json"))
+		if d is Dictionary:
+			return d
+	return {}
+
+func _remember(world: World) -> void:
+	if match_view.me and match_view.me.is_player:
+		var h: Dictionary = world.brains[1 - match_view.my_team].habits.get(match_view.me.id, {})
+		if not h.is_empty():
+			habits = h
+	_save()
+
+func leave() -> void:
+	_remember(match_view.world)
+	match_view.world.dispose()
+	match_view.queue_free()
+	match_view = null
+	show_menu()
+
+# ---------------------------------------------------------------- automated checks
+
+func _test_run() -> void:
+	var w := match_view.world
+	var until := float(opts.get("skip", "0"))
+	while w.t < until and w.winner < 0:
+		w.step()
+		if w.t < until - 1.0:
+			w.events.clear()
+	match_view.focus = match_view.me.pos if match_view.me else Vector2(80, 50)
+	if opts.has("until"):      # run on to a moment worth looking at: tower = a tower picks a hero, fight = six heroes together
+		var p := _seek(w, opts.until)
+		match_view.locked = false
+		match_view.focus = p
+	if opts.has("zoom"):
+		match_view.zoom = float(opts.zoom)
+	if opts.has("at"):
+		var p: PackedStringArray = opts.at.split(",")
+		match_view.locked = false
+		match_view.focus = Vector2(float(p[0]), float(p[1]))
+	if opts.has("shop"):
+		match_view.hud.shop_open = true
+	if opts.has("board"):
+		match_view.hud.show_board = true
+	if opts.has("pause"):
+		match_view.hud.escape.call_deferred()
+	if opts.has("shot"):
+		await get_tree().create_timer(float(opts.get("wait", "2"))).timeout
+		await _snap(opts.shot)
+		print("fps %d  cpu_frame_ms %.2f  draw_calls %d  prims %d" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+		print("cost_us ", match_view.cost)
+		if opts.has("quit"):
+			get_tree().quit()
+
+func _seek(w: World, what: String) -> Vector2:
+	var stop := w.t + 900.0
+	while w.t < stop and w.winner < 0:
+		w.step()
+		w.events.clear()
+		if what == "tower":
+			for s in w.structures:
+				if s.alive and s.kind == Unit.Kind.TOWER and s.target and s.target.kind == Unit.Kind.HERO and s.target.hp_frac() > 0.5:
+					return (s.pos + s.target.pos) * 0.5
+		else:
+			for h in w.heroes:
+				var near := w.heroes.filter(func(o: Unit) -> bool: return o.alive and h.alive and o.pos.distance_to(h.pos) < 7.0)
+				var mine := near.filter(func(o: Unit) -> bool: return o.team == h.team).size()
+				if near.size() >= 6 and mine >= 2 and near.size() - mine >= 2:
+					return h.pos
+	return Vector2(80, 50)
+
+func _snap(path: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path)
+	print("saved ", path)

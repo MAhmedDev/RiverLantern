@@ -1,0 +1,1225 @@
+class_name Bot extends RefCounted
+## One computer-controlled hero. Each decision scores several modes and runs the best one:
+##   fight, retreat, recall, job (lane / jungle / boss / rally), gank, lantern
+## Between decisions it handles fast reactions: dodging, kiting and spacing.
+
+## No level gives bots extra stats, gold or vision. Only reactions, precision and judgement change.
+const LEVELS := {
+	"easy":   {"react": 0.60, "aim": 1.30, "farm": 0.45, "think": 0.32, "dodge": 0.10, "noise": 0.35, "gank": 0.12},
+	"normal": {"react": 0.38, "aim": 0.70, "farm": 0.72, "think": 0.22, "dodge": 0.40, "noise": 0.18, "gank": 0.05},
+	"hard":   {"react": 0.26, "aim": 0.32, "farm": 0.90, "think": 0.14, "dodge": 0.70, "noise": 0.08, "gank": 0.0},
+	"master": {"react": 0.20, "aim": 0.10, "farm": 0.98, "think": 0.10, "dodge": 0.90, "noise": 0.03, "gank": 0.0},
+}
+const SKILL_ORDER := {
+	"brannoc": [0, 1, 2], "ondra": [0, 1, 2], "kessa": [0, 2, 1], "hobb": [0, 1, 2], "iveth": [0, 1, 2],
+	"quill": [0, 1, 2], "tamsin": [0, 1, 2], "fenwick": [0, 2, 1], "maren": [1, 2, 0], "osk": [0, 1, 2]}
+
+var brain: TeamBrain
+var world: World
+var me: Unit
+var role := ""
+var style := ""
+var skill: Dictionary
+var level_name := "hard"
+var job: Dictionary = {}
+var mode := "job"
+var next_think := 0.0
+var next_micro := 0.0
+var dodge_until := 0.0
+var margin := 0.0
+var foes: Array[Unit] = []
+var friends: Array[Unit] = []
+var margin_at := 0.0
+var noise := 0.0
+var gank: Dictionary = {}
+var next_gank_check := 0.0
+var shots_out: Array[Dictionary] = []
+var move_goal := Vector2(-99, -99)
+var move_at := -9.0
+var rng := RandomNumberGenerator.new()
+var strafe := 1.0
+var why := ""                  # reason for the latest attack order, for the farming report
+
+func _init(brain_: TeamBrain, u: Unit, difficulty: String) -> void:
+	brain = brain_
+	world = brain.world
+	me = u
+	role = u.role
+	style = Heroes.DB[u.key].style
+	level_name = difficulty
+	skill = LEVELS[difficulty]
+	rng.seed = world.rng.randi() + u.id * 7919
+	next_think = rng.randf() * 0.3
+	job = {"type": "jungle"} if role == "jungle" else {"type": "lane", "lane": Heroes.ROLE_LANE[role], "push": false}
+
+func dispose() -> void:
+	brain = null
+	world = null
+	me = null
+	foes.clear()
+	friends.clear()
+	gank.clear()
+	shots_out.clear()
+
+func set_job(j: Dictionary) -> void:
+	job = j
+
+func ranged() -> bool:
+	return me.atk_range > 3.0
+
+func squishy() -> bool:
+	return style in ["mage", "marksman", "healer"]
+
+# ---------------------------------------------------------------- main loop
+
+func think() -> void:
+	var t := world.t
+	if me.points > 0:
+		_level_up()
+	if not me.alive:
+		_shop()
+		mode = "job"
+		gank = {}
+		return
+	if world.tick % 3 == me.id % 3:
+		_check_shots_out()
+		if _dodge():
+			return
+	if t < dodge_until:
+		return
+	if t < next_think:
+		return
+	next_think = t + skill.think * rng.randf_range(0.8, 1.2)
+	if world.in_fountain(me):
+		_shop()
+		if (me.hp_frac() < 0.92 or me.mana < me.max_mana * 0.85) and not _emergency():
+			if me.pos.distance_to(GameMap.FOUNTAIN[me.team]) > 3.0:
+				_go(GameMap.FOUNTAIN[me.team])
+			return
+	if me.stunned(t) or me.casting() or me.dash_left > 0.0:
+		return
+	_perceive()
+	_support_allies()
+	if me.windup_target != null:
+		return
+	_decide()
+	match mode:
+		"fight": _fight()
+		"retreat": _retreat()
+		"recall": _recall()
+		"gank": _do_gank()
+		"lantern": _do_lantern()
+		_: _do_job()
+
+func _emergency() -> bool:
+	return brain.plan.type == "defend" and brain.plan.score > 0.95 and me.hp_frac() > 0.55
+
+func _perceive() -> void:
+	foes = world.enemies_of(me.team, me.pos, 14.0)
+	friends = world.allies_of(me.team, me.pos, 14.0)
+	if world.t >= margin_at:
+		margin_at = world.t + 0.25
+		var all_foes := foes.duplicate()
+		# Remember enemies who just stepped out of sight.
+		for h in world.heroes:
+			if h.team != me.team and h.alive and not world.sees(me.team, h):
+				if brain.unseen_for(h) < 3.5 and brain.last_pos(h).distance_to(me.pos) < 12.0:
+					all_foes.append(h)
+		if all_foes.is_empty():
+			margin = 1.0
+		else:
+			var typed: Array[Unit] = []
+			typed.assign(all_foes)
+			var center := me.pos.lerp(brain.last_pos(typed[0]), 0.5)
+			margin = Fight.estimate(world, brain, friends, typed, center).margin
+			noise = lerpf(noise, rng.randf_range(-1.0, 1.0) * skill.noise, 0.4)
+			margin = clampf(margin + noise, -1.0, 1.0)
+
+func _enemy_tower_at(p: Vector2, extra := 0.0) -> Unit:
+	for s in world.structures:
+		if s.alive and s.team != me.team and s.kind == Unit.Kind.TOWER and s.pos.distance_to(p) < World.TOWER_RANGE + extra:
+			return s
+	return null
+
+func _own_tower_near(p: Vector2, r: float) -> bool:
+	for s in world.structures:
+		if s.alive and s.team == me.team and s.kind == Unit.Kind.TOWER and s.pos.distance_to(p) < r:
+			return true
+	return false
+
+func _tower_covered(s: Unit) -> bool:
+	# True when our minions are soaking the tower's shots.
+	var n := 0
+	for m in world.minions:
+		if m.alive and m.team == me.team and m.pos.distance_to(s.pos) < World.TOWER_RANGE:
+			n += 1
+	return n >= 2 or (n >= 1 and s.target != null and s.target.kind == Unit.Kind.MINION and s.target.hp_frac() > 0.5)
+
+# ---------------------------------------------------------------- choosing a mode
+
+func _decide() -> void:
+	var t := world.t
+	var w := brain.w
+	var hpf := me.hp_frac()
+	var target := _pick_target()
+	var scores := {"job": 0.45}
+	var near := INF
+	for f in foes:
+		near = minf(near, f.pos.distance_to(me.pos))
+	# --- fight
+	if target:
+		var d := target.pos.distance_to(me.pos)
+		var kill := _kill_chance(target)
+		var s: float = 0.40 + margin * 0.55 + kill * 0.45 + w.aggression
+		if job.type == "lane" and brain.laning() and kill < 0.5:
+			s -= 0.08 - clampf(margin - w.harass_need, -0.2, 0.3) * 0.6   # laning is mostly about farm
+		if hpf < 0.3:
+			s -= (0.3 - hpf) * 1.6 * (1.0 - kill)
+		s -= maxf(0.0, d - 8.0) * 0.06
+		var tw := _enemy_tower_at(target.pos)
+		if tw and not (_tower_covered(tw) and target.last_hero_hit < t - 4.0):
+			var shots := me.hp / maxf(1.0, tw.ad * 1.5 * world.mitigation(tw, me, "phys"))
+			s -= w.dive_care * (1.0 - clampf((shots - 2.0) / 5.0, 0.0, 0.8)) * (1.0 - kill * 0.7)
+		if job.type == "boss" or job.get("group", false):
+			s += 0.10
+		scores["fight"] = s
+	# --- retreat
+	var risk: float = brain.threat(me.pos, 2.5)
+	var helpers := friends.size()
+	var outnumbered := maxf(0.0, risk - helpers * 0.95)
+	var care: float = w.threat_care
+	var flee := 0.0
+	if near < 13.0:
+		flee = 0.38 - margin * 0.60 + maxf(0.0, w.retreat_hp - hpf) * 1.5
+		if near > 9.0:
+			flee -= (near - 9.0) * 0.07
+		if squishy() and near < 3.5:
+			flee += 0.08
+	var forward := _forwardness()
+	flee = maxf(flee, outnumbered * care * clampf(forward, 0.0, 1.0))
+	if hpf < 0.22:
+		flee = maxf(flee, 0.5 + 0.25 * minf(1.0, risk))
+	for s in world.structures:
+		if s.alive and s.team != me.team and s.target == me:
+			var hits := me.hp / maxf(1.0, s.ad * 1.6 * world.mitigation(s, me, "phys"))
+			flee = maxf(flee, 1.05 - clampf((hits - 2.0) * 0.1, 0.0, 0.35))
+	if _own_tower_near(me.pos, 5.0) and hpf > 0.35:
+		flee -= 0.25
+	scores["retreat"] = flee
+	# --- recall
+	if t > 60.0 and not world.in_fountain(me):
+		var need := 0.0
+		if hpf < 0.42:
+			need = 0.48 + (0.42 - hpf) * 1.2
+		if me.mana < me.max_mana * 0.14 and (style == "mage" or style == "healer"):
+			need = maxf(need, 0.5)
+		var goal := _next_item()
+		if goal != "" and me.gold >= Items.price(goal, me.items) and me.gold > w.recall_gold * 0.8:
+			need = maxf(need, 0.5)
+		elif me.gold > w.recall_gold * 1.6:
+			need = maxf(need, 0.49)
+		if near < 15.0:
+			need *= 0.4
+		if (job.type == "boss" or job.get("group", false)) and hpf > 0.5:
+			need *= 0.6
+		# Leave when the lane is under control, not with a wave crashing into our tower.
+		if job.type == "lane" and hpf > 0.35 and need < 0.6:
+			var info := brain.lane_info[job.lane]
+			if info.foes >= 3 and info.foe_front < info.my_tower + 8.0:
+				need *= 0.7
+		scores["recall"] = need
+	# --- gank and roam
+	if t >= next_gank_check:
+		next_gank_check = t + (1.0 if role == "jungle" else 2.5)
+		_consider_gank()
+	if not gank.is_empty():
+		scores["gank"] = gank.score
+	# --- light a lantern on the way
+	var li := _lantern_to_light()
+	if li >= 0:
+		scores["lantern"] = 0.47 + (0.06 if role in ["support", "jungle"] else 0.0)
+	scores[mode] = float(scores.get(mode, -1.0)) + (0.07 if scores.has(mode) else 0.0)
+	var best := "job"
+	var bs := -INF
+	for k: String in scores:
+		if scores[k] > bs:
+			bs = scores[k]
+			best = k
+	mode = best
+
+## 0 near our own towers, 1 deep in enemy land.
+func _forwardness() -> float:
+	var x := me.pos.x if me.team == 0 else GameMap.W - me.pos.x
+	return clampf((x - 40.0) / 50.0, 0.0, 1.0)
+
+func _pick_target() -> Unit:
+	var best: Unit = null
+	var bs := -INF
+	var reach := me.atk_range + (6.0 if not ranged() else 4.5)
+	for f in foes:
+		var d := f.pos.distance_to(me.pos)
+		if d > maxf(reach, 9.5):
+			continue
+		var ehp := (f.hp + f.shield) / Fight.resist(f, 0.55)
+		var s := 2.2 - ehp / 1400.0 - d * 0.10
+		var st: String = Heroes.DB[f.key].style
+		if st == "marksman" or st == "mage":
+			s += 0.35
+		elif st == "tank":
+			s -= 0.35
+		if f.stunned(world.t) or f.rooted(world.t):
+			s += 0.4
+		if d <= world.attack_reach(me, f):
+			s += 0.45
+		if _enemy_tower_at(f.pos):
+			s -= 0.6
+		# Focus the same target as nearby teammates.
+		for b in brain.bots:
+			if b != self and b.mode == "fight" and b.me.target == f:
+				s += 0.22
+		if me.target == f:
+			s += 0.15
+		if s > bs:
+			bs = s
+			best = f
+	return best
+
+## 0..1 estimate of whether we can finish f within about three seconds.
+func _kill_chance(f: Unit) -> float:
+	var dmg := 0.0
+	for a in friends:
+		var d := a.pos.distance_to(f.pos)
+		if d > 10.0:
+			continue
+		var share := 1.0 if a == me else 0.7
+		dmg += (Fight.burst(world, brain, a) + Fight.auto_dps(a) * (2.6 if d < a.atk_range + 2.0 else 1.4)) * share
+	dmg *= Fight.resist(f, 0.55)
+	return clampf((dmg / maxf(1.0, f.hp + f.shield) - 0.7) / 0.6, 0.0, 1.0)
+
+# ---------------------------------------------------------------- fighting
+
+func _fight() -> void:
+	why = "fight"
+	var target := _pick_target()
+	if target == null:
+		_do_job()
+		return
+	var d := target.pos.distance_to(me.pos)
+	if _use_abilities(target, d):
+		return
+	if me.hp_frac() < 0.35 and me.ready(5, world.t) and d < 9.0:
+		world.cast(me, 5, me.pos)
+	if ranged():
+		_kite(target, d)
+	else:
+		if d > 4.0 and style == "tank" and margin < 0.05 and friends.size() > 1 and _kill_chance(target) < 0.4:
+			# Front line waits for the team instead of running in alone.
+			var ahead := _team_center()
+			if me.pos.distance_to(ahead) > 6.0:
+				_go(ahead)
+				return
+		world.cmd_attack(me, target)
+
+func _team_center() -> Vector2:
+	var c := Vector2.ZERO
+	for f in friends:
+		c += f.pos
+	return c / maxf(1.0, friends.size())
+
+## Attack whenever the weapon is ready, and use the time in between to keep good spacing.
+func _kite(target: Unit, d: float) -> void:
+	var t := world.t
+	var reach := world.attack_reach(me, target)
+	if t >= me.atk_ready - 0.03 and d <= reach + 0.2:
+		world.cmd_attack(me, target)
+		return
+	var danger := Vector2.ZERO
+	for f in foes:
+		var fd := f.pos.distance_to(me.pos)
+		var safe := (f.atk_range + 2.6) if f.atk_range < 3.0 else (4.2 if margin > 0.2 else 5.2)
+		if fd < safe:
+			danger += (me.pos - f.pos).normalized() * (safe - fd)
+	if danger.length() > 0.2:
+		var p := me.pos + danger.normalized() * 2.4
+		if not world.map.walkable(p):
+			p = me.pos + (danger.normalized() + _home_dir()).normalized() * 2.2
+		_go(p, true)
+	elif d > reach - 0.4:
+		var tw := _enemy_tower_at(target.pos, -0.5)
+		if tw and _kill_chance(target) < 0.6 and not _tower_covered(tw):
+			return
+		_go(target.pos, true)
+	else:
+		# In range and safe: sidestep so skillshots are harder to land.
+		if rng.randf() < 0.25:
+			strafe = -strafe
+		var side := (target.pos - me.pos).normalized().orthogonal() * strafe
+		_go(me.pos + side * 1.6, true)
+
+func _home_dir() -> Vector2:
+	return (GameMap.FOUNTAIN[me.team] - me.pos).normalized()
+
+func _use_abilities(target: Unit, d: float) -> bool:
+	var t := world.t
+	var kill := _kill_chance(target)
+	# Ultimates wait for a fight worth having.
+	var big := kill > 0.35 or (foes.size() >= 2 and friends.size() >= 2 and margin > -0.5)
+	for slot: int in [3, 2, 0, 1]:
+		if not me.ready(slot, t):
+			continue
+		var a := me.ability(slot)
+		if slot == 3 and not big:
+			continue
+		if slot == 3 and target.hp < me.ability_damage(0) * 0.8 and foes.size() == 1:
+			continue
+		if mode != "fight" and brain.laning() and me.mana < me.max_mana * 0.45:
+			continue
+		match a.kind:
+			"line", "blast":
+				if _try_skillshot(slot, target):
+					return true
+			"nova":
+				var n := 0
+				for f in foes:
+					if _predict(f, a.get("cast", 0.0) + a.get("delay", 0.0)).distance_to(me.pos) < a.radius * 0.92:
+						n += 1
+				var hurt := 0
+				if a.has("ally_heal"):
+					for h in friends:
+						if h.hp_frac() < 0.5 and h.pos.distance_to(me.pos) < a.radius:
+							hurt += 1
+				if n >= (2 if slot == 3 and kill < 0.6 and foes.size() > 1 else 1) or hurt >= 2:
+					return world.cast(me, slot, target.pos)
+			"cone":
+				if d < a.range * 0.9:
+					return world.cast(me, slot, _predict(target, a.cast))
+			"zone":
+				if d < a.radius * 0.8:
+					return world.cast(me, slot, me.pos)
+			"buff":
+				if a.has("aspd") and d <= world.attack_reach(me, target) + 0.5:
+					world.cast(me, slot, me.pos)
+				elif a.has("shield") and (t - me.last_hurt < 0.8 or d < 3.5):
+					world.cast(me, slot, me.pos)
+				elif a.has("empower") and d < 7.0:
+					world.cast(me, slot, me.pos)
+			"dash":
+				if squishy():
+					if kill > 0.75 and margin > 0.25 and d > world.attack_reach(me, target) and _enemy_tower_at(target.pos) == null:
+						return world.cast(me, slot, me.pos + (target.pos - me.pos).normalized() * minf(a.range, d - me.atk_range * 0.8))
+				elif d < a.range * 0.95 and d > 1.6 and (margin > -0.05 or kill > 0.5):
+					var tw := _enemy_tower_at(target.pos)
+					if tw == null or kill > 0.6 or _tower_covered(tw):
+						return world.cast(me, slot, _predict(target, d / a.speed))
+	return false
+
+# ---------------------------------------------------------------- aiming
+
+## Where a hero will be in `delay` seconds, using what we have learned about how they dodge.
+func _predict(f: Unit, delay: float) -> Vector2:
+	var t := world.t
+	if f.stunned(t) or f.rooted(t):
+		return f.pos
+	var v := f.vel
+	if v.length() > f.ms_now * 1.6:
+		v = v.normalized() * f.ms_now   # ignore dashes and blinks
+	if f.casting() or f.windup_target != null:
+		v *= 0.3
+	return f.pos + v * delay * brain.lead_factor(f.id)
+
+func _hit_chance(f: Unit, delay: float, size: float) -> float:
+	var t := world.t
+	var held := maxf(f.stun_until, f.root_until) - t
+	if held > 0.0:
+		delay = maxf(0.0, delay - held)
+	if f.casting():
+		delay *= 0.75
+	var wiggle := maxf(0.0, delay - 0.28) * f.ms_now * 0.85
+	return clampf(size / maxf(size, wiggle + 0.25), 0.0, 1.0)
+
+func _try_skillshot(slot: int, f: Unit, need := -1.0) -> bool:
+	var a := me.ability(slot)
+	var delay: float = a.get("cast", 0.0)
+	var p := f.pos
+	var size := 0.0
+	if a.kind == "line":
+		size = a.width + f.radius
+		for i in 3:
+			p = _predict(f, delay + maxf(0.0, me.pos.distance_to(p) - 0.5) / a.speed)
+		delay += me.pos.distance_to(p) / a.speed
+		if me.pos.distance_to(p) > a.range + 0.3:
+			return false
+		if not a.get("pierce", false) and _blocked(p, a.width, f):
+			return false
+	else:
+		size = a.radius * 0.85 + f.radius
+		delay += a.delay
+		p = _predict(f, delay)
+		if me.pos.distance_to(p) > a.range + a.radius * 0.5:
+			return false
+		p = _cluster(p, a.radius)
+	var chance := _hit_chance(f, delay, size)
+	if need < 0.0:
+		need = 0.45 if slot != 3 else 0.55
+		if me.mana < me.max_mana * 0.35:
+			need += 0.12
+		if _kill_chance(f) > 0.6:
+			need -= 0.15
+	if chance < need:
+		return false
+	p += Vector2(rng.randfn(0.0, 1.0), rng.randfn(0.0, 1.0)) * skill.aim * minf(1.2, delay)
+	if not world.cast(me, slot, p):
+		return false
+	if f.vel.length() > 0.5 and not f.rooted(world.t):
+		shots_out.append({"f": f, "at": world.t + delay, "from": f.pos, "v": f.vel.normalized(), "len": maxf(0.3, f.ms_now * delay)})
+	return true
+
+func _cluster(p: Vector2, r: float) -> Vector2:
+	# Nudge area spells to also catch a second enemy when one is close.
+	for f in foes:
+		var q := f.pos
+		if q.distance_to(p) > 0.3 and q.distance_to(p) < r * 1.5:
+			return p.lerp(q, 0.35)
+	return p
+
+func _blocked(p: Vector2, width: float, f: Unit) -> bool:
+	for l: Array in [world.minions, world.monsters, world.heroes]:
+		for m: Unit in l:
+			if m.alive and m.team != me.team and m != f:
+				if m.pos.distance_to(me.pos) > me.pos.distance_to(p) + 1.0:
+					continue
+				var q := Geometry2D.get_closest_point_to_segment(m.pos, me.pos, p)
+				if q.distance_to(m.pos) < width + m.radius and q.distance_to(p) > 1.0:
+					return true
+	return false
+
+func _check_shots_out() -> void:
+	var i := shots_out.size() - 1
+	while i >= 0:
+		var s := shots_out[i]
+		if world.t >= s.at:
+			var f: Unit = s.f
+			if f.alive and world.sees(me.team, f):
+				brain.learn_dodge(f.id, (f.pos - s.from).dot(s.v) / s.len)
+			shots_out.remove_at(i)
+		i -= 1
+
+# ---------------------------------------------------------------- reactions
+
+func _dodge() -> bool:
+	if world.shots.is_empty() and world.zones.is_empty():
+		return false
+	var t := world.t
+	if me.casting() or me.stunned(t) or me.rooted(t) or me.dash_left > 0.0:
+		return false
+	for s in world.shots:
+		if s.team == me.team or s.homing != null or t - s.born < skill.react:
+			continue
+		var v := me.pos - s.pos
+		var along := v.dot(s.dir)
+		if along < -0.3 or along > s.left + 0.5 or along > 14.0 or s.hit.has(me.id):
+			continue
+		var side := s.dir.orthogonal()
+		var off := v.dot(side)
+		var need := s.width + me.radius + 0.2 - absf(off)
+		if need <= 0.0 or not _notices(s.id):
+			continue
+		if not s.pierce and _covered_by_minion(s):
+			continue
+		var time := along / s.speed
+		var sgn := 1.0 if off >= 0.0 else -1.0
+		var dir := side * sgn
+		if not world.map.walkable(me.pos + dir * (need + 0.3)):
+			dir = -dir
+			need = s.width + me.radius + 0.2 + absf(off)
+		if need / me.ms_now <= time + 0.06:
+			_sidestep(dir * (need + 0.4), need / me.ms_now)
+			return true
+		if s.damage > me.hp * 0.2 or s.src.ability(s.slot).has("stun"):
+			if _dash_toward(me.pos + dir * 4.0):
+				return true
+	for z in world.zones:
+		if z.team == me.team or t - z.born < skill.react:
+			continue
+		var d := me.pos.distance_to(z.pos)
+		var need := z.radius + me.radius + 0.2 - d
+		if need <= 0.0 or not _notices(z.id):
+			continue
+		var out := (me.pos - z.pos) / d if d > 0.1 else -me.facing
+		if not world.map.walkable(me.pos + out * need):
+			out = (out + _home_dir()).normalized()
+		var time := z.at - t
+		if not z.burst and mode == "fight" and margin > 0.3:
+			continue
+		if not z.burst or need / me.ms_now <= time + 0.1:
+			_sidestep(out * (need + 0.3), minf(0.5, need / me.ms_now))
+			return true
+		if z.src.ability(z.slot).has("stun") or z.src.ability(z.slot).has("root") or z.slot == 3:
+			if _dash_toward(me.pos + out * 5.0):
+				return true
+	return false
+
+## A given projectile is either noticed or not; the roll stays fixed for its lifetime.
+func _notices(id: int) -> bool:
+	return fposmod(sin(float(id * 131 + me.id * 977)) * 43758.5453, 1.0) < skill.dodge
+
+func _covered_by_minion(s: Shot) -> bool:
+	for m in world.minions:
+		if m.alive and m.team == me.team:
+			var v := m.pos - s.pos
+			var along := v.dot(s.dir)
+			if along > 0.0 and along < (me.pos - s.pos).dot(s.dir) - 0.5 and absf(v.dot(s.dir.orthogonal())) < s.width + m.radius - 0.1:
+				return true
+	return false
+
+func _sidestep(offset: Vector2, dur: float) -> void:
+	world.cmd_move(me, me.pos + offset)
+	move_goal = Vector2(-99, -99)
+	dodge_until = world.t + clampf(dur, 0.08, 0.6)
+
+func _dash_toward(p: Vector2) -> bool:
+	for slot in 4:
+		if me.ranks[slot] > 0 and me.ability(slot).kind == "dash" and me.ready(slot, world.t):
+			return world.cast(me, slot, p)
+	return false
+
+## Heals and shields go out no matter which mode we are in.
+func _support_allies() -> void:
+	var t := world.t
+	for slot in 4:
+		if me.ranks[slot] == 0 or not me.ready(slot, t):
+			continue
+		var a := me.ability(slot)
+		if a.kind != "ally":
+			continue
+		var best: Unit = null
+		var bs := 0.0
+		for h in friends:
+			if h.pos.distance_to(me.pos) > a.range:
+				continue
+			var hot := t - h.last_hurt < 1.0 and h.last_combat > t - 1.5
+			var s := 0.0
+			if a.has("heal"):
+				s = (0.75 - h.hp_frac()) * (1.6 if hot else 0.8)
+				if me.mana < me.max_mana * 0.4 and h.hp_frac() > 0.45:
+					s -= 0.3
+			elif hot:
+				s = 0.35 + (1.0 - h.hp_frac()) * 0.6
+			if h.role == "carry":
+				s *= 1.25
+			if s > bs:
+				bs = s
+				best = h
+		if best and bs > 0.18:
+			world.cast(me, slot, best.pos, best)
+			return
+
+# ---------------------------------------------------------------- retreating and going home
+
+func _retreat() -> void:
+	var t := world.t
+	var chaser: Unit = null
+	var cd := INF
+	for f in foes:
+		var d := f.pos.distance_to(me.pos)
+		if d < cd:
+			cd = d
+			chaser = f
+	if chaser and cd < 7.5:
+		var away := (me.pos - chaser.pos).normalized()
+		var run := (away * 0.6 + _home_dir()).normalized()
+		for slot in 4:
+			if me.ranks[slot] == 0 or not me.ready(slot, t):
+				continue
+			var a := me.ability(slot)
+			if a.kind == "dash" and cd < 6.0:
+				var p: Vector2 = me.pos + run * a.range
+				if world.map.walkable(p) and world.cast(me, slot, p):
+					return
+			elif a.kind == "buff" and (a.has("haste") or a.has("shield")):
+				world.cast(me, slot, me.pos)
+			elif a.kind in ["line", "blast"] and slot != 3 and cd > 2.5 and (a.has("slow") or a.has("stun") or a.has("root")):
+				if _try_skillshot(slot, chaser, 0.5):
+					return
+			elif a.kind == "nova" and cd < a.radius * 0.8 and (slot != 3 or me.hp_frac() < 0.35):
+				if world.cast(me, slot, chaser.pos):
+					return
+		if me.hp_frac() < 0.4 and me.ready(5, t):
+			world.cast(me, 5, me.pos)
+		if me.hp_frac() < 0.24 and cd < 5.0 and me.ready(4, t) and me.hp_frac() > 0.02:
+			if world.cast(me, 4, me.pos + run * 4.2):
+				return
+		# Ranged heroes can turn and shoot when the chaser cannot answer.
+		if ranged() and chaser.atk_range < 3.0 and cd > chaser.atk_range + 2.2 and t >= me.atk_ready and cd < world.attack_reach(me, chaser) and me.hp_frac() > 0.3:
+			world.cmd_attack(me, chaser)
+			return
+	_go(_safe_spot(), true)
+
+func _safe_spot() -> Vector2:
+	# Closest friendly tower that is behind us, otherwise home.
+	var home: Vector2 = GameMap.FOUNTAIN[me.team]
+	var my_home := me.pos.distance_to(home)
+	var best := home
+	var bd := INF
+	for s in world.structures:
+		if s.alive and s.team == me.team and s.kind == Unit.Kind.TOWER and s.pos.distance_to(home) < my_home + 2.0:
+			var d := s.pos.distance_to(me.pos)
+			if d < bd:
+				bd = d
+				best = s.pos + (home - s.pos).normalized() * 3.0
+	if bd < 4.0 and (me.hp_frac() < 0.3 or margin < -0.5):
+		return home
+	return best
+
+func _recall() -> void:
+	if me.recall_end > 0.0:
+		return
+	var home: Vector2 = GameMap.FOUNTAIN[me.team]
+	if me.pos.distance_to(home) < 26.0:
+		_go(home, true)
+		return
+	var risk := brain.threat(me.pos, 3.0)
+	if risk < 0.75 and foes.is_empty() and world.t - me.last_hurt > 2.0:
+		world.cmd_recall(me)
+	elif _own_tower_near(me.pos, 4.0) and foes.is_empty():
+		world.cmd_recall(me)
+	else:
+		_go(_safe_spot(), true)
+
+# ---------------------------------------------------------------- jobs
+
+func _go(p: Vector2, avoid := true) -> void:
+	# Avoid re-pathing every think when the goal barely moved.
+	if me.order == Unit.Order.MOVE and p.distance_to(move_goal) < 0.7 and world.t - move_at < 1.5:
+		return
+	if me.pos.distance_to(p) < 0.35:
+		return
+	move_goal = p
+	move_at = world.t
+	world.cmd_move(me, p, avoid)
+
+func _do_job() -> void:
+	match job.type:
+		"lane": _lane(job.lane, job.get("push", false), job.get("group", false))
+		"jungle": _jungle()
+		"boss": _boss()
+		"rally":
+			if me.pos.distance_to(job.pos) > 4.0:
+				_go(job.pos)
+			else:
+				_clear_nearby()
+
+func _lane(lane: int, push: bool, group: bool) -> void:
+	var info := brain.lane_info[lane]
+	var stand := _stand_point(lane, info, group)
+	if me.pos.distance_to(stand) > 16.0:
+		_go(stand)
+		return
+	if _farm(lane, push or group):
+		return
+	if _hit_structure(lane):
+		return
+	if _harass():
+		return
+	if me.pos.distance_to(stand) > 0.9:
+		_go(stand)
+
+func _stand_point(lane: int, info: Dictionary, group: bool) -> Vector2:
+	var back := 3.7 if ranged() else 1.5
+	if style == "healer" or role == "support" and ranged():
+		back = 5.4
+	if group and style == "tank":
+		back = 1.2
+	var r: float = info.contact - back
+	# Never stand inside an enemy tower's range without cover.
+	var et := world.next_structure(1 - me.team, lane)
+	if et.kind == Unit.Kind.TOWER and not _tower_covered(et):
+		r = minf(r, info.foe_tower - World.TOWER_RANGE - 1.5)
+	# Unseen enemies pull us back toward our tower.
+	var p := brain.rel_point(lane, r)
+	var risk := brain.threat(p, 2.5)
+	var help := world.allies_of(me.team, p, 12.0).size()
+	if me.pos.distance_to(p) > 12.0:
+		help += 1
+	var over := risk - help * 0.95
+	if over > 0.0 and r > info.my_tower + 3.0:
+		r = lerpf(r, info.my_tower + 2.0, clampf(over * brain.w.threat_care * (1.4 - 0.5 * me.hp_frac()), 0.0, 1.0))
+	r = maxf(r, minf(info.my_tower - 2.0, 14.0))
+	var q := brain.rel_point(lane, r)
+	var side := (brain.rel_point(lane, r + 1.0) - q).orthogonal()
+	# Spread out so one area spell cannot hit the whole group.
+	return world.map.clamp_walk(q + side * (float(me.id % 5) - 2.0) * (1.1 if group else 0.6))
+
+func _my_hit(m: Unit) -> float:
+	var d := me.ad
+	if me.spellblade:
+		d += (20.0 + 0.35 * me.ap)
+	for e in me.effects:
+		if e.kind == Unit.Fx.EMPOWER:
+			d += e.amount
+	return d * 100.0 / (100.0 + maxf(0.0, m.armor * (1.0 - me.apen)))
+
+func _farm(lane: int, push: bool) -> bool:
+	var t := world.t
+	var near: Array[Unit] = []
+	for m: Unit in world.lane_minions[lane][1 - me.team]:
+		if m.alive and world.sees(me.team, m) and m.pos.distance_to(me.pos) < me.atk_range + 6.0:
+			near.append(m)
+	if near.is_empty():
+		return false
+	var carry_here := false
+	if role == "support" and brain.laning():
+		for h in friends:
+			if h.role == "carry" and h.pos.distance_to(me.pos) < 13.0:
+				carry_here = true
+	var windup := minf(0.32, 0.24 / me.aspd_now)
+	var best: Unit = null
+	var bv := -INF
+	var soon: Unit = null
+	for m in near:
+		var d := m.pos.distance_to(me.pos)
+		var walk := maxf(0.0, d - world.attack_reach(me, m)) / me.ms_now
+		var eta := walk + windup + maxf(0.0, me.atk_ready - t) + (d / 22.0 if ranged() else 0.0)
+		var hp_then := m.hp - m.dmg_rate * eta
+		# Imperfect players misjudge damage; the error is fixed per minion.
+		var slip: float = 1.0 + (1.0 - skill.farm) * 0.9 * sin(float(m.id * 37 + me.id))
+		var hit: float = _my_hit(m) * slip
+		if walk > 1.8 or (_enemy_tower_at(m.pos, 0.3) and not _tower_covered(_enemy_tower_at(m.pos, 0.3))):
+			continue
+		if hp_then <= hit and hp_then > -hit * 0.35 and not carry_here:
+			var v := m.bounty - walk * 14.0
+			if v > bv:
+				bv = v
+				best = m
+		elif m.hp - m.dmg_rate * (eta + 1.0 / me.aspd_now + 0.25) <= hit and (soon == null or m.hp < soon.hp):
+			soon = m   # will be ready to finish before another swing could recover
+	if best:
+		why = "last hit"
+		world.cmd_attack(me, best)
+		return true
+	if not carry_here and me.mana > me.max_mana * 0.5 and _ability_last_hit(near):
+		return true
+	if carry_here:
+		return false
+	# Never waste the weapon on filler when a last hit is about to come up. Sloppy players do.
+	if soon and skill.farm > 0.6 and (brain.laning() or near.size() < 5):
+		# Hold position just inside range and wait for the last hit.
+		if me.pos.distance_to(soon.pos) > world.attack_reach(me, soon) - 0.2:
+			_go(soon.pos + (me.pos - soon.pos).normalized() * (me.atk_range - 0.2))
+			return true
+		if me.mana > me.max_mana * 0.6 and near.size() >= 4 and push and _wave_clear(near):
+			return true
+		return true
+	var info := brain.lane_info[lane]
+	var foe_laner := false
+	for f in foes:
+		if f.pos.distance_to(me.pos) < 13.0:
+			foe_laner = true
+	# Push when nobody contests, when told to, or when the enemy wave is about to outnumber ours.
+	var shove: bool = push or not foe_laner or info.foes > info.mine + 2 or not brain.laning()
+	if shove:
+		if _wave_clear(near):
+			return true
+		if _harass():
+			return true
+		var pick: Unit = null
+		var ps := INF
+		for m in near:
+			if _enemy_tower_at(m.pos, 0.3) and not _tower_covered(_enemy_tower_at(m.pos, 0.3)):
+				continue
+			var s := m.hp + maxf(0.0, m.pos.distance_to(me.pos) - me.atk_range) * 120.0
+			if m == me.target:
+				s -= 60.0
+			if s < ps:
+				ps = s
+				pick = m
+		if pick:
+			if t >= me.atk_ready - 0.05:
+				why = "shove"
+				world.cmd_attack(me, pick)
+			elif ranged() and not foes.is_empty():
+				_go(_stand_point(lane, info, false))
+			return true
+	return false
+
+## Finish a minion with an ability when the weapon is on cooldown or it is out of reach.
+func _ability_last_hit(near: Array[Unit]) -> bool:
+	if me.atk_ready - world.t < 0.35 or skill.farm < 0.6:
+		return false
+	for slot: int in [0, 1]:
+		if not me.ready(slot, world.t):
+			continue
+		var a := me.ability(slot)
+		if a.kind != "line" or a.get("count", 1) > 1:
+			continue
+		for m in near:
+			var d := m.pos.distance_to(me.pos)
+			var eta: float = a.cast + d / a.speed
+			var hp_then := m.hp - m.dmg_rate * eta
+			if d < a.range and hp_then > 10.0 and hp_then < me.ability_damage(slot) * 0.7 and not _blocked(m.pos, a.width, m):
+				return world.cast(me, slot, m.pos)
+	return false
+
+## Area abilities on grouped minions when we can afford the mana.
+func _wave_clear(near: Array[Unit]) -> bool:
+	var saving := 0.55 if brain.laning() else 0.35
+	if me.mana < me.max_mana * saving or near.size() < 3:
+		return false
+	for slot: int in [0, 1, 2]:
+		if not me.ready(slot, world.t):
+			continue
+		var a := me.ability(slot)
+		if not a.has("dmg"):
+			continue
+		match a.kind:
+			"nova":
+				var n := 0
+				for m in near:
+					if m.pos.distance_to(me.pos) < a.radius:
+						n += 1
+				if n >= 3:
+					return world.cast(me, slot, me.pos)
+			"cone", "line", "blast":
+				if a.kind == "line" and not a.get("pierce", false):
+					continue
+				var best := 0
+				var aim := Vector2.ZERO
+				for m in near:
+					if m.pos.distance_to(me.pos) > a.range:
+						continue
+					var n := 0
+					for o in near:
+						if a.kind == "blast":
+							n += 1 if o.pos.distance_to(m.pos) < a.radius else 0
+						elif a.kind == "line":
+							var end: Vector2 = me.pos + (m.pos - me.pos).normalized() * float(a.range)
+							n += 1 if o.pos.distance_to(Geometry2D.get_closest_point_to_segment(o.pos, me.pos, end)) < a.width + o.radius else 0
+						else:
+							n += 1 if o.pos.distance_to(me.pos) < a.range and absf((m.pos - me.pos).angle_to(o.pos - me.pos)) < deg_to_rad(a.angle * 0.5) else 0
+					if n > best:
+						best = n
+						aim = m.pos
+				if best >= 3:
+					return world.cast(me, slot, aim)
+	return false
+
+## Short trades in lane: poke when it is cheap, step back otherwise.
+func _harass() -> bool:
+	if foes.is_empty() or me.hp_frac() < 0.4:
+		return false
+	var t := world.t
+	var f := _pick_target()
+	if f == null or _enemy_tower_at(f.pos, 1.0) or _enemy_tower_at(me.pos, 0.5):
+		return false
+	if margin < brain.w.harass_need - 0.25:
+		return false
+	var d := f.pos.distance_to(me.pos)
+	if me.mana > me.max_mana * 0.5:
+		for slot: int in [0, 1]:
+			if me.ready(slot, t) and me.ability(slot).kind in ["line", "blast"] and _try_skillshot(slot, f, 0.55):
+				return true
+	if d <= world.attack_reach(me, f) and t >= me.atk_ready:
+		var heat := 0
+		for m: Unit in world.lane_minions[maxi(0, _lane_here())][1 - me.team]:
+			if m.alive and m.pos.distance_to(me.pos) < 6.0:
+				heat += 1
+		if heat <= 3 or margin > 0.35:
+			why = "trade"
+			world.cmd_attack(me, f)
+			return true
+	return false
+
+func _lane_here() -> int:
+	return job.lane if job.type == "lane" else 1
+
+func _hit_structure(lane: int) -> bool:
+	var s := world.next_structure(1 - me.team, lane)
+	if world.protected(s) or s.pos.distance_to(me.pos) > 14.0:
+		return false
+	if s.kind == Unit.Kind.TOWER and not _tower_covered(s):
+		return false
+	if s.target == me:
+		return false
+	var others := foes.size()
+	if others > friends.size() and margin < 0.0:
+		return false
+	for slot in 3:
+		var a := me.ability(slot)
+		if me.ranks[slot] > 0 and a.has("aspd") and me.ready(slot, world.t) and s.pos.distance_to(me.pos) < me.atk_range + 1.0:
+			world.cast(me, slot, me.pos)
+	if world.t >= me.atk_ready - 0.05 or s.pos.distance_to(me.pos) > world.attack_reach(me, s):
+		world.cmd_attack(me, s)
+	return true
+
+func _clear_nearby() -> void:
+	for l in 3:
+		if world.map.lane_dist(l, me.pos) < 8.0:
+			if _farm(l, true) or _hit_structure(l):
+				return
+
+# ---------------------------------------------------------------- jungle, bosses, ganks, lanterns
+
+func pick_camp() -> int:
+	var best := -1
+	var bs := -INF
+	for i in 12:
+		var c := world.camps[i]
+		var wait := brain.camp_eta[i] - world.t
+		var d := me.pos.distance_to(c.pos)
+		var travel := d / me.ms_now
+		if wait > travel + 3.0:
+			continue
+		var s := 10.0 - travel - maxf(0.0, wait - travel) * 1.5
+		if c.side != me.team:
+			var risk := brain.threat(c.pos, 4.0)
+			if risk > 0.6 or me.hp_frac() < 0.6:
+				continue
+			s -= 6.0
+		elif brain.threat(c.pos, 2.0) > 1.5:
+			s -= 8.0
+		if job.get("camp", -1) == i:
+			s += 3.0
+		if s > bs:
+			bs = s
+			best = i
+	return best
+
+func _jungle() -> void:
+	var i := pick_camp()
+	if i < 0:
+		# Nothing up: cover the nearest lane that could use a body.
+		var bl := 1
+		var bd := INF
+		for l in 3:
+			var p := brain.rel_point(l, brain.lane_info[l].contact - 8.0)
+			var d := p.distance_to(me.pos)
+			if d < bd:
+				bd = d
+				bl = l
+		_lane(bl, not brain.laning(), false)
+		return
+	job["camp"] = i
+	_attack_camp(i)
+
+func _attack_camp(i: int) -> void:
+	var c := world.camps[i]
+	var m: Unit = c.unit
+	if m == null or not world.sees(me.team, m):
+		_go(c.pos + Vector2(1.5 if me.team == 1 else -1.5, 0))
+		return
+	var d := m.pos.distance_to(me.pos)
+	var stingy := 0.25 if i < 12 else 0.4
+	if d < 6.0 and me.mana > me.max_mana * stingy:
+		for slot: int in [0, 1, 2]:
+			if not me.ready(slot, world.t):
+				continue
+			var a := me.ability(slot)
+			if a.kind == "dash" and i >= 12:
+				continue
+			var fits: bool = (a.kind == "nova" and d < a.radius) or (a.kind == "cone" and d < a.range) or a.kind in ["line", "blast"] or (a.kind == "dash" and not squishy()) or (a.kind == "buff" and d < 3.5)
+			if fits and world.cast(me, slot, m.pos):
+				return
+	world.cmd_attack(me, m)
+
+func _boss() -> void:
+	var i: int = job.camp
+	var c := world.camps[i]
+	var ready := 0
+	for h in world.allies_of(me.team, c.pos, 13.0):
+		if h.hp_frac() > 0.35:
+			ready += 1
+	var fighting: bool = c.unit != null and c.unit.hp < c.unit.max_hp * 0.98
+	if ready >= int(job.need) or (fighting and ready >= int(job.need) - 1):
+		if me.hp_frac() < 0.3 and c.unit != null and c.unit.target == me:
+			_go(me.pos + (me.pos - c.pos).normalized() * 5.0)
+			return
+		_attack_camp(i)
+	else:
+		var side := -1.0 if me.team == 0 else 1.0
+		var p: Vector2 = c.pos + Vector2(side * 10.0, 0.0)
+		if me.pos.distance_to(p) > 3.0:
+			_go(p)
+
+## Look for a lane where an enemy is out of position and arriving would win the fight.
+func _consider_gank() -> void:
+	if not gank.is_empty():
+		var f: Unit = gank.target
+		var ok: bool = f.alive and brain.unseen_for(f) < 4.0 and world.t < gank.until and me.hp_frac() > 0.4
+		if ok and brain._enemy_tower_guard(f):
+			ok = false
+		if ok:
+			return
+		gank = {}
+	if me.hp_frac() < 0.55 or me.level < (3 if role == "jungle" else 5) or role == "carry":
+		return
+	if job.type == "boss" or job.get("group", false):
+		return
+	if role in ["ridge"] and brain.laning():
+		return
+	if job.type == "lane" and brain.lane_info[job.lane].foes >= 3:
+		return   # do not abandon a wave to wander
+	var best := {}
+	var bs := -INF
+	for f in world.heroes:
+		if f.team == me.team or not f.alive or not world.sees(me.team, f):
+			continue
+		var d := f.pos.distance_to(me.pos)
+		if d < 10.0 or d > (55.0 if role == "jungle" else 38.0) or brain._enemy_tower_guard(f):
+			continue
+		var travel := d / me.ms_now
+		var depth := f.pos.x if f.team == 1 else GameMap.W - f.pos.x
+		var over := clampf((110.0 - depth) / 60.0, 0.0, 1.0)   # how far they are from home
+		var mine := world.allies_of(me.team, f.pos, 12.0)
+		if not mine.has(me):
+			mine.append(me)
+		var theirs := world.enemies_of(me.team, f.pos, 12.0)
+		var odds: float = Fight.estimate(world, brain, mine, theirs, f.pos).margin
+		var cc := Fight.control(brain, me)
+		var s: float = 0.30 + odds * 0.28 + over * 0.22 + (1.0 - f.hp_frac()) * 0.25 + minf(cc, 1.5) * 0.05 - travel * 0.016 - skill.gank
+		if s > bs:
+			bs = s
+			best = {"target": f, "score": s, "until": world.t + travel + 7.0}
+	if bs > brain.w.gank_need:
+		gank = best
+		gank.score = minf(0.68, bs + 0.05)
+		var l := _closest_lane(best.target.pos)
+		brain.say(me, "Coming to %s." % GameMap.LANE_NAMES[l], 40.0)
+
+func _closest_lane(p: Vector2) -> int:
+	var bl := 0
+	for l in 3:
+		if world.map.lane_dist(l, p) < world.map.lane_dist(bl, p):
+			bl = l
+	return bl
+
+func _do_gank() -> void:
+	if gank.is_empty():
+		_do_job()
+		return
+	var f: Unit = gank.target
+	var p := brain.last_pos(f)
+	# Approach from behind them so the way home is cut off.
+	var home: Vector2 = GameMap.FOUNTAIN[f.team]
+	var cut := p + (home - p).normalized() * 4.0
+	if _enemy_tower_at(cut, 0.5) or me.pos.distance_to(p) < 9.0:
+		cut = p
+	_go(cut)
+
+func _lantern_to_light() -> int:
+	var t := world.t
+	if not foes.is_empty() or me.hp_frac() < 0.45 or t < 40.0:
+		return -1
+	var reach := 9.0
+	if role == "support":
+		reach = 16.0
+	elif role == "jungle":
+		reach = 12.0
+	if job.type == "boss" or job.get("group", false):
+		reach = 5.0
+	var best := -1
+	var bd := reach
+	for i in world.lanterns.size():
+		var l := world.lanterns[i]
+		if l.team == me.team and l.until - t > World.LANTERN_BURN * 0.35:
+			continue
+		var d := me.pos.distance_to(l.pos)
+		if d < bd and brain.threat(l.pos, 2.0) < friends.size() + 0.2:
+			bd = d
+			best = i
+	return best
+
+func _do_lantern() -> void:
+	var i := _lantern_to_light()
+	if i < 0:
+		_do_job()
+		return
+	if me.pos.distance_to(world.lanterns[i].pos) > 1.5:
+		_go(world.lanterns[i].pos)
+
+# ---------------------------------------------------------------- growth
+
+func _level_up() -> void:
+	while me.points > 0:
+		var pick := -1
+		if me.can_rank(3):
+			pick = 3
+		else:
+			var order: Array = SKILL_ORDER[me.key]
+			for s: int in order:
+				if me.ranks[s] == 0 and me.can_rank(s):
+					pick = s
+					break
+			if pick < 0:
+				for s: int in order:
+					if me.can_rank(s):
+						pick = s
+						break
+		if pick < 0 or not world.rank_up(me, pick):
+			return
+
+func _build() -> Array:
+	var key := style
+	if role == "support" and style == "tank":
+		key = "support_tank"
+	var build: Array = Items.BUILDS[key].duplicate()
+	# Compare how much physical and magic damage the enemy team is really dealing.
+	var phys := 1.0
+	var magic := 1.0
+	var tanky := 0.0
+	for h in world.heroes:
+		if h.team != me.team:
+			var share := 300.0 + h.dmg_heroes
+			if Heroes.DB[h.key].style in ["mage", "healer"] or h.key == "hobb":
+				magic += share
+			else:
+				phys += share
+			tanky += h.armor
+	if magic > phys * 1.15:
+		var a := build.find("bulwark")
+		var m := build.find("mantle")
+		if a >= 0 and m > a:
+			build[a] = "mantle"
+			build[m] = "bulwark"
+		var b := build.find("boots_guard")
+		if b >= 0:
+			build[b] = "boots_ward"
+	if tanky / 5.0 > 75.0 and style in ["marksman", "assassin"]:
+		build.erase("sunder")
+		build.insert(2, "sunder")
+	return build
+
+func _next_item() -> String:
+	for id: String in _build():
+		if not me.items.has(id) and not (id.begins_with("boots") and _has_big_boots()):
+			return id
+	return ""
+
+func _has_big_boots() -> bool:
+	for i in me.items:
+		if i.begins_with("boots_"):
+			return true
+	return false
+
+func _shop() -> void:
+	if not world.can_shop(me) or world.tick % 5 != 0:
+		return
+	for guard in 8:
+		var want := _next_item()
+		if want == "":
+			return
+		if me.gold >= Items.price(want, me.items):
+			if world.buy(me, want):
+				continue
+			return
+		# Not enough for the whole thing: buy the best component we can afford.
+		var need: Array = Items.DB[want].get("from", []).duplicate()
+		for own in me.items:
+			need.erase(own)
+		need.sort_custom(func(a: String, b: String) -> bool: return Items.DB[a].cost > Items.DB[b].cost)
+		var got := false
+		for c: String in need:
+			if me.gold >= Items.DB[c].cost and me.items.size() < 6 and world.buy(me, c):
+				got = true
+				break
+		if not got:
+			return

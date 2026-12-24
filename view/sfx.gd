@@ -1,0 +1,48 @@
+class_name Sfx extends Node
+## Plays synthesized sounds, quieter with distance from the camera focus.
+var players: Array[AudioStreamPlayer] = []
+var streams: Dictionary = {}
+var music: AudioStreamPlayer
+var focus := Vector2.ZERO
+var volume := 0.8
+var last: Dictionary = {}
+
+func _ready() -> void:
+	for f: String in ["hit", "hit_big", "shoot", "tower_shot", "cast_magic", "cast_phys", "dash", "burst", "ult", "heal", "gold", "level", "kill", "death", "tower_fall", "lantern", "boss", "recall", "click", "buy", "horn", "win", "lose"]:
+		streams[f] = load("res://audio/%s.wav" % f)
+	for i in 20:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		players.append(p)
+	music = AudioStreamPlayer.new()
+	var m: AudioStreamWAV = load("res://audio/music.wav")
+	m.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	m.loop_end = int(m.get_length() * m.mix_rate)
+	music.stream = m
+	add_child(music)
+
+func set_levels(master: float, music_vol: float) -> void:
+	volume = master
+	music.volume_db = linear_to_db(maxf(0.0001, music_vol * 0.5))
+	if music_vol > 0.01 and not music.playing:
+		music.play()
+	elif music_vol <= 0.01:
+		music.stop()
+
+func play(n: String, gain := 1.0, pitch := 1.0) -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(last.get(n, -999)) < 35:
+		return
+	last[n] = now
+	for p in players:
+		if not p.playing:
+			p.stream = streams[n]
+			p.volume_db = linear_to_db(maxf(0.0001, gain * volume))
+			p.pitch_scale = pitch * randf_range(0.95, 1.05)
+			p.play()
+			return
+
+func at(n: String, pos: Vector2, gain := 1.0, pitch := 1.0) -> void:
+	var g := gain * clampf(1.15 - pos.distance_to(focus) / 24.0, 0.0, 1.0)
+	if g > 0.03:
+		play(n, g, pitch)
