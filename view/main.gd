@@ -5,7 +5,8 @@ extends Node
 
 const SAVE := "user://settings.json"
 const HABITS := "user://how_you_dodge.json"
-var settings := {"hero": "tamsin", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.4, "cast_on_release": false, "quality": 1, "edge_pan": true, "shadows": true}
+var settings := {"hero": "tamsin", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.4, "cast_on_release": false, "quality": 1, "edge_pan": true, "shadows": true,
+	"screen": "window", "window_size": [1600, 900], "render_scale": 100, "vsync": "on", "fps_cap": 0}
 var sfx: Sfx
 var menu: Menu
 var match_view: MatchView
@@ -20,20 +21,43 @@ func _ready() -> void:
 		if kv.size() == 2:
 			opts[kv[0]] = kv[1]
 	_load()
+	apply_display()
 	sfx = Sfx.new()
 	add_child(sfx)
 	sfx.set_levels(settings.sound, settings.music)
-	await _make_portraits()
 	if opts.has("hero") or opts.has("watch"):
+		await _make_portraits()
 		settings.merge({"hero": opts.get("hero", "tamsin"), "enemy": opts.get("enemy", "hard"), "ally": opts.get("ally", "hard")}, true)
 		start(opts.has("watch"))
 		await _test_run()
 	else:
 		show_menu()
+		_prepare()
+		await get_tree().process_frame      # the title first, then the faces, one by one
+		await _make_portraits()
 		if opts.has("shot"):
 			await get_tree().create_timer(1.0).timeout
 			await _snap(opts.shot)
 			get_tree().quit()
+
+var field: GameMap          # the battlefield grid, the same in every match, made while the title screen shows
+var _job := -1
+
+## Does the slow, unseen half of building a match on another processor core.
+func _prepare() -> void:
+	if field == null and _job < 0:
+		_job = WorkerThreadPool.add_task(func() -> void:
+			var m := GameMap.new()
+			Scenery.prepare(m)
+			field = m, false, "prepare the battlefield")
+
+func _exit_tree() -> void:
+	_finish_preparing()
+
+func _finish_preparing() -> void:
+	if _job >= 0:
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
 
 func _load() -> void:
 	if FileAccess.file_exists(SAVE):
@@ -42,6 +66,13 @@ func _load() -> void:
 			settings.merge(d, true)
 	settings.side = int(settings.side)
 	settings.quality = int(opts.get("quality", settings.quality))
+	# Numbers come back from the file as decimals, and a file edited by hand may hold anything.
+	settings.fps_cap = int(settings.fps_cap)
+	settings.render_scale = int(settings.render_scale)
+	settings.window_size = [int(settings.window_size[0]), int(settings.window_size[1])] if settings.window_size is Array and settings.window_size.size() == 2 else [1600, 900]
+	for k: String in CHOICES:
+		if not CHOICES[k].has(settings[k]):
+			settings[k] = {"screen": "window", "window_size": [1600, 900], "render_scale": 100, "vsync": "on", "fps_cap": 0}[k]
 	if opts.has("pick"):
 		settings.hero = opts.pick
 	if FileAccess.file_exists(HABITS):
@@ -59,6 +90,71 @@ func _save() -> void:
 		var g := FileAccess.open(HABITS, FileAccess.WRITE)
 		if g:
 			g.store_string(JSON.stringify(habits))
+
+# ---------------------------------------------------------------- screen, resolution, vertical sync, frame cap
+#
+# For the menus:  for r in main.display_rows():  button(..., "%s: %s" % [r.label, r.value], main.display_step.bind(r.key))
+#   display_rows()            what to show, in order: [{"key", "label", "value"}, ...]. Rows that make no sense right now are left out.
+#   display_step(key, dir)    next choice (dir = -1: previous), applied and saved at once
+#   set_display(key, value)   a particular choice from CHOICES
+#   toggle_fullscreen()       what F11 and Alt + Enter do
+
+const CHOICES := {
+	"screen": ["window", "borderless", "fullscreen"],
+	"window_size": [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]],
+	"render_scale": [100, 85, 77, 67, 59, 50],
+	"vsync": ["on", "fast", "off"],
+	"fps_cap": [0, 60, 120, 144, 165, 240]}
+const SCREEN_NAMES := {"window": "Window", "borderless": "Borderless", "fullscreen": "Fullscreen"}
+const VSYNC_NAMES := {"on": "On", "fast": "Fast (no tearing, no wait)", "off": "Off"}
+
+func display_rows() -> Array[Dictionary]:
+	var out: Array[Dictionary] = [{"key": "screen", "label": "Screen", "value": SCREEN_NAMES[settings.screen]}]
+	if settings.screen == "window":
+		out.append({"key": "window_size", "label": "Window size", "value": "%d x %d" % [settings.window_size[0], settings.window_size[1]]})
+	out.append({"key": "render_scale", "label": "3D resolution", "value": "%d%%" % settings.render_scale})
+	out.append({"key": "vsync", "label": "Vertical sync", "value": VSYNC_NAMES[settings.vsync]})
+	out.append({"key": "fps_cap", "label": "Frame rate limit", "value": "None" if settings.fps_cap == 0 else str(settings.fps_cap)})
+	return out
+
+func display_step(key: String, dir := 1) -> void:
+	var list: Array = CHOICES[key]
+	if key == "window_size":      # only sizes that fit on this screen
+		var room := DisplayServer.screen_get_size(get_window().current_screen)
+		list = list.filter(func(v: Array) -> bool: return v[0] <= room.x and v[1] <= room.y)
+	if not list.is_empty():
+		set_display(key, list[posmod(list.find(settings[key]) + dir, list.size())])
+
+func set_display(key: String, value: Variant) -> void:
+	settings[key] = value
+	apply_display(key)
+	_save()
+
+func toggle_fullscreen() -> void:
+	set_display("screen", "borderless" if settings.screen == "window" else "window")
+
+## Puts the choices into effect. Without a key, all of them. Test runs keep the window they were given on the command line.
+func apply_display(key := "") -> void:
+	Scenery.render_scale = settings.render_scale / 100.0
+	Scenery.view_quality(get_tree().root, int(settings.quality))
+	if not opts.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	Engine.max_fps = int(settings.fps_cap)
+	DisplayServer.window_set_vsync_mode({"on": DisplayServer.VSYNC_ENABLED, "fast": DisplayServer.VSYNC_MAILBOX, "off": DisplayServer.VSYNC_DISABLED}[settings.vsync])
+	if key in ["", "screen", "window_size"]:
+		var w := get_window()
+		var mode: Window.Mode = {"window": Window.MODE_WINDOWED, "borderless": Window.MODE_FULLSCREEN, "fullscreen": Window.MODE_EXCLUSIVE_FULLSCREEN}[settings.screen]
+		if w.mode != mode:
+			w.mode = mode
+		if mode == Window.MODE_WINDOWED and (key != "" or w.size == Vector2i(1600, 900)):      # a size given with --resolution wins
+			w.size = Vector2i(settings.window_size[0], settings.window_size[1])
+			w.move_to_center()
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e.is_pressed() and not e.is_echo() and (e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed)):
+		toggle_fullscreen()
+
+# ---------------------------------------------------------------- portraits
 
 func _make_portraits() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -111,7 +207,9 @@ func start(watch := false) -> void:
 	if has_node("MenuLayer"):
 		get_node("MenuLayer").queue_free()
 		menu = null
-	var world := World.new(int(opts.get("seed", str(randi()))))
+	_finish_preparing()
+	var world := World.new(int(opts.get("seed", str(randi()))), field)
+	field = world.map
 	var side: int = settings.side
 	var levels := [settings.ally, settings.enemy] if side == 0 else [settings.enemy, settings.ally]
 	for team in 2:
