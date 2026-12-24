@@ -74,6 +74,7 @@ func dispose() -> void:
 		b.dispose()
 	brains.clear()
 	shots.clear()
+	shoved.clear()
 	zones.clear()
 	camps.clear()
 	by_id.clear()
@@ -453,8 +454,9 @@ func step() -> void:
 			_update_structure(s)
 	_update_shots()
 	_update_zones()
-	if tick % 5 == 0:
-		_separate()
+	if not shoved.is_empty():
+		_step_shoves()
+	_separate()
 	if tick % 15 == 0:
 		_sweep()
 
@@ -528,6 +530,8 @@ func _update_hero(u: Unit) -> void:
 		u.recall_end = -1.0
 		if u.casting():
 			u.cast_slot = -1
+		if u.dash_left > 0.0:
+			u.pos = map.settle(u.pos)      # knocked out of the air: come down on open ground
 		u.dash_left = 0.0
 		return
 	if u.dash_left > 0.0:
@@ -617,15 +621,27 @@ func _chase(u: Unit, v: Unit) -> void:
 		return
 	if t >= u.repath_at or u.path_i >= u.path.size():
 		u.repath_at = t + (0.12 if d < 8.0 else 0.4)
-		u.path = map.find_path(u.team, u.pos, v.pos)
+		u.path = _route(u, v.pos)
 		u.path_i = 0
 	_step_path(u)
 
 func _path_to(u: Unit, p: Vector2, avoid: bool) -> void:
 	p = map.clamp_walk(p)
-	u.goal = p
-	u.path = map.find_path(u.team, u.pos, p, avoid)
+	u.path = _route(u, p, avoid)
+	u.goal = u.path[u.path.size() - 1]
 	u.path_i = 0
+
+## A path whose corners and end keep clear of towers. A click on a tower means the foot of it.
+func _route(u: Unit, p: Vector2, avoid := false) -> PackedVector2Array:
+	var path := map.find_path(u.team, u.pos, p, avoid)
+	for s in structures:
+		if not s.alive or s == u.target:
+			continue
+		var need := s.radius + u.radius + 0.1
+		for i in path.size():
+			if path[i].distance_squared_to(s.pos) < need * need:
+				path[i] = map.settle(s.pos + (path[i] - s.pos if path[i] != s.pos else u.pos - s.pos).normalized() * need)
+	return path
 
 func _step_path(u: Unit) -> bool:
 	if u.path_i >= u.path.size():
@@ -640,11 +656,27 @@ func _step_path(u: Unit) -> bool:
 			u.pos = u.path[u.path_i]
 			step -= l
 			u.path_i += 1
-		else:
-			d /= l
+			continue
+		d /= l
+		var way := _around(u, d, l) if t >= u.squeeze_until else d
+		if way == d:
 			u.pos += d * step
-			u.facing = d
-			break
+			u.jam = 0.0
+		else:
+			var from := u.pos
+			u.pos = map.settle(u.pos + way * step)
+			# Sent wide around someone: go on to the next corner as soon as it is in sight.
+			if u.path_i < u.path.size() - 1 and l < 2.0 and map.walk_line(u.pos, u.path[u.path_i + 1]):
+				u.path_i += 1
+			# Boxed in for a moment: push through instead of standing there.
+			u.jam = u.jam + DT if (u.pos - from).dot(d) < step * 0.25 else maxf(0.0, u.jam - DT)
+			if u.jam > 0.4:
+				u.jam = 0.0
+				u.squeeze_until = t + 0.5
+				u.path = _route(u, u.path[u.path.size() - 1])
+				u.path_i = 0
+		u.facing = way.normalized()
+		break
 	return true
 
 func _start_attack(u: Unit, v: Unit) -> void:
@@ -765,7 +797,7 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			else:
 				_burst(u, slot, u.pos, a.radius)
 		"cone":
-			var half := deg_to_rad(a.angle) * 0.5
+			var half := deg_to_rad(a.angle) * 0.5 + 0.12      # the edge counts when it clips a body
 			emit({"t": "cone", "u": u, "slot": slot, "dir": dir})
 			for v in _hittable(u.team, u.pos, float(a.range)):
 				if absf(dir.angle_to(v.pos - u.pos)) <= half or v.pos.distance_to(u.pos) < 1.0:
@@ -775,6 +807,7 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			u.dash_left = minf(a.range, maxf(1.5, aim.distance_to(u.pos)))
 			if a.get("stop", false):
 				u.dash_left = a.range
+			_begin_dash(u)
 			u.dash_slot = slot
 			u.dash_hit.clear()
 			u.path.clear()
@@ -808,8 +841,7 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			z.next_tick = t
 		"blink":
 			var from := u.pos
-			var to := u.pos + dir * minf(a.range, aim.distance_to(u.pos))
-			u.pos = map.clamp_walk(to)
+			u.pos = map.landing(u.pos, dir, minf(a.range, aim.distance_to(u.pos)))
 			u.prev = u.pos
 			u.path.clear()
 			u.order = Unit.Order.IDLE
@@ -857,6 +889,7 @@ func _hittable(team: int, p: Vector2, r: float) -> Array[Unit]:
 	return out
 
 func _burst(u: Unit, slot: int, p: Vector2, r: float) -> void:
+	_burst_at = p
 	var a := u.ability(slot)
 	emit({"t": "burst", "u": u, "slot": slot, "pos": p, "r": r})
 	var dmg := _ability_power(u, slot, "dmg") if a.has("dmg") else 0.0
@@ -891,6 +924,8 @@ func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float) -> void:
 		add_effect(v, Unit.Fx.STUN, a.stun, 1.0, u)
 	if a.has("root"):
 		add_effect(v, Unit.Fx.ROOT, a.root, 1.0, u)
+	if a.has("push"):
+		_throw(u, a, v)
 	if u.has_unique("chill") and v.kind == Unit.Kind.HERO:
 		add_effect(v, Unit.Fx.SLOW, 1.0, 0.2, u)
 
@@ -921,25 +956,82 @@ func add_effect(v: Unit, kind: int, dur: float, amount: float, src: Unit) -> voi
 			if kind == Unit.Fx.SHIELD:
 				v.shield += amount
 
+var _burst_at := Vector2.ZERO
+var shoved: Array[Unit] = []      # units being thrown at the moment
+
+## Abilities with "push": [distance, seconds] throw what they hit. Bursts throw outward, hardest near the middle;
+## charges knock aside, shots carry along. A negative distance pulls toward the caster, but never past them.
+func _throw(u: Unit, a: Dictionary, v: Unit) -> void:
+	var from := _burst_at if a.kind in ["blast", "nova"] else u.pos
+	var o := v.pos - from
+	var gap := o.length()
+	var out := o / gap if gap > 0.05 else u.facing
+	var far: float = a.push[0]
+	if far < 0.0:
+		far = -minf(-far, maxf(0.0, gap - u.radius - v.radius - 0.3))
+	elif a.kind in ["blast", "nova"]:
+		far *= 1.0 - 0.5 * clampf(gap / float(a.radius), 0.0, 1.0)
+	elif a.kind == "dash":
+		out = (u.dash_dir.orthogonal() * (1.0 if u.dash_dir.orthogonal().dot(o) >= 0.0 else -1.0) + u.dash_dir * 0.5).normalized()
+	shove(v, out * far, a.push[1])
+
+## Throws a unit by `way` over `dur` seconds: fast at first, then easing off. Walls stop it. It cannot walk meanwhile.
+func shove(v: Unit, way: Vector2, dur := 0.3) -> void:
+	if not v.alive or v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE or v.key in ["mire", "king"]:
+		return
+	if v.dash_left > 0.0:
+		v.dash_left = 0.0
+		v.pos = map.settle(v.pos)
+	_cancel_windup(v)
+	v.push = way
+	v.push_until = t + dur
+	v.root_until = maxf(v.root_until, v.push_until)
+	if not shoved.has(v):
+		shoved.append(v)
+	emit({"t": "shove", "u": v, "way": way, "dur": dur})
+
+func _step_shoves() -> void:
+	for v in shoved:
+		var left := v.push_until - t + DT
+		var part := v.push * minf(1.0, 2.0 * DT / maxf(DT, left))
+		var from := v.pos
+		v.push -= part
+		if v.alive:
+			v.pos = map.settle(from + part)
+			if v.pos.distance_to(from) < part.length() * 0.4:
+				emit({"t": "bump", "u": v, "dir": part.normalized()})
+				v.push = Vector2.ZERO          # thrown against a wall
+		if t >= v.push_until or not v.alive or v.push.length_squared() < 0.0004:
+			v.push = Vector2.ZERO
+	shoved = shoved.filter(func(v: Unit) -> bool: return v.push != Vector2.ZERO)
+
+## Decides at the start whether this dash clears the walls in its way (see GameMap.hop) or keeps to the ground.
+func _begin_dash(u: Unit) -> void:
+	var over := map.hop(u.pos, u.dash_dir, u.dash_left)
+	u.dash_over = over >= 0.0
+	if u.dash_over:
+		u.dash_left = over
+
 func _step_dash(u: Unit) -> void:
 	var a := u.ability(u.dash_slot)
 	var step := minf(u.dash_left, float(a.speed) * DT)
-	var np := u.pos + u.dash_dir * step
+	var from := u.pos
 	u.dash_left -= step
-	if not map.walkable(np):
-		# Dashes may cross thin walls if there is ground on the other side.
-		var far := u.pos + u.dash_dir * (u.dash_left + step)
-		if map.walkable(far) and u.dash_left < 4.0:
-			np = u.pos + u.dash_dir * step
-		else:
+	u.pos += u.dash_dir * step
+	if not u.dash_over:
+		u.pos = map.settle(u.pos)      # slides along walls, and ends when a wall stops it
+		if u.pos.distance_to(from) < step * 0.3:
 			u.dash_left = 0.0
-			np = u.pos
-	u.pos = np
+			emit({"t": "bump", "u": u, "dir": u.dash_dir})
 	u.facing = u.dash_dir
 	var w: float = a.get("width", 0.0)
 	if w > 0.0 and a.has("dmg"):
-		for v in _hittable(u.team, u.pos, w):
-			if u.dash_hit.has(v.id):
+		# Everything touched on the way counts, nearest first.
+		var line := u.pos - from
+		var struck := _hittable(u.team, from + line * 0.5, w + line.length() * 0.5)
+		struck.sort_custom(func(x: Unit, y: Unit) -> bool: return (x.pos - from).dot(u.dash_dir) < (y.pos - from).dot(u.dash_dir))
+		for v in struck:
+			if u.dash_hit.has(v.id) or v.pos.distance_to(Geometry2D.get_closest_point_to_segment(v.pos, from, u.pos)) >= w + v.radius:
 				continue
 			u.dash_hit.append(v.id)
 			_ability_hit(u, u.dash_slot, v, _ability_power(u, u.dash_slot, "dmg"))
@@ -961,7 +1053,7 @@ func _update_shots() -> void:
 				any_dead = true
 				continue
 			var d := s.homing.pos - s.pos
-			if d.length() <= step + 0.2:
+			if d.length() <= step + maxf(0.2, s.homing.radius * 0.6):      # bursts on the surface, not in the middle
 				s.dead = true
 				any_dead = true
 				_attack_hit(s.src, s.homing, s.damage, s.crit, s.empowered)
@@ -969,31 +1061,55 @@ func _update_shots() -> void:
 				s.dir = d.normalized()
 				s.pos += s.dir * step
 			continue
+		step = minf(step, s.left)      # stops exactly at its range
 		var a := s.pos
 		var b := s.pos + s.dir * step
 		s.pos = b
 		s.left -= step
+		var first: Unit = null         # a shot that stops does so at whoever it reaches first
+		var first_at := 2.0
 		for l: Array in [heroes, minions, monsters]:
 			for v: Unit in l:
 				if not v.alive or v.team == s.team:
 					continue
 				var r := s.width + v.radius
-				if absf(v.pos.x - b.x) > r + step or absf(v.pos.y - b.y) > r + step or s.hit.has(v.id):
+				if absf(v.pos.x - b.x) > r + step + 1.0 or absf(v.pos.y - b.y) > r + step + 1.0 or s.hit.has(v.id):
 					continue
-				if v.pos.distance_to(Geometry2D.get_closest_point_to_segment(v.pos, a, b)) < r:
-					s.hit.append(v.id)
-					_ability_hit(s.src, s.slot, v, s.damage)
-					emit({"t": "impact", "pos": v.pos, "u": s.src, "slot": s.slot})
-					if not s.pierce:
-						s.dead = true
-						break
-			if s.dead:
-				break
+				var when := _contact(v.prev - a, v.pos - b, r)
+				if when > 1.0 or (a.distance_squared_to(s.src.pos) < 0.5 and (v.pos - a).dot(s.dir) < -0.5 * v.radius):
+					continue            # no contact in this step, or standing behind the one who fired
+				if s.pierce:
+					_shot_hit(s, v)
+				elif when < first_at:
+					first_at = when
+					first = v
+		if first != null:
+			s.pos = a.lerp(b, first_at)
+			s.dead = true
+			_shot_hit(s, first)
 		if s.left <= 0.0:
 			s.dead = true
 		any_dead = any_dead or s.dead
 	if any_dead:
 		shots = shots.filter(func(x: Shot) -> bool: return not x.dead)
+
+func _shot_hit(s: Shot, v: Unit) -> void:
+	s.hit.append(v.id)
+	_ability_hit(s.src, s.slot, v, s.damage)
+	emit({"t": "impact", "pos": v.pos, "u": s.src, "slot": s.slot})
+
+## When, within one step (0 to 1), something that moves from offset p to offset q first comes within r. 2 if never.
+static func _contact(p: Vector2, q: Vector2, r: float) -> float:
+	var c := p.length_squared() - r * r
+	if c < 0.0:
+		return 0.0
+	var d := q - p
+	var a := d.length_squared()
+	var b := p.dot(d)
+	var root := b * b - a * c
+	if b >= 0.0 or root < 0.0:
+		return 2.0
+	return (-b - sqrt(root)) / a
 
 func _update_zones() -> void:
 	var any_dead := false
@@ -1162,6 +1278,8 @@ func _kill(killer: Unit, v: Unit) -> void:
 	v.windup_target = null
 	v.cast_slot = -1
 	v.dash_left = 0.0
+	v.near.clear()
+	v.touch.clear()
 	v.recall_end = -1.0
 	match v.kind:
 		Unit.Kind.MINION:
@@ -1339,21 +1457,44 @@ func _update_minion(m: Unit) -> void:
 		if not m.rooted(t):
 			_minion_walk(m, d / l)
 		return
-	if m.rooted(t):
+	if m.rooted(t) or (m.path_i < m.path.size() and _step_path(m)):
 		return
-	var s := map.lane_s(m.lane, m.pos) if (tick + m.id) % 8 == 0 else m.lane_pos
-	m.lane_pos = s
-	var ahead := map.lane_point(m.lane, s + (3.0 if m.team == 0 else -3.0))
-	var dir := ahead - m.pos
-	if dir.length() > 0.1:
+	if t >= m.march_at:
+		m.march_at = t + 0.25
+		var s := map.lane_s(m.lane, m.pos)
+		m.lane_pos = s
+		# Three abreast: each keeps to its own file, so a wave marches in ranks instead of one clump.
+		var ahead := map.lane_point(m.lane, s + (3.4 if m.team == 0 else -3.4))
+		m.goal = ahead + (ahead - map.lane_point(m.lane, s)).orthogonal() * (m.id % 3 - 1) * 0.27
+	var dir := m.goal - m.pos
+	if dir.length_squared() > 1.0:         # shorter only in front of the enemy Great Lantern
 		_minion_walk(m, dir.normalized())
 
 func _minion_walk(m: Unit, dir: Vector2) -> void:
-	var np := m.pos + dir * m.ms_now * DT
-	if not map.walkable(np):
-		np = map.clamp_walk(np)
-	m.pos = np
-	m.facing = dir
+	var way := dir
+	if t >= m.look_at and t >= m.squeeze_until:
+		way = _around(m, dir, 9.0)
+		if way == dir:
+			m.look_at = t + 0.08      # the way ahead is clear for now
+	var from := m.pos
+	var step := m.ms_now * DT
+	m.pos = map.settle(from + way * step)
+	m.facing = way
+	if (m.pos - from).dot(dir) < step * 0.3:
+		m.jam += DT
+		var open := map.room(m.pos) > 0.6
+		if m.jam > (0.7 if open else 0.25):
+			m.jam = 0.0
+			if open:
+				m.squeeze_until = t + 1.0      # held up by a crowd: push through
+			else:
+				# Lured off the road and stuck behind a wall: give up the chase and find the way back.
+				m.target = null
+				m.next_scan = t + 1.0
+				m.path = map.find_path(m.team, m.pos, map.lane_point(m.lane, m.lane_pos))
+				m.path_i = 0
+	else:
+		m.jam = maxf(0.0, m.jam - DT)
 
 func _minion_target(m: Unit) -> Unit:
 	var best: Unit = null
@@ -1378,49 +1519,140 @@ func _minion_target(m: Unit) -> Unit:
 				best = h
 	return best
 
-func _separate() -> void:
-	for l in 3:
-		var all: Array = lane_minions[l][0] + lane_minions[l][1]
-		var n := all.size()
-		for i in n:
-			var a: Unit = all[i]
-			if not a.alive:
+const LOOK := 1.3          # how far ahead a walker notices someone in the way
+const NEAR_TICKS := 10     # how often the list of close neighbours is renewed
+
+## Keeps short lists of who is close, so that the checks made every step stay cheap.
+func _notice(u: Unit) -> void:
+	u.near.clear()
+	u.touch.clear()
+	var at := u.pos
+	var hero := u.kind == Unit.Kind.HERO
+	var lists: Array = [heroes, monsters, structures, minions] if hero else [heroes, lane_minions[u.lane][0], lane_minions[u.lane][1]]
+	if not hero and (u.target != null or absf(at.x - GameMap.CENTER_X) > 55.0):
+		lists.append(structures)      # on the march, only the ones in the base stand near the road
+	for l: Array in lists:
+		for v: Unit in l:
+			var p := v.pos
+			var dx := p.x - at.x
+			if dx > 4.2 or dx < -4.2 or not v.alive or v == u:
 				continue
-			for j in range(i + 1, n):
-				var b: Unit = all[j]
-				var dx := a.pos.x - b.pos.x
-				if dx > 0.9 or dx < -0.9:
-					continue
-				var dy := a.pos.y - b.pos.y
-				if dy > 0.9 or dy < -0.9 or not b.alive:
-					continue
-				var dist := sqrt(dx * dx + dy * dy)
-				var need := a.radius + b.radius
-				if dist < need:
-					var push := (need - dist) * 0.35
-					var dir := Vector2(dx, dy) / dist if dist > 0.01 else Vector2.RIGHT.rotated(a.id)
-					var pa := a.pos + dir * push
-					var pb := b.pos - dir * push
-					if map.walkable(pa):
-						a.pos = pa
-					if map.walkable(pb):
-						b.pos = pb
-	for i in heroes.size():
-		var a := heroes[i]
-		if not a.alive or a.dash_left > 0.0:
+			var d := at.distance_to(p) - v.radius
+			if d < 2.4:
+				u.near.append(v)
+				if d < u.radius + 0.7 and not (hero and v.kind == Unit.Kind.MINION):
+					u.touch.append(v)      # minions make room for heroes, not the other way round
+
+## Bends a walk around bodies in the way, along the edge of their circle, so nobody walks through anybody.
+## `reach` is the distance left to walk. Shorter than 1 when squeezing through a gap that is too small.
+func _around(u: Unit, dir: Vector2, reach: float) -> Vector2:
+	var first := _in_way(u, dir, reach)
+	if first == null:
+		if t > u.side_until:
+			u.side = 0.0
+		return dir
+	var best := Vector2.ZERO
+	var best_turn := 9.0
+	for side: float in [-1.0, 1.0]:
+		# Follow the edge of the first body; if that runs into another one, follow that one's edge instead.
+		var v := first
+		var way := dir
+		var turn := 0.0
+		for k in 4:
+			var to := v.pos - u.pos
+			var d := maxf(0.01, to.length())
+			var open := asin(minf(1.0, (u.radius + v.radius + 0.04) / d))
+			way = (to / d).rotated(open * side)
+			turn = dir.angle_to(way) * side
+			if turn < -0.05:
+				turn += TAU
+			v = _in_way(u, way, reach)
+			if v == null or turn > 1.9:
+				break
+		if v != null or turn > 1.9 or map.room(u.pos + way * 0.7) < 0.1:
 			continue
-		for s in structures:
-			if s.alive and a.pos.distance_to(s.pos) < s.radius + 0.4:
-				a.pos = map.clamp_walk(s.pos + (a.pos - s.pos + Vector2(0.01, 0)).normalized() * (s.radius + 0.45))
-		for j in range(i + 1, heroes.size()):
-			var b := heroes[j]
-			if b.alive and b.dash_left <= 0.0:
-				var d := a.pos - b.pos
-				var l2 := d.length()
-				if l2 < 0.8:
-					var dir := d / l2 if l2 > 0.01 else Vector2.UP
-					a.pos = map.clamp_walk(a.pos + dir * 0.12)
-					b.pos = map.clamp_walk(b.pos - dir * 0.12)
+		if side == u.side:
+			turn -= 0.5            # stay with the side already chosen
+		if turn < best_turn:
+			best_turn = turn
+			best = way
+			u.side = side
+	if best_turn > 8.0:
+		u.jam += DT * 0.5
+		return dir * 0.55
+	u.side_until = t + 0.4
+	return best
+
+## The closest body that a straight walk would bump into.
+func _in_way(u: Unit, dir: Vector2, reach: float) -> Unit:
+	var best: Unit = null
+	var bd := LOOK
+	var prey := u.target
+	var at := u.pos
+	for v in u.near:
+		var o := v.pos - at
+		var ahead := o.dot(dir)
+		if ahead <= 0.0:
+			continue
+		var need := u.radius + v.radius
+		if ahead - need > bd:
+			continue
+		var side := o.cross(dir)
+		if side >= need or side <= -need or not v.alive or v == prey or v.dash_left > 0.0:
+			continue
+		# Not in the way: someone walking off just as fast, or standing past or on the spot we are heading for.
+		if v.vel.dot(dir) > u.ms_now * 0.7 or ahead > reach or (reach < 2.0 and (o - dir * reach).length_squared() < need * need):
+			continue
+		var gap := o.length() - need
+		if gap < bd:
+			bd = gap
+			best = v
+	return best
+
+## Eases overlapping bodies apart, a little every step. Nobody is pushed off an order: a walking hero is left to
+## walk, a hero who is attacking or casting stands firm, and one between attacks only slips sideways.
+func _separate() -> void:
+	for h in heroes:
+		if not h.alive:
+			continue
+		if (tick + h.id) % NEAR_TICKS == 0:
+			_notice(h)
+		if h.dash_left > 0.0 or h.touch.is_empty():
+			continue
+		var firm := h.windup_target != null or h.casting() or h.recall_end > 0.0
+		_ease_apart(h, 0.0 if firm else 1.2)
+	for m in minions:
+		if not m.alive:
+			continue
+		if (tick + m.id) % NEAR_TICKS == 0:
+			_notice(m)
+		if not m.touch.is_empty():
+			_ease_apart(m, 0.5 if m.windup_target != null else 1.8)
+
+func _ease_apart(u: Unit, pace: float) -> void:
+	var push := Vector2.ZERO
+	for v in u.touch:
+		var o := u.pos - v.pos
+		var need := u.radius + v.radius
+		var d := o.length()
+		if d >= need or not v.alive:
+			continue
+		if v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE:
+			# Stone does not give way.
+			u.pos = map.settle(v.pos + (o / d if d > 0.01 else Vector2.DOWN) * need)
+			continue
+		need *= 0.94            # bodies may touch; pushing starts a little inside
+		if d >= need or pace <= 0.0 or v.dash_left > 0.0 or t < u.squeeze_until:
+			continue
+		push += (o / d if d > 0.01 else Vector2.RIGHT.rotated(u.id * 2.4)) * (need - d)
+	if push == Vector2.ZERO:
+		return
+	if u.kind == Unit.Kind.HERO and u.order != Unit.Order.IDLE:
+		# Only ever sideways to where this hero is walking or aiming.
+		var on := u.path[u.path_i] - u.pos if u.path_i < u.path.size() else (u.target.pos - u.pos if u.target != null else Vector2.ZERO)
+		if on.length_squared() > 0.01:
+			push = push.slide(on.normalized())
+	u.pos = map.settle(u.pos + (push * 0.3).limit_length(pace * DT))
 
 func _update_camps() -> void:
 	if tick % 30 != 0:
@@ -1502,7 +1734,7 @@ func _update_monster(m: Unit) -> void:
 	if m.target == null:
 		var d := m.home - m.pos
 		if d.length() > 0.3:
-			m.pos = map.clamp_walk(m.pos + d.normalized() * m.ms_now * DT)
+			m.pos = map.settle(m.pos + d.normalized() * m.ms_now * DT)
 			m.facing = d.normalized()
 		if m.hp < m.max_hp and t - m.last_hurt > 2.0:
 			m.hp = minf(m.max_hp, m.hp + m.max_hp * 0.12 * DT)
@@ -1513,7 +1745,7 @@ func _update_monster(m: Unit) -> void:
 		if t >= m.atk_ready:
 			_start_attack(m, m.target)
 	elif not m.rooted(t):
-		m.pos = map.clamp_walk(m.pos + to / l * m.ms_now * DT)
+		m.pos = map.settle(m.pos + to / l * m.ms_now * DT)
 		m.facing = to / l
 
 func _update_structure(s: Unit) -> void:
