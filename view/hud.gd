@@ -202,7 +202,7 @@ func _lift_bars() -> void:
 	var list: Array = []
 	for u: Unit in game.world.heroes:
 		if u.alive and game.shown(u):
-			list.append([game.screen_of(u.prev.lerp(u.pos, clampf(game.acc / World.DT, 0, 1)), 2.8), u])
+			list.append([game.screen_of(game.drawn_at(u), 2.8), u])
 		else:
 			lift.erase(u.id)
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y > b[0].y)
@@ -233,7 +233,7 @@ func _bars() -> void:
 			if not hero and u.kind != Unit.Kind.MINION and u.hp >= u.max_hp and u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE:
 				continue
 			var h := 2.8 if hero else (1.5 if u.kind == Unit.Kind.MINION else (7.0 if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE else (4.6 if u.radius > 1.4 else 1.9)))
-			var pos := u.prev.lerp(u.pos, clampf(game.acc / World.DT, 0, 1)) if u.kind != Unit.Kind.TOWER else u.pos
+			var pos := game.drawn_at(u)
 			var p := game.screen_of(pos, h)
 			if not view.has_point(p):
 				continue
