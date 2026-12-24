@@ -68,6 +68,10 @@ func setup(u: Unit, my_team: int) -> void:
 		add_child(light)
 	position = Vector3(u.pos.x, 0, u.pos.y)
 
+## The meshes that make up this unit, for outlines.
+func skins() -> Array[MeshInstance3D]:
+	return rig.skins if rig else ([mob] as Array[MeshInstance3D])
+
 func attack_anim() -> void:
 	swing = 0.0
 	var wind := minf(0.32, 0.24 / maxf(0.1, unit.aspd_now))
@@ -89,7 +93,7 @@ func hurt_anim(e: Dictionary) -> void:
 		return
 	var from: Vector2 = unit.pos - e.u.pos if e.get("u") else -unit.facing
 	var push := from.normalized().rotated(yaw)
-	rig.hurt(push, clampf(0.35 + float(e.amount) / unit.max_hp * 4.0, 0.4, 1.4))
+	rig.hurt(push, clampf(0.12 + float(e.amount) / unit.max_hp * 6.0, 0.18, 1.3))
 
 ## How fast and which way the rules are carrying this unit at this moment.
 func _heading() -> Vector2:

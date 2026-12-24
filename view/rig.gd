@@ -100,6 +100,7 @@ var hold := "heavy"
 var st: Dictionary
 var sk: Skeleton3D
 var mat: ShaderMaterial
+var skins: Array[MeshInstance3D] = []
 var id: Dictionary = {}
 var rest: Dictionary = {}
 var want: Dictionary = {}     # bone -> euler degrees this frame
@@ -139,6 +140,7 @@ var yaw := 0.0
 var vel := Vector2.ZERO
 var size := 1.0
 var placed := false
+var heading := Vector2.RIGHT
 var aim_vel := Vector2.ZERO   # velocity as the feet anticipate it
 var last_spot := Vector2.INF
 var last_vel := Vector2.ZERO
@@ -156,7 +158,9 @@ static func make(key_: String, fine := false) -> Rig:
 	r.hold = r.st.hold
 	r.sk = Sculpts.spawn(key_, fine)
 	r.add_child(r.sk)
-	r.mat = r.sk.get_node("mesh").material_override
+	for m in r.sk.find_children("*", "MeshInstance3D", true, false):
+		r.skins.append(m)
+	r.mat = r.skins[0].material_override
 	for i in r.sk.get_bone_count():
 		var n := r.sk.get_bone_name(i)
 		r.id[n] = i
@@ -249,9 +253,11 @@ func interrupt() -> void:
 ## A blow lands. `push` is the direction it comes from in body space (x forward, y right), scaled by how hard it hits.
 func hurt(push := Vector2(-1, 0), power := 1.0) -> void:
 	flinch = maxf(flinch, clampf(power, 0.35, 1.0))
-	_kick("hit_z", push.x * -210.0 * power)
-	_kick("hit_x", push.y * 170.0 * power)
-	_kick("hit_y", (push.y + 0.3 * push.x) * 190.0 * power)
+	_kick("hit_z", push.x * -470.0 * power)
+	_kick("hit_x", push.y * 360.0 * power)
+	_kick("hit_y", (push.y + 0.3 * push.x) * 380.0 * power)
+	_kick("com_x", push.x * 1.5 * power)
+	_kick("com_z", push.y * 1.5 * power)
 
 func _kick(n: String, v: float) -> void:
 	var s: Vector2 = springs.get(n, Vector2.ZERO)
@@ -416,6 +422,11 @@ func _feet(dt: float) -> void:
 	last_spot = spot
 	aim_vel = aim_vel.lerp(vel, 1.0 - exp(-dt * 30.0))
 	var v := vel.length()
+	var swerve := v > 0.35 and heading.dot(vel / v) < 0.80      # a sudden change of direction: feet in the air find a new place to land
+	if v > 0.35:
+		if swerve:
+			aim_vel = vel
+		heading = vel / v
 	var vr := v / size
 	var dir := aim_vel.normalized() if aim_vel.length() > 0.2 else Vector2(cos(yaw), -sin(yaw))
 	var gallop := dashing and String(st.dash) in ["charge", "gallop"]
@@ -462,11 +473,14 @@ func _feet(dt: float) -> void:
 			_lift(f, false, 0.09 if f.side < 0.0 else 0.14)
 			landed = 1.0
 		if f.air:
+			if swerve and going:
+				_lift(f, ph >= duty and ph < 0.72, 0.12)
+				f.lift_at = ph
 			if f.gait and not going:                          # stopping: bring the foot down where it will stand
 				_lift(f, false, 0.12)
-			elif not f.gait and going and ph >= duty and f.u < 0.5:
+			elif not f.gait and going and ph >= duty and ph < 0.78 and f.u < 0.5:
 				_lift(f, true)
-				f.lift_at = minf(ph, 0.93)
+				f.lift_at = ph
 			var goal := Vector2.ZERO
 			var goal_yaw := yaw - toe * f.side
 			var side_off := Vector2(sin(yaw), cos(yaw)) * f.home.y * narrow * size
@@ -506,9 +520,9 @@ func _feet(dt: float) -> void:
 			f.pitch = lerpf(f.pitch, 0.0, 1.0 - exp(-dt * 34.0))
 			if going:
 				f.pitch = minf(f.pitch, -52.0 * _ease(leg * 0.14, leg * 0.66, back) * run) if back > leg * 0.14 else f.pitch
-				if ph >= duty and ph < 0.97:
+				if ph >= duty and ph < 0.80:
 					_lift(f, true)
-					f.lift_at = minf(ph, 0.93)
+					f.lift_at = ph
 				elif back > leg * 0.80 or (f.at - spot).length() / size > leg * 1.15 + absf(f.home.x if hold == "beast" else 0.0):
 					_lift(f, false, 0.10)
 				var off := wrapf(f.yaw - yaw, -PI, PI)
@@ -527,8 +541,8 @@ func _feet(dt: float) -> void:
 func _leap_foot(f: Foot) -> Vector3:
 	var tuck := sin(dash_u * PI)
 	match String(st.dash):
-		"pounce": return Vector3(0.34 if f.side < 0.0 else -0.52, 0.20 + (0.34 if f.side < 0.0 else 0.26) * tuck, f.home.y)
-		"hop": return Vector3(0.20 if f.side < 0.0 else 0.02, 0.12 + 0.34 * tuck, f.home.y * 1.1)
+		"pounce": return Vector3(0.36 if f.side < 0.0 else -0.56, 0.12 + (0.86 if f.side < 0.0 else 0.66) * tuck, f.home.y)
+		"hop": return Vector3(0.26 if f.side < 0.0 else 0.04, 0.06 + (0.62 if f.side < 0.0 else 0.50) * tuck, f.home.y * 1.1)
 	return Vector3(-0.10 if f.side < 0.0 else -0.24, 0.03, f.home.y * 0.8)
 
 func _hop() -> float:
@@ -608,7 +622,7 @@ func _skirts(dt: float) -> void:
 	var hips := rad_to_deg((now.hips as Quaternion).get_euler().z)
 	var most := maxf(0.0, maxf(feet[0].thigh, feet[1].thigh) - hips - 10.0)
 	var least := minf(0.0, minf(feet[0].thigh, feet[1].thigh) - hips + 6.0)
-	var blow := _spring("s2", -speed * 5.0, dt, 60.0, 6.0) + sin(clock * 9.0) * 2.5 * moving
+	var blow := maxf(-46.0, _spring("s2", -minf(speed, 9.0) * 5.0, dt, 60.0, 6.0)) + sin(clock * 9.0) * 2.5 * moving
 	var push: float = {"iveth": 0.16, "maren": 0.52}.get(key, 0.80)                  # long robes hang from the knee, not the thigh
 	var f := maxf(most * push, _spring("s1", -speed * 1.5, dt, 70.0, 7.0))
 	var b := minf(least * push + 4.0, blow)
@@ -672,7 +686,7 @@ func _person(dt: float) -> void:
 	_add("neck", 0, -tw * 0.42, fold * 0.36)
 	_add("head", -tilt * 0.6, -tw * 0.40, fold * 0.42)
 	# Being hit
-	var hz := clampf(_spring("hit_z", 0.0, dt, 170.0, 15.0), -22.0, 22.0)
+	var hz := clampf(_spring("hit_z", 0.0, dt, 170.0, 15.0), -26.0, 26.0)
 	var hx := clampf(_spring("hit_x", 0.0, dt, 170.0, 15.0), -18.0, 18.0)
 	var hy := clampf(_spring("hit_y", 0.0, dt, 170.0, 15.0), -20.0, 20.0)
 	_add("spine", hx * 0.5, hy * 0.5, hz * 0.5)
@@ -820,13 +834,13 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 			_add("head", 0, lerpf(14.0, 0.0, low), -kick * 5.0 * big)
 	if dashing:
 		match String(st.dash):
-			"charge":                                       # shoulder down, weapon dragged behind
-				r = Vector3(6.0, 0, -48.0)
-				re = 18.0
-				l = Vector3(44.0, 0, 62.0)
-				le = 118.0
-				_add("chest", 0, -30.0, 0)
-				_add("head", 0, 24.0, 0)
+			"charge":                                       # shoulder down, weapon over the other one
+				r = Vector3(34.0, 0, 30.0)
+				re = 122.0
+				l = Vector3(46.0, 0, 66.0)
+				le = 122.0
+				_add("chest", 0, -34.0, 0)
+				_add("head", 0, 28.0, 0)
 			"pounce":
 				var cut := _ease(0.45, 0.95, dash_u)
 				r = Vector3(lerpf(-40.0, 20.0, cut), 0, lerpf(120.0, 58.0, cut))
@@ -916,7 +930,7 @@ func _prop(dt: float) -> void:
 			e = Vector3(0, lerpf(0.0, 24.0 + sin(phase * TAU) * 7.0 * go, low), lerpf(0.0, -20.0 + sway, low) + _recoil() * (13.0 if key == "tamsin" else 24.0) + (34.0 * cst_lob() if key == "fenwick" else 0.0))
 	if hold != "aim":
 		if dashing and String(st.dash) == "charge":
-			e = Vector3(0, -30.0, -158.0)
+			e = Vector3(0, -6.0, 150.0)
 		e = Vector3(e.x, lerpf(lerpf(e.y, atk[PY], atk_w), cst[PY], cst_w), lerpf(lerpf(e.z, atk[PZ], atk_w), cst[PZ] + (0.0 if hold != "heavy" else 20.0), cst_w))
 	if dead_t >= 0.0:
 		e = e.lerp(Vector3(70.0, 30.0, 88.0) if String(st.fall) in ["back", "plank", "front"] else Vector3(20.0, -30.0, -20.0 if hold != "staff" else -70.0), _ease(0.1, 0.8, dead_t))
@@ -1009,7 +1023,7 @@ func _beast(dt: float) -> void:
 	# Head down and through for the antlers, then a toss
 	_add("neck", 10.0 * hit * turn_side, sin(clock * 0.4) * 10.0 * still + look_c * 0.30 - 20.0 * load_ * turn_side + 16.0 * hit * turn_side, sin(p * 2.0 + 0.7) * 5.0 * moving - (10.0 * run + 22.0 * fast) * moving + 16.0 * load_ - 40.0 * hit + 22.0 * cl - 20.0 * ch - rear * 0.8)
 	_add("head", sin(clock * 0.7) * 3.0 - 16.0 * hit * turn_side, sin(clock * 0.4 + 0.5) * 14.0 * still + look_c * 0.40 + 14.0 * hit * turn_side, -sin(p * 2.0 + 0.7) * 4.0 * moving + (6.0 * run + 10.0 * fast) * moving - 6.0 * load_ - 14.0 * hit + 14.0 * ch)
-	var hz := clampf(_spring("hit_z", 0.0, dt, 170.0, 15.0), -22.0, 22.0)
+	var hz := clampf(_spring("hit_z", 0.0, dt, 170.0, 15.0), -26.0, 26.0)
 	var hx := clampf(_spring("hit_x", 0.0, dt, 170.0, 15.0), -18.0, 18.0)
 	_spring("hit_y", 0.0, dt, 170.0, 15.0)
 	_add("chest", hx * 0.5, 0, hz * 0.3)

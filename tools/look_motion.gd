@@ -271,6 +271,10 @@ func _measure(i: int, foot: Dictionary, dt: float) -> void:
 		m.n += 1
 		m.slide += moved
 		m.worst = maxf(m.worst, moved)
+		if o.has("why") and moved > 1.0 and "feet" in v.rig:
+			var t := ""
+			for f in v.rig.feet: t += "  %s air%d u%.2f y%.3f p%.0f since%.2f at(%.2f,%.2f)" % [f.end, int(f.air), f.u, f.y, f.pitch, f.since, f.at.x - v.position.x, f.at.y - v.position.z]
+			print("%s t=%.3f moved %.1f ph%.2f going%d dip%.2f %s" % [units[i].key, w.t, moved, v.rig.phase, int(v.rig.going), v.rig.wait_dip, t])
 	else:
 		m.air += 1
 	foot[i] = m
