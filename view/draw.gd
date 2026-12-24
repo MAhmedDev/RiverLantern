@@ -15,6 +15,7 @@ func _init() -> void:
 	serif = SystemFont.new()
 	serif.font_names = PackedStringArray(["Noto Serif", "DejaVu Serif", "Liberation Serif", "serif"])
 	serif.font_weight = 700
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
@@ -38,11 +39,33 @@ func wrap_text(p: Vector2, s: String, width: float, size_ := 13, c := PAPER) -> 
 	draw_multiline_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, width, size_, -1, c)
 	return font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, width, size_).y
 
+## Draws an icon function's result as a picture made once: stamp(r, "ability_icon", [ability, colour, true]).
+## Use it for anything built from circles, arcs or polygons, which are slow to redraw (see Stamps).
+func stamp(r: Rect2, paint: String, args: Array) -> void:
+	var pic := Stamps.find(self, r.size, paint, args)
+	if pic.is_empty():
+		callv(paint, [r] + args)
+	else:
+		draw_texture_rect_region(pic[0], r, pic[1])
+
+static var _disc: ImageTexture
+
+## A filled circle. Much cheaper than draw_circle.
+func dot(p: Vector2, r: float, c: Color) -> void:
+	if _disc == null:
+		var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(31.5 - Vector2(x - 31.5, y - 31.5).length(), 0.0, 1.0)))
+		img.generate_mipmaps()
+		_disc = ImageTexture.create_from_image(img)
+	draw_texture_rect(_disc, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, c)
+
 func panel(r: Rect2, c := INK, border := BRASS, block := true) -> void:
 	draw_rect(r, c)
 	draw_rect(r, Color(border.r, border.g, border.b, 0.75), false, 1.5)
 	for k: Vector2 in [r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y)]:
-		draw_colored_polygon(PackedVector2Array([k + Vector2(0, -5), k + Vector2(5, 0), k + Vector2(0, 5), k + Vector2(-5, 0)]), border)
+		draw_line(k - Vector2(2.5, 2.5), k + Vector2(2.5, 2.5), border, 7.07)      # a small diamond
 	if block:
 		panels.append(r)
 

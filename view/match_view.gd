@@ -27,6 +27,8 @@ var fog_goal := PackedFloat32Array()
 var fog_static: Dictionary = {}
 var fog_tex: ImageTexture
 var fog_at := 0.0
+var fog_map: ImageTexture       # dark tiles for the small map
+var since := 0.0                # time since the panels and the fog were last refreshed
 var aim_slot := -1
 var attack_cursor := false
 var aim_ring: MeshInstance3D
@@ -61,6 +63,7 @@ func _ready() -> void:
 	fog_goal.resize(FW * FH)
 	fog_tex = ImageTexture.create_from_image(Image.create_empty(FW, FH, false, Image.FORMAT_L8))
 	RenderingServer.global_shader_parameter_set("fog_tex", fog_tex)
+	fog_map = ImageTexture.create_from_image(Image.create_empty(FW, FH, false, Image.FORMAT_LA8))
 	for l in world.lanterns:
 		var post := Creatures.spawn("post")
 		post.position = Vector3(l.pos.x, 0, l.pos.y)
@@ -81,6 +84,10 @@ func _ready() -> void:
 	add_child(layer)
 	hud = Hud.new()
 	hud.game = self
+	var bars := HudBars.new()
+	bars.game = self
+	bars.panels_hud = hud
+	layer.add_child(bars)
 	layer.add_child(hud)
 	sfx.play("horn", 0.7)
 
@@ -107,6 +114,7 @@ func _lap(k: String) -> void:
 
 func _process(dt: float) -> void:
 	_t0 = Time.get_ticks_usec()
+	var tick := world.tick
 	if not paused and not over:
 		acc += minf(dt, 0.1) * speed
 		var guard := 0
@@ -128,12 +136,18 @@ func _process(dt: float) -> void:
 	_sync_lanterns(dt)
 	_sync_threads()
 	_lap("fx")
-	_sync_fog(dt)
+	# Work that does not need every frame waits for one without a match step, which evens out frame times.
+	since += dt
+	if since >= 0.031 and (world.tick == tick or since + dt >= 0.055):
+		_sync_fog(since)
+		hud.queue_redraw()
+		since = 0.0
+	else:
+		lap["hud"] = 0
 	_lap("fog")
 	_sync_aim()
 	scenery.follow(focus, world.heroes)
 	sfx.focus = focus
-	hud.queue_redraw()
 
 var intro := 0.0           # counts down while the camera settles at the start of a match
 
@@ -199,6 +213,7 @@ func unit_under(screen: Vector2, want_enemy := true) -> Unit:
 	return best
 
 func _sync_units(alpha: float, dt: float) -> void:
+	var reach := pow(maxf(zoom * 1.35, 62.0 * intro) + 12.0, 2.0)      # nothing beyond this is on screen or throws a shadow onto it
 	for l: Array in [world.heroes, world.monsters, world.minions, world.structures]:
 		for u: Unit in l:
 			if not u.alive:
@@ -210,7 +225,7 @@ func _sync_units(alpha: float, dt: float) -> void:
 				v.setup(u, my_team if me else -1)
 				views[u.id] = v
 			v.stun = u.stunned(world.t)
-			v.sync(alpha, dt, shown(u))
+			v.sync(alpha, dt, shown(u) and u.pos.distance_squared_to(focus) < reach)
 			if u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE and v.visible:
 				v.position.y = lerpf(v.position.y, scenery.foot_y(u.pos), minf(1.0, dt * 12.0))
 	for id: int in views.keys():
@@ -432,6 +447,13 @@ func _sync_fog(dt: float) -> void:
 				if m.alive and m.pos.distance_to(last) > 4.0:
 					last = m.pos
 					fog_goal = _stamp(m.pos, m.sight, fog_goal)
+		var dark := PackedByteArray()
+		dark.resize(FW * FH * 2)
+		for i in FW * FH:
+			if fog_goal[i] < 0.5:
+				dark[i * 2] = 8
+				dark[i * 2 + 1] = 133
+		fog_map.update(Image.create_from_data(FW, FH, false, Image.FORMAT_LA8, dark))
 	var bytes := PackedByteArray()
 	bytes.resize(FW * FH)
 	var k2 := minf(1.0, dt * 7.0)

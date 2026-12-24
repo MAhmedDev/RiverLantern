@@ -77,7 +77,7 @@ func _draw() -> void:
 	for i in 4:
 		var a: Dictionary = d.abilities[i]
 		var r := Rect2(ix, 304 + i * 62, 50, 50)
-		ability_icon(r, a, d.color)
+		stamp(r, "ability_icon", [a, d.color])
 		draw_rect(r, BRASS, false, 1.5)
 		txt(r.position + Vector2(4, 14), "QWER"[i], 12)
 		txt(Vector2(ix + 62, r.position.y + 15), a.name, 15, PAPER)
