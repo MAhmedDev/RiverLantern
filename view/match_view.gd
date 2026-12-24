@@ -96,6 +96,7 @@ func _terrain() -> void:
 			var i := y * GameMap.W + x
 			img.set_pixel(x, y, Color(map.walk[i], map.road[i], map.water[i], 1.0 if map.reeds[i] > 0 else 0.0))
 	scenery = Scenery.new()
+	scenery.world = world
 	add_child(scenery)
 	Scenery.view_quality(get_tree().root, int(settings.get("quality", 1)))
 	scenery.build(map, int(settings.get("quality", 1)), ImageTexture.create_from_image(img))
