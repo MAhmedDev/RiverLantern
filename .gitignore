@@ -6,3 +6,4 @@
 tmp/
 review/*.mp4
 __pycache__/
+build/
