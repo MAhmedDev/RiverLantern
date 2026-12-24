@@ -36,6 +36,7 @@ var over := false
 var drag_from := Vector2.ZERO
 var dragging := false
 var cost := {}   # smoothed microseconds per stage, printed by the test run
+var lap := {}    # the same for the latest frame only, read by tools/cpu_profile.gd
 const FW := 80
 const FH := 50
 
@@ -100,6 +101,7 @@ func _terrain() -> void:
 var _t0 := 0
 func _lap(k: String) -> void:
 	var now := Time.get_ticks_usec()
+	lap[k] = now - _t0
 	cost[k] = lerpf(cost.get(k, 0.0), now - _t0, 0.05)
 	_t0 = now
 
