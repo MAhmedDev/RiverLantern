@@ -12,6 +12,7 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 |---|---|
 | Right click | Move, or attack what you click |
 | A, then left click | Attack-move |
+| X | Attack-move straight to the pointer |
 | S | Stop |
 | Q W E R | Abilities |
 | Ctrl + Q W E R | Learn an ability |

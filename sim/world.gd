@@ -25,6 +25,9 @@ const CAMP_RESPAWN := 95.0
 const EARLY := 0.30            # a key pressed this much too early still counts
 const SWING_GRACE := 0.07      # an order this close to the end of a wind-up lets the blow land first
 const BROKEN_SWING := 0.25     # share of the attack interval lost by breaking off a wind-up
+const STEP_WINDOW := 0.20      # a move ordered this soon after a swing lands is a quickstep: a short burst of speed
+const STEP_SPEED := 0.35
+const STEP_TIME := 0.60
 const CATCH := 0.40            # a shield that soaks a hero's hit this soon after it appears was timed perfectly
 const TOWER_NAMES := ["outer tower", "inner tower", "gate tower", "lantern tower"]
 
@@ -312,6 +315,7 @@ func cmd_move(u: Unit, p: Vector2, avoid := false) -> void:
 	u.target = null
 	if not _swing_lands(u):
 		_cancel_windup(u)
+		_quickstep(u)
 	_path_to(u, p, avoid)
 
 func cmd_attack(u: Unit, v: Unit) -> void:
@@ -723,6 +727,14 @@ func _cancel_windup(u: Unit, own_choice := true) -> void:
 		u.windup_target = null
 		u.atk_ready = t + (BROKEN_SWING / u.aspd_now if own_choice else 0.0)
 
+## Moving off right after a swing gives a short burst of speed. Whoever stands and swings never gets it, and
+## neither does whoever moves too early (the swing is lost) or too late.
+func _quickstep(u: Unit) -> void:
+	if t - u.swung_at <= STEP_WINDOW:
+		u.swung_at = -9.0
+		add_effect(u, Unit.Fx.HASTE, STEP_TIME, STEP_SPEED, u)
+		emit({"t": "step", "u": u})
+
 ## True in the last instant of a wind-up, when a new order waits for the blow instead of cancelling it.
 func _swing_lands(u: Unit) -> bool:
 	return u.windup_target != null and u.windup_end - t <= minf(SWING_GRACE, 0.35 * u.windup())
@@ -732,6 +744,10 @@ func _release_attack(u: Unit) -> void:
 	u.windup_target = null
 	if not v.alive:
 		return
+	if u.kind == Unit.Kind.HERO:
+		u.swung_at = t
+		if u.order == Unit.Order.MOVE:      # ordered in the last instant of the wind-up
+			_quickstep(u)
 	var crit := u.crit > 0.0 and v.kind != Unit.Kind.TOWER and v.kind != Unit.Kind.CORE and rng.randf() < u.crit
 	var dmg := u.ad * ((2.15 if u.has_unique("critdmg") else 1.75) if crit else 1.0)
 	var extra := 0.0

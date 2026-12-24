@@ -1,12 +1,13 @@
 extends SceneTree
 ## Measures how much each kind of skill is worth: two scripted players with the same hero, level and gold
 ## fight on open ground, and differ only in what they know how to do.
-## godot --headless --path . -s tools/skill_test.gd -- [hero=tamsin,...] [n=8] [level=9] [mode=solo|top|total|timing|bots|all]
+## godot --headless --path . -s tools/skill_test.gd -- [hero=tamsin,...] [n=8] [level=9] [foe=ondra] [mode=solo|top|total|timing|kite|bots|all]
 ##
 ##   solo    a beginner with one added skill, against a plain beginner
 ##   top     an expert, against an expert who lacks that one skill
 ##   total   an expert against a beginner
 ##   timing  moving between attacks at the right moment, too early and too late, against standing still
+##   kite    a ranged hero against a melee one (foe=ondra) who walks straight in: standing still, stepping, and expert
 ##   bots    an expert and a beginner against the bots of every difficulty
 ##
 ## Each pairing is played n times on both sides. "win" is the share won, "lead" the average difference in health
@@ -21,7 +22,7 @@ const REACT := 0.25
 var map := GameMap.new()
 
 func _init() -> void:
-	var o := {"hero": ",".join(Heroes.DB.keys()), "n": "8", "level": "9", "mode": "all"}
+	var o := {"hero": ",".join(Heroes.DB.keys()), "n": "8", "level": "9", "mode": "all", "foe": "ondra"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
@@ -46,6 +47,10 @@ func _init() -> void:
 		if o.mode in ["all", "timing"]:
 			for off: float in [-0.12, -0.05, 0.0, 0.10, 0.25]:
 				_report(h, "timing", "%+.2f" % off, pair(h, lv, n, {"step": true, "off": off}, none))
+		if o.mode in ["all", "kite"] and Heroes.DB[h].range > 3.0:
+			_report(h, "kite", "stands", pair(h, lv, n, none, none, o.foe))
+			_report(h, "kite", "steps", pair(h, lv, n, {"step": true}, none, o.foe))
+			_report(h, "kite", "expert", pair(h, lv, n, expert, none, o.foe))
 		if o.mode in ["all", "bots"]:
 			for l: String in ["easy", "normal", "hard", "master"]:
 				_report(h, "bots", "expert:" + l, pair(h, lv, n, expert, {"bot": l}))
@@ -56,7 +61,7 @@ func _report(hero: String, mode: String, what: String, r: Dictionary) -> void:
 	print("SKILL ", JSON.stringify({"hero": hero, "mode": mode, "what": what, "win": snappedf(r.win, 0.01), "lead": snappedf(r.lead, 0.01), "secs": snappedf(r.secs, 0.1), "dealt": snappedf(r.dealt, 0.01), "landed": snappedf(r.landed, 0.01), "suffered": snappedf(r.suffered, 0.01), "tricks": snappedf(r.tricks, 0.1)}))
 
 ## Average result for player a against player b, playing both sides.
-func pair(hero: String, level: int, n: int, a: Dictionary, b: Dictionary) -> Dictionary:
+func pair(hero: String, level: int, n: int, a: Dictionary, b: Dictionary, foe := "") -> Dictionary:
 	var win := 0.0
 	var lead := 0.0
 	var secs := 0.0
@@ -66,8 +71,9 @@ func pair(hero: String, level: int, n: int, a: Dictionary, b: Dictionary) -> Dic
 	var tricks := 0.0
 	for i in n * 2:
 		var side := i % 2
+		var other := foe if foe != "" else hero
 		@warning_ignore("integer_division")
-		var r := duel(hero, level, 100 + i / 2, [a, b] if side == 0 else [b, a])
+		var r := duel([hero, other] if side == 0 else [other, hero], level, 100 + i / 2, [a, b] if side == 0 else [b, a])
 		var d: float = r.left[side] - r.left[1 - side]
 		win += 1.0 if d > 0.0 else (0.5 if d == 0.0 else 0.0)
 		lead += d
@@ -79,7 +85,7 @@ func pair(hero: String, level: int, n: int, a: Dictionary, b: Dictionary) -> Dic
 		dealt += float(r.dmg[side]) / maxf(1.0, float(r.dmg[0]) + float(r.dmg[1]))
 	return {"win": win / (n * 2), "lead": lead / (n * 2), "secs": secs / (n * 2), "dealt": dealt / (n * 2), "landed": hit[0] / thrown[0], "suffered": hit[1] / thrown[1], "tricks": tricks / (n * 2)}
 
-func duel(hero: String, level: int, seed_value: int, who: Array) -> Dictionary:
+func duel(keys: Array, level: int, seed_value: int, who: Array) -> Dictionary:
 	var w := World.new(seed_value, map)
 	w.next_wave = INF
 	for c in w.camps:
@@ -93,7 +99,7 @@ func duel(hero: String, level: int, seed_value: int, who: Array) -> Dictionary:
 	for team in 2:
 		w.brains.append(TeamBrain.new(w, team, {"aggression": 5.0}))
 	for team in 2:
-		var u := w.add_hero(hero, team, not who[team].has("bot"))
+		var u := w.add_hero(keys[team], team, not who[team].has("bot"))
 		u.level = level
 		u.points = level
 		w.recalc(u)
@@ -246,6 +252,9 @@ class Hand extends RefCounted:
 		w.cmd_move(me, me.pos + go.normalized() * 1.6)
 
 	func _aim(slot: int) -> Vector2:
+		if me.ability(slot).kind == "dash" and me.atk_range > 3.0:      # hop away from trouble, or sideways
+			var away := (me.pos - foe.pos).normalized()
+			return me.pos + (away if foe.atk_range < 3.0 else away.orthogonal() * side) * 4.5
 		if not can.has("aim") or foe.stunned(w.t) or foe.rooted(w.t):
 			return foe.pos
 		var a := me.ability(slot)
@@ -279,13 +288,11 @@ class Hand extends RefCounted:
 				"nova": fits = d < a.radius * 0.85
 				"cone": fits = d < a.range * 0.9
 				"zone": fits = d < a.radius * 0.7
-				"dash": fits = me.atk_range < 3.0 and d < a.range and d > 1.5
+				"dash": fits = (d < a.range and d > 1.5) if me.atk_range < 3.0 else (foe.atk_range < 3.0 and d < 3.2)
 				"buff": fits = d < _reach() + 1.0
 				"ally": fits = me.hp_frac() < 0.75
 			if can.has("trick"):
 				fits = _trick(slot, a, d, fits)
-			elif a.has("reset") and me.atk_range > 3.0:
-				fits = d < 3.5      # a beginner keeps the hop for running away
 			if not fits:
 				continue
 			if can.has("dodge") and a.get("cast", 0.0) > 0.0 and _threatened():
@@ -308,6 +315,8 @@ class Hand extends RefCounted:
 		var fresh := t - swung < 0.2 or me.atk_ready - t > 0.5 / me.aspd_now      # the weapon was just used
 		var dashing := me.dash_left > 0.0
 		if a.has("reset"):
+			if a.kind == "dash" and foe.atk_range < 3.0:
+				return d < 3.5 and fresh      # a hop away is worth more than an early one
 			return fresh and d < _reach() + (1.5 if a.kind == "dash" else 0.3) and (a.kind != "nova" or fits)
 		if dashing:
 			var land := (me.pos + me.dash_dir * me.dash_left).distance_to(foe.pos)

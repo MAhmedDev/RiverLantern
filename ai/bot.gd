@@ -327,7 +327,13 @@ func _fight() -> void:
 			if me.pos.distance_to(ahead) > 6.0:
 				_go(ahead)
 				return
+		if _since_swing() <= World.STEP_WINDOW and d > 1.5 and _sharp() and target.vel.dot(target.pos - me.pos) > 0.0:
+			_go(target.pos + target.vel * 0.3, false)      # stay on someone who is backing away
+			return
 		world.cmd_attack(me, target)
+
+func _since_swing() -> float:
+	return world.t - me.swung_at
 
 func _team_center() -> Vector2:
 	var c := Vector2.ZERO
@@ -347,6 +353,8 @@ func _kite(target: Unit, d: float) -> void:
 			return
 	elif skill.late >= 0.2 and d <= reach:
 		return      # beginners stand where they are
+	elif _since_swing() <= World.STEP_WINDOW and not _sharp():
+		return      # too slow for the quickstep this time
 	var danger := Vector2.ZERO
 	for f in foes:
 		var fd := f.pos.distance_to(me.pos)

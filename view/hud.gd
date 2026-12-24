@@ -385,7 +385,7 @@ func _dock() -> void:
 		if left > 0.0 and learned:
 			_sweep(br, left / u.cd_max[i])
 			txt(br.get_center() + Vector2(0, 7), ("%d" % ceili(left)) if left > 1.0 else "%.1f" % left, 19, Color.WHITE, 1)
-		draw_rect(br, BRASS if ok else Color(0.3, 0.3, 0.33), false, 2.0)
+		draw_rect(br, Color.WHITE if u.next_slot == i else (BRASS if ok else Color(0.3, 0.3, 0.33)), false, 2.0)   # white: pressed early, about to happen
 		txt(br.position + Vector2(4, 14), names[i], 12, PAPER)
 		if i < 4:
 			for k in (3 if i == 3 else 5):
@@ -426,7 +426,7 @@ func _dock() -> void:
 	button(Rect2(r.position + Vector2(616, 94), Vector2(122, 20)), "%d gold  (P)" % int(u.gold), toggle_shop, shop_open or (can and int(clock * 2) % 2 == 0 and u.gold > 900), 13)
 	var pd: Dictionary = Heroes.DB[u.key].passive
 	if pr.has_point(mouse()):
-		tip = {"title": pd.name + "  (passive)", "body": pd.desc, "pos": Vector2(pr.get_center().x, r.position.y)}
+		tip = {"title": pd.name + "  (passive)", "body": pd.desc + "\n\nPractice: " + Heroes.DB[u.key].trick, "pos": Vector2(pr.get_center().x, r.position.y)}
 	txt(r.position + Vector2(748, 30), "Recall", 11, DIM)
 	button(Rect2(r.position + Vector2(746, 36), Vector2(44, 30)), "B", func() -> void: w.cmd_recall(u), u.recall_end > 0.0)
 
@@ -611,10 +611,10 @@ func _menu() -> void:
 	var r := Rect2(size.x * 0.5 - 330, size.y * 0.5 - 220, 660, 440)
 	panel(r, Color(0.07, 0.07, 0.1, 0.98))
 	txt(r.position + Vector2(330, 42), "Paused", 28, BRASS, 1, serif)
-	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "blink / mend"], ["A, then click", "attack-move"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"]]
+	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "blink / mend"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"]]
 	for i in keys.size():
-		txt(r.position + Vector2(40, 82 + i * 23), keys[i][0], 14, BRASS)
-		txt(r.position + Vector2(180, 82 + i * 23), keys[i][1], 14)
+		txt(r.position + Vector2(40, 80 + i * 21), keys[i][0], 14, BRASS)
+		txt(r.position + Vector2(180, 80 + i * 21), keys[i][1], 14)
 	var x := r.position.x + 400
 	var s := game.settings
 	button(Rect2(x, r.position.y + 70, 220, 34), "Resume", escape, true)

@@ -79,6 +79,7 @@ var dash_hit: Array[int] = []
 var recall_end := -1.0
 var dash_at := -1.0            # when the current dash began
 var order_at := -1.0           # when the current order was given; a dash forgets older orders
+var swung_at := -9.0           # when the last swing landed, until a quickstep uses it up
 var cast_dash := false         # the ability being cast was started during a dash
 
 # A key pressed slightly early waits here until the hero is free
