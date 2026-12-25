@@ -107,7 +107,11 @@ func _initialize() -> void:
 		"end":
 			g.focus = Vector2(130, 50)
 			w._kill(null, w.cores[1])
-			await _shot(2.4, "%s/end.png" % o.out)
+			await _shot(2.4, "%s/end0.png" % o.out)
+			for u in w.heroes.slice(2, 5):
+				g.tally["coffee"][u.id] = 6
+				g.tally["bonk"][u.id] = 4
+			await _on(5.0, "%s/end1.png" % o.out)
 	quit()
 
 func _wait(n: int) -> void:

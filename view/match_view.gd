@@ -24,6 +24,7 @@ var shot_views: Dictionary = {}
 var zone_views: Dictionary = {}
 var cafe_views: Array = []
 var lottery: Lottery
+var tally := {"coffee": {}, "bonk": {}, "lotto": {}}      # hero id -> how often, for the prizes at the end
 var neighbours: Neighbours
 var traffic: Traffic
 var fog_now := PackedFloat32Array()
@@ -640,6 +641,8 @@ func _consume_events() -> void:
 					sfx.at("cafe", world.cafes[e.i].pos, 0.8)
 					fx.ring(world.cafes[e.i].pos, 4.0, Game.TEAM_COLOR[e.team], 0.8)
 			"lotto_call", "lotto_open", "lotto_gone", "lotto_won":
+				if e.t == "lotto_won":
+					_count("lotto", e.u)
 				lottery.news(e)
 			"horn":
 				traffic.warn()
@@ -648,6 +651,7 @@ func _consume_events() -> void:
 				if shown(e.u):
 					fx.ring(e.u.pos, 1.4, Heroes.DB[e.u.key].color, 0.4)
 			"bonk":
+				_count("bonk", e.u)
 				if shown(e.u):
 					fx.sparks(e.pos, Color(1.0, 0.86, 0.4), 12, 4.5)
 					sfx.at("hit_big", e.pos, 0.9, 1.2)
@@ -655,6 +659,7 @@ func _consume_events() -> void:
 				if e.u == me:
 					hud.announce("Look both ways!", Color(1.0, 0.86, 0.4), 1.6)
 			"coffee":
+				_count("coffee", e.u)
 				say(e.u, "coffee", 0.35)
 				if shown(e.u):
 					fx.sparks(e.u.pos, Color(0.85, 0.55, 0.28), 8, 2.0, 1.6)
@@ -675,6 +680,9 @@ func _consume_events() -> void:
 				sfx.play("win" if e.team == my_team else "lose", 0.9)
 				finished.emit(world)
 	world.events.clear()
+
+func _count(what: String, u: Unit) -> void:
+	tally[what][u.id] = int(tally[what].get(u.id, 0)) + 1
 
 var bow := Vector2(80, 50)       # where the camera goes when the match is over
 var bubbles: Dictionary = {}     # unit id -> {s, t: when it was said}

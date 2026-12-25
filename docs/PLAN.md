@@ -66,3 +66,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 4, neighbours (`view/neighbours.gd`): card players at every second cafe table, and on the corners people sweeping, playing the squeezebox
   or waving a flag, on pavements no hero can reach. They cheer when somebody falls, an oven goes out or a number is drawn, only where the
   player can see it. Tables made larger to fit them. `play.sh` says when an update brought models that are not built yet.
+- Step 4, the shop shows large pictures, the main stats, what an item is made of and one "good buy now" in the usual order. The final board gives
+  three small prizes (most coffee, most scooters met and so on, `Hud._prizes`).

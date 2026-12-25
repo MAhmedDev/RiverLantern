@@ -195,7 +195,7 @@ func _draw() -> void:
 	_chat()
 	if not banner.is_empty():
 		var a := clampf(minf(banner.t * 6.0, (banner.dur - banner.t) * 3.0), 0, 1)
-		txt(Vector2(size.x * 0.5, size.y * 0.21), banner.s, 32, Color(banner.c.r, banner.c.g, banner.c.b, a), 1, serif, 7)
+		txt(Vector2((size.x + 700.0 if shop_open and game.me else size.x) * 0.5, size.y * 0.21), banner.s, 32 if not shop_open else 26, Color(banner.c.r, banner.c.g, banner.c.b, a), 1, serif, 7)
 	if game.me and not game.me.alive and result < 0:
 		txt(Vector2(size.x * 0.5, size.y * 0.33), "Back in %d" % ceili(game.me.respawn_at - game.world.t), 26, Color(1, 0.8, 0.7), 1, serif, 6)
 		txt(Vector2(size.x * 0.5, size.y * 0.33 + 26), "You can shop while you wait (P)", 14, DIM, 1)
@@ -471,7 +471,7 @@ func _verdict_hue() -> Color:
 
 func _board() -> void:
 	var w := game.world
-	var r := Rect2(size.x * 0.5 - 430, size.y * 0.5 - 235, 860, 456)
+	var r := Rect2(size.x * 0.5 - 430, size.y * 0.5 - 235 - (30 if result >= 0 else 0), 860, 456 if result < 0 else 536)
 	panel(r, Color(0.06, 0.06, 0.1, 0.96))
 	if result >= 0:
 		txt(r.position + Vector2(430, -24), _verdict(), 58, _verdict_hue(), 1, serif, 10)
@@ -497,7 +497,39 @@ func _board() -> void:
 				item_icon(Rect2(r.position.x + 660 + i * 31, y + 2, 28, 28), h.items[i])
 			y += 33
 	if result >= 0:
-		button(Rect2(r.position + Vector2(330, 413), Vector2(200, 32)), "Back to menu", func() -> void: leave.emit(), true)
+		if prizes.is_empty():
+			prizes = _prizes()
+		for i in prizes.size():
+			var q := r.position + Vector2(20 + i * 276.0, 414)
+			draw_rect(Rect2(q, Vector2(268, 60)), Color(0.16, 0.12, 0.10))
+			draw_rect(Rect2(q, Vector2(268, 60)), Color(BRASS, 0.6), false, 1.2)
+			_face(Rect2(q + Vector2(6, 6), Vector2(48, 48)), prizes[i].u, false)
+			txt(q + Vector2(64, 25), prizes[i].title, 15, Color(1.0, 0.85, 0.45), 0, serif)
+			txt(q + Vector2(64, 46), prizes[i].why, 12, PAPER)
+		button(Rect2(r.position + Vector2(330, 490), Vector2(200, 32)), "Back to menu", func() -> void: leave.emit(), true)
+
+var prizes: Array[Dictionary] = []
+
+## Three small honours for the end of the match, the rarest first, each to somebody else.
+func _prizes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var t := game.tally
+	var kinds := [["Lives by the dream book", "drew %d lottery numbers", "lotto", 2], ["Never looks both ways", "met %d scooters", "bonk", 2],
+		["Will not sleep tonight", "drank %d coffees", "coffee", 4], ["Helps everybody", "%d assists", "assists", 5], ["The talk of the street", "%d damage to heroes", "dmg_heroes", 1],
+		["Always first at the table", "%d kitchen hands", "cs", 1], ["Best on the night", "%d kills", "kills", 1]]
+	for k: Array in kinds:
+		var best: Unit = null
+		var most := 0
+		for h in game.world.heroes:
+			var n: int = int(h.get(k[2])) if k[2] in h else int(t.get(k[2], {}).get(h.id, 0))
+			if n > most and out.all(func(p: Dictionary) -> bool: return p.u != h):
+				most = n
+				best = h
+		if best and most >= int(k[3]):
+			out.append({"u": best, "title": k[0], "why": best.name + ": " + k[1] % most})
+		if out.size() == 3:
+			break
+	return out
 
 func _shop() -> void:
 	var u := game.me
@@ -531,25 +563,41 @@ func _shop() -> void:
 					if Items.DB[k].stats.has(s):
 						return shop_tab != 3 or not (Items.DB[k].stats.has("ad") or Items.DB[k].stats.has("ap"))
 				return false)
+	@warning_ignore("integer_division")
+	var rows := (ids.size() + 1) / 2
+	var tall := clampf((r.size.y - 84 - 56) / maxf(1.0, rows) - 6.0, 45.0, 72.0)
+	var good := _good_buy(u) if can else ""
 	for i in ids.size():
 		var id: String = ids[i]
 		@warning_ignore("integer_division")
-		var q := r.position + Vector2(20 + (i % 2) * 303, 84 + (i / 2) * 50)
-		var ir := Rect2(q, Vector2(297, 45))
+		var q := r.position + Vector2(20 + (i % 2) * 303, 84 + (i / 2) * (tall + 6.0))
+		var ir := Rect2(q, Vector2(297, tall))
 		if ir.end.y > r.end.y - 8:
 			break
 		var cost := Items.price(id, u.items)
 		var afford := can and u.gold >= cost
 		var hov := ir.has_point(mouse())
+		var pic := tall - 8.0
+		var tx := q.x + pic + 13.0
 		draw_rect(ir, Color(0.22, 0.18, 0.14) if hov else Color(0.12, 0.12, 0.15))
-		draw_rect(ir, BRASS if afford else Color(0.28, 0.27, 0.28), false, 1.2)
-		item_icon(Rect2(q + Vector2(4, 4), Vector2(37, 37)), id, afford or u.items.has(id))
-		txt(q + Vector2(50, 19), Items.DB[id].name + ("  (owned)" if u.items.has(id) else ""), 14, PAPER if afford else DIM)
-		txt(q + Vector2(50, 37), str(cost), 13, Color(1, 0.85, 0.4) if u.gold >= cost else Color(0.8, 0.45, 0.4))
+		draw_rect(ir, Color(1.0, 0.85, 0.4) if id == good else (BRASS if afford else Color(0.28, 0.27, 0.28)), false, 2.4 if id == good else 1.2)
+		item_icon(Rect2(q + Vector2(4, 4), Vector2(pic, pic)), id, afford or u.items.has(id))
+		txt(Vector2(tx, q.y + 18), Items.DB[id].name + ("  (owned)" if u.items.has(id) else ""), 14, PAPER if afford or hov else Color(0.76, 0.74, 0.71))
+		if tall > 58.0:
+			txt(Vector2(tx, q.y + 35), _in_short(id, ir.end.x - tx - 6.0), 11, DIM)
+		txt(Vector2(tx, ir.end.y - 9), str(cost), 14, Color(1, 0.85, 0.4) if u.gold >= cost else Color(0.85, 0.48, 0.42))
+		if id == good:
+			txt(Vector2(tx + 44, ir.end.y - 9), "a good buy now", 11, Color(1.0, 0.85, 0.4))
+		var from := ""
+		var parts: Array = Items.DB[id].get("from", [])
+		var had := u.items.duplicate()
+		for k in parts.size():                               # what it is made of; bright if you have it already
+			var c: String = parts[k]
+			from += ("\nBuilt from: " if from == "" else ", ") + Items.DB[c].name
+			var got := had.has(c)
+			had.erase(c)
+			item_icon(Rect2(ir.end - Vector2((parts.size() - k) * 24.0 + 2.0, 26.0), Vector2(21, 21)), c, got)
 		if hov:
-			var from := ""
-			for c: String in Items.DB[id].get("from", []):
-				from += ("\nBuilt from: " if from == "" else ", ") + Items.DB[c].name
 			tip = {"title": Items.DB[id].name, "body": Items.describe(id) + from, "pos": Vector2(ir.end.x + 175, ir.position.y), "right": str(cost)}
 		hot(ir, _buy.bind(id))
 	txt(Vector2(r.position.x + 20, r.end.y - 14), "Click to buy.  Right-click an item below to sell it for 70%.", 12, DIM)
@@ -560,6 +608,36 @@ func _shop() -> void:
 		if ir.has_point(mouse()):
 			tip = {"title": Items.DB[u.items[i]].name, "body": Items.describe(u.items[i]), "pos": ir.position, "right": "sell %d" % int(Items.DB[u.items[i]].cost * 0.7)}
 		hot(ir, func() -> void: pass, _sell.bind(i))
+
+## The stats of an item on one line, as many as fit.
+func _in_short(id: String, width: float) -> String:
+	var s := ""
+	for line in Items.describe(id).split("\n"):
+		if not line.begins_with("+"):
+			break
+		var longer := line if s == "" else s + ", " + line.trim_prefix("+")
+		if font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x > width:
+			break
+		s = longer
+	return s
+
+## The next thing in the usual order that can be paid for now: the item itself or a part of it.
+func _good_buy(u: Unit) -> String:
+	var style: String = Heroes.DB[u.key].style
+	for id: String in Items.BUILDS["support_tank" if u.role == "support" and style == "tank" else style]:
+		if u.items.has(id) or id.begins_with("boots_") and u.items.any(func(o: String) -> bool: return o.begins_with("boots_")):
+			continue
+		if u.gold >= Items.price(id, u.items):
+			return id
+		var had := u.items.duplicate()
+		var best := ""
+		for c: String in Items.DB[id].from:
+			if had.has(c):
+				had.erase(c)
+			elif u.gold >= Items.DB[c].cost and (best == "" or Items.DB[c].cost > Items.DB[best].cost):
+				best = c
+		return best
+	return ""
 
 func _tab(i: int) -> void:
 	shop_tab = i
