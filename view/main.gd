@@ -197,6 +197,8 @@ func _test_run() -> void:
 		var p := _seek(w, opts.until)
 		match_view.locked = false
 		match_view.focus = p
+	if opts.has("hour"):       # 0 golden hour, 0.5 dusk, 1 night
+		match_view.scenery.hour_override = float(opts.hour)
 	if opts.has("zoom"):
 		match_view.zoom = float(opts.zoom)
 	if opts.has("at"):

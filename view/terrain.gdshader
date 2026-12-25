@@ -118,6 +118,9 @@ void fragment() {
 	float yard = smoothstep(0.52, 0.60, land) * inside; vec2 hq = p / 0.62; float hb = step(0.5, fract((floor(hq.x) + floor(hq.y)) * 0.5)); vec2 hc = hb > 0.5 ? vec2(hq.x, hq.y * 2.0) : vec2(hq.x * 2.0, hq.y); vec2 hf = abs(fract(hc) - 0.5); float hp = max(fwidth(hc.x), fwidth(hc.y)); float gap = smoothstep(0.44 - hp, 0.49, max(hf.x, hf.y)) * smoothstep(0.8, 0.2, hp);
 	vec3 brick = vec3(0.300, 0.150, 0.085) * (0.72 + 0.50 * hash(floor(hc))) * (0.70 + 0.55 * mid.g); brick = mix(brick, vec3(0.105, 0.080, 0.058), gap * 0.8); ca = mix(ca, brick, yard); cn = mix(cn, vec3(0.5, 0.5, 1.0), yard * 0.7);
 	float kerb_ = smoothstep(0.30, 0.36, land) * (1.0 - yard) * inside; ca = mix(ca, vec3(0.300, 0.275, 0.235) * (0.75 + 0.5 * mid.r), kerb_ * 0.85); ca *= 1.0 - 0.35 * smoothstep(0.32, 0.20, land) * smoothstep(0.02, 0.20, land);
+	// The quay's edge: long blocks of pale lava stone, worn by ropes
+	float by = min(min(abs(p.y - 12.0), abs(p.y - 50.0)), abs(p.y - 88.0)); float quay = smoothstep(0.030, 0.045, wp.y) * smoothstep(0.12, 0.10, wp.y) * smoothstep(0.25, 0.15, land) * smoothstep(14.0, 12.0, abs(p.x - 80.0)) * smoothstep(3.0, 3.6, by) * inside;
+	ca = mix(ca, vec3(0.330, 0.305, 0.265) * (0.62 + 0.7 * mid.r) * (0.80 + 0.4 * hash(floor(p / 1.7))), quay * 0.9);
 	ra = mix(ra, vec3(0.060, 0.055, 0.050), gutter * edge * 0.6);
 	vec3 a = mix(ca, ra * 1.25, road);
 	vec3 o = mix(co, ro, road);

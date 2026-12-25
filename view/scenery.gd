@@ -192,7 +192,10 @@ func _sculpt() -> void:
 				h = maxf(h, 0.02)
 			else:
 				h = broad.get_noise_2d(wx * 3.0, wy * 3.0) * 0.015
-			h -= smoothstep(0.22, 0.95, w) * (0.62 + 0.25 * fine.get_noise_2d(wx * 0.7, wy * 0.7))
+			# The quay: a raised kerb, then a wall straight down into the water
+			if d <= 0.35:
+				h += 0.075 * smoothstep(0.30, 0.36, w) * smoothstep(0.52, 0.47, w)
+			h -= smoothstep(0.47, 0.60, w) * (0.62 + 0.25 * fine.get_noise_2d(wx * 0.7, wy * 0.7))
 			height[y * hw + x] = h
 			wall_dist[y * hw + x] = d
 	_shape(Rect2(70, 0, 20, 10), func(p: Vector2, h: float) -> float:      # the channel below the aqueduct, and the hill behind it
@@ -210,8 +213,9 @@ func _sculpt() -> void:
 			var wet_ := smoothstep(5.4, 4.6, off) * smoothstep(2.9, 3.3, e) * smoothstep(6.4, 4.4, e)
 			h = lerpf(h, minf(h, -0.55), wet_)
 			return maxf(h, 0.30 * smoothstep(7.0, 3.0, off)) if e < 3.0 else h)
-	_shape(Rect2(70, 20, 20, 20), func(p: Vector2, h: float) -> float:      # the volcano's bed stands higher than the channel's
-		return lerpf(h, maxf(h, -0.33), smoothstep(8.2, 7.4, p.distance_to(GameMap.MOUNTAIN_PIT))))
+	_shape(Rect2(70, 20, 20, 20), func(p: Vector2, h: float) -> float:      # the volcano has boiled its bed dry
+		var a := (p - GameMap.MOUNTAIN_PIT).angle()
+		return lerpf(h, maxf(h, 0.0), smoothstep(8.3, 7.7, p.distance_to(GameMap.MOUNTAIN_PIT) + 0.35 * sin(a * 5.0) + 0.22 * sin(a * 11.0 + 1.0))))
 	for c: Array in places.clearings:
 		if c[2] < 0.0:
 			continue

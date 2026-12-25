@@ -37,6 +37,8 @@ func _scatter(n: int, half: float, room: float, apart: float, cells: Array, iron
 		i += 1
 
 func _open(p: Vector2, room: float) -> bool:
+	if minf(p.distance_to(GameMap.MOUNTAIN_PIT), p.distance_to(GameMap.SIREN_PIT)) < 10.0:
+		return false
 	for k in 9:
 		var q := p + (Vector2.from_angle(k * TAU / 8.0) * room if k > 0 else Vector2.ZERO)
 		var h := scn.height_at(q)
