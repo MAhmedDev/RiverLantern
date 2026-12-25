@@ -72,7 +72,7 @@ static func spot(map: GameMap, p: Vector2, r: float) -> Vector2:
 			var ok := true
 			for i in 13:
 				var e := q + (Vector2.from_angle(TAU * i / 12.0) * r if i < 12 else Vector2.ZERO)
-				if e.x >= 0 and e.y >= 0 and e.x < GameMap.W and e.y < GameMap.H and map.walkable(e):
+				if e.x >= 0 and e.y >= 0 and e.x < GameMap.W and e.y < GameMap.H and map.on_street(e):
 					ok = false
 					break
 			if ok and q.distance_to(p) < bd:

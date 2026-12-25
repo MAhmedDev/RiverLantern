@@ -86,7 +86,7 @@ func news(e: Dictionary) -> void:
 			if e.u != null:
 				words[e.line] = randi() % CALLS.size()
 				if e.u == game.me:
-					game.hud.announce("Express to the %s" % ("middle" if e.to == 0 else ["top lane", "bottom lane"][e.line]), GOLD, 1.8)
+					game.hud.announce("Express to the %s" % ("middle" if e.to == 0 else ["Hundred Steps", "Seafront"][e.line]), GOLD, 1.8)
 			if game._seen(e.pos):
 				game.sfx.at("taxi_bell", e.pos)
 				game.fx.ring(e.pos, 2.2, Color(0.85, 0.96, 1.0), 0.6)

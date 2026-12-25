@@ -29,6 +29,7 @@ func _init() -> void:
 	_cook()
 	_bargain()
 	_undo()
+	_pavement()
 	_rested()
 	_orders()
 	for n in 3:                                      # the first, second and third hero of every place
@@ -54,6 +55,18 @@ func _undo() -> void:
 	u.pos = GameMap.FOUNTAIN[u.team]
 	w.step()
 	ok("no undo after leaving home", not w.undo(u) and u.items.has(cheap))
+
+## The pavement is for walking on, the same on both halves, and never leads through a block into another street.
+func _pavement() -> void:
+	var m := GameMap.new()
+	var open := 0
+	var odd := 0
+	for y in GameMap.H:
+		for x in GameMap.W:
+			var i := y * GameMap.W + x
+			open += int(m.walk[i] == 1 and m.street[i] == 0)
+			odd += int(m.walk[i] != m.walk[y * GameMap.W + GameMap.W - 1 - x])
+	ok("one can walk on the pavement, alike on both halves", open > 900 and odd == 0, "%d m2, %d uneven" % [open, odd])
 
 ## Whoever comes from home walks faster, until the first blow.
 func _rested() -> void:

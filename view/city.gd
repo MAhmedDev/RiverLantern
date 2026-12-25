@@ -104,6 +104,8 @@ var parked: Array[Array] = []           # scooters at the kerb: [place, turn, wh
 var games: Array[Array] = []            # two places with nothing between them, for children and a ball
 var busy: Array[Vector3] = []           # where something stands on the pavement: x, y, radius
 var bare: Array[Vector2] = []           # and where nothing does
+var yards: Array[Vector2] = []          # empty ground behind the pavement, where nobody walks
+var taken: Dictionary = {}              # cells of it that a stall, a table or a game has
 var _light: Image
 var _lamps_tex: Texture2D
 var _meshes: Array[Array] = []          # [mesh, whether it holds small things]
@@ -124,6 +126,7 @@ func _lay(s: Scenery) -> void:
 	_washing_lines()
 	_pitches()                     # these two last: they only take what is left
 	_park()
+	_gardens()
 	_light = _lamplight()
 	scn = null
 	ground = Callable()
@@ -153,7 +156,7 @@ func _survey() -> void:
 		for y in gh:
 			var p := Vector2(x - M + 0.5, y - M + 0.5)
 			var i := y * gw + x
-			var walk := p.x > 0 and p.y > 0 and p.x < GameMap.W and p.y < GameMap.H and scn.map.walkable(p)
+			var walk := p.x > 0 and p.y > 0 and p.x < GameMap.W and p.y < GameMap.H and scn.map.on_street(p)
 			since = 0.0 if walk else since + 1.0
 			cap[i] = 0.35 + (since - 1.0) * SEE
 			free[i] = 1 if not walk and scn.dist_at(p) > 1.35 and _allowed(p) else 0
@@ -623,7 +626,8 @@ func _street() -> void:
 			_open(p)
 			if d > 0.62 and d < 1.0 and p.y > -4.0 and lit.all(func(o: Vector2) -> bool: return o.distance_squared_to(p) > 72.0):
 				lit.append(p)
-				_lamp(p, g)
+				p = _to_wall(p, 0.10)
+				_lamp(p, ground.call(p))
 				busy.append(Vector3(p.x, p.y, 0.15))
 				continue
 			if in_den(p):                              # nothing stands about where an animal lives, so that it is seen
@@ -631,6 +635,13 @@ func _street() -> void:
 			var tall := cap[i] > 2.2
 			var t := rng.randf()
 			var room := 0.0                       # how much of the pavement it takes
+			if t >= 0.045 and t < 0.13 and not (kept and t < 0.40):      # too large to stand where people walk
+				p = _yard(p)
+				if p == Vector2.INF:
+					continue
+			elif not (kept and t < 0.40):
+				p = _to_wall(p, 0.15 if t >= 0.13 and t < 0.17 else 0.25)
+			g = ground.call(p)
 			if kept and tall and t < 0.30:
 				trees.append([p, "orange" if rng.randf() < 0.75 else "cypress"])
 				room = 0.3
@@ -661,6 +672,8 @@ func _street() -> void:
 				room = 0.4
 			elif d < 1.4 and p.y > 1.0 and p.y < 92.0 and p.x > 1.0 and p.x < GameMap.W - 1.0:
 				bare.append(p)
+			elif kept and d > 1.7 and p.y > 1.0 and p.y < 92.0:
+				yards.append(p)
 			if room > 0.0:
 				busy.append(Vector3(p.x, p.y, room))
 
@@ -669,16 +682,81 @@ static func in_den(p: Vector2) -> bool:
 		return true
 	return GameMap.CAMPS_WEST.any(func(c: Vector2) -> bool: return minf(p.distance_to(c), p.distance_to(GameMap.mirror(c))) < 7.0)
 
+## Pushed back from the kerb, so that `r` round it touches the house front (or the garden) and the way past is clear.
+func _to_wall(p: Vector2, r: float) -> Vector2:
+	for n in 4:
+		var d := scn.dist_at(p)
+		var more := 1.42 - r - d
+		if d < 0.05 or d > 1.5 or absf(more) < 0.03 or more < 0.0:
+			break
+		var out := Vector2(scn.dist_at(p + Vector2(0.2, 0)) - scn.dist_at(p - Vector2(0.2, 0)), scn.dist_at(p + Vector2(0, 0.2)) - scn.dist_at(p - Vector2(0, 0.2)))
+		if out.length() < 0.05:
+			break
+		p += out.normalized() * more
+	return p
+
+## The closest empty bit of ground behind the pavement, which is then no longer empty; INF if there is none near.
+func _yard(p: Vector2) -> Vector2:
+	var best := Vector2.INF
+	for y in range(-3, 4):
+		for x in range(-3, 4):
+			var q := p.floor() + Vector2(x + 0.5, y + 0.5)
+			var at := floori(q.y + M) * gw + floori(q.x + M)
+			if at < 0 or at >= free.size() or free[at] == 0 or taken.has(Vector2i(q.floor())) or in_den(q) or q.distance_to(p) > 2.6:
+				continue
+			if best == Vector2.INF or q.distance_squared_to(p) < best.distance_squared_to(p):
+				best = q
+	if best != Vector2.INF:
+		taken[Vector2i(best.floor())] = true
+	return best
+
+## Behind the pavement there is always something to see that stops you: a house, a stall, a tree, or else one of these. A low wall of
+## tufa with oleander, rosemary and myrtle behind it.
+func _gardens() -> void:
+	var beds := {}
+	for y in range(1, 94):
+		for x in range(3, GameMap.W - 3):
+			var p := Vector2(x + 0.5, y + 0.5)
+			var d := scn.dist_at(p)
+			if d < 1.2 or d > 5.0 or free[floori(p.y + M) * gw + floori(p.x + M)] == 0 or taken.has(Vector2i(x, y)) or scn.map.walkable(p):
+				continue
+			beds[Vector2i(x, y)] = p
+	for k: Vector2i in beds:
+		var p: Vector2 = beds[k]
+		_open(p)
+		var g: float = ground.call(p)
+		var stone := Color(0.74, 0.62, 0.42).darkened(_luck(p.floor(), 11.0) * 0.12)
+		_quad(Vector3(p.x - 0.5, g + 0.24, p.y + 0.5), Vector3(p.x + 0.5, g + 0.24, p.y + 0.5), Vector3(p.x + 0.5, g + 0.24, p.y - 0.5), Vector3(p.x - 0.5, g + 0.24, p.y - 0.5), Color(0.24, 0.16, 0.10), PLAIN)
+		for o: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if beds.has(k + o):
+				continue
+			var v := Vector2(o)
+			_box(p + v * 0.43, Vector2(0.07, 0.5) if o.x != 0 else Vector2(0.5, 0.07), g - 0.3, g + 0.36, stone, PLAIN, PLAIN, stone.lightened(0.18))
+		if trees.any(func(t: Array) -> bool: return Vector2i(t[0].floor()) == k):
+			continue
+		var kind := _luck(Vector2(k) * 0.37, 12.0)
+		var green: Color = [Color(0.20, 0.36, 0.14), Color(0.30, 0.42, 0.20), Color(0.16, 0.30, 0.15)][int(kind * 3.0)]
+		var r := 0.34 + 0.12 * _luck(p, 13.0)
+		var at := p + Vector2(_luck(p, 14.0) - 0.5, _luck(p, 15.0) - 0.5) * 0.12
+		_bush(at, g + 0.24 + r * 0.62, r, 0.85, green)
+		if kind > 0.55:                                # in flower
+			var bloom: Color = [Color(0.92, 0.36, 0.52), Color(0.95, 0.92, 0.86), Color(0.62, 0.40, 0.78)][int(_luck(p, 16.0) * 3.0)]
+			for n in 9:
+				var a := n * 2.4 + kind * 9.0
+				var up := 0.25 + 0.7 * _luck(p, 20.0 + n)
+				var q := at + Vector2.from_angle(a) * r * sqrt(maxf(0.05, 1.0 - up * up)) * 0.98
+				_turned(q, g + 0.24 + r * (0.62 + 0.85 * up), [[-0.03, 0.0], [0.0, 0.055], [0.04, 0.0]], 5, bloom)
+
 ## Children play where there is room for a pass, and not two games in one street.
 func _pitches() -> void:
-	var order := bare.duplicate()
+	var order := yards.duplicate()
 	order.sort_custom(func(a: Vector2, b: Vector2) -> bool: return _luck(a, 6.0) < _luck(b, 6.0))
 	for a: Vector2 in order:
 		if games.size() >= 10:
 			return
 		if games.any(func(g: Array) -> bool: return a.distance_to(g[0]) < 17.0) or a.y < 4.0 or a.y > 88.0:
 			continue
-		for b in bare:
+		for b in yards:
 			var l := a.distance_to(b)
 			if l < 2.3 or l > 3.4:
 				continue
@@ -692,6 +770,7 @@ func _pitches() -> void:
 				for i in 6:
 					var q := a.lerp(b, i / 5.0)
 					busy.append(Vector3(q.x, q.y, 0.45))
+					taken[Vector2i(q.floor())] = true
 				break
 
 ## Scooters along the kerb, wherever one fits: clear of the street, the houses and everything else that stands about. The place decides, never the dice.
@@ -704,7 +783,7 @@ func _park() -> void:
 			continue
 		out = out.normalized()
 		var way := out.orthogonal() * (1.0 if _luck(p, 2.0) < 0.5 else -1.0)
-		var at := p + out * (0.80 - scn.dist_at(p))
+		var at := p + out * (1.18 - scn.dist_at(p))
 		for n in 1 + int(_luck(p, 3.0) * 2.6):         # where one stands, another follows
 			var q := at + way * (n * 1.62)
 			var turn := way.rotated((_luck(q, 4.0) - 0.5) * 0.30)

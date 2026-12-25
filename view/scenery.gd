@@ -163,7 +163,7 @@ func _sculpt() -> void:
 			var cx := clampi(x - MARGIN, 0, GameMap.W - 1)
 			var cy := clampi(y - MARGIN, 0, GameMap.H - 1)
 			var i := cy * GameMap.W + cx
-			var n := map.nearest[i]
+			var n := map.nearest_street[i]
 			@warning_ignore("integer_division")
 			dist[y * gw + x] = Vector2(x - MARGIN - n % GameMap.W, y - MARGIN - n / GameMap.W).length()
 			if x - MARGIN == cx and y - MARGIN == cy:

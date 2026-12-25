@@ -302,7 +302,7 @@ func _strategize() -> void:
 	plan = best
 	_assign()
 
-const ORDERS := ["Group with me", "Take the big monster", "Push this street", "Defend", "Fall back"]
+const ORDERS := ["Group with me", "Take Parthenope or the Mountain", "Push this street", "Defend", "Fall back"]
 
 ## The player asks the team for something. They answer, and refuse what would only get them killed.
 func ask(n: int, who: Unit) -> void:

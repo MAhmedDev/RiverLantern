@@ -10,6 +10,8 @@ rules that do not change from task to task. **When the user corrects something, 
 - Report what is still wrong. No praise, no score from whoever built it.
 - Several sessions may be open. If someone else is working in this folder, use your own branch and worktree.
 
+- Never stop a player at something they cannot see. Pavement is walked on; only houses, gardens, stalls and water block the way.
+
 ## How a piece of work goes
 
 - One small piece to a high standard first (one hero, one oven, one stretch of street). It spreads to the rest when the user says it is good.

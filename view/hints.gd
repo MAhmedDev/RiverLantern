@@ -5,7 +5,7 @@ const TEXT := {
 	"start": ["Two pizzerias, one city", "Put out their ovens from the outside in, then the Great Oven. Kitchen hands walk each street: go with them and let them take the heat."],
 	"eye": ["Can they see you?", "The eye beside your health tells you. Open and red: the other side sees you, and will come for you. Closed: you are hidden. Houses and washing hide you."],
 	"fresh": ["Rested", "Fresh from home you walk much faster, until the first blow. Go home early rather than late."],
-	"team": ["Talk to your team", "Enter opens a list: group with me, take the big monster, push, defend, fall back. G calls them to a spot. They answer."],
+	"team": ["Talk to your team", "Enter opens a list: group with me, take Parthenope or the Mountain, push, defend, fall back. G calls them to a spot. They answer."],
 	"points": ["Learn something", "You have an ability point. Ctrl and Q, W, E or R spends it."],
 	"tower": ["Hot ovens", "An oven burns kitchen hands first. Walk up without them, or hit an enemy hero beside it, and it burns you."],
 	"gold": ["Money in your apron", "You can afford something good. B takes you home when nobody is near; P opens the shop."],

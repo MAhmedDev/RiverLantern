@@ -86,7 +86,7 @@ func _seen(p: Vector2) -> bool:
 		return d.y > -0.7 and d.y < 2.9 and absf(d.x) < (0.8 if t[1] == "cypress" else 1.4))
 
 func _in_town(p: Vector2) -> bool:
-	return p.x > 2.0 and p.y > 2.0 and p.x < GameMap.W - 2.0 and p.y < 95.0 and not game.world.map.walkable(p)
+	return p.x > 2.0 and p.y > 2.0 and p.x < GameMap.W - 2.0 and p.y < 95.0 and not game.world.map.on_street(p)
 
 ## Turned to face the nearest street, but never with their back to the viewer.
 func _to_street(p: Vector2) -> float:
