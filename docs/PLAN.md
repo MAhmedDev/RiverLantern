@@ -193,3 +193,4 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   Christmas, one for the rest of the year) and built on another core while the title is up (`City.begin_early`, `City.settle` waits for it). `_lay()` may only touch numbers, never meshes, textures or the tree; `_put()` makes those.
   Models are read as whole arrays. Creatures no longer carry their resting position (it is `VERTEX`), and their fires go to the shader as a short list.
 - Roofs and barrels: lapped ridge tiles, chimneys with a brick crown and two clay pots, aerials and skylights, a cat asleep here and there, barrels with staves and hoops. Chosen from the place (`luck`), never from `rng`.
+- The signora with the basket: hair in curlers, gold glasses, rosy cheeks, a smile, a flowered apron. `cook(kind=1)` lifts the brows; without it everybody looks stern from the match camera.

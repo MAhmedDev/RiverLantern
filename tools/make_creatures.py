@@ -62,15 +62,15 @@ X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 def out(a, b): return rot(Y, -np.degrees(np.arctan2(b, a)))
 
 # ---------------------------------------------------------------- the kitchen staff
-def cook(s, t, y0, h, r, hr=.150, bone="chest", mous=True, seed=0, coat=CREAM):
-    """A small round cook: jacket, neckerchief, a head too big for the body. mous: moustache, False a plain mouth, None nothing (see lips). Returns the head's centre."""
+def cook(s, t, y0, h, r, hr=.150, bone="chest", mous=True, seed=0, coat=CREAM, kind=0.0):
+    """A small round cook: jacket, neckerchief, a head too big for the body. mous: moustache, False a plain mouth, None nothing (see lips). kind lifts the brows. Returns the head's centre."""
     ja, sk, ha, cl, ey, bt = s.mat(coat, CLOTH), s.mat(t["skin"], SKIN), s.mat(t["hair"], HAIR), s.mat(t["cloth"], CLOTH), s.mat((.03, .02, .02), LEATHER, rough=.15), s.mat(t["metal"], METAL)
     s.lathe(V(0, y0, 0), [(-.02, r * .55), (h * .06, r * .92), (h * .32, r * 1.06), (h * .72, r * .88), (h, r * .50)], ja, bone, .02); [s.ball(V(r * (1.02 - .06 * i), y0 + h * (.40 + .17 * i), z * .042), .012, bt, bone, .002) for i in range(3) for z in (1, -1)]
     s.lathe(V(0, y0 + h * .90, 0), [(-.035, r * .80), (.0, r * .80), (.045, r * .52)], cl, bone, thick=.014, folds=6, amp=.008); s.limb(V(r * .72, y0 + h * .88, 0), V(r * 1.02, y0 + h * .60, .03), .034, .010, cl, bone, .01); s.limb(V(r * .72, y0 + h * .88, 0), V(r * 1.00, y0 + h * .66, -.05), .030, .010, cl, bone, .01)
     c = V(.015, y0 + h + hr * .80, 0); k = hr / .150; s.joints["head"] = V(0, y0 + h, 0); s.ball(c, V(.140, .150, .140) * k, sk, "head", .03); s.ball(c + V(.035, -.050, 0) * k, V(.115, .095, .120) * k, sk, "head", .03); s.ball(c + V(.150, -.012, 0) * k, V(.042, .036, .038) * k, sk, "head", .012)
     s.ball(c + V(-.045, .030, 0) * k, V(.120, .128, .134) * k, ha, "head", .02)
     for z in (1, -1):
-        s.ball(c + V(.118, .036, .050 * z) * k, V(.020, .026, .017) * k, ey, "head", .002); s.limb(c + V(.128, .082, .022 * z) * k, c + V(.108, .076, .088 * z) * k, .013 * k, .009 * k, ha, "head", .006); s.ball(c + V(.0, -.010, .138 * z) * k, V(.026, .036, .016) * k, sk, "head", .01)
+        s.ball(c + V(.118, .036, .050 * z) * k, V(.020, .026, .017) * k, ey, "head", .002); s.limb(c + V(.128, .082 + .022 * kind, .026 * z) * k, c + V(.106, .076 - .006 * kind, .088 * z) * k, .013 * k, .009 * k, ha, "head", .006); s.ball(c + V(.0, -.010, .138 * z) * k, V(.026, .036, .016) * k, sk, "head", .01)
         if mous: s.limb(c + V(.140, -.050, .008 * z) * k, c + V(.122, -.055, .066 * z) * k, .021 * k, .017 * k, ha, "head", .01); s.limb(c + V(.122, -.055, .066 * z) * k, c + V(.108, -.020, .108 * z) * k, .016 * k, .004 * k, ha, "head", .01)
     if mous is False: s.limb(c + V(.145, -.072, .034) * k, c + V(.145, -.072, -.034) * k, .009 * k, .009 * k, ey, "head", .003); [s.limb(c + V(.145, -.072, .034 * z) * k, c + V(.134, -.060, .052 * z) * k, .009 * k, .006 * k, ey, "head", .003) for z in (1, -1)]
     return c, dict(ja=ja, sk=sk, ha=ha, cl=cl, bt=bt)
@@ -359,15 +359,26 @@ def sweeper(_=0):
     return s, dict(voxel=.0054, faces=5600)
 def signora(_=0):
     """Somebody else's grandmother, on her balcony. The stairs are not what they were, so what goes out goes out on a rope."""
-    t = dict(skin=(.78, .55, .41), hair=(.86, .85, .84), cloth=(.14, .36, .50), metal=(.30, .10, .10)); s = Creature({}, floor=-.12); c, m = cook(s, t, .22, .34, .165, hr=.140, mous=None, coat=(.60, .16, .26)); k = .140 / .150; gd, st, ir, gr, gr2, dk, pot, leaf, fl = s.mat((.95, .70, .24), METAL, rough=.22), s.mat((.74, .68, .58), STONE), s.mat((.09, .10, .11), METAL, rough=.5), s.mat((.13, .38, .26), WOOD, rough=.55), s.mat((.09, .28, .19), WOOD, rough=.55), s.mat((.05, .05, .07), WOOD, rough=.9), s.mat((.68, .33, .18), CLOTH), s.mat((.16, .40, .12), CLOTH), s.mat((.88, .10, .14), CLOTH)
+    t = dict(skin=(.78, .55, .41), hair=(.86, .85, .84), cloth=(.14, .36, .50), metal=(.30, .10, .10)); s = Creature({}, floor=-.12); c, m = cook(s, t, .22, .34, .165, hr=.140, mous=None, coat=(.60, .16, .26), kind=1.0); k = .140 / .150; gd, st, ir, gr, gr2, dk, pot, leaf, fl = s.mat((.95, .70, .24), METAL, rough=.22), s.mat((.74, .68, .58), STONE), s.mat((.09, .10, .11), METAL, rough=.5), s.mat((.13, .38, .26), WOOD, rough=.55), s.mat((.09, .28, .19), WOOD, rough=.55), s.mat((.05, .05, .07), WOOD, rough=.9), s.mat((.68, .33, .18), CLOTH), s.mat((.16, .40, .12), CLOTH), s.mat((.88, .10, .14), CLOTH)
     limbs(s, m["ja"], m["sk"], dk, .20, .050, .065, (0, .47, .135), (.335, .47, .035), (.300, .41, -.040), ar=.040); s.lathe(V(0, .0, 0), [(0, .235), (.14, .205), (.32, .155)], m["ja"], "root", thick=.012, folds=9, amp=.014); s.lathe(V(0, .40, 0), [(0, .195), (.08, .168), (.16, .085)], m["cl"], "chest", thick=.014, folds=8, amp=.010)
-    s.ball(c + V(-.108, .090, 0), V(.076, .070, .076), m["ha"], "head", .012); lips(s, c, k); [s.ring(c + V(.010, -.066, .150 * z) * k, .024 * k, .009 * k, gd, "head") for z in (1, -1)]
+    lips(s, c, k, wide=.050); [s.ring(c + V(.010, -.066, .150 * z) * k, .026 * k, .012 * k, gd, "head") or s.ring(c + V(.150, .030, .052 * z) * k, .040 * k, .0115 * k, gd, "head", R=rot(Z, -90)) for z in (1, -1)]; s.limb(c + V(.154, .032, .018) * k, c + V(.154, .032, -.018) * k, .0115 * k, .0115 * k, gd, "head", .002)
+    rosy = s.mat((.90, .42, .36), SKIN); [s.ball(c + V(.116, -.034, .078 * z) * k, V(.022, .024, .028) * k, rosy, "head", .012) for z in (1, -1)]
+    # her hair is up for the evening: a row of curlers from the brow to the neck, and a shorter one at each side
+    s.ball(c + V(-.020, .062, 0) * k, V(.128, .100, .132) * k, m["ha"], "head", .012); pink, sky = s.mat((.95, .36, .52), LEATHER, rough=.4), s.mat((.30, .62, .82), LEATHER, rough=.4)
+    for i, g in enumerate((36, 68, 100, 132, 162)):
+        g = np.radians(g); at = c + V(-.020, .050, 0) * k + V(np.cos(g) * .148, np.sin(g) * .134, 0) * k; w = [.050, .062, .064, .060, .050][i]; col = pink if i % 2 == 0 else sky
+        s.limb(at + V(0, 0, w + .012), at - V(0, 0, w + .012), .029 * k, .029 * k, col, "head", .001); [s.limb(at + V(0, 0, (w * .52 + .009) * z), at + V(0, 0, (w * .52 - .009) * z), .037 * k, .037 * k, m["ha"], "head", .001) for z in (1, -1)]
+    for z in (1, -1):
+        for x, y in ((.045, .072), (-.030, .080), (-.100, .055)): at = c + V(x, y, .128 * z) * k; s.limb(at + V(.034, 0, 0), at - V(.034, 0, 0), .026 * k, .026 * k, sky if x < 0 else pink, "head", .001); s.limb(at + V(.009, 0, 0), at - V(.009, 0, 0), .034 * k, .034 * k, m["ha"], "head", .001)
+    ap, mid = s.mat((.95, .92, .84), CLOTH), s.mat((.98, .74, .16), CLOTH); s.lathe(V(.014, .020, 0), [(0, .240), (.14, .212), (.31, .163)], ap, "root", thick=.010, folds=5, amp=.008, R=rot(Y, 180), open_front=2.1)
+    for j, (a, y) in enumerate(((-.62, .07), (-.20, .05), (.24, .08), (.64, .06), (-.42, .16), (.02, .17), (.45, .18), (-.22, .26), (.25, .27))):
+        r = np.interp(y, (.02, .16, .33), (.252, .224, .175)); p = V(.014 + np.cos(a) * r, y, np.sin(a) * r); [s.ball(p + V(-np.sin(a) * np.cos(q), np.sin(q), np.cos(a) * np.cos(q)) * .014, V(.011, .011, .011), fl if j % 2 else m["cl"], "root", .001) for q in np.arange(5) * 1.257]; s.ball(p + V(np.cos(a), 0, np.sin(a)) * .006, V(.009, .009, .009), mid, "root", .001)
     # the balcony, its door and what grows on it
     s.slab(V(.10, -.045, 0), V(.31, .035, .50), st, "root", bevel=.012); s.slab(V(.10, -.090, 0), V(.27, .020, .46), st, "root", bevel=.010); s.limb(V(.38, .315, -.47), V(.38, .315, .47), .015, .015, ir, "root"); [s.limb(V(-.18, .315, .47 * z), V(.38, .315, .47 * z), .015, .015, ir, "root") for z in (1, -1)]
     [s.limb(V(.38, 0, z), V(.38, .315, z), .0085, .0085, ir, "root") for z in np.linspace(-.47, .47, 13)]; [s.limb(V(x, 0, .47 * z), V(x, .315, .47 * z), .0085, .0085, ir, "root") for x in (-.10, 0, .10, .20, .29) for z in (1, -1)]
     s.slab(V(-.205, .36, 0), V(.010, .37, .21), dk, "root", bevel=.004); [s.slab(V(-.185, .36, .335 * z), V(.016, .38, .125), gr, "root", bevel=.005) for z in (1, -1)]; [s.slab(V(-.168, .08 + .062 * i, .335 * z), V(.010, .018, .095), gr2, "root", R=rot(Z, 24), bevel=.003) for i in range(10) for z in (1, -1)]
     for i, z in enumerate((-.36, .33)): s.lathe(V(.27, -.01, z), [(0, .050), (.09, .066), (.105, .070)], pot, "root"); [s.ball(V(.27 + .055 * a, .125 + .03 * (j % 2), z + .060 * b), V(.034, .024, .034), leaf, "root", .004) for j, (a, b) in enumerate(AROUND(7))]; [s.ball(V(.28 + .050 * a, .175 + .014 * (j % 3), z + .052 * b), V(.023, .020, .023), fl, "root", .003) for j, (a, b) in enumerate(AROUND(6, .4 + i))]
-    return s, dict(voxel=.0062, faces=9000)
+    return s, dict(voxel=.0052, faces=16000)
 def panaro(_=0):
     """The basket. Goes down empty with a list in it, or full for whoever happens to be standing there."""
     s = Creature({}, floor=-9); wk, wk2, rp, bd, bd2, cl, cl2, le, lf, sa, ch = s.mat((.80, .58, .30), WOOD, rough=.6), s.mat((.58, .36, .16), WOOD, rough=.6), s.mat((.86, .74, .50), CLOTH), s.mat((.84, .54, .24), CLOTH, rough=.6), s.mat((.95, .78, .50), CLOTH), s.mat((.95, .93, .88), CLOTH), s.mat((.80, .12, .12), CLOTH), s.mat((.98, .82, .12), LEATHER, rough=.3), s.mat((.22, .50, .16), CLOTH), s.mat((.62, .10, .09), LEATHER, rough=.35), s.mat((.97, .92, .74), LEATHER, rough=.35)
