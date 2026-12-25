@@ -189,3 +189,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Fire: `flame()` in `make_creatures.py` sculpts seven S-bent tongues with air between them (small flames stay a drop), the builder writes `fires` (place and height) into the model's header, `view/creatures.gd` puts the height
   into CUSTOM0.w, and `creature.gdshader` sways the tongues, tears off the tips and colours them from yellow at the foot to deep orange at the tip out of the flame's own colour. A sculpt can have several fires: give each its
   own limb with channel 7 (the Great Oven's four torches use the arms and legs). Rebuild the creatures after pulling this.
+- Match start: 2.4 s -> 0.7 s for the first, 1.6 s -> 0.16 s for every later one (headless, this computer). The ground and the city come out the same every time, so they are kept (`City.of`, `Scenery._kept`; one city for
+  Christmas, one for the rest of the year) and built on another core while the title is up (`City.begin_early`, `City.settle` waits for it). `_lay()` may only touch numbers, never meshes, textures or the tree; `_put()` makes those.
+  Models are read as whole arrays. Creatures no longer carry their resting position (it is `VERTEX`), and their fires go to the shader as a short list.

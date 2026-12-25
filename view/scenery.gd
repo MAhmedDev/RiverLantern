@@ -41,6 +41,7 @@ func build(map_: GameMap, quality_: int, mask: Texture2D) -> void:
 	rng.seed = 4
 	light(self, quality)
 	sun = get_node("Sun")
+	City.settle()
 	places = Landmarks.new()
 	places.plan(map)
 	_sculpt()
@@ -140,9 +141,17 @@ static func light(parent: Node3D, q: int) -> Environment:
 
 # ---------------------------------------------------------------- terrain
 
+static var _kept: Array = []             # height and distance to the nearest street, once worked out: the map never changes
+
 func _sculpt() -> void:
 	var gw := GameMap.W + MARGIN * 2
 	var gh := GameMap.H + MARGIN * 2
+	hw = gw * RES
+	hh = gh * RES
+	if not _kept.is_empty():
+		height = _kept[0]
+		wall_dist = _kept[1]
+		return
 	var dist := PackedFloat32Array()
 	var wet := PackedFloat32Array()
 	dist.resize(gw * gh)
@@ -173,8 +182,6 @@ func _sculpt() -> void:
 	fine.frequency = 0.22
 	fine.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	fine.fractal_octaves = 3
-	hw = gw * RES
-	hh = gh * RES
 	height.resize(hw * hh)
 	wall_dist.resize(hw * hh)
 	for y in hh:
@@ -226,6 +233,7 @@ func _sculpt() -> void:
 		var r: float = c[1]
 		_shape(Rect2(at - Vector2.ONE * (r + 2.0), Vector2.ONE * (r + 2.0) * 2.0), func(p: Vector2, h: float) -> float:
 			return h if dist_at(p) < 0.3 else lerpf(h, minf(c[2], 0.25 + dist_at(p) * 0.7), smoothstep(r + 1.6, r * 0.8, p.distance_to(at))))
+	_kept = [height, wall_dist]
 
 func _shape(area: Rect2, f: Callable) -> void:
 	for y in range(maxi(0, int((area.position.y + MARGIN) * RES)), mini(hh, int((area.end.y + MARGIN) * RES) + 1)):
@@ -449,8 +457,7 @@ func _plant() -> void:
 	var shades := {"orange": tree_mesh(2, 2.7, 1.15, bark, leaf_shade, true), "pine": umbrella_mesh(3, 5.6, 2.5, bark, leaf_shade), "cypress": cypress_mesh(4, 4.6, 0.62, bark, leaf_shade)}
 	var tints := {"orange": Color(0.20, 0.42, 0.10), "pine": Color(0.17, 0.32, 0.12), "cypress": Color(0.10, 0.24, 0.11)}
 	var bins := {}
-	city = City.new()
-	city.build(self)
+	city = City.of(self)
 	var paving := Paving.new()
 	paving.build(self)
 	add_child(paving)

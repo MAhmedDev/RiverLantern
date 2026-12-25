@@ -65,7 +65,46 @@ var corners: Array[Vector2] = []       # empty bits of pavement by a street, for
 var fronts: Array = []                 # [middle of the foot of a house front, half its width, ground there, height of the roof]
 var trees: Array = []                  # [place, kind]: planted by Scenery
 
-func build(s: Scenery) -> void:
+static var _kept := {}                  # the finished city, dressed for Christmas or not: it is the same in every match
+static var _early := -1                 # the task that builds it while the title is on the screen
+
+## The city for a match. Only the first one has to be built, and that one is usually ready already.
+static func of(s: Scenery) -> City:
+	settle()
+	if not _kept.has(natale()):
+		var c := City.new()
+		c._lay(s)
+		_kept[natale()] = c
+	var mine: City = _kept[natale()]
+	mine._put(s)
+	return mine
+
+## Starts on the ground and the city on another core. Touches nothing but numbers there: meshes and textures are made in _put().
+static func begin_early() -> void:
+	if _early < 0 and not _kept.has(natale()):
+		_early = WorkerThreadPool.add_task(func() -> void:
+			var s := Scenery.new()
+			s.map = GameMap.new()
+			s.places = Landmarks.new()
+			s.places.plan(s.map)
+			s._sculpt()
+			var c := City.new()
+			c._lay(s)
+			_kept[natale()] = c
+			s.places.free()
+			s.free())
+
+## Waits for that. Call it before using anything the task writes, and before leaving the game.
+static func settle() -> void:
+	if _early >= 0:
+		WorkerThreadPool.wait_for_task_completion(_early)
+		_early = -1
+
+var _light: Image
+var _lamps_tex: Texture2D
+var _meshes: Array[Array] = []          # [mesh, whether it holds small things]
+
+func _lay(s: Scenery) -> void:
 	scn = s
 	ground = s.height_at
 	street = s.dist_at
@@ -79,11 +118,18 @@ func build(s: Scenery) -> void:
 	_festoons()
 	small = false
 	_washing_lines()
-	var light := _lamplight()
-	scn.plant_mats.append(finish(scn, light))
-	scn.plant_mats.append(glows(scn))
-	if scn.ground:
-		scn.ground.set_shader_parameter("lamp_tex", light)
+	_light = _lamplight()
+	scn = null
+	ground = Callable()
+	street = Callable()
+
+func _put(s: Scenery) -> void:
+	if _lamps_tex == null:
+		_lamps_tex = ImageTexture.create_from_image(_light)
+	s.plant_mats.append(finish(s, _lamps_tex, s.quality))
+	s.plant_mats.append(glows(s))
+	if s.ground:
+		s.ground.set_shader_parameter("lamp_tex", _lamps_tex)
 
 # ---------------------------------------------------------------- where
 
@@ -716,7 +762,7 @@ func _washing_lines() -> void:
 # ----------------------------------------------------------------
 
 ## Where lamplight falls, as a picture of the whole map: far cheaper than a hundred real lights.
-func _lamplight() -> ImageTexture:
+func _lamplight() -> Image:
 	var w := GameMap.W * 2
 	var px := PackedByteArray()
 	px.resize(w * GameMap.H * 2)
@@ -727,7 +773,7 @@ func _lamplight() -> ImageTexture:
 			for x in range(maxi(0, int(c.x - r)), mini(w, int(c.x + r) + 1)):
 				var k := maxf(0.0, 1.0 - Vector2(x + 0.5, y + 0.5).distance_to(c) / r)
 				px[y * w + x] = mini(255, px[y * w + x] + int(k * k * (3.0 - 2.0 * k) * float(l[2]) * 170.0))
-	return ImageTexture.create_from_image(Image.create_from_data(w, GameMap.H * 2, false, Image.FORMAT_L8, px))
+	return Image.create_from_data(w, GameMap.H * 2, false, Image.FORMAT_L8, px)
 
 ## The seafront: striped parasols, a pair of sunbeds under each, and whatever people bring along.
 func _lido() -> void:
@@ -798,7 +844,7 @@ func glows(parent: Node3D) -> ShaderMaterial:
 	return mi.material_override
 
 ## Turns everything built so far into meshes under `parent`, and returns the one material they share.
-func finish(parent: Node3D, light: Texture2D = null) -> ShaderMaterial:
+func finish(parent: Node3D, light: Texture2D = null, quality := -1) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = load("res://view/city.gdshader")
 	for t: Array in [["noise_tex", "noise"], ["rock_n", "rock_normal"], ["slab_a", "slab_albedo"]]:
@@ -819,12 +865,15 @@ func finish(parent: Node3D, light: Texture2D = null) -> ShaderMaterial:
 		arr[Mesh.ARRAY_INDEX] = b.i
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+		_meshes.append([m, key.z == 1])
+	bufs.clear()
+	for t in _meshes:
 		var mi := MeshInstance3D.new()
-		mi.mesh = m
+		mi.mesh = t[0]
 		mi.material_override = sm
-		if key.z == 1 and scn:
+		if t[1] and quality >= 0:
 			mi.visibility_range_end = 95.0
-			if scn.quality == 0:
+			if quality == 0:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
 	return sm

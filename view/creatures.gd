@@ -30,37 +30,19 @@ static func _load(key: String) -> Dictionary:
 	var f := FileAccess.open("res://art/creatures/%s.bin" % key, FileAccess.READ)
 	var head: Dictionary = JSON.parse_string(f.get_buffer(f.get_32()).get_string_from_utf8())
 	var n := int(head.verts)
-	var floats := func(c: int) -> PackedFloat32Array: return f.get_buffer(n * c * 4).to_float32_array()
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	var pos: PackedFloat32Array = floats.call(3)
-	arr[Mesh.ARRAY_VERTEX] = Sculpts._v3(pos)
-	arr[Mesh.ARRAY_NORMAL] = Sculpts._v3(floats.call(3))
-	var c: PackedFloat32Array = floats.call(4)
-	var col := PackedColorArray()
-	var rest := PackedFloat32Array()
-	col.resize(n)
-	rest.resize(n * 4)
-	for i in n:
-		col[i] = Color(c[i * 4], c[i * 4 + 1], c[i * 4 + 2], c[i * 4 + 3])
-		for k in 3:
-			rest[i * 4 + k] = pos[i * 3 + k]
-	var limb: PackedFloat32Array
-	arr[Mesh.ARRAY_COLOR] = col
-	arr[Mesh.ARRAY_TEX_UV] = Sculpts._v2(floats.call(2))
-	arr[Mesh.ARRAY_TEX_UV2] = Sculpts._v2(floats.call(2))
-	limb = floats.call(4)
-	for fire: Array in head.get("fires", []):          # how high each fire burns, for the shader to colour it from foot to tip
-		for i in n:
-			if int(limb[i * 4 + 3] + 0.005) == 7 and absf(limb[i * 4] - fire[0]) + absf(limb[i * 4 + 2] - fire[1]) < 0.001:
-				rest[i * 4 + 3] = fire[2]
-	arr[Mesh.ARRAY_CUSTOM0] = rest
-	arr[Mesh.ARRAY_CUSTOM1] = limb
+	arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array()
+	arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
+	arr[Mesh.ARRAY_COLOR] = f.get_buffer(n * 16).to_color_array()
+	arr[Mesh.ARRAY_TEX_UV] = f.get_buffer(n * 8).to_vector2_array()
+	arr[Mesh.ARRAY_TEX_UV2] = f.get_buffer(n * 8).to_vector2_array()
+	arr[Mesh.ARRAY_CUSTOM1] = f.get_buffer(n * 16).to_float32_array()
 	arr[Mesh.ARRAY_INDEX] = f.get_buffer(int(head.tris) * 12).to_int32_array()
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 	m.custom_aabb = m.get_aabb().grow(0.6)   # limbs reach past the resting shape
-	_mesh[key] = {"mesh": m, "hip": head.hip, "top": head.top}
+	_mesh[key] = {"mesh": m, "hip": head.hip, "top": head.top, "fires": head.get("fires", [])}
 	return _mesh[key]
 
 static func material(key: String) -> ShaderMaterial:
@@ -71,6 +53,11 @@ static func material(key: String) -> ShaderMaterial:
 		for t: Array in [["cloth_n", "cloth_normal"], ["metal_n", "metal_normal"], ["metal_o", "metal_orm"], ["rock_a", "rock_albedo"], ["rock_n", "rock_normal"], ["noise_tex", "noise"]]:
 			sm.set_shader_parameter(t[0], Scenery.tex(t[1]))
 		sm.set_shader_parameter("hip", _load(key).hip)
+		var fires := PackedVector3Array()          # where each fire stands and how high it burns, for the shader to colour it from foot to tip
+		for fire: Array in _load(key).fires:
+			fires.append(Vector3(fire[0], fire[1], fire[2]))
+		fires.resize(6)
+		sm.set_shader_parameter("fires", fires)
 		var look: Dictionary = LOOK[base]
 		for k: String in look:
 			sm.set_shader_parameter(k, look[k])

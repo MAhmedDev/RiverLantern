@@ -25,6 +25,7 @@ func _ready() -> void:
 	if opts.has("capodanno"):  # the same for New Year's Eve
 		City.last_night = int(opts.capodanno)
 	_load()
+	City.begin_early()
 	sfx = Sfx.new()
 	add_child(sfx)
 	sfx.set_levels(settings.sound, settings.music)
@@ -109,6 +110,9 @@ func _make_portraits() -> void:
 		await RenderingServer.frame_post_draw
 		portraits[key] = ImageTexture.create_from_image(vp.get_texture().get_image())
 		vp.queue_free()
+
+func _exit_tree() -> void:
+	City.settle()
 
 func show_menu() -> void:
 	sfx.surround(0.6, 0.25)

@@ -33,20 +33,14 @@ static func data(key: String) -> Dictionary:
 	var n := int(head.verts)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	var floats := func(c: int) -> PackedFloat32Array: return f.get_buffer(n * c * 4).to_float32_array()
-	arr[Mesh.ARRAY_VERTEX] = _v3(floats.call(3))
-	arr[Mesh.ARRAY_NORMAL] = _v3(floats.call(3))
-	var c: PackedFloat32Array = floats.call(4)
-	var col := PackedColorArray()
-	col.resize(n)
-	for i in n:
-		col[i] = Color(c[i * 4], c[i * 4 + 1], c[i * 4 + 2], c[i * 4 + 3])
-	arr[Mesh.ARRAY_COLOR] = col
-	arr[Mesh.ARRAY_TEX_UV] = _v2(floats.call(2))
-	arr[Mesh.ARRAY_TEX_UV2] = _v2(floats.call(2))
-	arr[Mesh.ARRAY_CUSTOM0] = floats.call(4)
+	arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array()
+	arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
+	arr[Mesh.ARRAY_COLOR] = f.get_buffer(n * 16).to_color_array()
+	arr[Mesh.ARRAY_TEX_UV] = f.get_buffer(n * 8).to_vector2_array()
+	arr[Mesh.ARRAY_TEX_UV2] = f.get_buffer(n * 8).to_vector2_array()
+	arr[Mesh.ARRAY_CUSTOM0] = f.get_buffer(n * 16).to_float32_array()
 	arr[Mesh.ARRAY_BONES] = f.get_buffer(n * 16).to_int32_array()
-	arr[Mesh.ARRAY_WEIGHTS] = floats.call(4)
+	arr[Mesh.ARRAY_WEIGHTS] = f.get_buffer(n * 16).to_float32_array()
 	arr[Mesh.ARRAY_INDEX] = f.get_buffer(int(head.tris) * 12).to_int32_array()
 	var m := ArrayMesh.new()
 	var format := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
@@ -106,22 +100,6 @@ static func _simplify(t: Array) -> void:
 	im.generate_lods(25.0, 60.0, [])
 	var n := im.get_surface_lod_count(0)
 	t[2] = im.get_surface_lod_indices(0, mini(1, n - 1)) if n > 0 else t[1][Mesh.ARRAY_INDEX]
-
-static func _v3(a: PackedFloat32Array) -> PackedVector3Array:
-	var o := PackedVector3Array()
-	@warning_ignore("integer_division")
-	o.resize(a.size() / 3)
-	for i in o.size():
-		o[i] = Vector3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2])
-	return o
-
-static func _v2(a: PackedFloat32Array) -> PackedVector2Array:
-	var o := PackedVector2Array()
-	@warning_ignore("integer_division")
-	o.resize(a.size() / 2)
-	for i in o.size():
-		o[i] = Vector2(a[i * 2], a[i * 2 + 1])
-	return o
 
 ## A skeleton with the skinned mesh attached. Bones have no rest rotation, so poses are plain local rotations.
 static func spawn(key: String, fine := false) -> Skeleton3D:
