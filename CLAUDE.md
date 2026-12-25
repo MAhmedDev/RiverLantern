@@ -23,6 +23,7 @@ rules that do not change from task to task. **When the user corrects something, 
   change). If the user gives loose notes, sort them into these lists and show the lists first.
 - Old and new side by side, same camera, same moment. Where the old one wins, that part comes back.
 - Small, quick previews while working (moving pictures at 480p, only the shots that changed). Full quality only at the end.
+- The trailer shows the city, the map and real play, nothing else, under 30 s at 60 pictures a second. No animals or side stories (user: the gull was a distraction).
 - Names, jokes and headlines the user has not given: write [TEXT] and ask. Everything visible is our own work or something the user supplied or approved.
 
 ## Working with several agents

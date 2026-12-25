@@ -6,12 +6,12 @@ extends SceneTree
 ## hero=nunzia seed=3 alone plays that match and lists its best fights with that hero in them.
 ## small=1 keeps ten pictures only, for a quick look. The shots are those in SHOTS.
 const SHOTS := {          # in this order, in pictures at 60 a second
-	"steal": 180, "green": 118, "red": 118, "city": 235,
-	"scooter": 94, "cheese": 82, "horn": 84, "chandelier": 72, "piano": 66, "hoof": 60, "brawl": 100,
+	"bay": 180, "green": 118, "red": 118, "city": 235,
+	"cheese": 94, "scooter": 82, "horn": 84, "chandelier": 72, "piano": 66, "hoof": 60, "brawl": 100,
 	"fall": 150, "card": 180}
 ## Big moves from real matches: who the player's hero is, the match, the second it lands, the place, the hour of the day.
 const MOVES := {
-	"scooter": ["ciuccio", 8, 529.37, Vector2(75.0, 52.4), 0.55], "cheese": ["ciuccio", 8, 805.33, Vector2(88.9, 45.1), 0.60],
+	"scooter": ["totonno", 4, 934.30, Vector2(65.4, 49.2), 0.60], "cheese": ["ciuccio", 8, 805.33, Vector2(88.9, 45.1), 0.55],
 	"horn": ["assunta", 31, 871.53, Vector2(41.4, 50.4), 0.66], "chandelier": ["nunzia", 21, 373.43, Vector2(79.4, 50.6), 0.72],
 	"piano": ["totonno", 4, 1030.83, Vector2(77.8, 45.5), 0.78], "hoof": ["totonno", 33, 1058.85, Vector2(77.4, 48.8), 0.86],
 	"brawl": ["totonno", 33, 951.93, Vector2(23.4, 50.2), 0.94],
@@ -48,7 +48,7 @@ func _go() -> void:
 	for i in 30:
 		await process_frame
 	match shot:
-		"steal", "card":
+		"bay", "card":
 			await _terrace(shot)
 		"green", "red", "city":
 			main.menu.hide()
@@ -182,7 +182,6 @@ func _terrace(shot: String) -> void:
 		shade.anchor_top = 0.0
 		shade.texture.gradient.set_color(0, Color(0.10, 0.04, 0.12, 0.22))
 		shade.texture.gradient.set_color(1, Color(0.08, 0.03, 0.12, 0.62))
-		var far := _gull(t, 0.9)
 		var night := ColorRect.new()
 		night.color = Color(0.03, 0.02, 0.06, 0.0)
 		night.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -194,115 +193,30 @@ func _terrace(shot: String) -> void:
 			box.modulate.a = clampf(u / 0.03, 0.0, 1.0)
 			shade.modulate.a = 0.75
 			night.color.a = smoothstep(0.86, 1.0, u)
-			_fly(far, Vector3(-16.0, 9.0, -40).lerp(Vector3(19.0, 13.0, -52), u), Vector3(35, 4, -12), u * secs)
 			_look(t.cam, Vector3(-3.4, 4.1, -15.0).lerp(Vector3(-3.0, 4.7, -17.0), u), Vector3(8.0, 6.5, -80), 40.0))
 		return
-	for c in t.get_children():                     # the gull that always sits there steps aside for one that can fly
+	for c in t.get_children():                     # no animals in the picture: it is about the city
 		if c is MeshInstance3D and c.position.distance_to(Vector3(-4.5, 0.76, -7.2)) < 0.1:
 			c.visible = false
-	var cat := Creatures.spawn("gatto")
-	t.add_child(cat)
-	cat.rotation.y = 2.75
-	var gull := _gull(t, 0.5)
-	var rail := 0.76
 	await _shot(func(u: float) -> void:
-		var x := u * secs
-		var creep := smoothstep(0.0, 0.75, x)                     # low and slow, a wait, then the leap
-		var leap := clampf((x - 0.98) / 0.42, 0.0, 1.0)
-		var land := smoothstep(1.40, 1.75, x)
-		cat.position = Vector3(lerpf(-3.0, -3.25, creep) - 1.35 * leap, rail + 0.50 * sin(PI * leap), -7.2)
-		cat.rotation.z = 0.40 * cos(PI * leap) * smoothstep(0.0, 0.12, leap) * (1.0 - smoothstep(0.9, 1.0, leap))
-		var low := smoothstep(0.55, 0.9, x) * (1.0 - smoothstep(0.98, 1.04, x)) + 0.7 * smoothstep(0.92, 1.0, leap) * (1.0 - land)
-		cat.scale = Vector3(1.0 + 0.10 * low, 1.0 - 0.24 * low, 1.0 + 0.06 * low) * 0.6
-		cat.set_instance_shader_parameter("pose", Vector4(x * 9.0, 0.45 * creep * (1.0 - smoothstep(0.6, 0.8, x)) + 0.9 * sin(PI * leap), 1.0 if leap <= 0.0 else clampf(leap * 0.55, 0.0, 1.0) if leap < 1.0 else lerpf(0.55, 1.0, land), 0.4))
-		var up := maxf(x - 0.92, 0.0)
-		var at := Vector3(-4.35, rail, -7.2) + Vector3(0.35 * up + 1.15 * up * up, 1.7 * up - 0.12 * up * up, -0.9 * up - 2.9 * up * up)
-		var way := Vector3(0.35 + 2.3 * up, 1.7 - 0.24 * up, -0.9 - 5.8 * up)
-		if up <= 0.0:
-			gull.position = at
-			gull.rotation = Vector3(0, -0.35 + 0.25 * smoothstep(0.66, 0.86, x), 0)          # it looks round, too late
-			gull.get_child(1).visible = false
-			gull.get_child(2).visible = false
-		else:
-			gull.get_child(1).visible = true
-			gull.get_child(2).visible = true
-			_fly(gull, at, way, up)
-		var k := pow(clampf((x - 1.05) / 1.95, 0.0, 1.0), 1.7)
-		_look(t.cam, Vector3(-4.05, 1.42, -4.55).lerp(Vector3(-4.0, 1.45, -4.8), smoothstep(0.0, 1.2, x)).lerp(Vector3(-2.6, 4.3, -12.5), k),
-			Vector3(-4.0, 1.40, -9.0).lerp(Vector3(-1.2, 2.6, -18.0), smoothstep(0.9, 1.9, x)).lerp(Vector3(2.5, 5.2, -34.0), k), 40.0))
-
-## A gull with real wings: the animal in the game keeps its own folded. Children: the body, the left wing, the right wing.
-func _gull(into: Node, size: float) -> Node3D:
-	var all := Node3D.new()
-	into.add_child(all)
-	all.scale = Vector3.ONE * size
-	all.add_child(Creatures.spawn("gabbiano"))
-	for side: float in [-1.0, 1.0]:
-		var arm := Node3D.new()
-		arm.position = Vector3(0.08, 0.92, 0.20 * side)
-		all.add_child(arm)
-		_feather(arm, Vector3(0.0, 0.0, 0.34 * side), Vector3(0.24, 0.055, 0.42), 0.0, Color(0.62, 0.66, 0.72))
-		for i in 5:
-			_feather(arm, Vector3(-0.20, -0.015, (0.12 + 0.14 * i) * side), Vector3(0.24, 0.022, 0.085), 0.12 * side, Color(0.80, 0.82, 0.85))
-		var hand := Node3D.new()
-		hand.position = Vector3(0.02, 0.0, 0.70 * side)
-		arm.add_child(hand)
-		_feather(hand, Vector3(0.0, 0.0, 0.22 * side), Vector3(0.15, 0.040, 0.30), 0.10 * side, Color(0.58, 0.62, 0.69))
-		for i in 6:
-			var a := (0.15 + 0.24 * i) * side
-			_feather(hand, Vector3(-0.10 - 0.040 * (5 - i), -0.012, (0.10 + 0.105 * i) * side), Vector3(0.075, 0.016, 0.30 - 0.018 * (5 - i)), -0.95 * side + a * 0.62, Color(0.55, 0.59, 0.66) if i < 3 else Color(0.10, 0.10, 0.12))
-	return all
-
-func _feather(into: Node3D, at: Vector3, size: Vector3, turn: float, c: Color) -> void:
-	var m := MeshInstance3D.new()
-	var b := SphereMesh.new()
-	b.radius = 1.0
-	b.height = 2.0
-	b.radial_segments = 20
-	b.rings = 10
-	m.mesh = b
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = c
-	mat.roughness = 0.75
-	m.material_override = mat
-	m.position = at
-	m.scale = size
-	m.rotation.y = turn
-	into.add_child(m)
-
-func _fly(b: Node3D, at: Vector3, way: Vector3, t: float) -> void:
-	b.position = at
-	var size := b.scale.x
-	var flat := Vector2(way.x, way.z)
-	b.rotation = Vector3(0, -flat.angle(), atan2(way.y, flat.length()) * 0.6)
-	b.scale = Vector3.ONE * size
-	var beat := t * 17.0
-	for k in 2:
-		var side := -1.0 if k == 0 else 1.0
-		var arm: Node3D = b.get_child(k + 1)
-		arm.rotation.x = -side * (0.12 + 0.62 * sin(beat))
-		(arm.get_child(arm.get_child_count() - 1) as Node3D).rotation.x = -side * (-0.15 + 0.60 * sin(beat - 0.9))
+		var k := lerpf(u, _ease(u), 0.35)
+		_look(t.cam, Vector3(-4.1, 1.7, -7.0).lerp(Vector3(-1.4, 4.8, -18.0), k), Vector3(1.0, 2.6, -40).lerp(Vector3(9.0, 6.0, -80), k), 40.0))
 
 func _green() -> void:
-	var gull := _gull(root, 0.95)
 	await _match_shot(38.0, 0.34, 0.34, func(u: float) -> Array:
 		_kindle(0, u, 0.16)
-		_fly(gull, Vector3(5.0, 7.4, 60.0).lerp(Vector3(33.0, 13.0, 42.0), u * 1.05 + 0.02), Vector3(28, 5.6, -18), u * secs)
-		return [Vector3(10.6, 3.9, 66.5).lerp(Vector3(11.8, 3.6, 62.6), u), Vector3(17.4, 5.7, 50.0), 38.0], "Two pizzerias.", Vector4(0.45, 0.62, 2.0, 3.0))
+		return [Vector3(10.2, 4.1, 68.4).lerp(Vector3(11.4, 3.8, 64.6), u), Vector3(17.6, 4.7, 50.0), 41.0], "Two pizzerias.", Vector4(0.45, 0.62, 2.0, 3.0))
 
 func _red() -> void:
 	await _match_shot(61.0, 0.40, 0.40, func(u: float) -> Array:
 		_kindle(1, u, 0.05)
-		return [Vector3(149.4, 3.9, 66.5).lerp(Vector3(148.2, 3.6, 62.6), u), Vector3(142.6, 5.7, 50.0), 38.0], "Two pizzerias.", Vector4(-1.0, -0.5, 0.80, 0.94))
+		return [Vector3(149.8, 4.1, 68.4).lerp(Vector3(148.6, 3.8, 64.6), u), Vector3(142.4, 4.7, 50.0), 41.0], "Two pizzerias.", Vector4(-1.0, -0.5, 0.80, 0.94))
 
-## After the gull, over the roofs and down to the bridge where the two sides meet.
+## Over the roofs and down to the bridge where the two sides meet.
 func _city() -> void:
-	var gull := _gull(root, 1.0)
 	await _match_shot(66.0, 0.42, 0.58, func(u: float) -> Array:
 		var k := lerpf(u, u * u, 0.45)
 		var me := Vector3(80.0, 21.0, 93.0).lerp(Vector3(80.0, 6.0, 68.5), k)
-		var lead := lerpf(7.5, 13.0, u)
-		_fly(gull, me + Vector3(1.9 * sin(u * 5.2 + 0.6), -2.6 - 0.3 * u, -lead), Vector3(1.2 * cos(u * 5.2 + 0.6), -0.9, -4.0), u * secs)
 		return [me, Vector3(80.0, 3.0, 46.0).lerp(Vector3(80.0, 2.2, 42.0), k), 42.0], "One Naples.", Vector4(0.08, 0.22, 0.60, 0.74))
 
 ## The Great Oven catches at `when`, the others after it, the nearest first.
@@ -348,7 +262,7 @@ func _move(f: Array) -> void:
 	var at: Vector2 = f[3]
 	var now := [0.0]
 	g.filming = func(_dt: float) -> void:
-		var far := lerpf(16.0, 13.6, _glide(now[0])) * (1.2 if opts.only == "brawl" else 1.0)
+		var far: float = lerpf(16.0, 13.6, _glide(now[0])) * {"brawl": 1.2, "scooter": 0.78}.get(opts.only, 1.0)
 		g.focus = at
 		g.scenery.hour_override = f[4]
 		_look(g.cam, Vector3(at.x, far * 0.70, at.y + far * 0.74), Vector3(at.x, 1.3, at.y - 0.4), g.cam.fov)
