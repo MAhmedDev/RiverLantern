@@ -24,7 +24,36 @@ var dash_len := 0.0
 var backwards := false           # hopping away while still facing the enemy
 var gaze_at := 0.0
 var gaze: Unit
-var trot := Vector2(5.0, 0.6)    # minions and monsters: strides per unit of ground
+var limb := Vector3.ZERO     # minions and monsters: leg length, how far legs swing, wheel radius
+
+static var _limbs: Dictionary = {}
+
+## Reads a creature's leg length, leg swing and wheel radius from its mesh, so that its steps cover the ground it really covers.
+static func limbs(key: String, m: MeshInstance3D) -> Vector3:
+	if not _limbs.has(key):
+		var arr := m.mesh.surface_get_arrays(0)
+		var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var pin: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM1]
+		var leg := 0.0
+		var wheel := 0.0
+		for i in pos.size():
+			var part := floori(pin[i * 4 + 3] + 0.005)
+			if part == 4 or part == 5:
+				leg = maxf(leg, pin[i * 4 + 1] - pos[i].y)
+			elif part == 10:
+				wheel = maxf(wheel, Vector2(pos[i].x - pin[i * 4], pos[i].y - pin[i * 4 + 1]).length())
+		var swing_: Variant = (m.material_override as ShaderMaterial).get_shader_parameter("leg_swing")
+		_limbs[key] = Vector3(leg, 0.6 if swing_ == null else float(swing_), wheel)
+	return _limbs[key]
+
+## Turns of the walk cycle for each unit of ground: a leg sweeps its whole arc while its foot is down, a wheel rolls.
+func _gait() -> float:
+	var k := body.scale.x
+	if limb.z > 0.0:
+		return 1.0 / (0.55 * limb.z * k)
+	if limb.x <= 0.0 or limb.y <= 0.0:
+		return 3.2
+	return minf(11.0 if unit and unit.kind == Unit.Kind.MINION else 6.5, PI / (2.0 * limb.x * k * sin(limb.y * maxf(stride, 0.35))))
 
 func setup(u: Unit, my_team: int) -> void:
 	unit = u
@@ -35,16 +64,15 @@ func setup(u: Unit, my_team: int) -> void:
 		Unit.Kind.MINION:
 			mob = Creatures.spawn("%s%d" % [u.key, u.team])
 			mob.scale = Vector3.ONE * (1.28 if u.empowered else 1.06)
-			gait = 3.4 if u.key == "siege" else 5.2
 		Unit.Kind.MONSTER:
 			mob = Creatures.spawn(u.key)
-			gait = 3.2
 		Unit.Kind.TOWER:
 			mob = Creatures.spawn("tower%d" % u.team)
 			mob.scale = Vector3.ONE * (0.94 + u.tier * 0.06)
 		Unit.Kind.CORE: mob = Creatures.spawn("core%d" % u.team)
 	if mob:
 		body = mob
+		limb = limbs(u.key if u.kind != Unit.Kind.MINION else "%s%d" % [u.key, u.team], mob) if u.kind in [Unit.Kind.MINION, Unit.Kind.MONSTER] else Vector3.ZERO
 	add_child(body)
 	if u.kind == Unit.Kind.HERO:
 		body.scale = Vector3.ONE * 1.26
@@ -201,6 +229,9 @@ func _glide(goal: Vector2, v: Vector2, dt: float, grip: float) -> void:
 func _sync_hero(alpha: float, dt: float) -> void:
 	var u := unit
 	var v := _heading() if world else (u.pos - u.prev) / World.DT
+	if world and world.winner >= 0:       # it is over: stand where you are, in triumph or defeat
+		v = Vector2.ZERO
+		rig.ending = "won" if u.team == world.winner else "lost"
 	var goal := _soon(alpha * World.DT, v) if world else u.prev.lerp(u.pos, alpha)
 	var shoved := (u.pos - u.prev) / World.DT
 	if v == Vector2.ZERO and shoved.length() > 5.0:       # thrown by someone else
@@ -222,7 +253,7 @@ func _sync_hero(alpha: float, dt: float) -> void:
 	var aim := -face.angle() + (PI if backwards else 0.0)
 	var old := yaw
 	var off := wrapf(aim - yaw, -PI, PI)
-	yaw = wrapf(yaw + clampf(off * (1.0 - exp(-dt * 19.0)), -dt * 17.0, dt * 17.0), -PI, PI)
+	yaw = wrapf(yaw + clampf(off * (1.0 - exp(-dt * 25.0)), -dt * 27.0, dt * 27.0), -PI, PI)
 	body.rotation.y = yaw
 	rig.turn = lerpf(rig.turn, wrapf(yaw - old, -PI, PI) / maxf(dt, 0.001), 1.0 - exp(-dt * 14.0))
 	rig.look = lerp_angle(rig.look, _gaze(aim, dt), 1.0 - exp(-dt * 12.0))
@@ -263,6 +294,7 @@ func _sync_mob(alpha: float, dt: float) -> void:
 	yaw = lerp_angle(yaw, -unit.facing.angle(), 1.0 - exp(-dt * 12.0))
 	body.rotation.y = yaw
 	var speed := pace.length() if was == Vector2.INF or dt <= 0.0 else was.distance_to(spot) / dt
+	gait = _gait()
 	walk = fposmod(walk + speed * dt * gait, TAU * 100.0)
 	stride = lerpf(stride, clampf(speed / 2.4, 0.0, 1.0), 1.0 - exp(-dt * 10.0))
 	hurt = maxf(0.0, hurt - dt * 6.0)

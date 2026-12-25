@@ -1,6 +1,6 @@
 extends SceneTree
 ## Films heroes moving under the real rules on a grid floor, and measures how far planted feet slide.
-## -- out=/path.png act=run|turn|weave|stop|start|attack|kite|cast|dash|hurt|die|idle|stun [keys=a,b] [cols=14] [every=3] [from=0] [view=side|game|front] [slot=0] [fps=60] [mob=melee0]
+## -- out=/path.png act=run|turn|weave|stop|start|attack|kite|cast|dash|hurt|die|idle|stun|won|lost [keys=a,b] [cols=14] [every=3] [from=0] [view=side|game|front] [slot=0] [fps=60] [mob=melee0]
 ## One row per hero, time runs to the right, `every` frames apart. Prints one SLIDE line per hero. `nodraw=1` only measures (works headless).
 const FLOOR := "shader_type spatial; void fragment(){ vec2 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz; vec2 g = abs(fract(p * 2.0 - 0.5) - 0.5) / fwidth(p * 2.0); float l = 1.0 - min(min(g.x, g.y), 1.0); float c = mod(floor(p.x) + floor(p.y), 2.0); ALBEDO = vec3(0.20 + c * 0.05) + l * 0.12; ROUGHNESS = 0.95; }"
 var o := {"out": "", "act": "run", "keys": "brannoc,kessa,iveth,tamsin,maren", "cols": "14", "every": "3", "from": "0", "view": "side", "slot": "0", "fps": "60", "w": "190", "h": "250"}
@@ -208,6 +208,8 @@ func _direct(t: float) -> void:
 			"die":
 				if _once(i, "go", t, 0.0): w.cmd_move(u, h + Vector2(7.5, 0))
 				if _once(i, "h", t, 0.5): w.damage(foes[i], u, 99999.0, "true", {})
+			"won", "lost":
+				if _once(i, "w", t, 0.1): w.winner = u.team if o.act == "won" else 1 - u.team
 			"look":
 				if _once(i, "l", t, 0.2): u.facing = Vector2(-0.2, 1).normalized()
 				if _once(i, "l2", t, 0.9): u.facing = Vector2(-0.6, -1).normalized()

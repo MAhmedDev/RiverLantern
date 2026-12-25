@@ -26,9 +26,17 @@ const N := RigStyle.N
 ## How far a joint may turn from rest, in degrees about the bone's own X, Y and Z: [min, max] each. Used on skeletons whose bones
 ## have axes of their own. Elbows and knees are limited where they are solved.
 const LIMIT := {
-	"hips": [-90, 90, -60, 60, -45, 45], "spine": [-20, 34, -16, 16, -18, 18], "spine2": [-20, 30, -20, 20, -15, 15], "chest": [-18, 26, -22, 22, -14, 14],
-	"hand_r": [-60, 70, -80, 80, -20, 30], "hand_l": [-60, 70, -80, 80, -30, 20], "foot_r": [-50, 34, -26, 26, -20, 20], "foot_l": [-50, 34, -26, 26, -20, 20],
-	"neck": [-24, 28, -34, 34, -18, 18], "neck2": [-18, 24, -28, 28, -12, 12], "head": [-28, 28, -36, 36, -20, 20],
+	"hips": [-90, 90, -60, 60, -45, 45],      # wider than the model asks, for lying down in defeat
+	"spine": [-15, 30, -12, 12, -15, 15],
+	"spine2": [-15, 25, -15, 15, -12, 12],
+	"chest": [-12, 20, -15, 15, -10, 10],
+	"neck": [-20, 25, -30, 30, -18, 18],
+	"neck2": [-15, 20, -25, 25, -12, 12],
+	"head": [-25, 25, -30, 30, -18, 18],
+	"hand_r": [-60, 70, -80, 80, -20, 30],
+	"hand_l": [-60, 70, -80, 80, -30, 20],      # on the left, Z turns the other way
+	"foot_r": [-45, 22, -12, 12, -18, 12],
+	"foot_l": [-45, 22, -12, 12, -12, 18],
 }
 const ELBOW := Vector2(3.0, 138.0)
 
@@ -942,13 +950,8 @@ func _floats(dt: float) -> void:
 func _cloth(dt: float) -> void:
 	if chains.is_empty() or dt <= 0.0:
 		return
-	var c := cos(yaw)
-	var s := sin(yaw)
-	var here := Vector3(spot.x, 0, spot.y) / size
-	var over_ground := func(p: Vector3) -> Vector3: return here + Vector3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c)
-	var on_body := func(p: Vector3) -> Vector3:
-		var d: Vector3 = p - here
-		return Vector3(d.x * c - d.z * s, d.y, d.x * s + d.z * c)
+	var ground := Transform3D(Basis(Vector3.UP, yaw), Vector3(spot.x, 0, spot.y) / size)      # from the body to the ground it stands on
+	var body := ground.affine_inverse()
 	var chest_at := _at("chest")
 	var chest_q := _whole("chest")
 	var legs: Array = []
@@ -967,14 +970,14 @@ func _cloth(dt: float) -> void:
 			for i in ch.bones.size():
 				var rest_v := ch.vec[i]
 				var length := rest_v.length()
-				var goal := head + q * rest_v
-				if ch.tip[i] == Vector3.INF or (ch.tip[i] - over_ground.call(goal)).length() > 1.6:
-					ch.tip[i] = over_ground.call(goal)
+				var goal_g := ground * (head + q * rest_v)
+				if ch.tip[i] == Vector3.INF or (ch.tip[i] - goal_g).length() > 1.6:
+					ch.tip[i] = goal_g
 					ch.last[i] = Vector3.ZERO
 				var v := ch.last[i] * exp(-ch.air * h)
 				v += (gust + Vector3(0, -ch.weight * 0.35, 0)) * h
-				v += (over_ground.call(goal) - ch.tip[i]) * ch.hold * h
-				var p: Vector3 = on_body.call(ch.tip[i] + v * h)
+				v += (goal_g - ch.tip[i]) * ch.hold * h
+				var p: Vector3 = body * (ch.tip[i] + v * h)
 				var dir := (p - head).normalized()
 				var want_dir := (q * rest_v) / length
 				if dir.dot(want_dir) < limit:
@@ -993,7 +996,7 @@ func _cloth(dt: float) -> void:
 							p = near + (away.normalized() if away.length() > 0.001 else Vector3.LEFT) * 0.13
 				dir = (p - head).normalized()
 				p = head + dir * length
-				var g: Vector3 = over_ground.call(p)
+				var g: Vector3 = ground * p
 				ch.last[i] = (g - ch.tip[i]) / h
 				ch.tip[i] = g
 				var turn_q := Quaternion(want_dir, dir) * q
@@ -1421,6 +1424,11 @@ func _beast(dt: float) -> void:
 	_add("spine", bank * 0.4, clampf(turn * 4.0, -16.0, 16.0), -sin(p * 2.0) * 2.4 * moving + rear * 0.2 - bound * 9.0)
 	_add("chest", 0, clampf(turn * 4.0, -16.0, 16.0) + look_c * 0.08, breathe * 0.8 - bound * 7.0 - 6.0 * hit)
 	# Head down and through for the antlers, then a toss
+	if end_w > 0.01 and dead_t < 0.0:      # head thrown high, or hung low
+		var won := ending == "won"
+		_add("neck", 0, 0, (16.0 + 5.0 * sin(clock * 5.0) if won else -46.0) * end_w)
+		_add("head", 0, 0, (10.0 if won else -14.0) * end_w)
+		_add("chest", 0, 0, (7.0 if won else -5.0) * end_w)
 	_add("neck", 10.0 * hit * turn_side, sin(clock * 0.4) * 10.0 * still + look_c * 0.30 - 20.0 * load_ * turn_side + 16.0 * hit * turn_side, sin(p * 2.0 + 0.7) * 5.0 * moving - (10.0 * run + 22.0 * fast) * moving + 16.0 * load_ - 40.0 * hit + 22.0 * cl - 20.0 * ch - rear * 0.8)
 	_add("head", sin(clock * 0.7) * 3.0 - 16.0 * hit * turn_side, sin(clock * 0.4 + 0.5) * 14.0 * still + look_c * 0.40 + 14.0 * hit * turn_side, -sin(p * 2.0 + 0.7) * 4.0 * moving + (6.0 * run + 10.0 * fast) * moving - 6.0 * load_ - 14.0 * hit + 14.0 * ch)
 	var hz := clampf(_spring("hit_z", 0.0, dt, 170.0, 15.0), -34.0, 34.0)

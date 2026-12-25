@@ -14,7 +14,9 @@ func _initialize() -> void:
 	root.add_child(main)
 	_run()
 
+var missed := 0
 func click(p: Vector2, button := 2) -> void:
+	p = root.get_final_transform() * p          # events arrive in window pixels, which differ from the view's when there is no display
 	var m := InputEventMouseMotion.new()
 	m.position = p
 	m.global_position = p
@@ -84,6 +86,7 @@ func _run() -> void:
 		foc = g.focus
 		last = spot()
 		at.append(g.screen_of(spot()).x)
+	print("AIM    %d clicks landed more than a unit from where they were aimed" % missed)
 	print("RUN    drawn speed %.3f  uneven %.1f%%   hero on screen wobbles %.2f px   camera speed uneven %.1f%%   camera centre is %.2f units ahead of the hero" % [mean(sp), 100.0 * dev(sp) / mean(sp), dev(at), 100.0 * dev(cam_sp) / mean(cam_sp), g.focus.x - spot().x])
 	print("LAG    drawn position is %.3f units (%.0f ms) from the rules' newest position while running" % [me.pos.x - spot().x, 1000.0 * (me.pos.x - spot().x) / me.ms_now])
 	for k: String in log_:
@@ -109,7 +112,8 @@ func one(name_: String, dest: Vector2, px: float) -> void:
 	var yaw0 := view().yaw
 	var sp0: Vector2 = g.screen_of(dest)
 	var from := spot()
-	click(sp0)                          # this frame's nodes have not run yet, as with a real mouse event
+	click(sp0)
+	if g.me.goal.distance_to(dest) > 1.0: missed += 1                          # this frame's nodes have not run yet, as with a real mouse event
 	var ms := 1000.0 / fps
 	var turned := -1.0
 	var moved := -1.0
