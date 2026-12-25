@@ -225,7 +225,7 @@ func _fly(p: Piece, dt: float) -> void:
 	var at := Vector2(p.pos.x, p.pos.z)
 	var land := game.scenery
 	var ground := land.height_at(at)
-	if ground < Scenery.WATER_Y - 0.05 and p.pos.y < Scenery.WATER_Y:
+	if ground < River.WATER_Y - 0.05 and p.pos.y < River.WATER_Y:
 		p.vel *= maxf(0.0, 1.0 - dt * 7.0)       # water slows it, and it sinks
 		p.spin *= maxf(0.0, 1.0 - dt * 5.0)
 	var low := ground + p.size * 0.2

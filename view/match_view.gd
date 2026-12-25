@@ -797,7 +797,7 @@ func _sync_aim() -> void:
 		aim_mark.visible = true
 		aim_mark.scale = Vector3.ONE * 0.6
 		aim_mark.position = Vector3(p.x, 0.08, p.y)
-	elif aim_slot >= 0 and a.kind in ["line", "dash", "cone"]:
+	elif aim_slot >= 0 and a.kind in ["line", "cone"]:
 		var dir := (ground_at(get_viewport().get_mouse_position()) - here).normalized()
 		var p := here + dir * r
 		aim_mark.visible = true

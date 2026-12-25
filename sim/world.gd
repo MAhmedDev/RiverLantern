@@ -1495,10 +1495,10 @@ func _minion_walk(m: Unit, dir: Vector2, pace := 1.0) -> void:
 	var step := m.ms_now * DT * pace
 	m.pos = map.settle(from + way * step)
 	m.facing = way
-	if (m.pos - from).dot(dir) < step * 0.3:
+	if m.pos.distance_squared_to(from) < step * step * 0.1:
 		m.jam += DT
 		var open := map.room(m.pos) > 0.6
-		if m.jam > (0.7 if open else 0.25):
+		if m.jam > 0.25:
 			m.jam = 0.0
 			if open:
 				m.squeeze_until = t + 1.0      # held up by a crowd: push through
@@ -1582,12 +1582,12 @@ func _around(u: Unit, dir: Vector2, reach: float) -> Vector2:
 			if turn < -0.05:
 				turn += TAU
 			v = _in_way(u, way, reach)
-			if v == null or turn > 1.9:
+			if v == null or turn > 1.75:
 				break
-		if v != null or turn > 1.9 or map.room(u.pos + way * 0.7) < 0.1:
+		if v != null or turn > 1.75 or map.room(u.pos + way * 0.7) < 0.1:
 			continue
 		if side == u.side:
-			turn -= 0.5            # stay with the side already chosen
+			turn -= 1.0            # stay with the side already chosen
 		if turn < best_turn:
 			best_turn = turn
 			best = way
@@ -1596,6 +1596,8 @@ func _around(u: Unit, dir: Vector2, reach: float) -> Vector2:
 		u.jam += DT * 0.5
 		return dir * 0.55
 	u.side_until = t + 0.4
+	if u.kind == Unit.Kind.MINION and first.kind == Unit.Kind.HERO and u.pos.distance_to(first.pos) < u.radius + first.radius + 0.12:
+		return best * 0.65         # shouldering past a hero is slow, so one who keeps in front can hold a wave back
 	return best
 
 ## The closest body that a straight walk would bump into.

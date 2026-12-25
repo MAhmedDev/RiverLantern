@@ -110,6 +110,8 @@ func _heading() -> Vector2:
 			return to.normalized() * u.ms_now
 	if u.path_i >= u.path.size():
 		return Vector2.ZERO
+	if u.way != Vector2.ZERO:
+		return u.way * u.ms_now        # going around someone
 	return (u.path[u.path_i] - u.pos).normalized() * u.ms_now
 
 ## Where the unit will be `ahead` seconds from now if nothing interrupts it. Never more than one step ahead.
@@ -119,7 +121,7 @@ func _soon(ahead: float, v: Vector2) -> Vector2:
 	if u.dash_left > 0.0:
 		return u.pos + u.dash_dir * minf(left, u.dash_left)
 	var p := u.pos
-	if left <= 0.0 or u.path_i >= u.path.size():
+	if left <= 0.0 or u.path_i >= u.path.size() or u.way != Vector2.ZERO:
 		return p + v * ahead
 	if u.target != null and u.order != Unit.Order.MOVE:
 		left = minf(left, maxf(0.0, p.distance_to(u.target.pos) - world.attack_reach(u, u.target)))
