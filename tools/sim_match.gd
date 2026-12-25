@@ -3,14 +3,14 @@ extends SceneTree
 ## godot --headless --path . -s tools/sim_match.gd -- [seed=1] [n=1] [dawn=hard] [dusk=hard] [max=45] [verbose=1]
 
 func _init() -> void:
-	var o := {"seed": "1", "n": "1", "dawn": "hard", "dusk": "hard", "max": "45", "verbose": "0", "w0": "", "w1": ""}
+	var o := {"seed": "1", "n": "1", "dawn": "hard", "dusk": "hard", "max": "45", "verbose": "0", "w0": "", "w1": "", "quick": "0"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			o[kv[0]] = kv[1]
 	var map := GameMap.new()
 	for i in int(o.n):
-		var r := play(map, int(o.seed) + i, [o.dawn, o.dusk], float(o.max) * 60.0, int(o.verbose), [_w(o.w0), _w(o.w1)])
+		var r := play(map, int(o.seed) + i, [o.dawn, o.dusk], float(o.max) * 60.0, int(o.verbose), [_w(o.w0), _w(o.w1)], o.quick == "1")
 		print("RESULT ", JSON.stringify(r))
 	quit()
 
@@ -28,8 +28,10 @@ static func setup(map: GameMap, seed_value: int, levels: Array, weights := [{}, 
 			world.brains[team].add_bot(u, levels[team])
 	return world
 
-static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, verbose: int, weights := [{}, {}]) -> Dictionary:
+static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, verbose: int, weights := [{}, {}], quick := false) -> Dictionary:
 	var world := setup(map, seed_value, levels, weights)
+	if quick:
+		world.hurry()
 	var t0 := Time.get_ticks_msec()
 	var modes := {}
 	var by_hero := {}

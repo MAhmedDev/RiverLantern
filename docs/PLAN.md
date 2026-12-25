@@ -80,3 +80,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 4, the stall (`view/stall.gd`): from the menu the camera swings to a crib maker's stall like those in San Gregorio Armeno, with a figure of every
   hero in bare clay. Winning a match with a hero paints theirs; wins are kept in the settings file (`won`, `played`). `stall=a,b` shows it in tests.
 - Step 4, an opening board (`Hud._tonight`): who plays whom, one row for each place in the team, while the camera comes down. A click or key skips it.
+- Step 4, a short match (`World.hurry`, "Quick bite" in the menu): 1.6 times the money and experience, weaker ovens, bosses and lottery sooner;
+  10 to 15 minutes in seven bot matches, against 18 to 29 for a full one. `short=1` in the game's test options, `quick=1` in `sim_match.gd` and `soak.gd`.

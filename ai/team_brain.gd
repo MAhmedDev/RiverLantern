@@ -193,7 +193,7 @@ func _living_foes() -> Array[Unit]:
 	return out
 
 func laning() -> bool:
-	if world.t > w.group_time:
+	if world.t > w.group_time * (0.5 if world.quick else 1.0):
 		return false
 	return world.towers_down[0] + world.towers_down[1] < 4
 

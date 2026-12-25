@@ -91,6 +91,23 @@ func _init(seed_value: int = 1, shared_map: GameMap = null) -> void:
 	for p: Vector2 in GameMap.CAFES:
 		cafes.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1, "cups": 0, "brewed": 0.0})
 
+## A short match: money and experience come faster, heroes are back sooner, the ovens are weaker and everything turns up earlier.
+## Call it before the first step.
+const QUICK_GAIN := 1.6
+var quick := false
+var gain := 1.0
+
+func hurry() -> void:
+	quick = true
+	gain = QUICK_GAIN
+	for s in structures:
+		s.max_hp = roundf(s.max_hp * 0.62)
+		s.hp = s.max_hp
+	for c in camps:
+		if c.type in ["siren", "mountain"]:
+			c.at *= 0.55
+	lotto.at = 120.0
+
 func dispose() -> void:
 	for l: Array in [heroes, minions, structures, monsters]:
 		for u: Unit in l:
@@ -1309,13 +1326,14 @@ func heal(src: Unit, dst: Unit, amount: float, quiet: bool) -> void:
 		emit({"t": "heal", "v": dst, "u": src, "amount": dst.hp - before})
 
 func _gain_gold(u: Unit, g: float) -> void:
+	g *= gain
 	u.gold += g
 	u.gold_earned += g
 
 func gain_xp(u: Unit, x: float) -> void:
 	if u.level >= MAX_LEVEL:
 		return
-	u.xp += x
+	u.xp += x * gain
 	while u.level < MAX_LEVEL and u.xp >= xp_needed(u.level):
 		u.xp -= xp_needed(u.level)
 		u.level += 1
@@ -1351,7 +1369,7 @@ func _kill(killer: Unit, v: Unit) -> void:
 			if killer and killer.kind == Unit.Kind.HERO:
 				killer.cs += 1
 				_gain_gold(killer, v.bounty)
-				emit({"t": "gold", "u": killer, "amount": v.bounty, "pos": v.pos})
+				emit({"t": "gold", "u": killer, "amount": v.bounty * gain, "pos": v.pos})
 			emit({"t": "die", "v": v})
 		Unit.Kind.MONSTER:
 			by_id.erase(v.id)
@@ -1376,7 +1394,7 @@ func _kill(killer: Unit, v: Unit) -> void:
 
 func _hero_down(killer: Unit, v: Unit) -> void:
 	v.deaths += 1
-	v.respawn_at = t + 6.0 + v.level * 1.9 + maxf(0.0, (t - 900.0) / 60.0)
+	v.respawn_at = t + (6.0 + v.level * 1.9 + maxf(0.0, (t - 900.0) / 60.0)) * (0.7 if quick else 1.0)
 	v.path.clear()
 	v.order = Unit.Order.IDLE
 	var scorer: Unit = killer if killer and killer.kind == Unit.Kind.HERO else null
@@ -1407,7 +1425,7 @@ func _hero_down(killer: Unit, v: Unit) -> void:
 		for h in helpers:
 			h.assists += 1
 			_gain_gold(h, 160.0 / helpers.size() + 40.0)
-		emit({"t": "gold", "u": scorer, "amount": worth, "pos": v.pos})
+		emit({"t": "gold", "u": scorer, "amount": worth * gain, "pos": v.pos})
 	_share_xp(enemy, v.pos, 110.0 + 42.0 * v.level, 18.0)
 	emit({"t": "kill", "u": scorer, "v": v, "assists": helpers, "by": killer, "shutdown": v.streak >= 3})
 	v.streak = 0
@@ -1417,9 +1435,9 @@ func _monster_down(killer: Unit, v: Unit) -> void:
 	c.unit = null
 	var team := killer.team if killer and killer.team < 2 else -1
 	if v.key == "siren":
-		c.at = t + SIREN_RESPAWN
+		c.at = t + SIREN_RESPAWN * (0.6 if quick else 1.0)
 	elif v.key == "mountain":
-		c.at = t + MOUNTAIN_RESPAWN
+		c.at = t + MOUNTAIN_RESPAWN * (0.6 if quick else 1.0)
 	else:
 		c.at = t + CAMP_RESPAWN
 	if team < 0:
@@ -1439,7 +1457,7 @@ func _monster_down(killer: Unit, v: Unit) -> void:
 		if killer.kind == Unit.Kind.HERO:
 			killer.cs += 3
 			_gain_gold(killer, v.bounty)
-			emit({"t": "gold", "u": killer, "amount": v.bounty, "pos": v.pos})
+			emit({"t": "gold", "u": killer, "amount": v.bounty * gain, "pos": v.pos})
 		_share_xp(team, v.pos, v.xp_value)
 
 func _respawn(u: Unit) -> void:
@@ -1997,7 +2015,7 @@ func _update_lotto(dt: float) -> void:
 func _lotto_over() -> void:
 	lotto.lane = -1
 	lotto.open = false
-	lotto.at += LOTTO_EVERY
+	lotto.at += LOTTO_EVERY * (0.7 if quick else 1.0)
 
 func _lotto_prize(team: int, n: int) -> void:
 	match n:
@@ -2005,7 +2023,7 @@ func _lotto_prize(team: int, n: int) -> void:
 			for h in heroes:
 				if h.team == team:
 					_gain_gold(h, LOTTO_GOLD)
-					emit({"t": "gold", "u": h, "amount": LOTTO_GOLD, "pos": h.pos})
+					emit({"t": "gold", "u": h, "amount": LOTTO_GOLD * gain, "pos": h.pos})
 		52:
 			for h in heroes:
 				if h.team == team and h.alive:

@@ -5,7 +5,7 @@ extends Node
 
 const SAVE := "user://settings.json"
 const HABITS := "user://how_you_dodge.json"
-var settings := {"hero": "carmela", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.4, "cast_on_release": false, "quality": 1, "edge_pan": true, "shadows": true, "won": {}, "played": 0}
+var settings := {"hero": "carmela", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.4, "cast_on_release": false, "quality": 1, "edge_pan": true, "shadows": true, "won": {}, "played": 0, "short": false}
 var sfx: Sfx
 var menu: Menu
 var match_view: MatchView
@@ -122,6 +122,8 @@ func start(watch := false) -> void:
 		get_node("MenuLayer").queue_free()
 		menu = null
 	var world := World.new(int(opts.get("seed", str(randi()))))
+	if settings.short or opts.has("short"):
+		world.hurry()
 	var side: int = settings.side
 	var levels := [settings.ally, settings.enemy] if side == 0 else [settings.enemy, settings.ally]
 	for team in 2:

@@ -22,7 +22,7 @@ const SAY := {
 ## The lottery's numbers: what they stand for, and what the side that wins one gets.
 const NUMBERS := {
 	22: ["the madman", "quick hands and quicker feet for 30 seconds"],
-	46: ["the money", "75 gold for everybody"],
+	46: ["the money", "gold for everybody"],
 	52: ["the mother", "a hot meal: health and mana for all"],
 	90: ["the fear", "the other side's kitchen hands shake for a minute"]}
 

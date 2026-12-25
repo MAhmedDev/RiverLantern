@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays match after match and looks for impossible states, script errors and memory that never comes back.
-## godot --headless --path . -s tools/soak.gd -- [n=6] [seed=1] [view=0] [speed=8] [secs=50]
+## godot --headless --path . -s tools/soak.gd -- [n=6] [seed=1] [view=0] [speed=8] [secs=50] [quick=1: short matches]
 ##
 ## n matches are simulated in full. With view=1 one match is instead shown (without a screen) at `speed` for `secs` real seconds,
 ## then left and started again, which exercises the drawing code and the way back to the menu.
@@ -9,7 +9,7 @@ const Match := preload("res://tools/sim_match.gd")
 var found := {}
 
 func _initialize() -> void:
-	var o := {"n": "6", "seed": "1", "view": "0", "speed": "8", "secs": "50"}
+	var o := {"n": "6", "seed": "1", "view": "0", "speed": "8", "secs": "50", "quick": "0"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
@@ -22,6 +22,8 @@ func _initialize() -> void:
 	for i in int(o.n):
 		var s := int(o.seed) + i
 		var w := Match.setup(map, s, [levels[i % 4], levels[(i + i / 4) % 4]])
+		if o.quick == "1":
+			w.hurry()
 		while w.winner < 0 and w.t < 3600.0:
 			w.step()
 			if w.tick % 5 == 0:
