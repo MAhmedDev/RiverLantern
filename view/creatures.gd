@@ -11,8 +11,18 @@ const LOOK := {
 	"sweeper": {"building": 1.0, "leg_swing": 0.1, "bob": 0.01}, "player": {"building": 1.0, "hip": 0.26}, "musician": {"building": 1.0, "leg_swing": 0.15, "bob": 0.03}, "supporter": {"building": 1.0, "leg_swing": 0.2}, "scooter": {}, "chandelier": {}, "drum": {}, "hoof": {},
 	"p_cheese": {}, "p_ball": {}, "p_tomato": {}, "p_calzone": {}, "p_cutter": {}, "p_rocket": {}, "p_shard": {}, "p_writ": {}, "p_keys": {}, "p_card": {}, "p_note": {}, "p_lemon": {}, "piano": {}, "horn": {}, "haunt": {}, "pot": {}}
 
+## Kitchen hands come in three faces each, so that a wave looks like a crew.
+static func hand(kind: String, team: int, n: int) -> String:
+	return "%s%d%s" % [kind, team, ["", "b", "c"][n % 3] if kind != "siege" else ""]
+
 static func exists(key: String) -> bool:
 	return FileAccess.file_exists("res://art/creatures/%s.bin" % key)
+
+## Reads every model once (a tenth of a second), so that no first wave or boss makes a match stutter.
+static func warm() -> void:
+	for f: String in DirAccess.get_files_at("res://art/creatures"):
+		if f.ends_with(".bin"):
+			_load(f.trim_suffix(".bin"))
 
 static func _load(key: String) -> Dictionary:
 	if _mesh.has(key):
@@ -48,7 +58,7 @@ static func _load(key: String) -> Dictionary:
 	return _mesh[key]
 
 static func material(key: String) -> ShaderMaterial:
-	var base := key.trim_suffix("0").trim_suffix("1")
+	var base := key.rstrip("bc").rstrip("01") if key.begins_with("melee") or key.begins_with("ranged") else key.trim_suffix("0").trim_suffix("1")
 	if not _mat.has(base):
 		var sm := ShaderMaterial.new()
 		sm.shader = load("res://view/creature.gdshader")

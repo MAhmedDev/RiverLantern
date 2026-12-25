@@ -37,7 +37,7 @@ func setup(u: Unit, my_team: int) -> void:
 			rig = Rig.make(u.key)
 			body = rig
 		Unit.Kind.MINION:
-			mob = Creatures.spawn("%s%d" % [u.key, u.team])
+			mob = Creatures.spawn(Creatures.hand(u.key, u.team, u.id))
 			mob.scale = Vector3.ONE * (1.28 if u.empowered else 1.06)
 			gait = 3.4 if u.key == "siege" else 5.2
 		Unit.Kind.MONSTER:

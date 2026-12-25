@@ -96,3 +96,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   visibly glow after dark (`City.glows`, `halo.gdshader`: one draw call, no cost by day).
 - Step 4, printed cloth: stripes, flowers, lemons, moons and stars are drawn by `hero.gdshader` from a number per vertex (`paint` in `make_heroes.py`), so they are sharp
   instead of as coarse as the mesh. Long skirts follow the knee further, so that legs no longer come through (Zia Assunta, Munaciello).
+- Step 4, a proper crew: kitchen hands come in three faces per job (`CREW` and `face` in `make_creatures.py`, picked by `Creatures.hand`): the usual cook, a zia
+  in a headscarf, a nonno with glasses; the usual thrower, a girl with bunches, a bearded beanpole. All creature models are read when a match is built.
+  Balance over 72 matches (seeds 501-572): Gaetano 52%, Mimì 48%, Carmela 50%; Munaciello 37% after 49% in the 120 before, so left alone and watched.

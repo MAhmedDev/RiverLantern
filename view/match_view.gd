@@ -54,6 +54,7 @@ func setup(world_: World, me_: Unit, settings_: Dictionary, sfx_: Sfx) -> void:
 	sfx = sfx_
 
 func _ready() -> void:
+	Creatures.warm()
 	_terrain()
 	fx = Fx.new()
 	add_child(fx)

@@ -227,7 +227,7 @@ func _props() -> void:
 	place.call("gatto", 3.0, 0.55, 2.2, 0.55).set_instance_shader_parameter("pose", Vector4(0, 0, 1, 0.4))
 	place.call("gabbiano", -5.0, -7.2, -0.9, 0.55).position.y = 0.95
 	for i in 7:
-		var m: MeshInstance3D = place.call(["melee0", "ranged0", "melee1", "ranged1"][i % 4], 0, 0, 0, 1.0)
+		var m: MeshInstance3D = place.call(["melee0b", "ranged0c", "melee1c", "ranged1b"][i % 4], 0, 0, 0, 1.0)
 		marchers.append(m)
 	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		if m.material_override is ShaderMaterial and (m.material_override as ShaderMaterial).get_shader_parameter("building"):

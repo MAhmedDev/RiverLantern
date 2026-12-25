@@ -1,6 +1,6 @@
 class_name Traffic extends Node3D
 ## The scooters: worn wheel tracks that show where they cross, a warning that runs along them after the horn, and the riders.
-const RIDERS := ["gatto", "melee0", "gabbiano", "melee1", "gatto", "melee0"]
+const RIDERS := ["gatto", "melee0", "gabbiano", "melee1b", "melee0c", "gatto", "melee1c", "melee0b"]
 var game: MatchView
 var tracks: ShaderMaterial
 var warned := -99.0
