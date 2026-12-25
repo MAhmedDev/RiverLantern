@@ -17,6 +17,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Type", kind); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.split("?")[0] == "/loading": self.path = self.path.replace("/loading", "/index.html", 1)          # the game sees the address and shows only its loading screen
         if self.path.split("?")[0] != "/diag.html": return super().do_GET()
         open(LOG, "w").close()
         with open(os.path.join(FOLDER, "index.html"), encoding="utf-8") as f: page = f.read()

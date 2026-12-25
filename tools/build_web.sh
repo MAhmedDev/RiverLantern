@@ -6,7 +6,7 @@
 # Options go in the address, like after -- on the command line: http://localhost:8060/?bench=1 measures the frame rate.
 # Needs Godot's export templates for exactly this version: Editor > Manage Export Templates. Only web_nothreads_release.zip is used.
 cd "$(dirname "$0")/.." || exit 1
-serve() { echo "Open http://localhost:8060 in a browser, or http://localhost:8060/?bench=1 to measure. If it hangs: http://localhost:8060/diag.html, then look in build/web_diag.log. Ctrl+C stops."; exec python3 -I tools/serve_web.py build/web 8060; }
+serve() { echo "Open http://localhost:8060 in a browser, or http://localhost:8060/?bench=1 to measure, or http://localhost:8060/loading for the loading screen alone. If it hangs: http://localhost:8060/diag.html, then look in build/web_diag.log. Ctrl+C stops."; exec python3 -I tools/serve_web.py build/web 8060; }
 [ "$1" = --serve-only ] && serve
 V=$(godot --version | grep -oE '^[0-9.]+\.[a-z]+[0-9]*'); T=${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/$V
 if [ ! -f "$T/web_nothreads_release.zip" ]; then

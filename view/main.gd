@@ -25,6 +25,8 @@ func _ready() -> void:
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			opts[kv[0]] = kv[1]
+	if OS.has_feature("web") and str(JavaScriptBridge.eval("location.pathname")).ends_with("/loading"):
+		opts.loading = "1"
 	if opts.has("bench"):      # bench=1: how many pictures a second this computer manages, see bench.gd
 		opts.merge({"hero": "carmela", "auto": "1", "skip": "150", "seed": "3"})
 	if opts.has("natale"):     # natale=1: dressed for Christmas on any day, natale=0: never
@@ -32,6 +34,9 @@ func _ready() -> void:
 	if opts.has("capodanno"):  # the same for New Year's Eve
 		City.last_night = int(opts.capodanno)
 	_load()
+	if opts.has("loading"):    # loading=1, in a browser /loading: nothing but the loading screen, over and over
+		_only_loading()
+		return
 	City.begin_early()
 	apply_display()
 	sfx = Sfx.new()
@@ -279,6 +284,18 @@ func show_wall(hero: String) -> LoadingScreen:
 	layer.add_child(wall)
 	wall.tree_exited.connect(layer.queue_free)
 	return wall
+
+func _only_loading() -> void:
+	var at := LoadingScreen.ORDER.find(settings.hero)
+	while true:
+		var wall := show_wall(LoadingScreen.ORDER[at])
+		while wall.shown < 1.0:          # about as long as a first visit takes, and as unevenly
+			await get_tree().process_frame
+			wall.progress = maxf(wall.progress, clampf((wall.t - 1.0) / 18.0 + 0.03 * sin(wall.t * 1.7), 0.0, 1.0))
+		await get_tree().create_timer(0.6).timeout
+		await wall.leave()
+		if not opts.has("pick"):
+			at = (at + 1) % LoadingScreen.ORDER.size()
 
 func _lift(wall: LoadingScreen) -> void:
 	for i in 6:                          # the first pictures of the match take longest
