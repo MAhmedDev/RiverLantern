@@ -1,5 +1,5 @@
 extends SceneTree
-## Stages every projectile and effect side by side in game lighting. -- shot=/path.png [at=0.12: seconds into the short effects]
+## Stages every projectile and effect side by side in game lighting. Run with --fixed-fps 60. -- shot=/path.png [at=0.12: seconds into the short effects]
 func _initialize() -> void:
 	var o := {"shot": "", "at": "0.12"}
 	for a in OS.get_cmdline_user_args():
@@ -61,6 +61,7 @@ func _initialize() -> void:
 	z = Fx.disc_mesh(2.6, Heroes.DB.gennaro.color, 0.3, 0.03, 6.3, 2)
 	z.position = Vector3(-0.4, 0.07, 1.6)
 	w.add_child(z)
+	RenderingServer.render_loop_enabled = false
 	for i in 20:
 		await process_frame
 	fx.burst(Vector2(5.4, 1.6), 2.4, Heroes.DB.fiammetta.color)
@@ -70,8 +71,9 @@ func _initialize() -> void:
 	fx.sparks(Vector2(0, 6.6), Color(1.0, 0.75, 0.4), 9)
 	fx.cone(Vector2(4, 6.6), Vector2(1, 0), 3.8, 120, Heroes.DB.ciuccio.accent)
 	fx.burst(Vector2(10, 6.6), 1.9, Heroes.DB.pasquale.accent)
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < float(o.at) * 1000.0:
+	var frames := maxi(3, int(float(o.at) * 60.0))
+	for i in frames:
+		RenderingServer.render_loop_enabled = i >= frames - 8
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(o.shot)

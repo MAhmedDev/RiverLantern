@@ -50,7 +50,7 @@ func setup(u: Unit, my_team: int) -> void:
 		body.scale = Vector3.ONE * 1.26
 	if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE:
 		body.rotation.y = -0.5 if u.team == 0 else PI + 0.5   # doors face the lane, turned toward the camera
-	yaw = -u.facing.angle()
+	yaw = -u.facing.angle() if u.kind != Unit.Kind.MONSTER else -PI * 0.5 + 0.55 * sin(u.id * 2.4)
 	if u.kind == Unit.Kind.HERO:
 		var c := Color(0.45, 1.0, 0.55) if u.is_player else (Color(0.4, 0.7, 1.0) if u.team == my_team else Color(1.0, 0.35, 0.3))
 		if my_team < 0:
@@ -234,7 +234,9 @@ func _sync_mob(alpha: float, dt: float) -> void:
 	pace = pace.lerp(v, 1.0 - exp(-dt * 12.0))
 	var was := spot
 	_glide(goal, pace, dt, 16.0)
-	yaw = lerp_angle(yaw, -unit.facing.angle(), 1.0 - exp(-dt * 12.0))
+	# Animals with nobody to chase turn, in their own time, toward whoever is watching the match
+	var idle := unit.kind == Unit.Kind.MONSTER and unit.target == null and pace.length() < 0.2
+	yaw = lerp_angle(yaw, -PI * 0.5 + 0.55 * sin(unit.id * 2.4) if idle else -unit.facing.angle(), 1.0 - exp(-dt * (2.5 if idle else 12.0)))
 	body.rotation.y = yaw
 	var speed := pace.length() if was == Vector2.INF or dt <= 0.0 else was.distance_to(spot) / dt
 	walk = fposmod(walk + speed * dt * gait, TAU * 100.0)
