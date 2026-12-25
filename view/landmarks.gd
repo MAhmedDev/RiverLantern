@@ -1,23 +1,25 @@
 class_name Landmarks extends Node3D
-## The places that tell you where you are: ten homes, the dam where the river starts, bridges, both gates, and what stands around
-## the boss pits. Everything here stands on ground nobody can walk on; spot() moves a piece if the map ever changes under it.
+## The places that tell you where you are: eleven corners of the city, the aqueduct where the harbour channel starts, bridges, the
+## yards of both pizzerias, and what stands around the boss pits. Everything here stands on ground nobody can walk on; spot() moves
+## a piece if the map ever changes under it.
 
 static var _mesh: Dictionary = {}
 static var mat: ShaderMaterial
 
 ## key, where, which way it faces (degrees, -90 = toward the camera), room it needs, height of the terrace under it
 const HOMES := [
-	["mill", Vector2(53, 24.5), -72.0, 3.4, 0.7], ["kiln", Vector2(33, 28), -75.0, 3.3, 0.6], ["window", Vector2(106.5, 24), -98.0, 3.2, 0.7], ["weather", Vector2(126.5, 28), -108.0, 2.6, 0.7],
-	["stagtree", Vector2(33, 71.5), -80.0, 2.4, 0.6], ["butts", Vector2(53, 77), -76.0, 3.6, 0.35], ["bell", Vector2(126, 71.5), -58.0, 3.2, 0.35], ["boat", Vector2(106, 77), -104.0, 3.6, 0.35],
-	["lamphouse", Vector2(70.5, 60.5), -60.0, 2.8, 0.5], ["briar", Vector2(90.5, 22), -95.0, 3.4, 0.5]]
-const COURT := [["pillar0", Vector2(72.5, 21.5), 10.0], ["pillar1", Vector2(87.6, 21.0), 80.0], ["pillar2", Vector2(71.5, 37.0), 200.0], ["pillar0", Vector2(88.2, 37.0), 130.0], ["pillar1", Vector2(74.2, 39.8), 30.0], ["pillar2", Vector2(86.0, 40.5), 20.0]]
-const GARDEN := [["lotus", Vector2(73.5, 62.5), 0.0], ["lotus", Vector2(87.0, 63.5), 60.0], ["lotus", Vector2(72.8, 77.0), 25.0], ["lotus", Vector2(87.8, 78.0), 80.0]]
+	["funicular", Vector2(53, 24.5), -84.0, 3.4], ["friggitoria", Vector2(33, 28), -72.0, 2.8], ["limonata", Vector2(106.5, 24), -98.0, 2.9], ["campanile", Vector2(126.5, 28), -104.0, 2.2],
+	["castle", Vector2(33, 71.5), -78.0, 3.1], ["boat0", Vector2(53, 77), -76.0, 3.6], ["majolica", Vector2(126, 71.5), -100.0, 3.3], ["boat1", Vector2(106, 77), -104.0, 3.6],
+	["lighthouse", Vector2(70.5, 60.5), -60.0, 2.3], ["presepe", Vector2(90.5, 22), -95.0, 3.2], ["cornicello", Vector2(89.5, 60.5), -110.0, 2.5]]
+const COURT := [["lava0", Vector2(72.5, 21.5), 10.0], ["lava1", Vector2(87.6, 21.0), 80.0], ["lava2", Vector2(71.5, 37.0), 200.0], ["lava0", Vector2(88.2, 37.0), 130.0], ["lava1", Vector2(74.2, 39.8), 30.0], ["lava2", Vector2(86.0, 40.5), 20.0]]
+const GARDEN := [["quay0", Vector2(73.5, 62.5), -60.0], ["quay1", Vector2(87.0, 63.5), -120.0], ["quay1", Vector2(72.8, 77.0), -40.0], ["quay0", Vector2(87.8, 78.0), 200.0]]
+const MOORED := [["boat0", Vector2(24, 99.5), -78.0], ["boat1", Vector2(47, 101.5), -100.0], ["boat1", Vector2(66, 99.0), -64.0], ["boat0", Vector2(97, 100.5), -112.0], ["boat1", Vector2(120, 99.2), -84.0], ["boat0", Vector2(139, 102.0), -60.0]]
 const BRIDGES := [12.0, 50.0, 88.0]
 const SOURCE := Vector2(80, 5.4)
 
-var spinners: Array = []       # [node, axis, turns per second]
-var sides: Array = [[], []]    # what goes dark when a side loses its Great Lantern
-var clearings: Array = []      # [where, radius]: no trees here
+var bobbing: Array[MeshInstance3D] = []       # boats on the water
+var sides: Array = [[], []]    # what goes dark when a side loses its Great Oven
+var clearings: Array = []      # [where, radius]: no houses here
 
 static func mesh(key: String) -> ArrayMesh:
 	if _mesh.has(key):
@@ -87,32 +89,22 @@ static func spot(map: GameMap, p: Vector2, r: float) -> Vector2:
 ## Decides where everything goes. Runs before the ground is sculpted, so terraces can be cut for it.
 func plan(map: GameMap) -> void:
 	for h: Array in HOMES:
-		clearings.append([spot(map, h[1], h[3]), h[3], h[4], h])
+		clearings.append([spot(map, h[1], h[3]), h[3], 0.2, h])
 	for h: Array in COURT + GARDEN:
-		clearings.append([spot(map, h[1], 1.0), 1.4, 0.15, h])
+		clearings.append([spot(map, h[1], 1.0), 1.4, 0.2, h])
 	clearings.append([SOURCE + Vector2(0, -1.0), 8.0, -1.0, null])
 
 func build(ground: Callable) -> void:
 	for c: Array in clearings:
 		if c[3] == null:
 			continue
-		var key: String = c[3][0]
-		var m := put(key, c[0], ground.call(c[0]) - 0.02, c[3][2])
-		match key:
-			"mill":
-				var sails := put("mill_sails", Vector2.ZERO, 0, 0)
-				sails.reparent(m, false)
-				sails.position = Vector3(2.45, 5.62, 0)
-				spinners.append([sails, Vector3.RIGHT, 0.045])
-			"weather":
-				var cups := put("weather_cups", Vector2.ZERO, 0, 0)
-				cups.reparent(m, false)
-				cups.position = Vector3(1.45, 6.75, -1.45)
-				spinners.append([cups, Vector3.UP, 0.7])
+		put(c[3][0], c[0], ground.call(c[0]) - 0.02, c[3][2])
+	for m: Array in MOORED:
+		bobbing.append(put(m[0], m[1], -1.36, m[2]))
 	put("source", SOURCE, -0.10, -90.0)
 	for y: float in BRIDGES:
 		for s: float in [-1.0, 1.0]:
-			put("kerb", Vector2(80, y + s * 3.2), 0.0, 90.0, Vector3(1.45, 1, 1)).set_instance_shader_parameter("mossy", 0.25)
+			put("kerb", Vector2(80, y + s * 3.2), 0.0, 90.0, Vector3(1.45, 1, 1)).set_instance_shader_parameter("mossy", 0.6)
 	for team in 2:
 		var f := func(p: Vector2) -> Vector2: return p if team == 0 else GameMap.mirror(p)
 		sides[team].append(put("gate%d" % team, f.call(Vector2(-3.6, 46.5)), 0.1, -48.0 if team == 0 else -132.0))
@@ -124,9 +116,11 @@ func build(ground: Callable) -> void:
 			var d := b - a
 			sides[team].append(put("wall%d" % team, (a + b) * 0.5, 0.0, 90.0 - rad_to_deg(d.angle()), Vector3(1, 1, d.length() / 3.2)))
 
-func _process(dt: float) -> void:
-	for s: Array in spinners:
-		(s[0] as Node3D).rotate_object_local(s[1], TAU * s[2] * dt)
+func _process(_dt: float) -> void:
+	var t := Time.get_ticks_msec() * 0.001
+	for i in bobbing.size():
+		bobbing[i].position.y = -1.36 + 0.05 * sin(t * 1.1 + i * 2.0)
+		bobbing[i].rotation.x = 0.035 * sin(t * 0.9 + i * 1.3)
 
 func set_power(team: int, k: float) -> void:
 	for m: MeshInstance3D in sides[team]:

@@ -1,45 +1,48 @@
-# RiverLantern art direction
+# Spaccaforno art direction
 
-**The idea: when a light goes out, the river carries it away.** Every fallen hero and broken tower sets a paper lantern on the water in its side's colour. The match starts in golden late sun and ends at night, so the world gets darker while the river gets brighter. At the end you are fighting by the light of everyone who fell.
+**The idea: a Naples made by someone who misses it.** Everything is a little too big, too warm and too loud, the way a city is when you tell a friend about it. Two pizzerias fight over it with rolling pins and nobody gets hurt for long.
 
 ## Rules that follow from it
 
-1. **Light always belongs to somebody.** Gold is Dawn, violet is Dusk, cream is unclaimed. Never light a place in a side's colour unless that side holds it.
-2. **The river is the only mirror.** The camera never sees the sky, so the river shows it: gold from the west bank, violet from the east. The seam between them drifts toward whoever is losing.
-3. **Time passes.** Golden hour (0 to 8 minutes), dusk (8 to 18), lantern night (after 18). Night is blue, not black: the ground gets darker, characters do not.
-4. **Every landmark is somebody's home.** Brannoc's kiln, Ondra's mill, Iveth's rose window, Osk's fallen bell. No generic ruins.
-5. **North is autumn, south is marsh, west is honey, east is plum.** One look at the trees tells you which quarter you are in. Each lane has its own road: worn cobbles (Ridge Road), dressed flagstones (Causeway), timber boards (Marsh Walk).
+1. **Affection, not mockery.** The joke is always how much people care: about coffee, about football, about whose dough. No organised crime, no real people, brands or clubs, no dialect used to make someone look stupid.
+2. **Fire is the score.** Every oven burns. When one goes cold it goes dark, and somewhere on the water a small boat lights its lamp: three for a fallen hero, seven for an oven. The bay remembers.
+3. **The evening passes.** Late sun (0 to 8 minutes), dusk (8 to 18), lamplight (after 18). Night is blue, not black: the streets get darker, characters do not. Windows, shops and street lamps come up as the sun goes down.
+4. **Somebody lives here.** Washing, pots, aerials, a table for two. No generic ruins, no empty squares. If a roof is bare, it is unfinished.
+5. **Each lane has its own street.** Cobbled steps (the Hundred Steps), dark volcanic slabs with a pale line down the middle (Spaccanapoli), a pale promenade with a wave in it (the Seafront).
 
 ## Colour
 
 | Use | Colours |
 |---|---|
-| Dawn | lantern gold `#FFB347`, honey `#E9A24A`, terracotta `#B4532A`, cream stone `#D8C7A3`, green copper `#5E8C7A` |
-| Dusk | lantern violet `#9E7AFF`, plum `#5A2F66`, slate `#4A4F66`, silver `#B9C0DA`, indigo `#1E2148` |
-| River | ink teal `#0E3A44`, plus what it reflects |
-| Walked ground | dry earth `#5B4A38`, moss `#3C452A`, both greyed |
-| Unclaimed light | cream `#FFE9C4` |
-| Reserved for play | clear red (enemy, danger) and clear blue (ally). Scenery never uses them |
+| Margherita | basil green, mozzarella white, glazed green tile, tuff stone |
+| Marinara | tomato red-orange, brick, garlic white |
+| The city | ochre, terracotta, faded pink, cream; shutters in green, brown and sea blue; pantiles |
+| Streets | dark warm grey, so everybody stands out on them |
+| Yards | terracotta herringbone behind a pale kerb: you cannot walk here |
+| Water | turquoise near the quay, ink blue further out |
+| Light nobody owns | warm lamp yellow |
 
-## Brightness, from dark to light
+Green and red-orange differ in brightness as well as hue, so the sides stay apart for colour-blind players. Plain red shapes are kept for danger.
 
-Blocked thickets, walked ground, props, characters, warnings, flames. Walked ground stays between 20 and 40 percent brightness with little texture contrast. If a character does not stand out in a grey copy of the picture at zoom 24, the scenery is wrong.
+## Brightness
+
+Characters are brighter than the street they stand on. Paving stays between 20 and 40 percent brightness with little contrast. If a character does not stand out in a grey copy of the picture at zoom 24, the scenery is wrong.
 
 ## Shapes
 
-- **Dawn** is round: domes, ribs, sun discs, barrel vaults. **Dusk** is pointed: thorns, crescents, tall narrow arches.
-- Everything looks made and mended by hand: bent iron, paper, rope, patched stone, leaning posts. Slightly too thick, never thin and realistic.
-- Tall things stand on blocked ground, toward its south edge, so they never hide a path. Anything lying on walkable ground is flat.
-- Blocked ground rises and has a clear foot of stones. Walkable ground is flat. No exceptions.
+- Round, thick and hand-made. Nothing thin and realistic. Heads and hands are too big; so are moustaches.
+- Every hero is recognised by their outline alone: a toque, a rolling pin, a scooter helmet, a fan, a hair bun, a football, a white hat.
+- Houses are lower the closer they stand to the street north of them, so a roof never hides a fight. `City.SEE` in `view/city.gd` is that rule.
+- Blocked ground is a kerb higher than the street. Walkable ground is flat. No exceptions but the bridges.
 
 ## Ability effects
 
-The outline says where it hits and whose it is, always in the same way. The inside says who cast it: furnace cracks (Brannoc), millstone grooves (Ondra), briars (Kessa), roots (Hobb), leaded glass (Iveth), ledger and lightning (Quill), fletching (Tamsin), powder and ripples (Fenwick), lamp rays (Maren), bell rings (Osk).
+The outline says where it hits and whose it is, always in the same way. The inside says who cast it.
 
 ## You can recognise a screenshot by
 
-A dark river split between gold and violet, small paper lanterns drifting down it, and warm windows in the blue behind the fight.
+Striped awnings, washing across the way, an oven built like a tower with its chimney alight, and a cat riding a scooter off the end of the quay.
 
 ## Avoid
 
-Glowing crystals and runes, floating islands, neon edges, gold filigree on everything, team colours on neutral things, pure black shadows, mist over the play area, small bright moving things on the lanes, and anything that looks like a known game's map, turret, shop or monster.
+Glowing crystals and runes, neon edges, gold filigree, team colours on neutral things, pure black shadows, mist over the play area, real monuments copied one to one, and anything that looks like a known game's map, turret, shop or monster.

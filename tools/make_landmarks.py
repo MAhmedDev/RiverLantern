@@ -1,4 +1,4 @@
-"""Sculpts the places on the map: every hero's home, the two sides' gates and lamp walls, and what stands around the boss pits.
+"""Sculpts the places on the map: ten corners of the city, the gates and walls of the two pizzerias, and what stands around the boss pits.
 They face +X and are sculpted at hand size; size scales the finished mesh. view/landmarks.gd loads and places them.
 uv run --with numpy --with scipy --with scikit-image --with fast-simplification python tools/make_landmarks.py [key ...]"""
 import os, sys, json, struct
@@ -6,8 +6,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ProcessPoolExecutor
 from sculpt_lib import *
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art", "landmarks")
-CREAM = (1.0, .86, .60)      # light nobody owns
-GOLD, VIOLET = (1.0, .62, .20), (.56, .36, 1.0)
+CREAM = (1.0, .80, .48)      # lamplight
+FIRE = (1.0, .42, .10)
+X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 
 def around(n, a0=0.0, arc=2 * np.pi): return [(np.cos(a0 + arc * i / n), np.sin(a0 + arc * i / n)) for i in range(n)]
 def turn(a, b): return rot((0, 1, 0), -np.degrees(np.arctan2(b, a)))
@@ -48,99 +49,159 @@ class Prop(Sculpt):
         """A small caged lantern hanging from c."""
         c = V(*c); s.limb(c, c - V(0, r * .6, 0), r * .10, r * .10, iron, "root"); o = c - V(0, r * 1.9, 0); s.lathe(o, [(r * .9, r * .95), (r * 1.05, r * .8), (r * 1.4, r * .15)], iron, "root"); s.lathe(o, [(-r * 1.05, r * .75), (-r * .9, r * .8)], iron, "root")
         s.ball(o, V(r * .72, r * .95, r * .72), fl, "root"); [s.limb(o + V(a * r * .8, -r, b * r * .8), o + V(a * r * .9, r, b * r * .9), r * .08, r * .08, iron, "root", .004) for a, b in around(4, .78)]; s.lit.append((o, r * 1.8, .5))
+    def well(s, o, y0, y1, r, m):
+        """Cuts an upright round hole."""
+        s.add(lambda p: np.maximum(np.hypot(p[:, 0] - o[0], p[:, 2] - o[2]) - r, np.abs(p[:, 1] - o[1] - (y0 + y1) / 2) - (y1 - y0) / 2), o + V(-r, y0, -r), o + V(r, y1, r), m, "root", .004, cut=True)
     def octagon(s, y0, y1, r, m, n=8):
         def fn(p):
             a = np.arctan2(p[:, 2], p[:, 0]); l = np.hypot(p[:, 0], p[:, 2]); w = 2 * np.pi / n; q = (a + w / 2) % w - w / 2; d = np.maximum(l * np.cos(q) - r, np.abs(p[:, 1] - (y0 + y1) / 2) - (y1 - y0) / 2); return d
         s.add(fn, V(-r * 1.1, y0, -r * 1.1), V(r * 1.1, y1, r * 1.1), m, "root", .01)
 
-# ---------------------------------------------------------------- homes in the autumn north
-def mill():
-    s = Prop(3.3); st, tr, wd, sh, ir, win = s.mat((.74, .66, .54), STONE), s.mat((.52, .45, .37), STONE), s.mat((.36, .24, .14), WOOD), s.mat((.44, .27, .15), WOOD), s.mat((.30, .27, .25), METAL), s.mat(CREAM, GLOW, glow=3.2)
-    s.blocks = {st: (.105, 22, .55), tr: (.12, 18, .7)}; s.octagon(-.12, .10, .76, tr); s.lathe(V(0, .08, 0), [(0, .62), (.12, .59), (.9, .47), (1.45, .41), (1.50, .44)], st, "root")
-    s.lathe(V(0, 1.53, 0), [(0, .54), (.05, .52), (.28, .36), (.46, .18), (.54, .05)], sh, "root", folds=22, amp=.012); [s.ring(V(0, 1.55 + y, 0), r, .016, sh, "root") for y, r in ((.0, .535), (.13, .46), (.26, .375), (.38, .27))]; s.ball(V(0, 2.08, 0), .05, ir, "root")
-    s.slab(V(.56, .33, .12), V(.06, .25, .15), tr, "root", R=rot((0, 1, 0), -12), bevel=.02); s.slab(V(.615, .31, .13), V(.03, .21, .11), wd, "root", R=rot((0, 1, 0), -12)); s.limb(V(.40, 1.66, 0), V(.72, 1.70, 0), .055, .05, wd, "root")
-    for a, y, r in ((.0, .95, .465), (-.75, .72, .50), (.85, 1.22, .44), (2.2, .9, .47)): d = V(np.cos(a), 0, np.sin(a)); R = turn(d[0], d[2]); s.slab(d * r + V(0, y, 0), V(.035, .11, .085), tr, "root", R=R); s.slab(d * (r + .025) + V(0, y, 0), V(.02, .082, .058), win, "root", R=R); s.limb(d * (r + .05) + V(0, y - .08, 0), d * (r + .05) + V(0, y + .08, 0), .008, .008, wd, "root"); s.lit.append((d * r + V(0, y, 0), .10, .35))
-    for i, (x, z, a, r) in enumerate(((.62, -.42, 62, .25), (.50, .62, 74, .20), (.83, -.30, 8, .22))): R = rot((0, 1, 0), [40, -50, 0][i]) @ rot((0, 0, 1), a); c = V(x, r * np.sin(np.radians(a)) * .8 + .04, z); s.lathe(c, [(-.05, r), (.05, r)], tr if i == 2 else st, "root", R=R); s.lathe(c, [(-.08, .05), (.08, .05)], ir, "root", R=R)
-    g = np.random.default_rng(3); [s.ball(V(.45 + .1 * i, .09, .78 - .05 * i), V(.09, .10, .075), s.sack, "root") for i in range(0)]; return s, dict(voxel=.0105, faces=15000)
-def mill_sails():
-    s = Prop(3.3, floor=-9); wd, cl, ir = s.mat((.40, .28, .17), WOOD), s.mat((.86, .77, .60), CLOTH), s.mat((.30, .27, .25), METAL); s.lathe(V(-.04, 0, 0), [(-.05, .085), (.08, .06), (.13, .02)], ir, "root", R=rot((0, 0, 1), -90))
-    for i in range(4):
-        R = rot((1, 0, 0), 90 * i + 8); q = lambda *a: R @ V(*a); s.limb(q(0, 0, 0), q(0, 1.18, 0), .030, .018, wd, "root"); s.slab(q(-.012, .70, .115), V(.007, .42, .095), cl, "root", R=R @ rot((0, 1, 0), 14), bend=.0); [s.limb(q(.0, y, -.02), q(-.01, y, .225), .010, .008, wd, "root") for y in np.linspace(.30, 1.10, 6)]; s.limb(q(-.012, .28, .22), q(-.012, 1.13, .22), .011, .010, wd, "root")
-    return s, dict(voxel=.0098, faces=5200)
-def kiln():
-    s = Prop(2.9); br, st, ir, gl, wd, pot = s.mat((.62, .30, .18), STONE), s.mat((.50, .44, .38), STONE), s.mat((.26, .23, .22), METAL), s.mat((1.0, .42, .10), GLOW, glow=5.0), s.mat((.40, .27, .17), WOOD), s.mat((.66, .36, .20), LEATHER, rough=.5)
-    s.blocks = {br: (.075, 26, .7), st: (.11, 18, .85)}; s.octagon(-.12, .09, .92, st); s.lathe(V(0, .07, 0), [(0, .72), (.30, .76), (.62, .70), (.95, .47), (1.22, .29), (1.60, .215), (1.66, .245), (1.74, .245)], br, "root"); s.lathe(V(0, 1.55, 0), [(0, .15), (.5, .15)], br, "root", cut=False) if False else None
-    s.ball(V(0, 1.86, 0), V(.17, .16, .17), br, "root", .01, cut=True); s.ball(V(0, 1.72, 0), V(.15, .05, .15), gl, "root")
-    [s.ring(V(0, y, 0), r + .012, .020, ir, "root") for y, r in ((.42, .765), (.74, .685), (1.08, .43), (1.42, .262))]
-    for a, w in ((0, 1.0), (1.9, .62), (-1.9, .62)):
-        d = V(np.cos(a), 0, np.sin(a)); R = turn(d[0], d[2]); s.limb(d * .80 + V(0, .16, 0), d * .80 + V(0, .16 + .22 * w, 0), .215 * w, .20 * w, st, "root", flat=(1, 1, 1)); s.limb(d * .92 + V(0, .10, 0), d * .92 + V(0, .15 + .22 * w, 0), .165 * w, .15 * w, st, "root", .006, cut=True); s.limb(d * .60 + V(0, .10, 0), d * .60 + V(0, .15 + .22 * w, 0), .19 * w, .17 * w, br, "root", .006, cut=True); s.ball(d * .66 + V(0, .20, 0), V(.13, .14, .15) * w, gl, "root"); s.lit.append((d * .80 + V(0, .22, 0), .20 * w, .9))
-    g = np.random.default_rng(1); [s.limb(V(.30 + .02 * g.random(), .06 + .085 * r, .86 + .088 * c + .044 * (r % 2)), V(.78, .06 + .085 * r, .86 + .088 * c + .044 * (r % 2)), .043, .043, wd, "root", .004) for r in range(4) for c in range(4 - r)]
-    for x, z, k in ((.92, -.52, 1.0), (1.05, -.36, .7), (.74, -.72, .8)): s.lathe(V(x, 0, z), [(0, .06 * k), (.05 * k, .10 * k), (.14 * k, .12 * k), (.22 * k, .075 * k), (.25 * k, .085 * k)], pot, "root")
-    return s, dict(voxel=.0105, faces=15000)
-def window():
-    s = Prop(3.1); st, tr, ld, gl = s.mat((.56, .54, .60), STONE), s.mat((.42, .40, .47), STONE), s.mat((.20, .20, .24), METAL), s.mat((1.0, 1.0, 1.0), GLASS, glow=1.7); s.bricks = {st: (.115, .20)}
-    s.slab(V(0, -.02, 0), V(.30, .09, .98), tr, "root", bevel=.02); [s.slab(V(0, .60, z), V(.145, .62, .15), st, "root", bevel=.015) for z in (-.76, .76)]; [s.slab(V(0, h, z), V(.18, .035, .185), tr, "root", bevel=.012) for z in (-.76, .76) for h in (.14, 1.20)]; [s.slab(V(-.20, .40, z), V(.14, .42, .10), st, "root", R=rot((0, 0, 1), -9), bevel=.02) for z in (-.76, .76)]
-    arc = lambda sg, t: V(0, 1.22 + 1.10 * np.sin(t), sg * (.76 - 1.52 * (1 - np.cos(t)) * .98)); T = np.linspace(0, .86, 9)
-    for sg, n in ((1, 9), (-1, 6)): P = [arc(sg, t) for t in T[:n]]; [s.slab((P[i] + P[i + 1]) / 2, V(.125, np.linalg.norm(P[i + 1] - P[i]) * .53, .115), st, "root", R=rot((1, 0, 0), np.degrees(np.arctan2((P[i + 1] - P[i])[2], (P[i + 1] - P[i])[1]))), bevel=.018) for i in range(n - 1)]
-    c = V(0, 1.42, 0); X = rot((0, 0, 1), 90); s.ring(c, .50, .050, tr, "root", R=X); s.ring(c, .17, .026, ld, "root", R=X); [s.limb(c + V(0, np.sin(a) * .17, np.cos(a) * .17), c + V(0, np.sin(a) * .49, np.cos(a) * .49), .020, .020, ld, "root") for a in np.linspace(0, 2 * np.pi, 9)[:8] + .39]
-    s.lathe(c, [(-.012, .485), (.012, .485)], gl, "root", R=X); s.slab(c + V(0, .33, -.40), V(.06, .20, .16), gl, "root", R=rot((1, 0, 0), 38), cut=True)            # one pane already fallen out
-    s.slab(V(0, .50, 0), V(.012, .40, .56), gl, "root"); s.ball(V(0, .30, .60), V(.05, .34, .20), gl, "root", cut=True); [s.limb(V(0, .08, z), V(0, .93, z), .028, .028, tr, "root") for z in (-.30, .0, .30)]; s.limb(V(0, .92, -.62), V(0, .92, .62), .035, .035, tr, "root"); [s.limb(V(0, y, -.6), V(0, y, .6), .011, .011, ld, "root") for y in (.34, .62)]
-    g = np.random.default_rng(6); [s.slab(V(g.uniform(.25, .75), .05, z), V(*g.uniform(.05, .12, 3)), st, "root", R=rot(g.normal(size=3), g.uniform(0, 70)), bevel=.012) for z in g.uniform(-1.0, -.35, 6)]; [s.slab(V(g.uniform(.35, .8), .03, z), V(.008, .06, .05), gl, "root", R=rot(g.normal(size=3), 60)) for z in g.uniform(-.8, .5, 7)]
-    s.lit = [(c, .30, .16)]; return s, dict(voxel=.0098, faces=16000)
-def weather():
-    s = Prop(2.9); st, tr, rf, br, win, pa, wd = s.mat((.50, .50, .58), STONE), s.mat((.36, .36, .43), STONE), s.mat((.25, .26, .38), STONE), s.mat((.70, .52, .24), METAL), s.mat(CREAM, GLOW, glow=3.0), s.mat((.90, .86, .74), CLOTH), s.mat((.34, .24, .16), WOOD); s.bricks = {st: (.10, .19)}
-    s.octagon(-.12, .08, .62, tr); L = rot((1, 0, 0), 4); q = lambda x, y, z: L @ V(x, y, z); s.slab(q(0, .60, 0), V(.36, .60, .36), st, "root", R=L, bevel=.02); s.slab(q(0, 1.22, 0), V(.43, .045, .43), tr, "root", R=L); s.slab(q(.0, 1.52, 0), V(.33, .28, .33), st, "root", R=L @ rot((0, 1, 0), 6), bevel=.02); s.slab(q(0, 1.82, 0), V(.42, .04, .42), tr, "root", R=L)
-    def roof(p): d = (p - q(0, 1.85, 0)) @ L; h = d[:, 1]; w = np.interp(h, [0, .12, .62, .95], [.46, .33, .13, .015]); return np.maximum(np.maximum(np.abs(d[:, 0]), np.abs(d[:, 2])) - w, np.maximum(-h, h - .95)) * .8
-    s.add(roof, q(-.6, 1.8, -.6), q(.6, 2.9, .6), rf, "root", .01); s.bricks[rf] = (.075, .11)
-    c = q(.345, 1.53, 0); X = L @ rot((0, 0, 1), 90); s.lathe(c, [(-.03, .215), (.03, .215)], win, "root", R=X); s.ring(c + V(-.02, 0, 0), .225, .026, br, "root", R=X); [s.limb(c + V(.03, 0, 0), c + V(.03, np.sin(a) * k, np.cos(a) * k), .014, .006, wd, "root") for a, k in ((1.1, .19), (3.0, .14))]; [s.ball(c + V(.03, np.sin(a) * .175, np.cos(a) * .175), .014, br, "root") for a in np.linspace(0, 6.28, 9)[:8]]
-    [s.slab(q(.36, y, z), V(.012, .05, .042), wd, "root", R=L) for y in (.86, 1.02) for z in (-.24, -.12, 0, .12, .24)]; g = np.random.default_rng(4); [s.slab(q(.375, y + g.uniform(-.01, .02), z), V(.03, .006, .032), pa, "root", R=L @ rot((1, 0, 0), g.uniform(-25, 25))) for y in (.86, 1.02) for z in (-.24, -.12, .12)]
-    s.slab(q(.37, .30, .05), V(.03, .24, .13), wd, "root", R=L); s.slab(q(.365, .55, .05), V(.05, .03, .17), tr, "root", R=L); s.slab(q(0, .58, .365), V(.10, .15, .012), win, "root", R=L); s.lit += [(c, .20, .35), (q(0, .58, .37), .14, .3)]
-    P = [q(0, 2.72, 0), q(.02, 2.95, .02), q(-.08, 3.06, .04), q(.03, 3.18, .02), q(-.03, 3.42, .03)]; [s.limb(P[i], P[i + 1], .018, .014, br, "root") for i in range(4)]; s.limb(q(.42, 1.86, -.42), q(.50, 2.30, -.50), .018, .016, br, "root"); [s.slab(V(g.uniform(.5, .95), .012, g.uniform(-.7, .7)), V(.055, .006, .04), pa, "root", R=rot((0, 1, 0), g.uniform(0, 180))) for _ in range(9)]
-    return s, dict(voxel=.0105, faces=15000)
-def weather_cups():
-    s = Prop(2.9, floor=-9); br = s.mat((.74, .55, .26), METAL); s.ball(V(0, 0, 0), .035, br, "root")
-    for a, b in around(3): s.limb(V(0, 0, 0), V(a * .25, 0, b * .25), .010, .010, br, "root"); s.ball(V(a * .27, 0, b * .27), .062, br, "root"); s.ball(V(a * .27, 0, b * .27) + V(b, 0, -a) * .035, .052, br, "root", .004, cut=True)
-    return s, dict(voxel=.0085, faces=900)
-
-# ---------------------------------------------------------------- homes in the southern marsh
-def stagtree():
-    s = Prop(3.2); bk, ir, fl, ms = s.mat((.80, .76, .68), WOOD), s.mat((.30, .27, .24), METAL), s.mat(CREAM, GLOW, glow=4.0), s.mat((.20, .30, .10), CLOTH); g = np.random.default_rng(12); tips = []
-    [s.limb(V(0, .28, 0), V(a * .55, -.08, b * .55), .13, .035, bk, "root", .06) for a, b in around(7, .2)]; P = [V(0, 0, 0), V(.03, .45, .03), V(-.02, .85, -.02)]; [s.limb(P[i], P[i + 1], (.19, .145)[i], (.145, .125)[i], bk, "root", .05) for i in range(2)]
-    for sg in (1, -1):                                                                 # two antlers, each a sweeping beam with tines
-        B = [P[2], V(.02, 1.08, .28 * sg), V(-.04, 1.42, .55 * sg), V(-.02, 1.82, .62 * sg), V(.06, 2.12, .48 * sg)]; [s.limb(B[i], B[i + 1], (.10, .082, .064, .046)[i], (.082, .064, .046, .014)[i], bk, "root", .04) for i in range(4)]
-        for i, d in ((1, V(.34, .20, .10 * sg)), (2, V(.30, .34, .16 * sg)), (2, V(-.22, .30, .22 * sg)), (3, V(.24, .30, .20 * sg)), (3, V(-.16, .34, -.02 * sg))): m = B[i] + d * .55 + V(0, -.03, 0); s.limb(B[i], m, .045, .034, bk, "root", .03); s.limb(m, B[i] + d * 1.15, .034, .007, bk, "root", .02); tips.append(m)
-        tips.append(B[2]); tips.append(B[4] - V(.0, .12, 0))
-    for i, p in enumerate(tips):
-        l = g.uniform(.10, .30); s.limb(p, p - V(0, l, 0), .005, .005, ir, "root"); s.lamp(p - V(0, l, 0), .036 + .012 * (i % 3), ir, fl)
-    [s.ball(V(a * .16, .22 + .5 * g.random(), b * .16), V(.07, .10, .07), ms, "root") for a, b in around(5)]; [s.ball(V(a * .62, .02, b * .62), V(.11, .07, .09), ms, "root") for a, b in around(6, .5)]; return s, dict(voxel=.0105, faces=15000)
-def butts():
-    s = Prop(2.7); sw, wd, sh, fe, cl = s.mat((.80, .64, .36), CLOTH), s.mat((.38, .26, .16), WOOD), s.mat((.50, .34, .20), WOOD), s.mat((.84, .40, .24), CLOTH), s.mat((.88, .78, .58), CLOTH); g = np.random.default_rng(5); s.faces_ = []
-    for x, z, r, h, yaw in ((.12, -.62, .40, .66, 6), (-.12, .22, .50, .92, -5), (.22, .92, .30, .50, -16)):
-        R = rot((0, 1, 0), yaw) @ rot((0, 0, 1), 24); c = V(x, h, z); X = R @ rot((0, 0, 1), -90); s.lathe(c, [(-.09, r * .97), (-.03, r), (.03, r), (.075, r * .96)], sw, "root", R=X); s.faces_.append((c, R, r))
-        [s.ring(c + R @ V(k, 0, 0), r * .985, .020, wd, "root", R=X) for k in (-.06, .045)]; [s.limb(c + R @ V(-.09, r * .7, z2 * r * .5), V(x + .10, -.1, z + z2 * r * 1.05), .034, .040, wd, "root") for z2 in (-1, 1)]; s.limb(c + R @ V(-.10, r * .7, 0), V(x - .62, -.1, z), .034, .038, wd, "root")
-        for i in range(5): a, l = g.uniform(0, 6.28), r * .75 * g.random() ** .7; p = c + R @ V(.07, np.sin(a) * l, np.cos(a) * l); d = R @ V(1, g.uniform(-.1, .1), g.uniform(-.1, .1)); s.limb(p, p + d * .26, .0085, .0085, sh, "root"); s.ball(p + d * .25, V(.045, .018, .018), fe, "root", R=R)
-    s.limb(V(-.45, -.1, -1.15), V(-.40, 1.75, -1.15), .045, .034, wd, "root"); s.limb(V(-.45, -.1, 1.30), V(-.42, 1.55, 1.30), .045, .034, wd, "root"); A, B = V(-.40, 1.68, -1.15), V(-.42, 1.48, 1.30); r_ = lambda t: A + (B - A) * t - V(0, .30 * np.sin(np.pi * t), 0); [s.limb(r_(i / 14), r_((i + 1) / 14), .008, .008, wd, "root") for i in range(14)]
-    [s.slab(r_((i + .5) / 11) - V(0, .075, 0), V(.006, .075, .055), fe if i % 2 else cl, "root", R=rot((1, 0, 0), g.uniform(-14, 14))) for i in range(11)]
-    def paint(P, N, col, rough, glow, mi):
-        q = np.flatnonzero(mi == sw)
-        for c, R, r in s.faces_:
-            d = (P[q] - c) @ R; l = np.hypot(d[:, 1], d[:, 2]) / r; on = (l < .985) & (d[:, 0] > .05) & (d[:, 0] < .14); glow[q[on]] = -.01 - l[on]      # read by the shader, which paints the rings
-        return col, rough, glow
-    return s, dict(voxel=.0105, faces=13000, extra=paint)
-def bell():
-    s = Prop(3.0); bz, ir, wd, ms, st = s.mat((.60, .46, .24), METAL, rough=.42), s.mat((.24, .22, .22), METAL), s.mat((.32, .22, .14), WOOD), s.mat((.17, .27, .09), CLOTH), s.mat((.46, .46, .44), STONE); R = rot((0, 0, 1), -52) @ rot((1, 0, 0), 10); o = V(-.18, .10, 0)
-    prof = [(-.30, .80), (-.24, .78), (-.10, .64), (.15, .545), (.50, .47), (.80, .40), (.96, .26), (1.0, .06)]; s.lathe(o, [(h, r) for h, r in prof], bz, "root", R=R); s.lathe(o, [(h - .07, max(.02, r - .055)) for h, r in prof[:7]], bz, "root", R=R) if False else None
-    def inner(p): q = (p - o) @ R; l = np.hypot(q[:, 0], q[:, 2]); return np.maximum(l - np.interp(q[:, 1], [h - .05 for h, _ in prof], [max(.01, r - .075) for _, r in prof]), q[:, 1] - .88) * .85
-    s.add(inner, V(-1.4, -.6, -1.1), V(1.4, 1.6, 1.1), bz, "root", .006, cut=True); [s.ring(o + R @ V(0, y, 0), r + .004, .018, bz, "root", R=R) for y, r in ((-.13, .665), (-.06, .625), (.58, .455), (.66, .437), (.86, .355))]
-    J = [R @ V(0, y, 0) + o + R @ V(np.sin(y * 9) * .05 + .60 - y * .22, 0, .16 + np.cos(y * 7) * .04) for y in np.linspace(-.34, .42, 7)]; [s.limb(J[i], J[i + 1], .030 - i * .003, .027 - i * .003, bz, "root", .004, cut=True) for i in range(6)]      # the crack that silenced it
-    s.limb(o + R @ V(0, .3, 0), o + R @ V(.10, -.36, .05), .035, .045, ir, "root"); s.ball(o + R @ V(.11, -.42, .05), .115, ir, "root"); s.slab(o + R @ V(0, 1.10, 0), V(.10, .09, .62), wd, "root", R=R @ rot((1, 0, 0), 6), bevel=.02); [s.ring(o + R @ V(0, 1.06, z), .115, .022, ir, "root", R=R @ rot((1, 0, 0), 90)) for z in (-.16, .16)]
-    s.slab(V(-.62, .55, -.95), V(.075, .72, .075), wd, "root", R=rot((1, 0, 0), 13)); s.slab(V(-.70, .28, .98), V(.075, .42, .075), wd, "root", R=rot((1, 0, 0), -22)); s.slab(V(.30, .05, .98), V(.50, .07, .07), wd, "root", R=rot((0, 1, 0), 24)); g = np.random.default_rng(8); [s.ball(V(a * .95, -.02, b * .95), V(.17, .13, .15) * g.uniform(.6, 1.2), st, "root") for a, b in around(8, .3)]
-    [s.ball(o + R @ V(np.cos(a) * r, y, np.sin(a) * r), V(.13, .05, .13), ms, "root", R=R) for a, y, r in ((2.6, .62, .44), (3.4, .2, .52), (2.9, -.12, .64))]
-    def paint(P, N, col, rough, glow, mi):
-        q = mi == bz; k = np.clip(.5 + .9 * wob(P[q], 5, 2) + .5 * N[q, 1], 0, 1)[:, None] * .62; col[q] = col[q] * (1 - k) + np.array([.26, .46, .40]) * k; rough[q] = rough[q] + .3 * k[:, 0]; return col, rough, glow
-    return s, dict(voxel=.0105, faces=14000, extra=paint)
-def boat():
-    s = Prop(3.0); hl, tr, wd, cl, ir, fl, rp = s.mat((.20, .42, .43), WOOD), s.mat((.78, .60, .34), WOOD), s.mat((.38, .26, .16), WOOD), s.mat((.72, .62, .46), CLOTH), s.mat((.28, .26, .26), METAL), s.mat(CREAM, GLOW, glow=4.0), s.mat((.55, .44, .28), CLOTH)
+# ---------------------------------------------------------------- the hill
+def glaze(s, c, m=None): return s.mat(c, LEATHER, rough=.16)
+def awning(s, o, w, d, drop, a, b, n=8, R=None):
+    """A striped cloth sloping toward +X from o, w wide (along Z)."""
+    M = np.eye(3) if R is None else R
+    for i in range(n): z = (i + .5 - n / 2) * w / n; s.limb(o + M @ V(0, 0, z), o + M @ V(d, -drop, z), w / n * .20, w / n * .20, a if i % 2 else b, "root", .003, flat=(1, 1, 1)); s.slab(o + M @ V(d * .5, -drop * .5, z), V(np.hypot(d, drop) * .5, .012, w / n * .5), a if i % 2 else b, "root", .003, R=M @ rot(Z, -np.degrees(np.arctan2(drop, d))), bevel=.004); s.slab(o + M @ V(d, -drop - .035, z), V(.010, .045, w / n * .46), a if i % 2 else b, "root", .003, R=M, bevel=.008)
+def lemon(s, c, r, ye, gr, R=None):
+    M = np.eye(3) if R is None else R; s.ball(c, V(r * 1.18, r, r), ye, "root", .02, M); s.ball(c + M @ V(r * 1.12, 0, 0), V(r * .30, r * .26, r * .26), ye, "root", r * .3, M); s.ball(c - M @ V(r * 1.08, 0, 0), V(r * .22, r * .20, r * .20), ye, "root", r * .3, M); s.ball(c - M @ V(r * 1.25, -r * .25, -r * .25), V(r * .45, r * .05, r * .22), gr, "root", .004, M @ rot(Z, 25))
+def funicular():
+    """The little train up the hill, stepped like the street it saves you from climbing."""
+    s = Prop(3.0); tu, tr, ir, ye, cr, win, wd, fl, br = s.mat((.80, .62, .38), STONE), s.mat((.42, .40, .40), STONE), s.mat((.22, .22, .24), METAL), glaze(s, (.96, .60, .10)), glaze(s, (.96, .92, .80)), s.mat((1.0, .82, .52), GLOW, glow=1.5), s.mat((.40, .26, .15), WOOD), s.mat(CREAM, GLOW, glow=4.0), s.mat((.76, .56, .26), METAL)
+    s.bricks = {tu: (.10, .22)}; up = 24; S = rot(X, -up); base = V(0, .42, 0); q = lambda x, y, z: base + S @ V(x, y, z)      # runs along Z, climbing to -Z... its side faces the street
+    def ramp(p): t = (p - base) @ S; return np.maximum(np.maximum(np.abs(p[:, 0]) - .36, np.abs(p[:, 2]) - 1.02), np.maximum(t[:, 1] + .03, -.12 - p[:, 1])) * .9
+    s.add(ramp, V(-.4, -.12, -1.1), V(.4, 1.1, 1.1), tu, "root", .006); [s.limb(V(-.5, .10, z), V(.5, .10, z), r, r, tu, "root", .004, cut=True) for z, r in ((-.68, .24), (-.12, .17), (.34, .09))]
+    [s.slab(q(x, .0, 0), V(.028, .030, 1.06), ir, "root", R=S, bevel=.006) for x in (-.22, .22)]; [s.slab(q(0, -.03, z), V(.33, .022, .035), wd, "root", R=S, bevel=.006) for z in np.linspace(-1.0, 1.0, 13)]; s.limb(q(0, .03, -1.05), q(0, .03, .2), .012, .012, ir, "root")
+    for i in range(3):      # three cabins, each a step above the last
+        z = .50 - .42 * i; f = q(0, 0, z)[1] + .12; c = V(0, f, z); s.slab(c + V(0, .02, 0), V(.27, .10, .205), ye, "root", .004, bevel=.03); s.slab(c + V(0, .26, 0), V(.265, .17, .20), ye, "root", .004, bevel=.03); s.slab(c + V(0, .455, 0), V(.29, .030, .215), cr, "root", .004, bevel=.02); s.slab(c + V(0, .115, 0), V(.280, .012, .207), cr, "root", .003, bevel=.004)
+        for sg in (1, -1): [s.slab(c + V(sg * .262, .285, dz), V(.010, .095, .070), win, "root", .002, bevel=.02) for dz in (-.092, .092)]; [s.slab(c + V(sg * .275, .285, dz), V(.007, .11, .012), cr, "root", .002, bevel=.004) for dz in (-.175, 0, .175)]
+    f = q(0, 0, .50)[1] + .12; s.slab(V(0, f + .285, .705), V(.18, .095, .012), win, "root", .002, bevel=.02); [s.ball(V(x, f + .02, .715), V(.035, .035, .02), fl, "root") for x in (-.17, .17)]; [s.limb(q(x, .05, z), q(x * 1.18, .05, z), .055, .055, ir, "root") for x in (-.22, .22) for z in (.62, .30, -.10, -.42)]
+    for sg in (1, -1): s.slab(V(.52 * sg, .02, .86), V(.12, .14, .16), tr, "root", bevel=.02)
+    s.limb(V(.46, .0, .92), V(.46, 1.18, .92), .024, .018, ir, "root"); s.ball(V(.46, 1.26, .92), V(.075, .085, .075), fl, "root"); s.lathe(V(.46, 1.31, .92), [(0, .085), (.05, .03)], ir, "root"); s.slab(V(.48, .80, .92), V(.012, .11, .20), glaze(s, (.10, .32, .58)), "root", bevel=.02); s.slab(V(.492, .80, .92), V(.006, .025, .15), cr, "root", bevel=.004)
+    s.lit = [(V(.3, .8, .4), .4, .12), (V(.46, 1.2, .92), .15, .5)]; return s, dict(voxel=.0100, faces=20000)
+def friggitoria():
+    """Fried things, by the bucket. The pan came first and the shop was built round it."""
+    s = Prop(2.9); cu, ir, oil, st, fl, do, wd, wh, red, cr = s.mat((.80, .42, .20), METAL, rough=.28), s.mat((.16, .15, .16), METAL), s.mat((.92, .56, .10), LEATHER, rough=.06), s.mat((.46, .43, .42), STONE), s.mat(FIRE, GLOW, glow=4.5), s.mat((.90, .60, .26), LEATHER, rough=.6), s.mat((.46, .30, .17), WOOD), glaze(s, (.96, .95, .92)), s.mat((.84, .16, .10), CLOTH), s.mat((.96, .92, .82), CLOTH); g = np.random.default_rng(5)
+    s.blocks = {st: (.10, 20, .6)}; s.octagon(-.12, .10, .82, st); s.lathe(V(0, .08, 0), [(0, .52), (.24, .50), (.28, .53)], st, "root")
+    [s.slab(V(a * .50, .20, b * .50), V(.10, .09, .13), st, "root", R=turn(a, b), cut=True) for a, b in around(6)]; [s.ball(V(a * .44, .17, b * .44), V(.07, .07, .11), fl, "root", .02, turn(a, b)) for a, b in around(6)]
+    p = V(0, .36, 0); prof = [(0, .44), (.05, .58), (.16, .74), (.30, .83), (.36, .86)]; s.lathe(p, prof, cu, "root")
+    def inner(q): l = np.hypot(q[:, 0], q[:, 2]); return np.maximum(l - np.interp(q[:, 1] - p[1], [h + .04 for h, _ in prof], [r - .04 for _, r in prof]), .40 - q[:, 1]) * .8
+    s.add(inner, V(-.9, .38, -.9), V(.9, .9, .9), cu, "root", .004, cut=True); s.lathe(p, [(.10, .60), (.245, .775)], oil, "root"); s.ring(p + V(0, .36, 0), .86, .022, cu, "root")
+    for sg in (1, -1): c = p + V(0, .30, sg * .90); [s.limb(c + V(np.cos(t) * .13, .0, sg * np.sin(t) * .13), c + V(np.cos(t + .45) * .13, 0, sg * np.sin(t + .45) * .13), .026, .026, ir, "root") for t in np.linspace(0, np.pi - .45, 6)]
+    for i, (a, b) in enumerate(around(9, .2)): r = .50 if i % 3 else .22; c = p + V(a * r, .275, b * r); s.ball(c, V(.155, .070, .105), do, "root", .004, turn(np.cos(i * 2.1), np.sin(i * 2.1))); [s.ball(c + V(*(g.uniform(-1, 1, 3) * (.09, .0, .06))) + V(0, .060, 0), .022, do, "root", .012) for _ in range(4)]
+    [s.ball(p + V(np.cos(t) * r, .25, np.sin(t) * r), g.uniform(.012, .030), oil, "root", .004) for t, r in zip(g.uniform(0, 6.28, 40), g.uniform(.1, .74, 40))]
+    a, b = p + V(-.20, .26, .30), V(-.95, 1.55, .55); s.limb(a, b, .028, .024, ir, "root"); s.ring(a, .15, .016, ir, "root", R=rot(X, 12)); [s.limb(a + V(-.14, 0, z), a + V(.14, 0, z), .007, .007, ir, "root", .002) for z in (-.09, -.045, 0, .045, .09)]
+    for sg in (1, -1): s.limb(V(-.62, .05, sg * .66), V(-.62, 1.75, sg * .66), .040, .034, wd, "root")
+    s.limb(V(-.62, 1.70, -.70), V(-.62, 1.70, .70), .034, .034, wd, "root"); awning(s, V(-.66, 1.80, 0), 1.56, .62, .26, red, cr, 8); s.slab(V(-.60, 1.42, 0), V(.022, .13, .46), wh, "root", bevel=.03); [s.ball(V(-.572, 1.42, z), V(.012, .050, .075), do, "root", .003) for z in (-.28, 0, .28)]
+    [s.lamp(V(-.10, 1.52, z), .075, ir, s.mat(CREAM, GLOW, glow=4.0)) for z in (-.60, .60)]; k = V(.74, .10, .74); s.lathe(k, [(0, .10), (.16, .13)], s.mat((.94, .88, .72), CLOTH), "root"); [s.ball(k + V(np.cos(t) * .06, .18, np.sin(t) * .06), V(.05, .035, .05), do, "root") for t in range(5)]
+    s.lit += [(V(a * .5, .18, b * .5), .16, .6) for a, b in around(6)]; return s, dict(voxel=.0105, faces=20000)
+def majolica():
+    """A corner of a tiled cloister: painted pillars, a vine overhead, a bench nobody gives up."""
+    s = Prop(2.7); wh, bl, ye, gr, st, wd, lf, le = glaze(s, (.94, .92, .84)), glaze(s, (.10, .30, .62)), glaze(s, (.95, .72, .16)), glaze(s, (.16, .46, .28)), s.mat((.72, .62, .48), STONE), s.mat((.44, .29, .17), WOOD), s.mat((.22, .42, .13), HAIR), s.mat((1.0, .82, .12), LEATHER, rough=.4); g = np.random.default_rng(12); s.bricks = {st: (.12, .26)}
+    s.slab(V(0, .0, 0), V(.92, .10, 1.02), st, "root", bevel=.02); [s.slab(V(x, .104, z), V(.075, .008, .075), bl if (i + j) % 2 else wh, "root", .002, bevel=.004) for i, x in enumerate(np.linspace(-.80, .80, 11)) for j, z in enumerate(np.linspace(-.88, .88, 12))]
+    P = [(x, z) for x in (-.68, .62) for z in (-.78, 0, .78)]
+    for x, z in P:
+        o = V(x, .10, z); s.lathe(o, [(0, .17), (.10, .17), (.12, .13)], st, "root")
+        def oct_(p, o=o): a = np.arctan2(p[:, 2] - o[2], p[:, 0] - o[0]); l = np.hypot(p[:, 0] - o[0], p[:, 2] - o[2]) * np.cos((a + np.pi / 8) % (np.pi / 4) - np.pi / 8); return np.maximum(l - .105, np.abs(p[:, 1] - .72) - .56)
+        s.add(oct_, o + V(-.13, 0, -.13), o + V(.13, 1.3, .13), wh, "root", .004)
+        for k in range(7): y = .24 + k * .15; a0 = k * .8; [s.ball(o + V(np.cos(a0 + t) * .102, y + .024 * t, np.sin(a0 + t) * .102), V(.030, .034, .030), (ye, gr, bl)[(k + j) % 3], "root", .003) for j, t in enumerate(np.linspace(0, 6.28, 8)[:7])]
+        [s.ring(o + V(0, y, 0), .106, .012, bl, "root") for y in (.16, 1.17)]; s.slab(o + V(0, 1.24, 0), V(.16, .05, .16), st, "root", bevel=.02)
+    [s.limb(V(x, 1.43, -1.02), V(x, 1.43, 1.02), .040, .040, wd, "root") for x in (-.68, .62)]; [s.limb(V(-.92, 1.50, z), V(.86, 1.50, z), .030, .030, wd, "root") for z in np.linspace(-.9, .9, 7)]
+    for i in range(46): x, z = g.uniform(-.85, .80), g.uniform(-.95, .95); s.ball(V(x, 1.56 + g.uniform(-.03, .06), z), V(g.uniform(.09, .15), .045, g.uniform(.08, .13)), lf, "root", .012, rot(g.normal(size=3), 25))
+    [lemon(s, V(x, 1.42, z), .055, le, lf, rot(Z, -80)) for x, z in zip(g.uniform(-.75, .75, 12), g.uniform(-.9, .9, 12))]
+    for z in (-.39, .39): s.slab(V(.62, .27, z), V(.13, .17, .27), wh, "root", bevel=.02); s.slab(V(.62, .455, z), V(.16, .022, .29), bl, "root", bevel=.01); [s.slab(V(.752, .28, z + dz), V(.006, .11, .075), (ye, gr, bl)[j], "root", .002, bevel=.02) for j, dz in enumerate((-.17, 0, .17))]; [s.ball(V(.762, .28, z + dz), V(.008, .05, .035), wh, "root", .002) for dz in (-.17, 0, .17)]
+    c = V(0, .10, 0); s.lathe(c, [(0, .13), (.30, .07), (.34, .24), (.40, .27)], wh, "root"); s.lathe(c, [(.36, .20), (.395, .235)], s.mat((.20, .62, .70), LEATHER, rough=.05), "root"); s.ring(c + V(0, .40, 0), .265, .020, bl, "root"); return s, dict(voxel=.0098, faces=24000)
+def limonata():
+    """A lemonade stand in the shape of its only argument."""
+    s = Prop(2.8); ye, gr, wd, ir, wh, cl, cr, fl, st, dk = s.mat((.98, .78, .10), LEATHER, rough=.45), s.mat((.20, .46, .16), LEATHER, rough=.5), s.mat((.50, .32, .18), WOOD), s.mat((.76, .56, .28), METAL), glaze(s, (.97, .96, .92)), s.mat((.20, .52, .26), CLOTH), s.mat((.97, .95, .86), CLOTH), s.mat(CREAM, GLOW, glow=3.0), s.mat((.56, .53, .50), STONE), s.mat((.10, .07, .05), WOOD); g = np.random.default_rng(3)
+    s.octagon(-.12, .08, .84, st); s.ball(V(0, .86, 0), V(.66, .80, .66), ye, "root"); s.ball(V(0, 1.66, 0), V(.17, .16, .17), ye, "root", .14); s.lathe(V(0, .02, 0), [(0, .52), (.14, .54)], wd, "root")
+    [s.ball(V(np.cos(a) * np.sin(b) * .66, .86 + np.cos(b) * .80, np.sin(a) * np.sin(b) * .66), .020, ye, "root", .012, cut=True) for a, b in zip(g.uniform(0, 6.28, 110), np.arccos(g.uniform(-.6, .95, 110)))]
+    s.limb(V(0, 1.76, 0), V(.05, 2.02, .04), .045, .035, wd, "root"); [s.ball(V(.04 + a * .26, 1.96 + .02 * i, b * .26), V(.25, .028, .12), gr, "root", .006, turn(a, b) @ rot(Z, -14)) for i, (a, b) in enumerate(around(3, .5))]
+    s.slab(V(.55, .92, 0), V(.32, .24, .36), ye, "root", .01, cut=True, bevel=.10); s.slab(V(.26, .92, 0), V(.02, .26, .38), dk, "root", bevel=.01); s.slab(V(.62, .66, 0), V(.17, .025, .46), wd, "root", bevel=.012); s.slab(V(.60, .40, 0), V(.030, .25, .40), wd, "root", bevel=.012); [s.slab(V(.632, .40, z), V(.010, .24, .035), cl, "root", bevel=.004) for z in np.linspace(-.32, .32, 5)]
+    awning(s, V(.46, 1.40, 0), .96, .46, .16, cl, cr, 7); [s.limb(V(.74, .68, z), V(.88, 1.24, z), .016, .016, ir, "root") for z in (-.44, .44)]
+    for z in (-.30, -.12): s.lathe(V(.66, .685, z), [(0, .035), (.10, .045), (.105, .040)], wh, "root"); s.ball(V(.66, .79, z), V(.035, .02, .035), ye, "root")
+    s.lathe(V(.66, .685, .20), [(0, .07), (.05, .10), (.16, .09), (.22, .05), (.26, .06)], wh, "root"); s.ring(V(.66, .81, .33), .045, .012, wh, "root", R=rot(Z, 90) @ rot(X, 90)); s.lamp(V(.60, 1.28, .0), .070, ir, fl)
+    for x, z in ((.30, -.86), (-.10, .92)): s.slab(V(x, .12, z), V(.17, .12, .13), wd, "root", R=rot(Y, x * 60), bevel=.01); [lemon(s, V(x, .26, z) + V(*(g.uniform(-1, 1, 3) * (.10, .02, .07))), .055, ye, gr, rot(g.normal(size=3), 90)) for _ in range(7)]
+    s.lit.append((V(.5, 1.1, 0), .3, .25)); return s, dict(voxel=.0102, faces=20000)
+# ---------------------------------------------------------------- the seafront
+def castle():
+    """A small stubborn castle that has seen off everyone but the pigeons."""
+    s = Prop(3.1); tu, tr, dk, wd, ir, fl, cl, cr, win = s.mat((.84, .67, .42), STONE), s.mat((.66, .50, .31), STONE), s.mat((.42, .40, .40), STONE), s.mat((.36, .22, .13), WOOD), s.mat((.20, .19, .20), METAL), s.mat(FIRE, GLOW, glow=4.0), s.mat((.14, .40, .66), CLOTH), s.mat((.95, .90, .76), CLOTH), s.mat(CREAM, GLOW, glow=2.2); s.blocks = {tu: (.095, 24, .5)}; s.bricks = {tr: (.095, .20)}
+    g = np.random.default_rng(6); [s.ball(V(a * .78, -.02, b * .78), V(.24, .15, .20) * g.uniform(.7, 1.2), dk, "root", .02, turn(a, b)) for a, b in around(11)]; s.lathe(V(0, -.10, 0), [(0, .80), (.30, .68), (.34, .70)], dk, "root")
+    def tower_(o, h, r):
+        s.lathe(o, [(0, r * 1.18), (h * .35, r), (h, r * .97)], tu, "root"); [s.ball(o + V(a * r * 1.0, h - .02, b * r * 1.0), V(r * .16, .07, r * .10), tu, "root", .006, turn(a, b)) for a, b in around(12)]; s.lathe(o, [(h, r * 1.16), (h + .10, r * 1.20)], tu, "root"); [s.slab(o + V(a * r * 1.10, h + .16, b * r * 1.10), V(r * .11, .075, r * .19), tu, "root", R=turn(a, b), bevel=.012) for a, b in around(8, .2)]; s.well(o, h + .06, h + .20, r * .95, tu)
+        [s.slab(o + V(a * r * .98, h * y, b * r * .98), V(.05, .075, .026), win, "root", R=turn(a, b), bevel=.02) for a, b, y in ((np.cos(.5), np.sin(.5), .74), (np.cos(-.6), np.sin(-.6), .56), (np.cos(.1), np.sin(.1), .42))]
+    tower_(V(-.08, .18, -.34), 1.32, .33); tower_(V(-.12, .18, .42), .92, .27); s.slab(V(.10, .44, .06), V(.24, .34, .36), tr, "root", bevel=.01); [s.slab(V(.32, .82, z), V(.035, .06, .06), tr, "root", bevel=.01) for z in (-.24, -.04, .16, .36)]
+    s.slab(V(.33, .36, .08), V(.05, .20, .13), wd, "root", bevel=.02); s.ball(V(.33, .56, .08), V(.05, .13, .13), wd, "root", .004); [s.slab(V(.385, y, .08), V(.008, .014, .12), ir, "root", bevel=.004) for y in (.28, .44, .58)]; s.slab(V(.56, .17, .08), V(.26, .025, .13), wd, "root", bevel=.01)
+    f = V(-.08, 1.62, -.34); s.limb(f, f + V(0, .62, 0), .018, .012, wd, "root"); [s.slab(f + V(.02 * np.sin(k), .52 - .02 * k, .06 + .075 * k), V(.008, .10 - .006 * k, .042), cl if k % 2 else cr, "root", .004, bevel=.004) for k in range(5)]
+    for z in (-.20, .36): s.lamp(V(.42, .72, z), .055, ir, fl)
+    return s, dict(voxel=.0108, faces=22000)
+def campanile():
+    """Rings the hour, more or less."""
+    s = Prop(3.0); tu, tr, wh, bz, ye, gr, wd, dk, win = s.mat((.86, .66, .40), STONE), s.mat((.60, .55, .50), STONE), s.mat((.95, .88, .72), STONE), s.mat((.74, .54, .24), METAL, rough=.3), glaze(s, (.95, .72, .14)), glaze(s, (.12, .42, .30)), s.mat((.34, .22, .13), WOOD), s.mat((.09, .07, .06), WOOD), s.mat(CREAM, GLOW, glow=2.2); s.bricks = {tu: (.085, .19)}
+    s.slab(V(0, .0, 0), V(.52, .12, .52), tr, "root", bevel=.02); s.slab(V(0, .60, 0), V(.38, .56, .38), tu, "root", bevel=.01); [s.slab(V(0, y, 0), V(.44, .030, .44), wh, "root", bevel=.012) for y in (.15, 1.18, 1.82)]; s.slab(V(0, 1.50, 0), V(.34, .32, .34), tu, "root", bevel=.01)
+    for ax in (0, 1):
+        R = rot(Y, 90 * ax); s.slab(V(0, 1.44, 0), V(.5, .17, .15) if ax == 0 else V(.15, .17, .5), tu, "root", cut=True, bevel=.004); s.limb(R @ V(-.5, 1.61, 0), R @ V(.5, 1.61, 0), .15, .15, tu, "root", .004, cut=True)
+    [s.slab(V(a * .37, y, b * .37), V(.03, .10, .055), win, "root", R=turn(a, b), bevel=.02) for a, b in around(4)[1:] for y in (.72,)]; [s.slab(V(a * .385, .72, b * .385), V(.012, .125, .080), wh, "root", R=turn(a, b), bevel=.01) for a, b in around(4)[1:]]
+    s.limb(V(.36, .98, 0), V(.41, .98, 0), .125, .125, wh, "root", .004); s.ring(V(.41, .98, 0), .125, .014, bz, "root", R=rot(Z, 90)); s.limb(V(.415, .98, 0), V(.42, 1.06, .02), .009, .007, dk, "root"); s.limb(V(.415, .98, 0), V(.42, .95, .055), .010, .008, dk, "root")
+    b = V(0, 1.34, 0); s.lathe(b, [(0, .135), (.03, .12), (.12, .085), (.18, .07), (.21, .03)], bz, "root"); s.well(b, -.03, .08, .09, bz); s.ball(b + V(0, -.01, 0), .030, dk, "root"); s.limb(V(0, 1.58, -.36), V(0, 1.58, .36), .025, .025, wd, "root")
+    c = V(0, 1.85, 0); s.octagon(1.84, 1.98, .30, wh); prof = [(.13 + np.sin(t) * .36, .30 * np.cos(t) + .01) for t in np.linspace(0, 1.45, 8)]; s.lathe(c, prof, ye, "root"); [s.limb(c + V(a * prof[i][1], prof[i][0], e * prof[i][1]), c + V(a * prof[i + 1][1], prof[i + 1][0], e * prof[i + 1][1]), .020, .018, gr, "root", .003) for a, e in around(8, .39) for i in range(7)]; s.lathe(c, [(.47, .06), (.56, .05), (.60, .07), (.70, .015)], wh, "root"); s.limb(c + V(0, .66, 0), c + V(0, .86, 0), .010, .008, bz, "root"); s.ball(c + V(0, .76, 0), .026, bz, "root")
+    [s.lathe(V(a * .38, 1.84, e * .38), [(0, .045), (.05, .05), (.12, .015)], wh, "root") for a, e in around(4, .785)]; s.slab(V(.40, .30, 0), V(.03, .18, .10), wd, "root", bevel=.01); return s, dict(voxel=.0100, faces=20000)
+def lighthouse():
+    """Leads every boat home, and most of the scooters."""
+    s = Prop(2.7); wh, red, st, ir, fl, wd, bl = glaze(s, (.95, .93, .88)), glaze(s, (.82, .16, .12)), s.mat((.50, .48, .48), STONE), s.mat((.18, .18, .20), METAL), s.mat((1.0, .86, .50), GLOW, glow=5.0), s.mat((.30, .18, .11), WOOD), s.mat((.92, .46, .10), CLOTH); g = np.random.default_rng(2); s.blocks = {st: (.11, 18, .7)}
+    s.octagon(-.12, .12, .74, st); r = lambda y: .40 - .13 * y; Y_ = np.linspace(.10, 1.60, 7)
+    for i in range(6): s.lathe(V(0, 0, 0), [(Y_[i], r(Y_[i])), (Y_[i + 1], r(Y_[i + 1]))], red if i % 2 else wh, "root", .002)
+    s.lathe(V(0, 1.58, 0), [(0, .24), (.05, .33), (.09, .33)], ir, "root"); [s.limb(V(a * .31, 1.64, b * .31), V(a * .31, 1.80, b * .31), .010, .010, ir, "root") for a, b in around(12)]; [s.ring(V(0, y, 0), .31, .010, ir, "root") for y in (1.74, 1.80)]
+    s.lathe(V(0, 1.66, 0), [(0, .13), (.34, .13)], fl, "root"); [s.limb(V(a * .16, 1.64, b * .16), V(a * .16, 2.02, b * .16), .013, .013, ir, "root") for a, b in around(8)]; s.lathe(V(0, 2.00, 0), [(0, .24), (.03, .23), (.15, .10), (.22, .03)], red, "root"); s.ball(V(0, 2.24, 0), .035, ir, "root")
+    s.slab(V(.40, .32, 0), V(.045, .20, .10), wd, "root", bevel=.02); [s.slab(V(np.cos(t) * (r(y) + .0), y, np.sin(t) * r(y)), V(.03, .055, .035), s.mat(CREAM, GLOW, glow=2.4), "root", R=turn(np.cos(t), np.sin(t)), bevel=.012) for t, y in ((.5, .74), (-.4, 1.05), (.2, 1.34))]
+    s.ring(V(.44, .70, -.02) * V(.9, 1, 1), .075, .024, bl, "root", R=rot(Z, 84)); [s.lathe(V(x, .10, z), [(0, .07), (.10, .085), (.20, .07)], wd, "root") for x, z in ((.30, .52), (.46, .42))]; s.lit = [(V(0, 1.85, 0), .4, .55)]; return s, dict(voxel=.0100, faces=15000)
+# ---------------------------------------------------------------- by the river
+def cornicello():
+    """The biggest lucky horn in the city. Everybody touches it. Nobody admits it."""
+    s = Prop(2.9); red, go, wh, st, fl, gr = s.mat((.86, .05, .04), LEATHER, rough=.10), s.mat((.92, .68, .24), METAL, rough=.22), s.mat((.90, .87, .82), STONE), s.mat((.46, .44, .45), STONE), s.mat((1.0, .62, .26), GLOW, glow=3.6), s.mat((.22, .44, .16), HAIR); s.blocks = {st: (.10, 18, .7)}
+    s.octagon(-.12, .10, .80, st); s.octagon(.10, .20, .62, wh); s.octagon(.20, .52, .36, wh); s.octagon(.52, .59, .43, wh); s.slab(V(.355, .36, 0), V(.012, .09, .17), go, "root", bevel=.02)
+    P = [V(.02 + .20 * np.sin(t * 4.6), 1.98 - t * 1.32, .16 * np.sin(t * 3.0 + .4) - .02) for t in np.linspace(0, 1, 26)]; W = [.255 * (1 - t) ** .62 * (1 if t > .04 else .9) + .020 for t in np.linspace(0, 1, 26)]
+    P = [V(p[0], 2.62 - p[1] + .02, p[2]) for p in P]; [s.limb(P[i], P[i + 1], W[i], W[i + 1], red, "root", .03) for i in range(25)]      # fat end down in its crown, tip curling at the sky
+    c = P[0]; s.lathe(V(c[0], .57, c[2]), [(0, .30), (.05, .33), (.10, .285), (.16, .30)], go, "root"); [s.ball(V(c[0] + a * .30, .76, c[2] + b * .30), V(.045, .085, .045), go, "root", .02) for a, b in around(9)]; [s.ball(V(c[0] + a * .315, .67, c[2] + b * .315), .030, red, "root") for a, b in around(9, .35)]
+    for a, b in around(4, .785): o = V(a * .66, .10, b * .66); s.lathe(o, [(0, .10), (.12, .13), (.16, .13)], st, "root"); [s.ball(o + V(np.cos(t) * .06, .20, np.sin(t) * .06), V(.07, .05, .07), gr, "root", .02) for t in range(6)]
+    for i, (a, b) in enumerate(around(10, .15)): o = V(a * .50, .20, b * .50); s.lathe(o, [(0, .022), (.05 + .02 * (i % 3), .020)], wh, "root"); s.ball(o + V(0, .09 + .02 * (i % 3), 0), V(.016, .030, .016), fl, "root"); s.lit.append((o + V(0, .1, 0), .12, .45))
+    return s, dict(voxel=.0100, faces=15000)
+def presepe():
+    """A nativity scene that got out of hand: a cork mountain with a whole town in it, lights on, bread in the oven."""
+    s = Prop(2.9); ck, dk, w1, w2, w3, rf, fl, wd, ms, em, wa = s.mat((.50, .35, .21), HAIR, rough=.95), s.mat((.13, .09, .07), STONE), s.mat((.92, .80, .58), CLOTH), s.mat((.86, .54, .36), CLOTH), s.mat((.74, .76, .70), CLOTH), s.mat((.66, .30, .18), WOOD), s.mat(CREAM, GLOW, glow=3.0), s.mat((.32, .20, .12), WOOD), s.mat((.24, .38, .13), HAIR), s.mat(FIRE, GLOW, glow=4.5), s.mat((.24, .56, .72), LEATHER, rough=.06); g = np.random.default_rng(9)
+    for i in range(34): t = g.uniform(0, 6.28); h = g.uniform(0, 1) ** 1.3; r = (1 - h) * .78; s.ball(V(-.16 + np.cos(t) * r * .85, h * 1.36, np.sin(t) * r * 1.12), V(.24, .20, .24) * g.uniform(.7, 1.25) * (1.1 - .45 * h), ck, "root", .05)
+    s.lathe(V(-.12, -.12, 0), [(0, .82), (.4, .66), (.9, .40), (1.45, .14)], ck, "root", .05, squash=(.9, 1.15), folds=11, amp=.05); [s.limb(V(-.05 + a * .72, .05, b * .85), V(-.12 + a * .16, 1.4, b * .16), .022, .012, ck, "root", .02, cut=True) for a, b in around(13, .2)]
+    s.ball(V(.52, .26, .06), V(.36, .30, .36), ck, "root", .02, cut=True); s.ball(V(.26, .26, .06), V(.10, .27, .32), dk, "root"); s.ball(V(.42, .20, .06), V(.05, .05, .05), fl, "root"); s.lit = [(V(.44, .22, .06), .34, .55)]
+    [s.limb(V(.68, -.05, z), V(.60, .54, z * .9 + .006), .030, .024, wd, "root") for z in (-.22, .34)]; s.limb(V(.60, .53, -.26), V(.60, .53, .38), .028, .028, wd, "root"); s.slab(V(.56, .60, .06), V(.16, .02, .34), rf, "root", R=rot(Z, -20), bevel=.008)
+    for i, (x, y, z, w, h) in enumerate(((.34, .74, -.44, .13, .17), (.20, .92, .36, .14, .20), (.12, 1.14, -.14, .13, .20), (.52, .42, -.62, .13, .16), (.46, .50, .62, .13, .18), (.36, .72, .12, .11, .13), (-.02, 1.38, .10, .10, .16), (.10, 1.02, .66, .10, .14), (.08, .96, -.62, .10, .14))):
+        m = (w1, w2, w3)[i % 3]; R = rot(Y, (z * -38)); c = V(x, y, z); s.slab(c, V(w * .85, h, w), m, "root", R=R, bevel=.006); [s.slab(c + R @ V(0, h + .035, sg * w * .50), V(w * 1.0, .014, w * .66), rf, "root", R=R @ rot(X, sg * 32), bevel=.006) for sg in (1, -1)]; [s.slab(c + R @ V(w * .86, dy, dz), V(.012, .032, .022), fl, "root", R=R, bevel=.004) for dy, dz in ((.35 * h, -.42 * w), (.35 * h, .42 * w), (-.40 * h, .42 * w))]; s.slab(c + R @ V(w * .86, -.55 * h, -.35 * w), V(.010, h * .36, .028), wd, "root", R=R, bevel=.004); s.lit.append((c + R @ V(w, 0, 0), .10, .12))
+    for i in range(9): s.slab(V(.70 - .055 * i, .12 + .075 * i, .30 + .02 * i), V(.045, .02, .09), dk, "root", bevel=.006)
+    W = [V(.30, .98, .10), V(.44, .66, -.12), V(.60, .34, -.24), V(.74, .02, -.34)]; [s.limb(W[i], W[i + 1], .035, .040, wa, "root", flat=(1, .5, 1)) for i in range(3)]; s.ball(V(.82, .0, -.40), V(.20, .03, .24), wa, "root"); [s.ball(V(x, y, z), V(.10, .05, .09), ms, "root", .02) for x, y, z in ((.60, .62, -.40), (.44, .92, .20), (.20, 1.24, .28), (.62, .30, .48), (.24, .98, -.40), (.0, 1.46, -.14))]
+    o = V(-.10, 1.72, .02); s.ball(o, .045, fl, "root"); [s.limb(o, o + V(0, np.sin(t) * .15, np.cos(t) * .15), .022, .003, fl, "root") for t in np.linspace(0, 6.28, 6)[:5] + np.pi / 2]; s.limb(o, V(-.12, 1.30, .02), .012, .012, wd, "root"); return s, dict(voxel=.0098, faces=26000)
+def lava(kind):
+    """What stands round The Mountain's bed: basalt columns with the heat still in them."""
+    s = Prop(2.4); st, hot = s.mat((.17, .155, .165), STONE), s.mat(FIRE, GLOW, glow=2.6); g = np.random.default_rng(kind + 4)
+    for i in range((9, 7, 11)[kind]):
+        x, z = g.normal(size=2) * .23; h = max(.18, (1.25, .85, .60)[kind] * (1 - 1.5 * np.hypot(x, z)) * g.uniform(.75, 1.2)); R = rot(V(z, 0, -x) + 1e-6, g.uniform(2, 14)); r = g.uniform(.12, .17); a0 = g.uniform(0, 1)
+        def hexa(p, x=x, z=z, h=h, R=R, r=r, a0=a0): q = (p - V(x, 0, z)) @ R; a = np.arctan2(q[:, 2], q[:, 0]) + a0; w = np.pi / 3; l = np.hypot(q[:, 0], q[:, 2]) * np.cos((a % w) - w / 2); j = np.abs(q[:, 1] / .23 - np.rint(q[:, 1] / .23)) * .23; return np.maximum(l - r + .008 * np.clip(1 - j / .015, 0, 1), np.abs(q[:, 1] - h / 2 + .1) - h / 2 - .1)
+        s.add(hexa, V(x - .55, -.12, z - .55), V(x + .55, h + .15, z + .55), st, "root", .003)
+    [s.ball(V(np.cos(t) * r, .02, np.sin(t) * r), V(.15, .10, .13) * g.uniform(.5, 1.2), st, "root", .01) for t, r in zip(g.uniform(0, 6.28, 12), g.uniform(.35, .62, 12))]; s.lathe(V(0, -.05, 0), [(0, .40), (.30, .13)], hot, "root"); s.lit = [(V(0, .05, 0), .22, .8)]; return s, dict(voxel=.0098, faces=6000)
+def quay(kind):
+    """Harbour clutter round the siren's bay: mooring posts and nets, or lobster pots and floats."""
+    s = Prop(2.2); wd, rp, nt, red, ye, wh, tc = s.mat((.38, .27, .18), WOOD), s.mat((.72, .60, .40), CLOTH), s.mat((.14, .42, .46), CLOTH), glaze(s, (.86, .20, .12)), glaze(s, (.96, .70, .14)), glaze(s, (.94, .92, .86)), s.mat((.72, .40, .26), STONE); g = np.random.default_rng(kind)
+    if kind == 0:
+        for x, z, h in ((0, 0, 1.0), (.26, .20, .78), (-.12, .34, .62)): R = rot(g.normal(size=3), 5); s.limb(V(x, -.1, z), V(x, 0, z) + R @ V(0, h, 0), .095, .085, wd, "root", .004); s.lathe(V(x, 0, z) + R @ V(0, h, 0), [(0, .092), (.04, .085), (.05, .04)], wh, "root", R=R); [s.ring(V(x, 0, z) + R @ V(0, h * .62 + .035 * k, 0), .098, .020, rp, "root", R=R) for k in range(3)]
+        [s.ball(V(-.30 + .16 * np.cos(t) * k, .05 + .05 * (3 - k), -.30 + .20 * np.sin(t) * k), V(.13, .07, .12), nt, "root", .05) for k in range(1, 4) for t in np.linspace(0, 6.28, 7)]; [s.ball(V(-.30, .14, -.30) + V(*(g.uniform(-1, 1, 3) * (.38, .05, .42))), .050, (red, ye)[i % 2], "root", .004) for i in range(9)]
+    else:
+        for x, y, z, a in ((0, .15, 0, 10), (.10, .44, .04, -20), (-.40, .15, .30, 50)):
+            R = rot(Y, a); c = V(x, y, z); [s.limb(c + R @ V(sx * .20, sy * .13, -.27), c + R @ V(sx * .20, sy * .13, .27), .016, .016, wd, "root") for sx in (1, -1) for sy in (1, -1)]; [s.limb(c + R @ V(sx * .20, -.13, dz), c + R @ V(sx * .20, .13, dz), .016, .016, wd, "root") for sx in (1, -1) for dz in (-.27, -.09, .09, .27)]; [s.limb(c + R @ V(-.20, sy * .13, dz), c + R @ V(.20, sy * .13, dz), .016, .016, wd, "root") for sy in (1, -1) for dz in (-.27, -.09, .09, .27)]; s.slab(c, V(.175, .11, .25), nt, "root", R=R, bevel=.03)
+        for x, z, k in ((.44, -.20, 1), (.50, .24, .8)): s.lathe(V(x, -.04, z), [(0, .06 * k), (.20 * k, .16 * k), (.38 * k, .13 * k), (.46 * k, .055 * k), (.56 * k, .075 * k)], tc, "root"); [s.ring(V(x, .40 * k, z + sg * .10 * k), .06 * k, .016, tc, "root", R=rot(X, 90)) for sg in (1, -1)]
+        [s.ball(V(-.20 + .12 * i, .06, -.44 + .03 * (i % 2)), .062, (red, wh, ye)[i % 3], "root", .003) for i in range(5)]
+    return s, dict(voxel=.0098, faces=8000)
+def boat(kind):
+    """A gozzo pulled up on the quay to be painted. Again."""
+    s = Prop(3.0); hl, tr, wd, cl, ir, fl, rp = s.mat(((.12, .40, .66), (.84, .22, .14))[kind], WOOD), s.mat((.95, .92, .84), WOOD), s.mat((.38, .26, .16), WOOD), s.mat(((.92, .34, .20), (.96, .80, .30))[kind], CLOTH), s.mat((.28, .26, .26), METAL), s.mat(CREAM, GLOW, glow=4.0), s.mat((.55, .44, .28), CLOTH)
     R = rot((1, 0, 0), -9) @ rot((0, 0, 1), 3); c = V(0, .62, 0); Q = lambda *a: c + R @ V(*a)      # long axis is Z here so the side faces the camera
     def hull(p, k=0.0): q = (p - c) @ R; z = q[:, 2] / 1.25; w = .40 * np.sqrt(np.clip(1 - z ** 2, 0, 1)) - k; keel = -.40 + .34 * np.abs(z) ** 2.6; h = q[:, 1]; t = np.clip((h - keel) / (.12 - keel + .10 * z ** 2), 0, 1); return np.maximum(np.abs(q[:, 0]) - w * (.30 + .70 * t ** .55), np.maximum(keel + k - h, h - (.14 + .20 * z ** 2))) * .7 if k else np.maximum(np.maximum(np.abs(q[:, 0]) - w * (.30 + .70 * t ** .55), np.maximum(keel - h, h - (.14 + .20 * z ** 2))), np.abs(z) - .965) * .7
     s.add(hull, V(-.75, .0, -1.4), V(.75, 1.4, 1.4), hl, "root", .006); s.add(lambda p: hull(p - R @ V(0, .06, 0), .055), V(-.75, .0, -1.4), V(.75, 1.4, 1.4), hl, "root", .006, cut=True)
@@ -152,44 +213,9 @@ def boat():
     def paint(P, N, col, rough, glow, mi):
         q = mi == hl; h = ((P[q] - c) @ R)[:, 1]; j = np.abs(h / .085 - np.rint(h / .085)) * .085; col[q] *= (.55 + .45 * np.clip(j / .009, 0, 1))[:, None]; low = h < -.16; w = np.flatnonzero(q)[low]; col[w] = col[w] * .4 + np.array([.42, .20, .14]) * .6; return col, rough, glow
     return s, dict(voxel=.0105, faces=16000, extra=paint)
-
-# ---------------------------------------------------------------- along the river
-def lamphouse():
-    s = Prop(2.7); st, tr, th, wd, ir, fl, win = s.mat((.66, .60, .52), STONE), s.mat((.46, .42, .37), STONE), s.mat((.60, .46, .25), HAIR), s.mat((.36, .25, .15), WOOD), s.mat((.27, .25, .24), METAL), s.mat(CREAM, GLOW, glow=4.4), s.mat(CREAM, GLOW, glow=3.0); s.blocks = {st: (.10, 24, .6)}
-    s.octagon(-.12, .07, .80, tr); s.lathe(V(0, .05, 0), [(0, .60), (.65, .55), (.70, .57)], st, "root"); s.lathe(V(0, .66, 0), [(0, .84), (.04, .83), (.30, .58), (.62, .30), (.86, .13), (.92, .05)], th, "root", folds=30, amp=.014); [s.ring(V(0, .70 + y, 0), r, .020, th, "root") for y, r in ((.0, .84), (.27, .60), (.56, .345))]
-    s.limb(V(0, 1.4, 0), V(0, 1.78, 0), .030, .022, wd, "root"); s.limb(V(0, 1.74, 0), V(.20, 1.80, 0), .018, .014, ir, "root"); s.lamp(V(.20, 1.80, 0), .10, ir, fl); s.slab(V(.575, .30, 0), V(.05, .25, .15), wd, "root", bevel=.01); s.slab(V(.60, .42, 0), V(.045, .06, .08), win, "root")
-    for a in (-.95, .95): d = V(np.cos(a), 0, np.sin(a)); s.slab(d * .57 + V(0, .38, 0), V(.045, .11, .10), tr, "root", R=turn(d[0], d[2])); s.slab(d * .60 + V(0, .38, 0), V(.03, .08, .07), win, "root", R=turn(d[0], d[2])); s.lit.append((d * .62 + V(0, .38, 0), .14, .4))
-    [s.lamp(V(a * .78, .70, b * .78), (.058, .048, .066)[i % 3], ir, fl) for i, (a, b) in enumerate(around(9, .35))]; L0, L1 = V(.98, -.05, .55), V(.40, 1.25, .32); [s.limb(L0 + V(0, 0, z), L1 + V(0, 0, z), .018, .018, wd, "root") for z in (-.10, .10)]; [s.limb(L0 + (L1 - L0) * t - V(0, 0, .10), L0 + (L1 - L0) * t + V(0, 0, .10), .013, .013, wd, "root") for t in np.linspace(.12, .92, 8)]
-    return s, dict(voxel=.0105, faces=16000)
-def briar():
-    s = Prop(3.0); vn, th, bd = s.mat((.27, .20, .13), WOOD), s.mat((.50, .17, .24), LEATHER), s.mat((.20, .34, .12), CLOTH); g = np.random.default_rng(9)
-    for k, (z0, z1, h, x, r) in enumerate(((-.95, .55, 1.70, 0, .105), (-.55, 1.0, 1.35, .22, .085), (-1.15, .10, 1.05, .36, .070), (.05, 1.25, 1.95, -.24, .095), (-.80, 1.15, .75, .52, .055))):
-        t = np.linspace(0, 1, 17); P = np.stack([x + .16 * np.sin(t * 9 + k * 2), h * np.sin(np.pi * t) ** .8 - .1 + .06 * np.sin(t * 14 + k), z0 + (z1 - z0) * t + .14 * np.sin(t * 12.6 + k)], 1)
-        for i in range(16):
-            q = r * (.65 + .5 * np.sin(np.pi * t[i])); s.limb(P[i], P[i + 1], q, q, vn, "root", .02); d = P[i + 1] - P[i]; d /= np.linalg.norm(d); u = np.cross(d, g.normal(size=3)); u /= np.linalg.norm(u); s.limb(P[i], P[i] + (u + d * .4) * (q + .13 + .10 * g.random()), q * .55, .004, th, "root", .01)
-            if g.random() < .35: v = np.cross(d, u); s.ball(P[i] + v * (q + .04), V(.09, .035, .07), bd, "root", R=rot(u, g.uniform(0, 90)))
-    return s, dict(voxel=.0115, faces=15000)
-def pillar(kind):
-    """The drowned court: pillars that once held lamps, snuffed. 0 stands, 1 is broken, 2 lies where it fell."""
-    s = Prop(2.6); st, tr, ir, ms = s.mat((.38, .40, .47), STONE), s.mat((.28, .29, .36), STONE), s.mat((.19, .18, .21), METAL), s.mat((.13, .20, .14), CLOTH); R = np.eye(3) if kind < 2 else rot((1, 0, 0), 82); o = V(0, 0, 0) if kind < 2 else V(0, .20, -.75); H = (1.75, .95, 1.5)[kind]; q = lambda *a: o + R @ V(*a)
-    if kind < 2: s.octagon(-.12, .10, .42, tr); s.octagon(.10, .19, .34, st)
-    s.lathe(o, [(.15, .245), (.25, .215), (H, .185)], st, "root", R=R, folds=0); [s.limb(q(a * .245, .24, b * .245), q(a * .213, H, b * .213), .030, .028, st, "root", .012, cut=True) for a, b in around(11)]; s.ring(q(0, .20, 0), .24, .035, tr, "root", R=R)
-    if kind == 0:
-        s.ring(V(0, H - .02, 0), .20, .035, tr, "root"); s.octagon(H, H + .10, .30, tr); [s.limb(V(a * .24, H + .08, b * .24), V(a * .30, H + .36, b * .30), .026, .016, ir, "root") for a, b in around(6)]; s.lathe(V(0, H + .10, 0), [(0, .13), (.20, .11), (.24, .03)], ir, "root"); s.lathe(V(.03, H + .20, 0), [(0, .27), (.03, .25), (.22, .11), (.42, .015)], ir, "root", R=rot((0, 0, 1), -8))
-    else:
-        g = np.random.default_rng(kind); top = q(0, H, 0); [s.ball(top + g.normal(size=3) * .14, g.uniform(.10, .16), st, "root", .008, cut=True) for _ in range(5)]; [s.slab(V(a * .5, .02, b * .5) * g.uniform(.9, 1.5), V(*g.uniform(.05, .13, 3)), st, "root", R=rot(g.normal(size=3), g.uniform(0, 60)), bevel=.012) for a, b in around(5, 1.)]
-    [s.ball(V(a * .30, .10, b * .30) if kind < 2 else q(a * .15, .3 + .22 * i, b * .15), V(.12, .05, .10), ms, "root") for i, (a, b) in enumerate(around(5, .8))]; return s, dict(voxel=.0098, faces=5200)
-def lotus():
-    """Mother Mire's garden: a flower as wide as a cart among knotted roots."""
-    s = Prop(2.2); pt, pi, yl, rt, lf = s.mat((.80, .52, .60), CLOTH, rough=.55), s.mat((.90, .74, .74), CLOTH, rough=.5), s.mat(CREAM, GLOW, glow=2.2), s.mat((.30, .20, .13), WOOD), s.mat((.20, .42, .15), CLOTH, rough=.6); g = np.random.default_rng(3); c = V(0, .44, 0)
-    for n, tilt, l, w, m, a0 in ((9, 22, .44, .155, pt, 0), (8, 46, .37, .135, pt, .3), (6, 68, .27, .10, pi, .1)):
-        for a, b in around(n, a0): R = turn(a, b) @ rot((0, 0, 1), tilt); s.ball(c + R @ V(l * .62, 0, 0), V(l * .5, .030, w), m, "root", .006, R); s.ball(c + R @ V(l * .62, .040, 0), V(l * .42, .028, w * .78), m, "root", .006, R, cut=True)
-    s.ball(c + V(0, .09, 0), V(.085, .08, .085), yl, "root"); s.lit = [(c + V(0, .1, 0), .16, .30)]; [s.limb(V(0, .32, 0), V(a * .75, -.1, b * .75) + V(0, .05, 0), .085, .03, rt, "root", .05) for a, b in around(6, .4)]; [s.limb(V(a * .55, -.1, b * .55), V(a * .82 + .1, .62 * g.uniform(.5, 1), b * .82), .05, .012, rt, "root", .02) for a, b in around(4, 1.0)]; [s.ball(V(a * .72, .06, b * .72), V(.24, .022, .24), lf, "root") for a, b in around(5, .1)]
-    return s, dict(voxel=.0098, faces=7000)
-
 def source():
-    """Where the river begins: a dam behind Ridge Road with the first lantern above it. Faces the road."""
-    s = Prop(3.4, floor=-.4); st, tr, br, fl, rf, dk = s.mat((.60, .57, .54), STONE), s.mat((.44, .42, .41), STONE), s.mat((.50, .44, .32), METAL), s.mat(CREAM, GLOW, glow=3.4), s.mat((.27, .36, .36), METAL, rough=.55, metal=.35), s.mat((.08, .09, .10), STONE); s.bricks = {st: (.12, .26)}
+    """Where the river begins: an old tuff aqueduct behind the Hundred Steps, with a lamp above it. Faces the road."""
+    s = Prop(3.4, floor=-.4); st, tr, br, fl, rf, dk = s.mat((.80, .64, .40), STONE), s.mat((.60, .46, .28), STONE), s.mat((.50, .44, .32), METAL), s.mat(CREAM, GLOW, glow=3.4), s.mat((.70, .36, .22), METAL, rough=.55, metal=.35), s.mat((.08, .09, .10), STONE); s.bricks = {st: (.12, .26)}
     s.slab(V(-.05, .16, 0), V(.20, .56, 1.75), st, "root", bevel=.015); s.slab(V(-.05, .76, 0), V(.25, .045, 1.78), tr, "root", bevel=.016); s.slab(V(-.20, .10, 0), V(.03, .40, 1.6), dk, "root")
     for z in (-.98, 0, .98): s.slab(V(.05, .26, z), V(.22, .15, .27), st, "root", bevel=.004, cut=True); s.limb(V(-.17, .41, z), V(.30, .41, z), .27, .27, st, "root", .004, cut=True); [s.slab(V(.15, .41 + .32 * np.sin(a), z + .32 * np.cos(a)), V(.05, .055, .045), tr, "root", R=rot((1, 0, 0), -np.degrees(a) + 90), bevel=.01) for a in np.linspace(0, np.pi, 8)]; s.slab(V(.15, .09, z), V(.12, .035, .33), tr, "root", bevel=.012)
     for z in (-1.62, -.49, .49, 1.62): s.slab(V(.12, .20, z), V(.13, .62, .115), tr, "root", bevel=.02); s.slab(V(.10, .86, z), V(.17, .05, .16), st, "root", bevel=.015); s.lathe(V(.10, .90, z), [(0, .05), (.08, .035), (.10, .10), (.13, .11)], br, "root"); s.ball(V(.10, 1.10, z), V(.075, .10, .075), fl, "root"); s.lathe(V(.10, 1.17, z), [(0, .13), (.05, .09), (.16, .02)], rf, "root"); s.lit.append((V(.12, 1.04, z), .16, .5))
@@ -198,7 +224,7 @@ def source():
     [s.ring(b + V(0, y, 0), r, .016, br, "root") for y, r in ((.70, .355), (1.04, .295))]; s.lathe(b, [(1.04, .40), (1.09, .36), (1.24, .20), (1.44, .07), (1.52, .02)], rf, "root"); s.ring(b + V(0, 1.60, 0), .07, .014, br, "root", R=rot((0, 0, 1), 90)); s.lit += [(c, .45, .45)]; return s, dict(voxel=.0115, faces=17000)
 def kerb():
     """The side of a bridge: low enough to step over, with three arches for the river. Runs along Z, eleven units long."""
-    s = Prop(2.6, floor=-.42); st, tr = s.mat((.62, .56, .49), STONE), s.mat((.50, .45, .40), STONE); s.bricks = {st: (.085, .20)}; k = 2.6; hump = lambda z: .30 * (lambda t: t * t * (3 - 2 * t))(np.clip((7.0 - np.abs(z * k)) / 4.0, 0, 1))
+    s = Prop(2.6, floor=-.42); st, tr = s.mat((.78, .62, .40), STONE), s.mat((.56, .54, .54), STONE); s.bricks = {st: (.085, .20)}; k = 2.6; hump = lambda z: .30 * (lambda t: t * t * (3 - 2 * t))(np.clip((7.0 - np.abs(z * k)) / 4.0, 0, 1))
     def side(p): top = (hump(p[:, 2]) + .10) / k; return np.maximum(np.maximum(np.abs(p[:, 0]) - .055, np.abs(p[:, 2]) - 2.18), np.maximum(p[:, 1] - top, -.42 - p[:, 1]))
     s.add(side, V(-.1, -.42, -2.2), V(.1, .2, 2.2), st, "root", .004)
     def cap(p): top = (hump(p[:, 2]) + .13) / k; d = np.stack([np.abs(p[:, 0]) - .085, np.abs(p[:, 2]) - 2.20, np.abs(p[:, 1] - top) - .020], 1); j = np.abs(p[:, 2] / .20 - np.rint(p[:, 2] / .20)) * .20; return np.linalg.norm(np.maximum(d + .01, 0), axis=1) + np.minimum((d + .01).max(1), 0) - .01 + .010 * np.clip(1 - j / .012, 0, 1)
@@ -207,33 +233,38 @@ def kerb():
     return s, dict(voxel=.0105, faces=6000)
 
 # ---------------------------------------------------------------- the two sides
-SIDE = {0: dict(stone=(.78, .69, .55), dark=(.60, .50, .39), metal=(.74, .52, .24), roof=(.29, .42, .36), cloth=(.82, .43, .11), fire=GOLD), 1: dict(stone=(.43, .41, .52), dark=(.29, .27, .37), metal=(.42, .42, .52), roof=(.22, .16, .34), cloth=(.36, .16, .60), fire=VIOLET)}
+SIDE = {0: dict(stone=(.88, .76, .54), dark=(.62, .52, .40), metal=(.80, .60, .28), a=(.10, .46, .22), b=(.96, .92, .82)), 1: dict(stone=(.80, .46, .32), dark=(.46, .26, .20), metal=(.76, .48, .24), a=(.84, .14, .08), b=(.98, .84, .56))}
 def gate(team):
-    """Behind each Great Lantern: Dawn's rising sun, Dusk's horned moon."""
-    t = SIDE[team]; s = Prop(3.4); st, tr, br, fl, rf = s.mat(t["stone"], STONE), s.mat(t["dark"], STONE), s.mat(t["metal"], METAL), s.mat(t["fire"], GLOW, glow=3.0), s.mat(t["roof"], METAL, rough=.55, metal=.35); X = rot((0, 0, 1), 90); s.bricks = {tr: (.11, .22)}; c = V(0, 1.12, 0)
-    s.slab(V(0, .02, 0), V(.42, .13, 1.30), tr, "root", bevel=.02); s.slab(V(.08, .17, 0), V(.32, .06, 1.12), st, "root", bevel=.02)
+    """The sign over each pizzeria's yard: a pizza you could park a scooter on. Margherita with basil, Marinara with garlic and no cheese."""
+    t = SIDE[team]; s = Prop(3.4); st, tr, br, a, b, cru, sau, che, lea, gar, fl = s.mat(t["stone"], STONE), s.mat(t["dark"], STONE), s.mat(t["metal"], METAL), s.mat(t["a"], CLOTH), s.mat(t["b"], CLOTH), s.mat((.86, .58, .28), LEATHER, rough=.7), s.mat((.80, .12, .05), LEATHER, rough=.22), s.mat((.98, .94, .82), LEATHER, rough=.35), s.mat((.12, .44, .12), LEATHER, rough=.4), s.mat((.96, .92, .78), LEATHER, rough=.4), s.mat(CREAM, GLOW, glow=3.4)
+    s.bricks = {st: (.11, .22)}; Q = rot(Z, -90); g = np.random.default_rng(team + 1)
+    for z in (-.98, .98): s.slab(V(0, .02, z), V(.28, .14, .24), tr, "root", bevel=.02); s.slab(V(0, .56, z), V(.18, .46, .15), st, "root", bevel=.014); s.slab(V(0, 1.05, z), V(.23, .045, .20), tr, "root", bevel=.014); s.lathe(V(0, 1.09, z), [(0, .10), (.12, .15), (.17, .15)], tr, "root"); [s.ball(V(np.cos(k) * .08, 1.32, z + np.sin(k) * .08), V(.10, .08, .10), lea if team == 0 else sau, "root", .02) for k in range(6)]
+    c = V(0, 1.30, 0)
+    s.lathe(c, [(-.09, .84), (-.03, .90), (.05, .90)], cru, "root", R=Q); K = np.linspace(0, 2 * np.pi, 31)[:30]; [s.ball(c + V(.04, np.sin(k) * .86, np.cos(k) * .86), V(.11, .115, .115) * g.uniform(.85, 1.15), cru, "root", .05) for k in K]; s.lathe(c, [(.03, .76), (.085, .75)], sau, "root", R=Q)
     if team == 0:
-        s.ring(c, .80, .135, st, "root", R=X); [s.limb(c + V(0, np.sin(a) * .68, np.cos(a) * .68), c + V(0, np.sin(a) * .94, np.cos(a) * .94), .012, .012, st, "root", .012, cut=True) for a in np.linspace(0, 2 * np.pi, 25)[:24]]; s.ring(c + V(.10, 0, 0), .80, .030, br, "root", R=X); s.ring(c, .655, .022, br, "root", R=X)
-        for i, a in enumerate(np.linspace(-.35, np.pi + .35, 13)): d = V(0, np.sin(a), np.cos(a)); s.limb(c + d * .93, c + d * (1.32 if i % 2 == 0 else 1.13), .062, .012, br, "root", .01); s.ball(c + d * .93, .05, br, "root")
-        [s.slab(V(0, .42, z), V(.20, .32, .17), tr, "root", bevel=.02) for z in (-.86, .86)]; [s.limb(c + V(0, np.sin(a) * .64, np.cos(a) * .64), c + V(0, np.sin(a) * .20, np.cos(a) * .20), .012, .012, br, "root") for a in np.linspace(0, 2 * np.pi, 13)[:12]]; s.ring(c, .20, .022, br, "root", R=X); s.ball(c, V(.10, .165, .165), fl, "root"); s.lit = [(c, .25, .30)]
+        [s.ball(c + V(.09, np.sin(k) * r, np.cos(k) * r), V(.035, .13, .12) * g.uniform(.8, 1.2), che, "root", .03) for k, r in ((.4, .50), (1.5, .52), (2.6, .46), (3.7, .52), (4.7, .50), (5.6, .48), (1.0, .16), (3.9, .12))]
+        for k in np.linspace(0, 2 * np.pi, 6)[:5] + .6: d = V(0, np.sin(k), np.cos(k)); [s.ball(c + V(.13, 0, 0) + d * (.30 + .02 * j) + np.cross(V(1, 0, 0), d) * o, V(.022, .055, .13), lea, "root", .01, rot(X, -np.degrees(k) + e)) for j, o, e in ((0, 0, 0), (1, .08, 24), (1, -.08, -24))]
     else:
-        def moon(p): q = p - c; l = np.hypot(q[:, 1], q[:, 2]); l2 = np.hypot(q[:, 1] - .30, q[:, 2]); d = np.maximum(l - .92, .74 - l2); return np.hypot(np.maximum(d + .05, 0), np.maximum(np.abs(q[:, 0]) - .10, 0)) - .05 + np.minimum(np.maximum(d, np.abs(q[:, 0]) - .15), 0) * .5
-        s.add(moon, c - V(.3, 1.1, 1.1), c + V(.3, 1.1, 1.1), st, "root", .01); [s.limb(c + V(0, np.sin(a) * .88, np.cos(a) * .88), c + V(0, np.sin(a) * k, np.cos(a) * k), .055, .006, br, "root", .01) for a, k in ((3.5, 1.22), (3.9, 1.14), (5.9, 1.22), (5.5, 1.14), (3.1, 1.30), (6.32, 1.30))]
-        [s.limb(V(0, .15, z), V(0, .62, z * .82), .13, .10, tr, "root") for z in (-.62, .62)]; h = c + V(0, .16, 0); s.limb(c + V(0, -.60, 0), h - V(0, .34, 0), .030, .022, br, "root"); s.lathe(h, [(-.34, .05), (-.24, .15), (-.20, .16)], br, "root"); s.ball(h, V(.13, .20, .13), fl, "root"); [s.limb(h + V(a * .16, -.22, b * .16), h + V(a * .05, .34, b * .05), .014, .010, br, "root") for a, b in around(6)]; s.limb(h + V(0, .30, 0), h + V(0, .62, 0), .035, .004, rf, "root"); s.lit = [(h, .25, .30)]
-    [s.lathe(V(.20, .10, z), [(0, .17), (.10, .13), (.42, .11), (.50, .17), (.56, .18)], st, "root") for z in (-1.12, 1.12)]; [s.ball(V(.20, .76, z), V(.10, .15, .10), fl, "root") for z in (-1.12, 1.12)]; s.lit += [(V(.2, .72, z), .14, .5) for z in (-1.12, 1.12)]; return s, dict(voxel=.0105, faces=17000)
+        for k, r in ((.2, .48), (1.2, .54), (2.1, .42), (3.0, .54), (4.0, .46), (5.0, .54), (5.7, .30), (2.6, .12)): o = c + V(.10, np.sin(k) * r, np.cos(k) * r); s.ring(o, .065, .024, gar, "root", R=Q)
+        [s.ball(c + V(.095, np.sin(k) * r, np.cos(k) * r), V(.014, .020, .034), lea, "root", .003, rot(X, g.uniform(0, 180))) for k, r in zip(g.uniform(0, 6.28, 46), .70 * np.sqrt(g.uniform(0, 1, 46)))]; [s.ball(c + V(.085, np.sin(k) * r, np.cos(k) * r), V(.03, .09, .08), sau, "root", .03) for k, r in zip(g.uniform(0, 6.28, 12), .6 * np.sqrt(g.uniform(0, 1, 12)))]
+    [s.limb(V(-.02, .98, z * .98), c + V(-.04, -.42, z * .70), .050, .050, br, "root") for z in (1, -1)]; [s.limb(V(-.12, .1, z), c + V(-.10, .2, z * .5), .050, .040, br, "root") for z in (.55, -.55)]
+    n = 10; [s.slab(V(.10, .34 - .05 * np.sin(np.pi * (i + .5) / n), (i + .5 - n / 2) * .155), V(.016, .10, .074), a if i % 2 else b, "root", .003, bevel=.006) for i in range(n)]
+    for k in np.linspace(0, 2 * np.pi, 15)[:14]: o = c + V(.06, np.sin(k) * 1.02, np.cos(k) * 1.02); s.ball(o, .038, fl, "root"); s.lit.append((o, .12, .35))
+    return s, dict(voxel=.0108, faces=24000)
 def wall(team):
-    """One stretch of the low wall around a base, with a lamp at its end. Three units long."""
-    t = SIDE[team]; s = Prop(2.0); st, tr, br, fl, rf = s.mat(t["stone"], STONE), s.mat(t["dark"], STONE), s.mat(t["metal"], METAL), s.mat(t["fire"], GLOW, glow=3.6), s.mat(t["roof"], METAL, rough=.55, metal=.35); s.bricks = {st: (.12, .24)}
-    s.slab(V(0, .20, 0), V(.13, .32, .78), st, "root", bevel=.012); s.slab(V(0, .54, 0), V(.17, .035, .80), tr, "root", bevel=.014); s.slab(V(0, .36, -.80), V(.20, .48, .20), tr, "root", bevel=.02); s.slab(V(0, .86, -.80), V(.24, .035, .24), st, "root", bevel=.014); b = V(0, .90, -.80)
-    if team == 0: [s.ball(V(0, .57, z), V(.075, .10, .13), st, "root") for z in (-.35, .0, .35)]; s.lathe(b, [(.36, .20), (.39, .18), (.48, .09), (.54, .025)], rf, "root")
-    else: [s.limb(V(0, .55, z), V(0, .82, z), .055, .006, tr, "root") for z in (-.42, -.14, .14, .42)]; s.lathe(b, [(.36, .19), (.40, .15), (.58, .06), (.80, .008)], rf, "root")
-    s.ball(b + V(0, .18, 0), V(.105, .15, .105), fl, "root"); [s.limb(b + V(a * .15, 0, c * .15), b + V(a * .165, .37, c * .165), .014, .014, br, "root") for a, c in around(4, .785)]; s.lit = [(b + V(0, .16, 0), .18, .5)]; return s, dict(voxel=.0098, faces=3000)
+    """One stretch of the low wall round a yard, a lamp and a flowerpot at its end. Three units long."""
+    t = SIDE[team]; s = Prop(2.0); st, tr, br, a, b, fl, lf = s.mat(t["stone"], STONE), s.mat(t["dark"], STONE), s.mat((.14, .14, .15), METAL), glaze(s, t["a"]), glaze(s, t["b"]), s.mat(CREAM, GLOW, glow=3.6), s.mat((.18, .42, .12) if team == 0 else (.80, .14, .10), HAIR); s.bricks = {st: (.12, .24)}
+    s.slab(V(0, .20, 0), V(.13, .32, .78), st, "root", bevel=.012); s.slab(V(0, .54, 0), V(.17, .030, .80), tr, "root", bevel=.014); s.slab(V(0, .36, -.80), V(.20, .48, .20), tr, "root", bevel=.02); s.slab(V(0, .86, -.80), V(.24, .035, .24), st, "root", bevel=.014)
+    [s.slab(V(x, .40, z), V(.012, .055, .055), a if i % 2 else b, "root", .002, R=rot(X, 45), bevel=.004) for i, z in enumerate(np.linspace(-.50, .68, 9)) for x in (-.132, .132)]
+    for z in (-.20, .40): s.lathe(V(0, .56, z), [(0, .075), (.13, .105), (.155, .105)], s.mat((.72, .38, .24), STONE), "root"); [s.ball(V(np.cos(k) * .06, .76, z + np.sin(k) * .06), V(.07, .06, .07), lf, "root", .02) for k in range(5)]
+    o = V(0, .89, -.80); s.limb(o, o + V(0, .30, 0), .026, .020, br, "root"); s.ball(o + V(0, .40, 0), V(.095, .115, .095), fl, "root"); s.lathe(o + V(0, .48, 0), [(0, .115), (.03, .10), (.10, .02)], br, "root"); s.lathe(o, [(.27, .03), (.31, .08)], br, "root"); s.lit = [(o + V(0, .38, 0), .22, .4)]; return s, dict(voxel=.0098, faces=4500)
 
-ALL = {f.__name__: (f, None) for f in (mill, mill_sails, kiln, window, weather, weather_cups, stagtree, butts, bell, boat, lamphouse, briar, lotus, source, kerb)}
-ALL.update({f"pillar{k}": (pillar, k) for k in range(3)}); ALL.update({f"{n}{t}": (f, t) for n, f in (("gate", gate), ("wall", wall)) for t in (0, 1)})
+ALL = {f.__name__: (f, None) for f in (funicular, friggitoria, majolica, limonata, castle, campanile, lighthouse, cornicello, presepe, source, kerb)}
+ALL.update({f"{n}{k}": (f, k) for n, f, c in (("lava", lava, 3), ("quay", quay, 2), ("boat", boat, 2), ("gate", gate, 2), ("wall", wall, 2)) for k in range(c)})
+COARSE = float(os.environ.get("COARSE", 1))      # 1.6 makes a quick draft
 def job(k):
-    f, a = ALL[k]; s, o = f() if a is None else f(a); return k, s.build(f"{OUT}/{k}.bin", hi=False, **o)
+    f, a = ALL[k]; s, o = f() if a is None else f(a); o["voxel"] *= COARSE; return k, s.build(f"{OUT}/{k}.bin", hi=False, **o)
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    with ProcessPoolExecutor(6) as ex:
+    with ProcessPoolExecutor(int(os.environ.get("JOBS", 6))) as ex:
         for k, r in ex.map(job, sys.argv[1:] or list(ALL)): print("sculpted", k, r, flush=True)

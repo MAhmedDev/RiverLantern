@@ -5,6 +5,10 @@ import numpy as np
 from PIL import Image
 A = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art"); D = A + "/heroes"
 def load(k):
+    if os.path.exists(f"{A}/landmarks/{k}.bin"):
+        b = open(f"{A}/landmarks/{k}.bin", "rb").read(); a = struct.unpack("<I", b[:4])[0]; h = json.loads(b[4:4 + a]); n, m = h["verts"], h["tris"]; o = 4 + a; r = []
+        for c in (3, 3, 4, 2, 2): r.append(np.frombuffer(b, "<f4", n * c, o).reshape(-1, c)); o += n * c * 4
+        return r, np.frombuffer(b, "<i4", m * 3, o).reshape(-1, 3), {}
     if os.path.exists(f"{A}/creatures/{k}.bin"):
         b = open(f"{A}/creatures/{k}.bin", "rb").read(); a = struct.unpack("<I", b[:4])[0]; h = json.loads(b[4:4 + a]); n, m = h["verts"], h["tris"]; o = 4 + a; r = []
         for c in (3, 3, 4, 2, 2, 4): r.append(np.frombuffer(b, "<f4", n * c, o).reshape(-1, c)); o += n * c * 4

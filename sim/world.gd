@@ -14,6 +14,14 @@ const RECALL_TIME := 7.0
 const CAFE_TIME := 2.0
 const CAFE_BURN := 110.0
 const CAFE_SIGHT := 11.0
+const CAFE_CUPS := 3            # what an open bar keeps ready
+const CAFE_BREW := 20.0         # seconds per cup
+const COFFEE_WAIT := 12.0       # nobody should drink them faster than this
+const TRAFFIC_FIRST := 90.0
+const TRAFFIC_EVERY := 50.0
+const TRAFFIC_WARN := 3.0       # the horn comes this long before the scooters
+const SCOOTER_PACE := 12.5
+const SCOOTER_R := 0.75
 const SIREN_FIRST := 300.0
 const SIREN_RESPAWN := 270.0
 const MOUNTAIN_FIRST := 780.0
@@ -42,6 +50,9 @@ var next_wave := FIRST_WAVE
 var wave_no := 0
 var camps: Array[Dictionary] = []
 var cafes: Array[Dictionary] = []
+var scooters: Array[Dictionary] = []      # {id, side, s: how far along, pos, dir, hit: ids already bumped}
+var traffic_at := TRAFFIC_FIRST
+var horned := false
 var siren_stacks := [0, 0]
 var mountain_until := [-1.0, -1.0]
 var team_kills := [0, 0]
@@ -64,7 +75,7 @@ func _init(seed_value: int = 1, shared_map: GameMap = null) -> void:
 	camps.append({"pos": GameMap.SIREN_PIT, "type": "siren", "at": SIREN_FIRST, "side": 2, "unit": null, "idx": 6})
 	camps.append({"pos": GameMap.MOUNTAIN_PIT, "type": "mountain", "at": MOUNTAIN_FIRST, "side": 2, "unit": null, "idx": 7})
 	for p: Vector2 in GameMap.CAFES:
-		cafes.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1})
+		cafes.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1, "cups": 0, "brewed": 0.0})
 
 func dispose() -> void:
 	for l: Array in [heroes, minions, structures, monsters]:
@@ -460,6 +471,7 @@ func step() -> void:
 			_update_structure(s)
 	_update_shots()
 	_update_zones()
+	_update_traffic()
 	if not shoved.is_empty():
 		_step_shoves()
 	_separate()
@@ -1794,12 +1806,86 @@ func _update_structure(s: Unit) -> void:
 
 # ---------------------------------------------------------------- vision
 
+## Scooters take the short cut across all three lanes. They stop for nobody; anyone in the way is sent spinning.
+func _update_traffic() -> void:
+	if t >= traffic_at - TRAFFIC_WARN and not horned:
+		horned = true
+		emit({"t": "horn"})
+	if t >= traffic_at:
+		traffic_at += TRAFFIC_EVERY
+		horned = false
+		for side in 2:
+			for i in 3:
+				scooters.append({"id": next_id, "side": side, "s": -7.0 * i, "pos": map.shortcuts[side].sample_baked(0.0), "dir": Vector2.DOWN, "hit": []})
+				next_id += 1
+	if scooters.is_empty():
+		return
+	for sc in scooters:
+		sc.s += SCOOTER_PACE * DT
+		if sc.s < 0.0:
+			continue
+		var p := map.shortcuts[sc.side].sample_baked(sc.s)
+		if sc.s > 0.5:
+			sc.dir = (p - sc.pos).normalized()
+		sc.pos = p
+		for u in heroes:
+			_bump(sc, u)
+		for u in minions:
+			_bump(sc, u)
+	scooters = scooters.filter(func(sc: Dictionary) -> bool: return sc.s < map.shortcuts[sc.side].get_baked_length())
+
+func _bump(sc: Dictionary, u: Unit) -> void:
+	if not u.alive or u.dash_left > 0.0:
+		return
+	var o: Vector2 = u.pos - sc.pos
+	var r := SCOOTER_R + u.radius
+	if o.length_squared() > r * r or sc.hit.has(u.id):
+		return
+	sc.hit.append(u.id)
+	if u.key == "nunzia":                 # one of their own: they give her a tow
+		add_effect(u, Unit.Fx.HASTE, 2.5, 0.3, u)
+		emit({"t": "tow", "u": u})
+		return
+	var side: Vector2 = sc.dir.orthogonal()
+	if side.dot(o) < 0.0:
+		side = -side
+	var hurt := 30.0 + u.max_hp * (0.04 if u.kind == Unit.Kind.HERO else 0.15)
+	damage(null, u, minf(hurt, u.hp - 1.0), "true", {})      # it never finishes anyone off
+	shove(u, side * 1.9 + sc.dir * 0.8, 0.35)
+	emit({"t": "bonk", "u": u, "pos": sc.pos})
+
+func _brew(l: Dictionary, dt: float) -> void:
+	if l.team < 0:
+		l.cups = 0
+		return
+	var fast := false
+	for h in heroes:
+		if not h.alive or h.team != l.team:
+			continue
+		var d := h.pos.distance_to(l.pos)
+		fast = fast or h.passive() == "kindle" and d < 6.0
+		if d < 2.4 and l.cups > 0 and t >= h.coffee_at and (h.hp < h.max_hp * 0.75 or h.mana < h.max_mana * 0.4):
+			l.cups -= 1
+			h.coffee_at = t + COFFEE_WAIT
+			heal(h, h, 40.0 + h.max_hp * 0.08, false)
+			h.mana = minf(h.max_mana, h.mana + h.max_mana * 0.10)
+			add_effect(h, Unit.Fx.HASTE, 3.0, 0.2, h)
+			emit({"t": "coffee", "u": h, "pos": l.pos})
+	if l.cups < CAFE_CUPS:
+		l.brewed += dt * (2.0 if fast else 1.0)
+		if l.brewed >= CAFE_BREW:
+			l.brewed = 0.0
+			l.cups += 1
+	else:
+		l.brewed = 0.0
+
 func _update_cafes(dt: float) -> void:
 	for i in cafes.size():
 		var l := cafes[i]
 		if l.team >= 0 and t >= l.until:
 			l.team = -1
 			emit({"t": "cafe_out", "i": i})
+		_brew(l, dt)
 		var near := [null, null]
 		for h in heroes:
 			if h.alive and h.pos.distance_to(l.pos) < 2.4:
@@ -1815,6 +1901,9 @@ func _update_cafes(dt: float) -> void:
 				l.progress = 0.0
 			l.progress += dt
 			if l.progress >= CAFE_TIME:
+				if l.team != who:
+					l.cups = 1
+					l.brewed = 0.0
 				l.team = who
 				l.until = t + CAFE_BURN
 				l.progress = 0.0

@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
-// Minions, monsters, towers and lanterns. No skeleton: every point knows its limb (CUSTOM1.w: channel + strength) and where that
+// Minions, monsters, ovens and coffee bars. No skeleton: every point knows its limb (CUSTOM1.w: channel + strength) and where that
 // limb turns (CUSTOM1.xyz), so walking, striking, flickering and dying cost the processor two numbers per creature per frame.
 uniform sampler2D cloth_n : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D metal_n : filter_linear_mipmap_anisotropic, repeat_enable;

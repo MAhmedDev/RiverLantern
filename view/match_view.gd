@@ -23,6 +23,7 @@ var views: Dictionary = {}
 var shot_views: Dictionary = {}
 var zone_views: Dictionary = {}
 var cafe_views: Array = []
+var traffic: Traffic
 var fog_now := PackedFloat32Array()
 var fog_goal := PackedFloat32Array()
 var fog_static: Dictionary = {}
@@ -72,6 +73,9 @@ func _ready() -> void:
 		li.light_energy = 0.0
 		post.add_child(li)
 		cafe_views.append({"post": post, "light": li, "lit": 0.0})
+	traffic = Traffic.new()
+	traffic.game = self
+	add_child(traffic)
 	aim_ring = Fx.disc_mesh(1.0, Color(0.7, 0.9, 1.0, 0.55), 0.03, 0.012)
 	aim_mark = Fx.disc_mesh(1.0, Color(0.7, 0.9, 1.0, 0.8), 0.20, 0.06)
 	for m: MeshInstance3D in [aim_ring, aim_mark]:
@@ -509,6 +513,8 @@ func _consume_events() -> void:
 					views[e.u.id].attack_anim()
 					if e.u.kind == Unit.Kind.TOWER:
 						sfx.at("tower_shot", e.u.pos, 0.6)
+					elif e.u.kind == Unit.Kind.MONSTER and e.u.key in ["gatto", "gabbiano"]:
+						sfx.at("miao" if e.u.key == "gatto" else "squawk", e.u.pos, 0.35, randf_range(0.85, 1.25))
 					elif e.u.kind == Unit.Kind.HERO and e.u.atk_range > 3.0:
 						sfx.at("kick" if e.u.key == "carmela" else "shoot", e.u.pos, 0.5)
 			"cast":
@@ -603,6 +609,22 @@ func _consume_events() -> void:
 				if e.team == my_team or _seen(world.cafes[e.i].pos):
 					sfx.at("cafe", world.cafes[e.i].pos, 0.8)
 					fx.ring(world.cafes[e.i].pos, 4.0, Game.TEAM_COLOR[e.team], 0.8)
+			"horn":
+				traffic.warn()
+			"tow":
+				if shown(e.u):
+					fx.ring(e.u.pos, 1.4, Heroes.DB[e.u.key].color, 0.4)
+			"bonk":
+				if shown(e.u):
+					fx.sparks(e.pos, Color(1.0, 0.86, 0.4), 12, 4.5)
+					sfx.at("hit_big", e.pos, 0.9, 1.2)
+				if e.u == me:
+					hud.announce("Look both ways!", Color(1.0, 0.86, 0.4), 1.6)
+			"coffee":
+				if shown(e.u):
+					fx.sparks(e.u.pos, Color(0.85, 0.55, 0.28), 8, 2.0, 1.6)
+					fx.ring(e.u.pos, 1.5, Color(0.95, 0.72, 0.42), 0.6)
+					sfx.at("cafe", e.pos, 0.6, 1.35)
 			"say":
 				if e.team == my_team:
 					hud.chat(e.u, e.text)

@@ -49,7 +49,7 @@ const DB := {
 		"color": Color(0.20, 0.78, 0.72), "accent": Color(0.96, 0.36, 0.22),
 		"hp": [600, 92], "mana": [280, 38], "ad": [66, 3.7], "armor": [31, 4.0], "mr": [31, 1.6], "aspd": [0.70, 0.030],
 		"ms": 3.5, "range": 1.7, "hreg": 1.6, "mreg": 1.7,
-		"passive": {"id": "execute", "name": "Last Slice", "desc": "Deals 14% more damage to targets below 45% health."},
+		"passive": {"id": "execute", "name": "Last Slice", "desc": "Deals 14% more damage to targets below 45% health. Scooters never hit her: they give her a tow instead."},
 		"abilities": [
 			{"name": "Loose Cutter", "kind": "line", "desc": "Throw a spinning pizza cutter that slows the first enemy hit.", "range": 8.5, "width": 0.6, "speed": 20, "cast": 0.2, "cd": [8, -0.7], "mana": [35, 2], "dmg": [75, 38], "ad": 0.8, "type": "phys", "slow": [0.3, 1.75]},
 			{"name": "Wrong Way Down", "kind": "buff", "desc": "A one-way street is a suggestion. Move faster, and your next attack hits much harder.", "cast": 0.0, "cd": [11, -0.9], "mana": [35, 0], "haste": [0.32, 3.0], "empower": [55, 32], "empower_ad": 0.5, "dur": 4.0},

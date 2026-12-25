@@ -18,7 +18,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 ## Steps
 
 - [x] 1. Major bugs and performance
-- [ ] 2. Naples: map, characters, items, monsters, gameplay, sound, interface
+- [x] 2. Naples: map, characters, items, monsters, gameplay, sound, interface
 - [ ] 3. Major bugs and performance again
 - [ ] 4. Own ideas; better and better models
 
@@ -41,3 +41,8 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 2, part 1. New cast of ten, kitchen hands, street animals, Parthenope, The Mountain, oven towers, Great Ovens, coffee bars,
   scooter, projectiles, names, texts, sounds and a 6/8 tune. Carmela kicks a real ball, Nunzia dashes on a scooter.
   `tools/screen.sh` gives a virtual screen inside the sandbox. Next: map and landmarks, coffee and scooter mechanics, title, README, ART.
+- Step 2, part 2. The map is a city: `view/city.gd` fills blocked ground with houses, terraces, domes, stalls and lamps (about 800
+  buildings in 2 seconds, one mesh per 20 x 20 patch), eleven new landmarks, pizza signs over both yards, the bay with fishing boats,
+  lamplight at night as one small texture instead of real lights. Coffee bars brew cups to drink; scooters cross the map every
+  50 seconds (`World._update_traffic`). Title screen: a terrace over the bay with Vesuvius. README and ART rewritten; unused forest
+  code and textures removed. Next: step 3.

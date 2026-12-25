@@ -105,6 +105,7 @@ func _shown(o: Dictionary) -> void:
 			await process_frame
 		main.start(i == 1)
 		main.match_view.speed = float(o.speed)
+		main.match_view.world.traffic_at = minf(main.match_view.world.traffic_at, 12.0)      # so the scooters are drawn as well
 		var stop := Time.get_ticks_msec() + int(float(o.secs) * 1000.0 / 3.0)
 		var peak := 0
 		while Time.get_ticks_msec() < stop:

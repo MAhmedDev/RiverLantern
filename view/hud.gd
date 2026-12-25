@@ -28,12 +28,11 @@ func _ready() -> void:
 	for y in GameMap.H:
 		for x in GameMap.W:
 			var i := y * GameMap.W + x
-			var south := clampf((y - 38.0) / 24.0, 0.0, 1.0)
-			var c := Color(0.10, 0.08, 0.08).lerp(Color(0.05, 0.10, 0.09), south)
-			if m.walk[i]: c = Color(0.40, 0.29, 0.16).lerp(Color(0.18, 0.31, 0.22), south)
-			if m.road[i]: c = Color(0.55, 0.50, 0.44)
-			if m.water[i]: c = Color(0.17, 0.38, 0.44)
-			if m.reeds[i]: c = c.darkened(0.35)
+			var c := Color(0.36, 0.18, 0.12) if y < 95 else Color(0.09, 0.30, 0.44)      # roofs, and the bay
+			if m.walk[i]: c = Color(0.36, 0.33, 0.31)
+			if m.road[i]: c = Color(0.58, 0.54, 0.48)
+			if m.water[i]: c = Color(0.12, 0.38, 0.50)
+			if m.reeds[i]: c = Color(0.72, 0.74, 0.76)
 			img.set_pixel(x, y, c)
 	map_tex = ImageTexture.create_from_image(img)
 	over = Overlay.new()
@@ -401,6 +400,9 @@ func _minimap() -> void:
 	if game.me and fog_shade:
 		draw_texture_rect(fog_shade, map_rect, false)
 	var k := ms / Vector2(GameMap.W, GameMap.H)
+	for sc in w.scooters:
+		if sc.s > 0.0:
+			draw_circle(map_rect.position + sc.pos * k, 2.2, Color(1.0, 0.86, 0.3))
 	for l in w.cafes:
 		var p: Vector2 = map_rect.position + l.pos * k
 		draw_circle(p, 3.6, Color(0, 0, 0, 0.7))

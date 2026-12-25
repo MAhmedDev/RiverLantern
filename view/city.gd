@@ -1,0 +1,507 @@
+class_name City extends RefCounted
+## Fills all ground nobody can walk on with a Naples of flats, roof terraces, domes and market stalls. Everything is made from a few
+## thousand boxes, merged into one mesh per 20 x 20 patch; view/city.gdshader paints windows, tiles and washing on them.
+## A building never hides the street behind it: the closer that street is to the north, the lower the building.
+
+enum {WALL, TILES, TERRACE, PLAIN, CLOTH, GLAZED, GLOW, LEAF, RAIL, HIDE, STEEL}
+const FLOOR := 1.3                   # height of one storey
+const SEE := 1.15                    # how tall per unit of distance to the street north of it (the camera looks down at 55 degrees)
+const PLASTER := [Color(0.86, 0.56, 0.24), Color(0.80, 0.38, 0.24), Color(0.90, 0.74, 0.46), Color(0.84, 0.50, 0.42), Color(0.72, 0.30, 0.20), Color(0.93, 0.84, 0.66), Color(0.66, 0.70, 0.62), Color(0.88, 0.64, 0.36), Color(0.60, 0.68, 0.74)]
+const WASH := [Color(0.95, 0.94, 0.90), Color(0.95, 0.94, 0.90), Color(0.92, 0.88, 0.80), Color(0.22, 0.46, 0.74), Color(0.86, 0.20, 0.14), Color(0.98, 0.80, 0.24), Color(0.18, 0.56, 0.44), Color(0.92, 0.52, 0.58)]
+const SHUTTER := [Color(0.10, 0.30, 0.20), Color(0.26, 0.15, 0.09), Color(0.16, 0.32, 0.42), Color(0.42, 0.44, 0.42)]
+const M := Scenery.MARGIN
+
+class Buf:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var a := PackedFloat32Array()      # kind, random number, width, height of the face
+	var b := PackedFloat32Array()      # middle of the thing on the ground (for the fog of war), sway, unused
+	var i := PackedInt32Array()
+
+var scn: Scenery
+var ground: Callable                   # height of the ground at a place
+var street: Callable                   # how far a place is from the nearest street
+var rng := RandomNumberGenerator.new()
+var bufs := {}
+var buf: Buf
+var home := Vector2.ZERO
+var free := PackedByteArray()
+var cap := PackedFloat32Array()
+var gw := GameMap.W + M * 2
+var gh := GameMap.H + M * 2
+var lots := 0
+var lamps: Array = []                  # [place, reach, strength]: light on the ground and walls once it is dark
+var trees: Array = []                  # [place, kind]: planted by Scenery
+
+func build(s: Scenery) -> void:
+	scn = s
+	ground = s.height_at
+	street = s.dist_at
+	rng.seed = 21
+	_survey()
+	for size: Vector2i in [Vector2i(6, 5), Vector2i(5, 5), Vector2i(6, 4), Vector2i(5, 4), Vector2i(4, 5), Vector2i(4, 4), Vector2i(5, 3), Vector2i(4, 3), Vector2i(3, 4), Vector2i(3, 3), Vector2i(4, 2), Vector2i(3, 2), Vector2i(2, 3), Vector2i(2, 2)]:
+		_fit(size)
+	_street()
+	_washing_lines()
+	var light := _lamplight()
+	scn.plant_mats.append(finish(scn, light))
+	if scn.ground:
+		scn.ground.set_shader_parameter("lamp_tex", light)
+
+# ---------------------------------------------------------------- where
+
+func _survey() -> void:
+	free.resize(gw * gh)
+	cap.resize(gw * gh)
+	for x in gw:
+		var since := 99.0                # distance to the last street passed, going south
+		for y in gh:
+			var p := Vector2(x - M + 0.5, y - M + 0.5)
+			var i := y * gw + x
+			var walk := p.x > 0 and p.y > 0 and p.x < GameMap.W and p.y < GameMap.H and scn.map.walkable(p)
+			since = 0.0 if walk else since + 1.0
+			cap[i] = 0.35 + (since - 1.0) * SEE
+			free[i] = 1 if not walk and scn.dist_at(p) > 1.35 and _allowed(p) else 0
+
+func _allowed(p: Vector2) -> bool:
+	if p.y > 93.6 or p.y < -28.0 or p.x < -26.0 or p.x > GameMap.W + 26.0:
+		return false
+	if absf(p.x - 80.0) < 7.5 and (p.y < 9.0 or p.y > 90.0):
+		return false
+	var e := minf(p.x, GameMap.W - p.x)       # the pizzerias' own walls and gates
+	if e < 3.4 and e > -9.0 and p.y > 29.0 and p.y < 71.0:
+		return false
+	for c: Array in scn.places.clearings:
+		if p.distance_to(c[0]) < float(c[1]) + 0.55:
+			return false
+	return ground.call(p) > -0.05
+
+func _fit(size: Vector2i) -> void:
+	var order := []
+	for y in range(0, gh - size.y):
+		for x in range(0, gw - size.x):
+			if free[y * gw + x] == 1:
+				order.append(y * gw + x)
+	for k in range(order.size() - 1, 0, -1):
+		var j := rng.randi() % (k + 1)
+		var t: int = order[k]
+		order[k] = order[j]
+		order[j] = t
+	for i: int in order:
+		var low := INF
+		var ok := true
+		for y in size.y:
+			for x in size.x:
+				var j := i + y * gw + x
+				if free[j] == 0:
+					ok = false
+					break
+				low = minf(low, cap[j])
+			if not ok:
+				break
+		if not ok or low < FLOOR + 0.5:
+			continue
+		for y in size.y:
+			for x in size.x:
+				free[i + y * gw + x] = 0
+		@warning_ignore("integer_division")
+		var at := Vector2(i % gw - M, i / gw - M)
+		_house(Rect2(at, size), low)
+
+# ---------------------------------------------------------------- pieces
+
+func _open(p: Vector2) -> void:
+	home = p
+	var key := Vector2i(floori(p.x / Scenery.CHUNK), floori(p.y / Scenery.CHUNK))
+	if not bufs.has(key):
+		bufs[key] = Buf.new()
+	buf = bufs[key]
+
+func _quad(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, col: Color, kind: int, rnd := 0.0, w := 1.0, h := 1.0, sway := 0.0) -> void:
+	var k := buf.v.size()
+	var nrm := (p1 - p0).cross(p3 - p0).normalized()
+	for q: Array in [[p0, Vector2(0, 0), 0.0], [p1, Vector2(w, 0), 0.0], [p2, Vector2(w, h), 1.0], [p3, Vector2(0, h), 1.0]]:
+		buf.v.append(q[0])
+		buf.n.append(nrm)
+		buf.c.append(col)
+		buf.uv.append(q[1])
+		buf.a.append_array(PackedFloat32Array([kind, rnd, w, h]))
+		buf.b.append_array(PackedFloat32Array([home.x, home.y, sway * (1.0 - q[2]), 0.0]))
+	for t: int in [0, 2, 1, 0, 3, 2]:
+		buf.i.append(k + t)
+
+## An upright box from y0 to y1, turned by `yaw`. The top may be another kind than the sides.
+func _box(c: Vector2, half: Vector2, y0: float, y1: float, col: Color, side := PLAIN, top := -1, topcol := Color.BLACK, yaw := 0.0, rnd := 0.0) -> void:
+	var u := Vector2.from_angle(yaw)
+	var w := Vector2(-u.y, u.x)
+	var q := [c - u * half.x + w * half.y, c + u * half.x + w * half.y, c + u * half.x - w * half.y, c - u * half.x - w * half.y]
+	for k in 4:
+		var a: Vector2 = q[k]
+		var b: Vector2 = q[(k + 1) % 4]
+		if k == 2 and y1 - y0 > 2.0 and side == WALL:
+			continue                             # nobody ever sees the north side of a house
+		_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), col, side, fposmod(rnd + k * 0.21, 1.0), a.distance_to(b), y1 - y0)
+	_quad(Vector3(q[0].x, y1, q[0].y), Vector3(q[1].x, y1, q[1].y), Vector3(q[2].x, y1, q[2].y), Vector3(q[3].x, y1, q[3].y), topcol if top >= 0 else col, top if top >= 0 else side, rnd, half.x * 2.0, half.y * 2.0)
+
+## Something round: rows of [height, radius].
+func _turned(c: Vector2, y: float, rows: Array, seg: int, col: Color, kind := PLAIN, rnd := 0.0, squash := 1.0) -> void:
+	for r in rows.size() - 1:
+		for s in seg:
+			var a0 := TAU * s / seg
+			var a1 := TAU * (s + 1) / seg
+			var lo: Array = rows[r]
+			var hi: Array = rows[r + 1]
+			var f := func(a: float, e: Array) -> Vector3: return Vector3(c.x + cos(a) * e[1], y + e[0], c.y + sin(a) * e[1] * squash)
+			var k := buf.v.size()
+			_quad(f.call(a1, lo), f.call(a0, lo), f.call(a0, hi), f.call(a1, hi), col, kind, rnd, 1.0, 1.0)
+			var slope: float = (lo[1] - hi[1]) / maxf(0.02, absf(hi[0] - lo[0]))
+			for q: Array in [[0, a1], [1, a0], [2, a0], [3, a1]]:      # smooth all the way round
+				buf.n[k + q[0]] = Vector3(cos(q[1]), clampf(slope, -4.0, 4.0), sin(q[1])).normalized()
+				buf.uv[k + q[0]] = Vector2(q[1] / TAU * seg, float(r) + (0.0 if q[0] < 2 else 1.0))
+
+func _bar(a: Vector3, b: Vector3, t: float, col: Color, kind := PLAIN) -> void:
+	var d := (b - a).normalized()
+	var s := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized() * t
+	var u := s.cross(d).normalized() * t
+	for q: Array in [[s, u], [u, -s], [-s, -u], [-u, s]]:
+		_quad(a + q[0] + q[1], b + q[0] + q[1], b + q[0] - q[1], a + q[0] - q[1], col, kind)
+
+func _pick(a: Array) -> Color:
+	return a[rng.randi() % a.size()]
+
+# ---------------------------------------------------------------- houses
+
+func _house(r: Rect2, low: float) -> void:
+	lots += 1
+	var c := r.get_center()
+	_open(c)
+	var half := r.size * 0.5 - Vector2(0.06, 0.06) - Vector2(rng.randf(), rng.randf()) * 0.12
+	var y0: float = ground.call(c) - 1.2
+	var g: float = y0 + 1.2
+	var most := clampi(int((low - 0.45) / FLOOR), 1, 6 if c.y < -2.0 else 5)
+	var n := most if most < 3 else rng.randi_range(maxi(2, most - 2), most)
+	var h := n * FLOOR + 0.25
+	var col := _pick(PLASTER).lerp(Color(0.80, 0.66, 0.48), rng.randf() * 0.25).darkened(rng.randf() * 0.12)
+	var rnd := rng.randf()
+	var big := minf(r.size.x, r.size.y) >= 4.0
+	# foundation, then the walls the windows are painted on
+	_box(c, half + Vector2(0.03, 0.03), y0, g + 0.10, Color(0.30, 0.28, 0.28))
+	var tiled := rng.randf() < 0.42 or not big and rng.randf() < 0.4
+	_box(c, half, g + 0.10, g + h, col, WALL, TERRACE, Color(0.62, 0.42, 0.32) if rng.randf() < 0.6 else Color(0.60, 0.58, 0.55), 0.0, rnd)
+	_box(c, half + Vector2(0.09, 0.09), g + h - 0.10, g + h, col.lightened(0.35))
+	if big and n >= 3 and rng.randf() < 0.13:
+		_dome(c, minf(half.x, half.y) * 0.80, g + h, col)
+	elif tiled and g + h + 0.8 < g + low + 0.8:
+		_pitched(c, half, g + h)
+	else:
+		_terrace(c, half, g + h, col, low + g - (g + h))
+	_front(c, half, g, n, h, rnd, col)
+
+## Pantiles on two slopes, ridge along the longer side.
+func _pitched(c: Vector2, half: Vector2, y: float) -> void:
+	var e := half + Vector2(0.20, 0.20)
+	var up := 0.42 * minf(e.x, e.y)
+	var col := Color(0.70, 0.34, 0.20).lerp(Color(0.62, 0.42, 0.28), rng.randf())
+	var p := func(x: float, z: float, k: float) -> Vector3: return Vector3(c.x + x, y + k, c.y + z)
+	if e.x >= e.y:
+		var w := e.y * 1.08
+		_quad(p.call(-e.x, e.y, 0.0), p.call(e.x, e.y, 0.0), p.call(e.x, 0.0, up), p.call(-e.x, 0.0, up), col, TILES, rng.randf(), e.x * 2, w)
+		_quad(p.call(e.x, -e.y, 0.0), p.call(-e.x, -e.y, 0.0), p.call(-e.x, 0.0, up), p.call(e.x, 0.0, up), col, TILES, rng.randf(), e.x * 2, w)
+		for s: float in [-1.0, 1.0]:
+			_quad(p.call(s * half.x, half.y * s, 0.0), p.call(s * half.x, -half.y * s, 0.0), p.call(s * half.x, 0.0, up), p.call(s * half.x, 0.0, up), Color(0.78, 0.62, 0.44), PLAIN)
+		_bar(p.call(-e.x, 0.0, up), p.call(e.x, 0.0, up), 0.07, col.lightened(0.12))
+	else:
+		var w := e.x * 1.08
+		_quad(p.call(e.x, e.y, 0.0), p.call(e.x, -e.y, 0.0), p.call(0.0, -e.y, up), p.call(0.0, e.y, up), col, TILES, rng.randf(), e.y * 2, w)
+		_quad(p.call(-e.x, -e.y, 0.0), p.call(-e.x, e.y, 0.0), p.call(0.0, e.y, up), p.call(0.0, -e.y, up), col, TILES, rng.randf(), e.y * 2, w)
+		_quad(p.call(-half.x, half.y, 0.0), p.call(half.x, half.y, 0.0), p.call(0.0, half.y, up), p.call(0.0, half.y, up), Color(0.78, 0.62, 0.44), PLAIN)
+		_bar(p.call(0.0, -e.y, up), p.call(0.0, e.y, up), 0.07, col.lightened(0.12))
+	var q := c + Vector2(rng.randf_range(-0.5, 0.5) * half.x, rng.randf_range(-0.5, 0.5) * half.y)
+	_box(q, Vector2(0.14, 0.18), y, y + up + 0.38, Color(0.66, 0.42, 0.30))
+	_box(q, Vector2(0.19, 0.23), y + up + 0.38, y + up + 0.44, Color(0.40, 0.30, 0.26))
+
+func _dome(c: Vector2, r: float, y: float, col: Color) -> void:
+	var two := [Color(0.94, 0.74, 0.18), Color(0.12, 0.44, 0.34), Color(0.16, 0.36, 0.62)]
+	_turned(c, y, [[0.0, r], [0.75, r]], 12, col.lightened(0.2), WALL, rng.randf())
+	_turned(c, y + 0.75, [[0.0, r * 1.10], [0.10, r * 1.10], [0.12, r]], 12, Color(0.90, 0.84, 0.72))
+	var rows := []
+	for i in 7:
+		var a := i / 6.0 * PI * 0.46
+		rows.append([sin(a) * r * 1.02, cos(a) * r])
+	_turned(c, y + 0.86, rows, 16, _pick(two), GLAZED, rng.randf())
+	var top := y + 0.86 + r * 1.0
+	_turned(c, top, [[0.0, r * 0.22], [0.36, r * 0.20], [0.40, r * 0.27], [0.62, 0.02]], 8, Color(0.92, 0.88, 0.78))
+	_bar(Vector3(c.x, top + 0.6, c.y), Vector3(c.x, top + 1.05, c.y), 0.022, Color(0.90, 0.70, 0.30), STEEL)
+
+## The life up there: a parapet, the stair hut, tanks and aerials, pots, washing, sometimes a pergola.
+func _terrace(c: Vector2, half: Vector2, y: float, col: Color, spare: float) -> void:
+	var rim := col.lightened(0.18)
+	for s: float in [-1.0, 1.0]:
+		_box(c + Vector2(0, s * (half.y - 0.06)), Vector2(half.x, 0.06), y, y + 0.26, rim)
+		_box(c + Vector2(s * (half.x - 0.06), 0), Vector2(0.06, half.y), y, y + 0.26, rim)
+	var area := half.x * half.y * 4.0
+	var taken: Array[Vector2] = []
+	var place := func(m: float) -> Vector2:
+		for t in 12:
+			var p := c + Vector2(rng.randf_range(-1, 1) * (half.x - m), rng.randf_range(-1, 1) * (half.y - m))
+			if taken.all(func(o: Vector2) -> bool: return o.distance_to(p) > 0.95):
+				taken.append(p)
+				return p
+		return Vector2.INF
+	if area > 8.0 and spare > 0.2 and rng.randf() < 0.7:
+		var p := c + Vector2((half.x - 0.65) * (1.0 if rng.randf() < 0.5 else -1.0), -half.y + 0.62)
+		taken.append(p)
+		_box(p, Vector2(0.50, 0.42), y, y + 0.95, col.lightened(0.08), PLAIN, TILES, Color(0.68, 0.36, 0.22))
+		_quad(Vector3(p.x - 0.18, y, p.y + 0.43), Vector3(p.x + 0.18, y, p.y + 0.43), Vector3(p.x + 0.18, y + 0.72, p.y + 0.43), Vector3(p.x - 0.18, y + 0.72, p.y + 0.43), _pick(SHUTTER), PLAIN)
+	if half.x > 1.15 and rng.randf() < 0.75:
+		var z := c.y + rng.randf_range(-0.2, 0.65) * half.y
+		_line(Vector2(c.x - half.x + 0.25, z), Vector2(c.x + half.x - 0.25, z), y, 1.15, CLOTH)
+		taken.append(Vector2(c.x, z))
+	for k in int(area * 0.22) + 1:
+		var p: Vector2 = place.call(0.35)
+		if p == Vector2.INF:
+			break
+		match rng.randi() % 7:
+			0, 1: _pot(p, y, rng.randf_range(0.16, 0.24))
+			2: _turned(p, y, [[0.0, 0.24], [0.50, 0.24], [0.56, 0.18], [0.57, 0.0]], 9, Color(0.72, 0.74, 0.76), STEEL)
+			3:
+				_bar(Vector3(p.x, y, p.y), Vector3(p.x, y + 1.05, p.y), 0.014, Color(0.55, 0.55, 0.56), STEEL)
+				for q in 4:
+					_bar(Vector3(p.x - 0.24 + q * 0.03, y + 0.78 + q * 0.08, p.y), Vector3(p.x + 0.24 - q * 0.03, y + 0.78 + q * 0.08, p.y), 0.009, Color(0.62, 0.62, 0.62), STEEL)
+			4: _turned(p, y + 0.30, [[0.0, 0.02], [0.05, 0.16], [0.13, 0.23]], 10, Color(0.88, 0.88, 0.86))
+			5:
+				_box(p, Vector2(0.32, 0.22), y + 0.26, y + 0.30, Color(0.90, 0.88, 0.82))
+				_bar(Vector3(p.x, y, p.y), Vector3(p.x, y + 1.02, p.y), 0.016, Color(0.85, 0.82, 0.74))
+				_shade(p, y + 0.98, 0.58, _pick(WASH.slice(3)))
+			6: _box(p, Vector2(0.34, 0.10), y, y + 0.26, Color(0.62, 0.36, 0.24), PLAIN, LEAF, Color(0.20, 0.42, 0.14))
+	if area > 12.0 and rng.randf() < 0.18:        # vines over a frame
+		var e := Vector2(minf(1.2, half.x - 0.3), minf(0.9, half.y - 0.3))
+		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			_bar(Vector3(c.x + e.x * s.x, y, c.y + e.y * s.y), Vector3(c.x + e.x * s.x, y + 1.0, c.y + e.y * s.y), 0.03, Color(0.42, 0.28, 0.18))
+		for k in 9:
+			_bush(c + Vector2((k % 3 - 1) * e.x * 0.8, (floorf(k / 3.0) - 1.0) * e.y * 0.8), y + 0.98, 0.40, 0.35, Color(0.26, 0.46, 0.14).lerp(Color(0.44, 0.12, 0.34), rng.randf() * 0.5))
+
+func _bush(p: Vector2, y: float, r: float, flat_: float, col: Color) -> void:
+	_turned(p, y, [[-r * flat_, r * 0.45], [-r * flat_ * 0.3, r * 0.95], [r * flat_ * 0.35, r * 0.92], [r * flat_ * 0.9, r * 0.45], [r * flat_ * 1.05, 0.0]], 7, col, LEAF, rng.randf())
+
+func _pot(p: Vector2, y: float, r: float, tall := 0.0) -> void:
+	_turned(p, y, [[0.0, r * 0.62], [r * 1.3, r], [r * 1.5, r], [r * 1.5, 0.0]], 8, Color(0.70, 0.36, 0.22))
+	var leaf := _pick([Color(0.18, 0.40, 0.12), Color(0.26, 0.46, 0.16), Color(0.14, 0.34, 0.16)])
+	if tall > 0.0:                                  # a lemon tree, with lemons
+		_bar(Vector3(p.x, y + r, p.y), Vector3(p.x, y + r + tall, p.y), 0.03, Color(0.36, 0.26, 0.18))
+		_bush(p, y + r + tall + 0.22, 0.42, 0.85, leaf)
+		for k in 7:
+			var a := rng.randf() * TAU
+			_turned(p + Vector2(cos(a), sin(a)) * 0.38, y + r + tall + rng.randf_range(0.05, 0.45), [[-0.06, 0.0], [0.0, 0.055], [0.07, 0.0]], 5, Color(1.0, 0.82, 0.10))
+	else:
+		_bush(p, y + r * 2.0, r * 1.25, 0.8, leaf)
+		if rng.randf() < 0.5:
+			var f := _pick([Color(0.90, 0.14, 0.16), Color(0.96, 0.44, 0.60), Color(0.98, 0.70, 0.16)])
+			for k in 4:
+				_turned(p + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * r * 0.8, y + r * 2.8, [[-0.03, 0.0], [0.0, 0.05], [0.04, 0.0]], 5, f)
+
+func _shade(p: Vector2, y: float, r: float, col: Color) -> void:
+	for s in 8:
+		var a0 := TAU * s / 8.0
+		var a1 := TAU * (s + 1) / 8.0
+		var o := Vector3(p.x, y + r * 0.34, p.y)
+		_quad(Vector3(p.x + cos(a1) * r, y, p.y + sin(a1) * r), Vector3(p.x + cos(a0) * r, y, p.y + sin(a0) * r), o, o, col if s % 2 == 0 else Color(0.95, 0.93, 0.86), PLAIN)
+
+## A washing line between two posts.
+func _line(a: Vector2, b: Vector2, y: float, h: float, kind: int, posts := true) -> void:
+	var d := b - a
+	var L := d.length()
+	var u := d / L
+	if posts:
+		for p: Vector2 in [a, b]:
+			_bar(Vector3(p.x, y, p.y), Vector3(p.x, y + h + 0.06, p.y), 0.026 if kind == CLOTH else 0.05, Color(0.50, 0.44, 0.38))
+	var sag := func(t: float) -> float: return y + h - 0.05 * L * 0.5 * sin(PI * t)
+	for k in 4:
+		var t0 := k / 4.0
+		var t1 := (k + 1) / 4.0
+		_bar(Vector3(a.x + d.x * t0, sag.call(t0), a.y + d.y * t0), Vector3(a.x + d.x * t1, sag.call(t1), a.y + d.y * t1), 0.009, Color(0.85, 0.82, 0.76))
+	var s := 0.16
+	while s < L - 0.3:
+		var w := rng.randf_range(0.28, 0.60) if kind == CLOTH else rng.randf_range(0.62, 0.95)
+		w = minf(w, L - s - 0.08)
+		var hang := rng.randf_range(0.30, 0.62) if kind == CLOTH else rng.randf_range(0.95, 1.25)
+		var p0 := a + u * s
+		var p1 := a + u * (s + w)
+		var t0: float = sag.call(s / L)
+		var t1: float = sag.call((s + w) / L)
+		_quad(Vector3(p0.x, t0 - hang, p0.y), Vector3(p1.x, t1 - hang, p1.y), Vector3(p1.x, t1, p1.y), Vector3(p0.x, t0, p0.y), _pick(WASH) if kind == CLOTH or rng.randf() < 0.4 else _pick(WASH.slice(0, 3)), kind, rng.randf(), w, hang, 1.0)
+		s += w + rng.randf_range(0.03, 0.16)
+
+## The side the camera sees: balconies, awnings over the shops, washing.
+func _front(c: Vector2, half: Vector2, g: float, n: int, h: float, rnd: float, col: Color) -> void:
+	var z := c.y + half.y
+	var w := half.x * 2.0
+	var bays := maxi(1, int(w / 1.05))
+	var bay := w / bays
+	for f in range(1, n):
+		for b in bays:
+			if fposmod(sin(rnd * 91.7 + f * 12.9 + b * 78.2) * 43758.5, 1.0) > 0.36:
+				continue
+			var x := c.x - half.x + (b + 0.5) * bay
+			var y := g + 0.10 + f * FLOOR + 0.10
+			var e := bay * 0.42
+			_box(Vector2(x, z + 0.17), Vector2(e, 0.18), y - 0.07, y, col.lightened(0.3))
+			_quad(Vector3(x - e, y, z + 0.34), Vector3(x + e, y, z + 0.34), Vector3(x + e, y + 0.42, z + 0.34), Vector3(x - e, y + 0.42, z + 0.34), Color(0.10, 0.11, 0.12), RAIL, 0.0, e * 2.0, 0.42)
+			_bar(Vector3(x - e, y + 0.42, z + 0.34), Vector3(x + e, y + 0.42, z + 0.34), 0.016, Color(0.10, 0.11, 0.12), STEEL)
+			if rng.randf() < 0.45:
+				_bush(Vector2(x + rng.randf_range(-0.5, 0.5) * e, z + 0.22), y + 0.20, 0.17, 0.8, _pick([Color(0.22, 0.44, 0.14), Color(0.80, 0.18, 0.22), Color(0.86, 0.36, 0.56)]))
+			elif rng.randf() < 0.6:
+				_quad(Vector3(x - e * 0.7, y - 0.18, z + 0.37), Vector3(x + e * 0.5, y - 0.18, z + 0.37), Vector3(x + e * 0.5, y + 0.44, z + 0.37), Vector3(x - e * 0.7, y + 0.44, z + 0.37), _pick(WASH), CLOTH, rng.randf(), e * 1.2, 0.6, 0.5)
+	if street.call(Vector2(c.x, z + 0.8)) < 2.4 and rng.randf() < 0.62:       # a shop
+		var a := _pick([Color(0.12, 0.44, 0.24), Color(0.78, 0.16, 0.12), Color(0.16, 0.36, 0.60), Color(0.90, 0.62, 0.16)])
+		lamps.append([Vector2(c.x, z + 0.9), 1.6 + half.x * 0.6, 0.55])
+		var k := int(w / 0.32)
+		for i in k:
+			var x0 := c.x - half.x + 0.12 + (w - 0.24) * i / k
+			var x1 := c.x - half.x + 0.12 + (w - 0.24) * (i + 1) / k
+			_quad(Vector3(x0, g + 0.92, z + 0.62), Vector3(x1, g + 0.92, z + 0.62), Vector3(x1, g + 1.24, z), Vector3(x0, g + 1.24, z), a if i % 2 == 0 else Color(0.95, 0.92, 0.84), PLAIN)
+			_quad(Vector3(x0, g + 0.80, z + 0.62), Vector3(x1, g + 0.80, z + 0.62), Vector3(x1, g + 0.92, z + 0.62), Vector3(x0, g + 0.92, z + 0.62), a if i % 2 == 0 else Color(0.95, 0.92, 0.84), PLAIN)
+	if half.y > 1.2:                                # a lamp on the corner
+		var s := 1.0 if rng.randf() < 0.5 else -1.0
+		var p := Vector3(c.x + s * (half.x - 0.15), g + 1.55, z + 0.22)
+		_bar(p + Vector3(0, 0.10, -0.24), p + Vector3(0, 0.10, 0), 0.016, Color(0.10, 0.10, 0.11), STEEL)
+		_box(Vector2(p.x, p.z), Vector2(0.07, 0.07), p.y - 0.14, p.y + 0.08, Color(1.0, 0.72, 0.36), GLOW)
+		lamps.append([Vector2(p.x, p.z + 0.5), 3.4, 0.8])
+
+# ---------------------------------------------------------------- what is left over: pavements, corners, small yards
+
+func _street() -> void:
+	var lit: Array[Vector2] = []
+	for y in gh:
+		for x in gw:
+			var p := Vector2(x - M + rng.randf_range(0.3, 0.7), y - M + rng.randf_range(0.3, 0.7))
+			if p.y > 94.4 or p.y < -24.0 or p.x < -22.0 or p.x > GameMap.W + 22.0:
+				continue
+			var i := y * gw + x
+			var d := scn.dist_at(p)
+			var kept := free[i] == 1
+			if not kept and (d < 0.62 or d > 1.5 or not _allowed(p)):
+				continue
+			var g: float = ground.call(p)
+			if g < 0.02 or g > 0.7 and p.y > 0.0:
+				continue
+			_open(p)
+			if d > 0.62 and d < 1.0 and p.y > -4.0 and lit.all(func(o: Vector2) -> bool: return o.distance_squared_to(p) > 72.0):
+				lit.append(p)
+				_lamp(p, g)
+				continue
+			var tall := cap[i] > 2.2
+			var t := rng.randf()
+			if kept and tall and t < 0.30:
+				trees.append([p, "orange" if rng.randf() < 0.75 else "cypress"])
+			elif kept and t < 0.40:
+				_pot(p, g, 0.26, 0.5)
+			elif t < 0.045:
+				_pot(p, g, rng.randf_range(0.18, 0.28))
+			elif t < 0.075:
+				_stall(p, g)
+			elif t < 0.11:
+				_crates(p, g)
+			elif t < 0.13:
+				_table(p, g)
+			elif t < 0.17 and d < 1.1:                  # a stone post
+				_turned(p, g, [[0.0, 0.15], [0.42, 0.12], [0.52, 0.09], [0.56, 0.0]], 8, Color(0.58, 0.54, 0.50))
+			elif t < 0.185:
+				_turned(p, g, [[0.0, 0.19], [0.22, 0.24], [0.44, 0.19], [0.44, 0.0]], 9, Color(0.48, 0.30, 0.17))
+
+## A cast-iron street lamp with two globes.
+func _lamp(p: Vector2, g: float) -> void:
+	var iron := Color(0.16, 0.19, 0.18)
+	_turned(p, g, [[0.0, 0.17], [0.10, 0.16], [0.30, 0.075], [0.36, 0.09], [0.42, 0.045]], 8, iron, STEEL)
+	_bar(Vector3(p.x, g + 0.4, p.y), Vector3(p.x, g + 2.75, p.y), 0.034, iron, STEEL)
+	_bar(Vector3(p.x - 0.34, g + 2.45, p.y), Vector3(p.x + 0.34, g + 2.45, p.y), 0.022, iron, STEEL)
+	for s: float in [-0.34, 0.34]:
+		_turned(p + Vector2(s, 0), g + 2.47, [[0.0, 0.05], [0.07, 0.115], [0.17, 0.125], [0.26, 0.08]], 8, Color(1.0, 0.74, 0.40), GLOW)
+		_turned(p + Vector2(s, 0), g + 2.71, [[0.0, 0.12], [0.07, 0.03], [0.13, 0.0]], 8, iron, STEEL)
+	_turned(p, g + 2.75, [[0.0, 0.05], [0.10, 0.0]], 6, iron, STEEL)
+	lamps.append([p, 4.6, 1.0])
+
+func _stall(p: Vector2, g: float) -> void:
+	var yaw := rng.randf_range(-0.3, 0.3)
+	_box(p, Vector2(0.52, 0.30), g, g + 0.46, Color(0.52, 0.36, 0.22), PLAIN, -1, Color.BLACK, yaw)
+	var goods := [Color(0.88, 0.14, 0.08), Color(1.0, 0.82, 0.12), Color(0.98, 0.52, 0.10), Color(0.24, 0.52, 0.16), Color(0.46, 0.12, 0.34), Color(0.70, 0.78, 0.84)]
+	var u := Vector2.from_angle(yaw)
+	for k in 3:
+		var c := _pick(goods)
+		for j in 6:
+			var q := p + u * ((k - 1) * 0.33 + (j % 3 - 1) * 0.09) + Vector2(-u.y, u.x) * (floorf(j / 3.0) - 0.5) * 0.22
+			_turned(q, g + 0.52, [[-0.07, 0.0], [0.0, 0.075], [0.07, 0.0]], 6, c.darkened(rng.randf() * 0.15))
+
+func _crates(p: Vector2, g: float) -> void:
+	for k in rng.randi_range(1, 3):
+		var q := p + Vector2(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.25, 0.25)) if k < 2 else p
+		_box(q, Vector2(0.24, 0.18), g + (0.28 if k == 2 else 0.0), g + (0.54 if k == 2 else 0.26), Color(0.70, 0.52, 0.30).darkened(rng.randf() * 0.2), PLAIN, LEAF if rng.randf() < 0.6 else -1, _pick([Color(0.88, 0.14, 0.08), Color(0.98, 0.78, 0.12), Color(0.30, 0.54, 0.16)]), rng.randf() * 0.8)
+
+func _table(p: Vector2, g: float) -> void:
+	_bar(Vector3(p.x, g, p.y), Vector3(p.x, g + 0.44, p.y), 0.03, Color(0.16, 0.16, 0.17), STEEL)
+	_turned(p, g + 0.43, [[0.0, 0.30], [0.035, 0.30], [0.036, 0.0]], 10, Color(0.92, 0.90, 0.86))
+	for k in 2:
+		var q := p + Vector2(0.42 if k == 0 else -0.42, rng.randf_range(-0.1, 0.1))
+		_box(q, Vector2(0.12, 0.12), g + 0.22, g + 0.26, Color(0.74, 0.20, 0.14))
+		_box(q + Vector2(0.11 if k == 0 else -0.11, 0), Vector2(0.015, 0.12), g + 0.26, g + 0.52, Color(0.74, 0.20, 0.14))
+	_turned(p + Vector2(0.08, 0.05), g + 0.466, [[0.0, 0.04], [0.05, 0.05], [0.05, 0.0]], 6, Color(0.98, 0.97, 0.94))
+
+## The hiding places: rows of sheets hung out to dry across the way. They thin out round whoever stands among them.
+func _washing_lines() -> void:
+	var all: Array = GameMap.REEDS_MID.duplicate()
+	for r: Vector2 in GameMap.REEDS_WEST:
+		all.append(r)
+		all.append(GameMap.mirror(r))
+	for r: Vector2 in all:
+		_open(r)
+		var y := scn.foot_y(r)
+		for k in 3:
+			var wide := [1.9, 2.7, 1.9][k] as float
+			var z := r.y + (k - 1) * 1.15
+			_line(Vector2(r.x - wide, z), Vector2(r.x + wide, z + rng.randf_range(-0.15, 0.15)), y, 1.72, HIDE)
+
+# ----------------------------------------------------------------
+
+## Where lamplight falls, as a picture of the whole map: far cheaper than a hundred real lights.
+func _lamplight() -> ImageTexture:
+	var w := GameMap.W * 2
+	var px := PackedByteArray()
+	px.resize(w * GameMap.H * 2)
+	for l: Array in lamps:
+		var c: Vector2 = l[0] * 2.0
+		var r: float = l[1] * 2.0
+		for y in range(maxi(0, int(c.y - r)), mini(GameMap.H * 2, int(c.y + r) + 1)):
+			for x in range(maxi(0, int(c.x - r)), mini(w, int(c.x + r) + 1)):
+				var k := maxf(0.0, 1.0 - Vector2(x + 0.5, y + 0.5).distance_to(c) / r)
+				px[y * w + x] = mini(255, px[y * w + x] + int(k * k * (3.0 - 2.0 * k) * float(l[2]) * 170.0))
+	return ImageTexture.create_from_image(Image.create_from_data(w, GameMap.H * 2, false, Image.FORMAT_L8, px))
+
+## Turns everything built so far into meshes under `parent`, and returns the one material they share.
+func finish(parent: Node3D, light: Texture2D = null) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://view/city.gdshader")
+	for t: Array in [["noise_tex", "noise"], ["rock_n", "rock_normal"], ["slab_a", "slab_albedo"]]:
+		sm.set_shader_parameter(t[0], Scenery.tex(t[1]))
+	sm.set_shader_parameter("lamp_tex", light)
+	for key: Vector2i in bufs:
+		var b: Buf = bufs[key]
+		if b.i.is_empty():
+			continue
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = b.v
+		arr[Mesh.ARRAY_NORMAL] = b.n
+		arr[Mesh.ARRAY_COLOR] = b.c
+		arr[Mesh.ARRAY_TEX_UV] = b.uv
+		arr[Mesh.ARRAY_CUSTOM0] = b.a
+		arr[Mesh.ARRAY_CUSTOM1] = b.b
+		arr[Mesh.ARRAY_INDEX] = b.i
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		mi.material_override = sm
+		parent.add_child(mi)
+	return sm

@@ -1,13 +1,13 @@
-// How things ride the river. Shared by the paper lanterns and their light on the water.
+// How things ride the channel. Shared by the lamp-fishing boats and their light on the water.
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform float clock = 0.0;
 uniform float dusk = 0.0;
 uniform vec4 walkers[10];
-const float FIRST = 7.2;      // y where the river leaves the dam
-const float LAST = 97.0;      // y where it opens into the Stillwater
+const float FIRST = 7.2;      // y where the river leaves the aqueduct
+const float LAST = 97.0;      // y where it opens into the bay
 
-// Where a lantern floats now (xz), and how much of it shows: it slips under the bridges and fades in and out at the river's ends.
+// Where a boat floats now (xz), and how much of it shows: it slips under the bridges and fades in and out at the river's ends.
 // data: time it was set down (negative = moored in the lake), start, place across, random
 vec3 drift(vec3 home, vec4 data) {
 	float show = 1.0; vec2 p = home.xz; float sway = clock * 0.35 + data.w * 40.0;

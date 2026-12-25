@@ -1,0 +1,63 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
+// Paints the boxes of view/city.gd: windows with shutters, pantiles, terraces, washing, glazed domes, railings.
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D slab_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform sampler2D fog_tex : filter_linear, repeat_disable;
+uniform vec4 walkers[10];
+uniform sampler2D lamp_tex : filter_linear, repeat_disable, hint_default_black;
+uniform float dusk = 0.0;
+uniform bool use_fog = true;
+varying vec3 wp; varying flat vec4 f; varying flat vec2 base; varying float near;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void vertex() {
+	f = CUSTOM0; base = CUSTOM1.xy; wp = VERTEX; near = 0.0;
+	if (CUSTOM1.z > 0.0) {      // washing in the wind; people brush it aside
+		float gust = textureLod(noise_tex, wp.xz / 40.0 + vec2(TIME * 0.045, TIME * 0.018), 0.0).r;
+		VERTEX.z += (sin(TIME * 2.3 + f.y * 40.0 + wp.x * 2.0) * 0.07 + (gust - 0.42) * 0.55) * CUSTOM1.z; VERTEX.x += sin(TIME * 1.7 + f.y * 60.0) * 0.03 * CUSTOM1.z;
+	}
+	if (f.x == 9.0) { for (int i = 0; i < 10; i++) { near = max(near, smoothstep(3.2, 1.0, distance(wp.xz, walkers[i].xy)) * walkers[i].z); } }
+}
+void fragment() {
+	int kind = int(f.x + 0.5); vec3 paint = pow(COLOR.rgb, vec3(1.75)); vec3 c = paint; vec2 u = UV; float rough = 0.88; float metal = 0.0; vec3 e = vec3(0.0); float ao = 1.0; vec3 n = NORMAL; vec3 add = vec3(0.0);
+	vec3 nz = texture(noise_tex, vec2(wp.x + wp.z * 0.7, wp.y + wp.z * 0.3) / 7.0).rgb; vec3 fine = texture(noise_tex, vec2(wp.x + wp.z, wp.y - wp.z) / 1.9).rgb;
+	if (kind == 0) {      // plaster: sun-bleached, patched, stained below the sills
+		float bays = max(1.0, floor(f.z / 1.05)); float bay = f.z / bays; float b = floor(u.x / bay); float lv = floor(u.y / 1.3); vec2 q = vec2((u.x / bay - b - 0.5) * bay, u.y - lv * 1.3); float id = hash(vec2(b + f.y * 17.0, lv + f.y * 31.0));
+		c *= 0.80 + 0.36 * nz.r; c = mix(c, c * 1.18 + 0.03, smoothstep(0.55, 0.75, fine.g) * 0.35); float bare = smoothstep(0.63, 0.67, nz.b * 0.7 + fine.r * 0.3); c = mix(c, vec3(0.50, 0.38, 0.25) * (0.7 + 0.5 * fine.g), bare * 0.75);
+		float band = smoothstep(0.38, 0.34, u.y); c = mix(c, vec3(0.24, 0.225, 0.22) * (0.8 + 0.4 * fine.r), band); c *= 1.0 - 0.28 * smoothstep(0.025, 0.0, abs(q.y - 0.03)) * step(0.5, lv);
+		vec3 wood = id < 0.4 ? vec3(0.07, 0.20, 0.13) : (id < 0.7 ? vec3(0.19, 0.11, 0.065) : (id < 0.9 ? vec3(0.12, 0.23, 0.30) : vec3(0.32, 0.33, 0.31)));
+		if (f.w > 0.9) {
+			bool shop = lv < 0.5; float hw = shop ? min(0.34, bay * 0.36) : 0.17; float lo = shop ? 0.0 : 0.30; float hi = shop ? 0.86 : 0.98; float aa = fwidth(q.x) + 0.004;
+			float frame = step(abs(q.x), hw + 0.055) * step(lo - 0.05, q.y) * step(q.y, hi + 0.06); float hole = step(abs(q.x), hw) * step(lo, q.y) * step(q.y, hi); float leafs = step(abs(abs(q.x) - hw - 0.10), 0.085) * step(lo, q.y) * step(q.y, hi) * (shop ? 0.0 : 1.0);
+			c *= 1.0 - 0.30 * smoothstep(0.30, 0.0, abs(q.x)) * smoothstep(0.0, 0.26, q.y) * step(q.y, lo) * (shop ? 0.0 : 1.0) * nz.g * 1.6;
+			c = mix(c, mix(paint, vec3(0.86, 0.79, 0.65), 0.72), frame); float open = step(0.24, hash(vec2(id, 3.0)));
+			if (leafs > 0.5) { c = wood * (0.72 + 0.45 * smoothstep(0.35, 0.65, abs(fract(q.y * 17.0) - 0.5) * 2.0)); }
+			if (hole > 0.5) {
+				if (shop) { float plank = abs(fract(q.y * 9.0) - 0.5); c = hash(vec2(id, 7.0)) < 0.45 ? wood * 1.3 * (0.75 + 0.5 * step(0.06, abs(q.x))) : vec3(0.28, 0.29, 0.30) * (0.75 + 0.5 * plank); if (hash(vec2(id, 8.0)) < 0.40) { c = vec3(0.10, 0.07, 0.05); e = vec3(1.0, 0.56, 0.22) * (0.35 + 0.65 * q.y) * mix(0.55, 1.5, dusk); } }
+				else if (open < 0.5) { c = wood * (0.72 + 0.45 * smoothstep(0.35, 0.65, abs(fract(q.y * 17.0) - 0.5) * 2.0)) * step(0.012, abs(q.x)); }
+				else { float bar = max(step(abs(q.x), 0.013), step(abs(q.y - 0.72), 0.013)); c = mix(vec3(0.045, 0.060, 0.075), vec3(0.86, 0.82, 0.74), bar); rough = 0.18; float lit = step(hash(vec2(id, 5.0)), mix(0.10, 0.72, dusk)); e = vec3(1.0, 0.62, 0.28) * lit * (1.0 - bar) * mix(0.35, 1.9, dusk) * (0.7 + 0.5 * fine.r); }
+			}
+		}
+		ao = 0.72 + 0.28 * smoothstep(0.0, 1.0, u.y); vec3 t = texture(rock_n, vec2(wp.x + wp.z, wp.y) / 3.0).xyz * 2.0 - 1.0; add = t * 0.10;
+	} else if (kind == 1) {   // pantiles: rounded rows running down the slope
+		float r = u.x / 0.17; float x = fract(r) * 2.0 - 1.0; float course = u.y / 0.24 + 0.08 * hash(vec2(floor(r), f.y)); float id = hash(vec2(floor(r), floor(course))); float round_ = sqrt(max(0.0, 1.0 - x * x)); float px = fwidth(r);
+		float soft = smoothstep(0.9, 0.35, px); c *= (0.72 + 0.50 * id * soft + 0.2 * (1.0 - soft)) * mix(0.80, 0.42 + 0.66 * round_, soft); c *= 1.0 - 0.35 * smoothstep(0.86, 1.0, fract(course)) * soft; c = mix(c, vec3(0.44, 0.42, 0.24) * 0.7, smoothstep(0.56, 0.74, nz.g) * 0.45); add = vec3(x * 0.55 * soft, 0.0, 0.0);
+	} else if (kind == 2) {   // roof terrace
+		vec2 g = u / 0.34; vec2 q = abs(fract(g) - 0.5); float px = max(fwidth(g.x), fwidth(g.y)); float joint = smoothstep(0.5 - 0.05 - px, 0.5, max(q.x, q.y)) * smoothstep(0.7, 0.2, px); c *= (0.80 + 0.26 * hash(floor(g) + f.y)) * (0.68 + 0.55 * nz.r); c = mix(c, c * 0.55, joint); vec2 edge = min(u, vec2(f.z, f.w) - u); ao = 0.55 + 0.45 * smoothstep(0.0, 0.7, min(edge.x, edge.y));
+	} else if (kind == 3) { c *= 0.84 + 0.28 * fine.r;
+	} else if (kind == 4 || kind == 9) {   // washing: hems, stripes on some, light coming through
+		float st = fract(f.y * 7.0); if (st < 0.30) { float s = step(0.5, fract(u.x * (3.0 + st * 14.0))); c = mix(c, vec3(0.95, 0.93, 0.88), s * 0.75); } else if (st < 0.42) { vec2 d = fract(u * 6.0) - 0.5; c = mix(c, vec3(0.86, 0.24, 0.22), smoothstep(0.22, 0.18, length(d)) * 0.8); }
+		c *= 0.86 + 0.20 * sin(u.x * 24.0 + f.y * 20.0 + u.y * 2.0) * (1.0 - u.y / max(f.w, 0.1)) + 0.06; BACKLIGHT = c * 0.40; rough = 0.95;
+		if (kind == 9) { float gr = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))); if (near * 0.72 > gr) { discard; } }
+	} else if (kind == 5) {   // glazed tiles on a dome, in a pattern of two colours
+		vec2 g = vec2(u.x * 2.0, u.y * 2.6); float row = floor(g.y); g.x += 0.5 * mod(row, 2.0); vec2 id = floor(g); vec2 q = abs(fract(g) - 0.5); vec3 other = COLOR.r > 0.5 ? vec3(0.10, 0.40, 0.26) : vec3(0.94, 0.80, 0.42); c = mix(c, other, step(0.5, fract((id.x + id.y) * 0.25 + 0.1) * 1.0)); c *= 0.80 + 0.30 * hash(id); c = mix(c, vec3(0.22, 0.20, 0.17), smoothstep(0.42, 0.50, max(q.x, q.y)) * 0.7); rough = 0.16;
+	} else if (kind == 6) { e = c * mix(0.8, 2.1, dusk); c *= 0.5;
+	} else if (kind == 7) { float k = fine.r * 0.6 + texture(noise_tex, wp.xz * 1.7 + wp.y).g * 0.4; c *= 0.45 + 1.15 * k; add = (vec3(fine.g, fine.b, nz.r) - 0.5) * 1.1; BACKLIGHT = c * 0.25;
+	} else if (kind == 8) { float x = fract(u.x / 0.085); float px = fwidth(u.x / 0.085); if (abs(x - 0.5) > 0.16 + px * 0.12 && u.y < 0.38 && u.y > 0.03) { discard; } rough = 0.5; metal = 0.6;
+	} else if (kind == 10) { rough = 0.35; metal = 0.75; c *= 0.8 + 0.3 * fine.g; }
+	vec2 uv = base / vec2(160.0, 100.0); float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0); float fog = use_fog ? mix(0.55, texture(fog_tex, uv).r, inside) : 1.0;
+	ALBEDO = clamp(c, vec3(0.0), vec3(1.0)) * 0.86 * mix(vec3(0.34, 0.38, 0.50), vec3(1.0), fog) * mix(vec3(1.0), vec3(0.62, 0.65, 0.76), use_fog ? dusk : 0.0);
+	float lamp = texture(lamp_tex, wp.xz / vec2(160.0, 100.0)).r * smoothstep(5.0, 0.8, wp.y) * smoothstep(0.25, 0.85, dusk); e += ALBEDO * vec3(1.0, 0.56, 0.22) * lamp * 3.2;
+	EMISSION = e * mix(0.5, 1.0, fog); NORMAL = normalize(n + add * 0.5); ROUGHNESS = rough; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.4; SPECULAR = 0.35;
+}

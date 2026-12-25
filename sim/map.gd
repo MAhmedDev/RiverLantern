@@ -18,6 +18,8 @@ const MOUNTAIN_PIT := Vector2(80, 30)
 
 const CAMPS_WEST := [Vector2(44, 27), Vector2(59, 35), Vector2(35, 38), Vector2(44, 73), Vector2(59, 65), Vector2(35, 62)]
 const CAFES := [Vector2(80, 41), Vector2(80, 59), Vector2(51, 38), Vector2(51, 62), Vector2(109, 38), Vector2(109, 62)]
+## The way scooters take through the west half, north to south and off the end of the quay. The east half mirrors it.
+const SHORTCUT := [Vector2(63, 7), Vector2(63, 13), Vector2(60.5, 30), Vector2(58, 35.5), Vector2(53.8, 38.2), Vector2(51, 43), Vector2(50, 50), Vector2(51, 57), Vector2(53.8, 61.8), Vector2(58, 64.5), Vector2(60.5, 70), Vector2(63, 87), Vector2(63, 100)]
 const REEDS_WEST := [Vector2(56, 9.5), Vector2(70, 8.5), Vector2(56, 91.5), Vector2(70, 92.5), Vector2(48, 43), Vector2(48, 57), Vector2(66, 46), Vector2(66, 54), Vector2(71, 27), Vector2(71, 73)]
 const REEDS_MID := [Vector2(80, 20), Vector2(80, 80)]
 
@@ -31,12 +33,14 @@ var fine := PackedByteArray()      # the same, sampled 4 times per unit, 128 = t
 var lanes: Array[PackedVector2Array] = []
 var lane_cum: Array[PackedFloat32Array] = []
 var lane_len := PackedFloat32Array()
+var shortcuts: Array[Curve2D] = []
 var astar: Array[AStarGrid2D] = []
 ## Enemy structure circles each team should route around: danger[team] = [[pos, range], ...]
 var danger: Array = [[], []]
 
 func _init() -> void:
 	_make_lanes()
+	_make_shortcuts()
 	_paint()
 	_make_nearest()
 	_make_gap()
@@ -57,6 +61,16 @@ func _init() -> void:
 
 static func mirror(p: Vector2) -> Vector2:
 	return Vector2(W - p.x, p.y)
+
+func _make_shortcuts() -> void:
+	for side in 2:
+		var c := Curve2D.new()
+		c.bake_interval = 0.4
+		for i in SHORTCUT.size():
+			var way: Vector2 = (SHORTCUT[mini(i + 1, SHORTCUT.size() - 1)] - SHORTCUT[maxi(i - 1, 0)]) * 0.16
+			var bend := way.limit_length(2.0)
+			c.add_point(SHORTCUT[i] if side == 0 else mirror(SHORTCUT[i]), -bend * Vector2(1 - 2 * side, 1), bend * Vector2(1 - 2 * side, 1))
+		shortcuts.append(c)
 
 func _make_lanes() -> void:
 	var half := [

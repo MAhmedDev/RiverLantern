@@ -6,6 +6,7 @@ func _draw() -> void:
 	if hud.game == null or hud.game.cam == null:
 		return
 	var t0 := Time.get_ticks_usec()
+	_cups()
 	_bars()
 	for n in hud.numbers:
 		var p: Vector2 = hud.game.screen_of(n.pos, 1.8) + Vector2(n.dx, -46.0 * n.t - 8.0)
@@ -88,3 +89,21 @@ func _bars() -> void:
 			elif u.recall_end > 0.0: note = "returning"
 			if note != "":
 				txt(r2.position + Vector2(w2 * 0.5, -19), note, 12, Color(1, 0.9, 0.4), 1)
+
+## Cups waiting at the bars on screen, and how soon the next is ready.
+func _cups() -> void:
+	for l in hud.game.world.cafes:
+		if l.team < 0 or not hud.game._seen(l.pos):
+			continue
+		var p := hud.game.screen_of(l.pos, 4.0)
+		if not Rect2(Vector2(-20, -20), hud.size + Vector2(40, 40)).has_point(p):
+			continue
+		for i in World.CAFE_CUPS:
+			var c := p + Vector2((i - 1) * 15.0, 0)
+			var full: bool = i < l.cups
+			draw_circle(c, 6.6, Color(0, 0, 0, 0.6))
+			draw_circle(c, 5.4, Color(0.97, 0.95, 0.90) if full else Color(0.30, 0.28, 0.27, 0.8))
+			if full:
+				draw_circle(c, 3.7, Color(0.30, 0.15, 0.07))
+			elif i == l.cups:
+				draw_arc(c, 5.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(l.brewed / World.CAFE_BREW, 0.0, 1.0), 14, Color(0.95, 0.72, 0.42), 1.8, true)

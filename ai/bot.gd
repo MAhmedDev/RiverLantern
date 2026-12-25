@@ -1,6 +1,6 @@
 class_name Bot extends RefCounted
 ## One computer-controlled hero. Each decision scores several modes and runs the best one:
-##   fight, retreat, recall, job (lane / alleys / boss / rally), gank, cafe
+##   fight, retreat, recall, job (lane / alleys / boss / rally), gank, cafe (open one), coffee (drink one)
 ## Between decisions it handles fast reactions: dodging, kiting and spacing.
 
 ## No level gives bots extra stats, gold or vision. Only reactions, precision and judgement change.
@@ -31,6 +31,7 @@ var foes: Array[Unit] = []
 var friends: Array[Unit] = []
 var margin_at := 0.0
 var noise := 0.0
+var cup := -1                  # the bar we are off to for a coffee
 var gank: Dictionary = {}
 var next_gank_check := 0.0
 var shots_out: Array[Dictionary] = []
@@ -109,6 +110,7 @@ func think() -> void:
 		"recall": _recall()
 		"gank": _do_gank()
 		"cafe": _do_cafe()
+		"coffee": _go(world.cafes[cup].pos)
 		_: _do_job()
 
 func _emergency() -> bool:
@@ -238,6 +240,10 @@ func _decide() -> void:
 	var li := _cafe_to_light()
 	if li >= 0:
 		scores["cafe"] = 0.47 + (0.06 if role in ["support", "alleys"] else 0.0)
+	# --- a coffee before going back in
+	cup = _coffee_near()
+	if cup >= 0:
+		scores["coffee"] = 0.50 + 0.25 * maxf(0.75 - hpf, 0.0) - 0.012 * me.pos.distance_to(world.cafes[cup].pos)
 	scores[mode] = float(scores.get(mode, -1.0)) + (0.07 if scores.has(mode) else 0.0)
 	var best := "job"
 	var bs := -INF
@@ -507,11 +513,23 @@ func _check_shots_out() -> void:
 # ---------------------------------------------------------------- reactions
 
 func _dodge() -> bool:
-	if world.shots.is_empty() and world.zones.is_empty():
+	if world.shots.is_empty() and world.zones.is_empty() and world.scooters.is_empty():
 		return false
 	var t := world.t
 	if me.casting() or me.stunned(t) or me.rooted(t) or me.dash_left > 0.0:
 		return false
+	for sc in world.scooters:
+		var v: Vector2 = me.pos - sc.pos
+		var along: float = v.dot(sc.dir)
+		if sc.s < 0.0 or along < -0.5 or along > 9.0 or me.key == "nunzia" or not _notices(sc.id):
+			continue
+		var side: Vector2 = sc.dir.orthogonal()
+		var off := v.dot(side)
+		var need := World.SCOOTER_R + me.radius + 0.3 - absf(off)
+		if need > 0.0:
+			var way := side * (1.0 if off >= 0.0 else -1.0)
+			_sidestep(way * (need + 0.4) if world.map.walkable(me.pos + way * (need + 0.3)) else -way * (absf(off) * 2.0 + need + 0.4), 0.25)
+			return true
 	for s in world.shots:
 		if s.team == me.team or s.homing != null or t - s.born < skill.react:
 			continue
@@ -1104,6 +1122,20 @@ func _do_gank() -> void:
 	if _enemy_tower_at(cut, 0.5) or me.pos.distance_to(p) < 9.0:
 		cut = p
 	_go(cut)
+
+## One of our bars with a cup ready, when we could use it and the way there is quiet.
+func _coffee_near() -> int:
+	if me.hp_frac() > 0.72 and me.mana > me.max_mana * 0.35 or world.t < me.coffee_at or _emergency():
+		return -1
+	var best := -1
+	var bd := 13.0 if foes.is_empty() else 5.0
+	for i in world.cafes.size():
+		var l := world.cafes[i]
+		var d := me.pos.distance_to(l.pos)
+		if l.team == me.team and l.cups > 0 and d < bd and brain.threat(l.pos, 2.0) < friends.size() + 0.4:
+			bd = d
+			best = i
+	return best
 
 func _cafe_to_light() -> int:
 	var t := world.t

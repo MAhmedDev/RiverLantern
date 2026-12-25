@@ -69,6 +69,7 @@ func _draw() -> void:
 	# Selected hero
 	var d: Dictionary = Heroes.DB[s.hero]
 	var ix := 1140.0
+	panel(Rect2(ix - 24, 74, size.x - ix - 4, 496), Color(0.05, 0.045, 0.08, 0.66))
 	txt(Vector2(ix, 116), d.name, 34, d.color.lightened(0.35), 0, serif, 6)
 	txt(Vector2(ix, 142), "%s   -   %s" % [d.title, Heroes.ROLE_NAMES[d.role]], 14, soft)
 	wrap_text(Vector2(ix, 170), d.blurb, size.x - ix - 50, 14, PAPER)
@@ -90,7 +91,7 @@ func _draw() -> void:
 	_row("Allied bots", 600, "ally")
 	txt(Vector2(80, 664), "Your side", 15)
 	for i in 2:
-		button(Rect2(200 + i * 118, 644, 110, 30), Game.TEAM[i] + (" (left)" if i == 0 else " (right)"), _choose.bind("side", i), int(s.side) == i, 14)
+		button(Rect2(200 + i * 153, 644, 145, 30), Game.TEAM[i] + (" (left)" if i == 0 else " (right)"), _choose.bind("side", i), int(s.side) == i, 14)
 	txt(Vector2(80, 710), "Cast on", 15)
 	button(Rect2(200, 690, 110, 30), "Key press", _choose.bind("cast_on_release", false), not s.cast_on_release, 14)
 	button(Rect2(318, 690, 150, 30), "Release (aim guide)", _choose.bind("cast_on_release", true), s.cast_on_release, 13)

@@ -37,7 +37,7 @@ static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, ver
 	var by_hero := {}
 	var log_at := 60.0
 	var casts := 0
-	var stat := {"siren": [0, 0], "mountain": [0, 0], "cafe": [0, 0], "tower_deaths": 0, "recalls": 0}
+	var stat := {"siren": [0, 0], "mountain": [0, 0], "cafe": [0, 0], "tower_deaths": 0, "recalls": 0, "coffee": 0, "bonk": 0}
 	while world.winner < 0 and world.t < max_t:
 		world.step()
 		for e in world.events:
@@ -46,6 +46,8 @@ static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, ver
 				"objective": stat[e.key][e.team] += 1
 				"cafe": stat.cafe[e.team] += 1
 				"recalled": stat.recalls += 1
+				"coffee": stat.coffee += 1
+				"bonk": stat.bonk += 1 if e.u.kind == Unit.Kind.HERO else 0
 				"kill":
 					if e.by and e.by.kind == Unit.Kind.TOWER:
 						stat.tower_deaths += 1
@@ -53,10 +55,10 @@ static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, ver
 						print("%5.1fm  %s killed %s (+%d)" % [world.t / 60.0, e.u.name if e.u else (e.by.key if e.by else "?"), e.v.name, e.assists.size()])
 				"tower":
 					if verbose > 0:
-						print("%5.1fm  -- %s lost %s lane %d" % [world.t / 60.0, ["Dawn", "Dusk"][e.v.team], e.v.name, e.v.lane])
+						print("%5.1fm  -- %s lost %s lane %d" % [world.t / 60.0, Game.TEAM[e.v.team], e.v.name, e.v.lane])
 				"say":
 					if verbose > 1:
-						print("%5.1fm  [%s] %s: %s" % [world.t / 60.0, ["Dawn", "Dusk"][e.team], e.u.name if e.u else "", e.text])
+						print("%5.1fm  [%s] %s: %s" % [world.t / 60.0, Game.TEAM[e.team], e.u.name if e.u else "", e.text])
 		world.events.clear()
 		if world.tick % 30 == 0:
 			for b in world.brains:
