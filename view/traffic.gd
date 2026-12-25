@@ -1,6 +1,7 @@
 class_name Traffic extends Node3D
 ## The scooters: worn wheel tracks that show where they cross, a warning that runs along them after the horn, and the riders.
-const RIDERS := ["gatto", "melee0", "gabbiano", "melee1b", "melee0c", "gatto", "melee1c", "melee0b"]
+const RIDERS := ["riders_family", "riders_boxes", "gatto", "riders_couple", "riders_nonna", "gabbiano", "riders_boxes"]
+const PAINTS := ["scooter", "scooter_r", "scooter_y"]
 var game: MatchView
 var tracks: ShaderMaterial
 var warned := -99.0
@@ -82,12 +83,16 @@ func _process(_dt: float) -> void:
 func _rider(id: int) -> Dictionary:
 	var n := Node3D.new()
 	add_child(n)
-	var bike := Creatures.spawn("scooter")
+	@warning_ignore("integer_division")
+	var bike := Creatures.spawn(PAINTS[(id + id / 7) % 3])
 	bike.scale = Vector3.ONE * 1.12
 	n.add_child(bike)
 	var who: String = RIDERS[id % RIDERS.size()]
 	var r := Creatures.spawn(who)
-	r.scale = Vector3.ONE * (0.72 if who.begins_with("melee") else 0.62)
-	r.position = Vector3(-0.30, 0.62, 0)
+	if who.begins_with("riders"):       # sculpted sitting on it
+		r.scale = bike.scale
+	else:                               # animals stand on the seat
+		r.scale = Vector3.ONE * 0.62
+		r.position = Vector3(-0.30, 0.62, 0)
 	n.add_child(r)
 	return {"node": n, "bike": bike, "rider": r, "wet": false}

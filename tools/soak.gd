@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays match after match and looks for impossible states, script errors and memory that never comes back.
-## godot --headless --path . -s tools/soak.gd -- [n=6] [seed=1] [view=0] [speed=8] [secs=50] [quick=1: short matches] [wild=1]
+## godot --headless --path . -s tools/soak.gd -- [n=6] [seed=1] [view=0] [speed=8] [secs=50] [quick=1: short matches] [wild=1] [rounds=3: how many are shown in `secs`]
 ##
 ## n matches are simulated in full. With view=1 one match is instead shown (without a screen) at `speed` for `secs` real seconds,
 ## then left and started again, which exercises the drawing code and the way back to the menu.
@@ -11,7 +11,7 @@ var found := {}
 var inside := {}            # hero id -> checks in a row spent inside something solid
 
 func _initialize() -> void:
-	var o := {"n": "6", "seed": "1", "view": "0", "speed": "8", "secs": "50", "quick": "0", "wild": "0"}
+	var o := {"n": "6", "seed": "1", "view": "0", "speed": "8", "secs": "50", "quick": "0", "wild": "0", "rounds": "3"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
@@ -166,14 +166,14 @@ func _shown(o: Dictionary) -> void:
 	root.add_child(main)
 	await process_frame
 	await process_frame
-	for i in 3:
+	for i in int(o.rounds):
 		main.opts = {"seed": str(int(o.seed) + i), "auto": "1"}
 		if main.menu == null and main.match_view == null:
 			await process_frame
 		main.start(i == 1)
 		main.match_view.speed = float(o.speed)
 		main.match_view.world.traffic_at = minf(main.match_view.world.traffic_at, 12.0)      # so the scooters are drawn as well
-		var stop := Time.get_ticks_msec() + int(float(o.secs) * 1000.0 / 3.0)
+		var stop := Time.get_ticks_msec() + int(float(o.secs) * 1000.0 / float(o.rounds))
 		var peak := 0
 		while Time.get_ticks_msec() < stop:
 			await process_frame
