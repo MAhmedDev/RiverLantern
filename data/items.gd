@@ -71,7 +71,28 @@ const BUILDS := {
 	"support_tank": ["cornetto", "boots", "coffee_tray", "boots_guard", "drain_cover", "laundry_cape", "sea_urchin", "parmigiana"],
 }
 
+## What each of them would really buy: Concetta lives by her grater, Mimi by the mandolin, Rosaria never goes anywhere without a tray.
+const OWN := {
+	"gennaro": ["cornetto", "boots", "parmigiana", "boots_guard", "sea_urchin", "laundry_cape", "swordfish", "drain_cover"],
+	"ciuccio": ["cornetto", "boots", "sea_urchin", "boots_guard", "drain_cover", "granita", "laundry_cape", "parmigiana"],
+	"totonno": ["cornetto", "boots", "swordfish", "boots_guard", "sea_urchin", "laundry_cape", "parmigiana", "drain_cover"],
+	"concetta": ["slingshot", "boots", "grater", "boots_guard", "swordfish", "sea_urchin", "parmigiana", "laundry_cape"],
+	"nunzia": ["slingshot", "boots", "pizza_wheel", "boots_haste", "swordfish", "long_peel", "red_horn", "drain_cover"],
+	"munaciello": ["slingshot", "boots", "red_horn", "boots_haste", "pizza_wheel", "swordfish", "long_peel", "laundry_cape"],
+	"fiammetta": ["thermos", "boots", "limoncello", "boots_haste", "opening_night", "chilli_oil", "granita", "dream_book"],
+	"pasquale": ["thermos", "boots", "chilli_oil", "boots_haste", "limoncello", "opening_night", "dream_book", "granita"],
+	"assunta": ["thermos", "boots", "dream_book", "boots_haste", "opening_night", "chilli_oil", "limoncello", "granita"],
+	"carmela": ["slingshot", "boots", "long_peel", "boots_war", "red_horn", "mandolin", "pizza_wheel", "grater"],
+	"gaetano": ["slingshot", "boots", "long_peel", "boots_haste", "pizza_wheel", "red_horn", "swordfish", "mandolin"],
+	"mimi": ["slingshot", "boots", "mandolin", "boots_war", "red_horn", "long_peel", "pizza_wheel", "grater"],
+	"rosaria": ["thermos", "boots", "sfogliatella", "boots_haste", "coffee_tray", "granita", "dream_book", "limoncello"],
+	"sasa": ["thermos", "boots", "granita", "boots_haste", "sfogliatella", "limoncello", "dream_book", "laundry_cape"],
+	"pulcinella": ["cornetto", "boots", "drain_cover", "boots_guard", "parmigiana", "laundry_cape", "coffee_tray", "sea_urchin"],
+}
+
 static func build_of(u: Unit) -> Array:
+	if OWN.has(u.key):
+		return OWN[u.key]
 	var style: String = Heroes.DB[u.key].style
 	return BUILDS["support_tank" if u.role == "support" and style == "tank" else style]
 

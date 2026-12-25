@@ -345,6 +345,38 @@ func _jump(dt: float, high: float) -> float:
 	body.position.y = up * high * minf(1.0, partied * 1.5)
 	return up
 
+const FLY := 0.62
+var baked := INF                 # seconds since it came out of the oven; negative: still inside
+var oven := Vector2.ZERO
+
+## Fresh from this oven mouth: the front row first.
+func bake(from: Vector2) -> void:
+	oven = from
+	baked = -0.05 - unit.row * 0.16 - fposmod(unit.id * 0.618, 1.0) * 0.14
+	walk = unit.id * 1.3
+
+## Off the peel in an arc, a ball of dough at first, with a bounce where it lands; and it glows until it has cooled.
+func _fly(dt: float) -> void:
+	baked += dt
+	mob.visible = baked >= 0.0
+	var f := clampf(baked / FLY, 0.0, 1.0)
+	var here := oven.lerp(spot, f)
+	position.x = here.x
+	position.z = here.y
+	var size_ := 1.28 if unit.empowered else 1.06
+	var land := maxf(0.0, baked - FLY)
+	var squash := exp(-land * 7.0) * cos(land * 20.0) if land > 0.0 else -0.25
+	var grow := smoothstep(0.0, 0.75, f) * 0.62 + 0.38
+	body.position.y = 1.15 * (1.0 - f) + 1.7 * 4.0 * f * (1.0 - f) * 0.62
+	body.scale = Vector3(1.0 + 0.24 * squash, 1.0 - 0.30 * squash, 1.0 + 0.24 * squash) * size_ * grow
+	body.rotation.z = -TAU * smoothstep(0.0, 1.0, f) if unit.id % 3 == 0 else 0.0           # some of them show off
+	hurt = maxf(hurt, 0.95 * (1.0 - smoothstep(FLY, FLY + 1.5, baked)))
+	if baked > FLY + 1.6:
+		baked = INF
+		body.position.y = 0.0
+		body.scale = Vector3.ONE * size_
+		body.rotation.z = 0.0
+
 func _sync_mob(alpha: float, dt: float) -> void:
 	var goal := unit.prev.lerp(unit.pos, alpha)
 	var v := (unit.pos - unit.prev) / World.DT
@@ -364,6 +396,8 @@ func _sync_mob(alpha: float, dt: float) -> void:
 	walk = fposmod(walk + speed * dt * gait, TAU * 100.0)
 	stride = lerpf(stride, clampf(speed / 2.4, 0.0, 1.0), 1.0 - exp(-dt * 10.0))
 	hurt = maxf(0.0, hurt - dt * 6.0)
+	if baked != INF:
+		_fly(dt)
 	swing = minf(1.0, swing + dt * (0.46 / strike_time if swing < 0.46 else 1.3))
 	mob.set_instance_shader_parameter("pose", Vector4(walk, stride, swing, fposmod(unit.id * 0.618, 1.0)))
 	mob.set_instance_shader_parameter("state", Vector4(hurt, 0, 1, 1 if stun else 0))

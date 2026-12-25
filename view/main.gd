@@ -5,7 +5,7 @@ extends Node
 
 const SAVE := "user://settings.json"
 const HABITS := "user://how_you_dodge.json"
-var settings := {"hero": "carmela", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.5, "cast_on_release": false, "quality": 1, "edge_pan": true, "shadows": true, "won": {}, "played": 0, "short": false,
+var settings := {"hero": "carmela", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.5, "cast_on_release": false, "quality": 2, "best_look": true, "edge_pan": true, "shadows": true, "won": {}, "played": 0, "short": false,
 	"screen": "window", "window_size": [1600, 900], "render_scale": 100, "vsync": "on", "fps_cap": 0}
 var sfx: Sfx
 var menu: Menu
@@ -55,6 +55,8 @@ func _load() -> void:
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if d is Dictionary:
 			settings.merge(d, true)
+			if not d.has("best_look"):                       # saved before the best graphics became the usual ones
+				settings.quality = 2
 	settings.side = int(settings.side)
 	settings.quality = int(opts.get("quality", settings.quality))
 	# Numbers come back from the file as decimals, and a file edited by hand may hold anything.
@@ -300,6 +302,8 @@ func _test_run() -> void:
 		match_view.focus = Vector2(float(p[0]), float(p[1]))
 	if opts.has("shop"):
 		match_view.hud.shop_open = true
+		match_view.hud.shop_tab = int(opts.get("tab", "0"))
+		match_view.hud.shop_pick = String(opts.get("pick", ""))
 	if opts.has("board"):
 		match_view.hud.show_board = true
 	if opts.has("pause"):

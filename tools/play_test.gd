@@ -221,13 +221,21 @@ func _run() -> void:
 	var hud := g.hud
 	check("player hero has no bot", me.is_player and w.brains[0].bots.size() == 4)
 	check("shop opens at start", hud.shop_open)
-	# Buy the cheapest suggested part by clicking its tile.
+	# The big button on the first page buys what the build asks for; a right click on the shelf buys anything.
 	var gold := me.gold
-	hud._tab(5)
+	hud._tab(0)
 	await process_frame
 	await process_frame
-	await mouse(Vector2(60 + 120, 70 + 105), 1)
-	check("click buys an item", me.items.size() == 1 and me.gold < gold, str(me.items))
+	var big := hud.buttons.filter(func(b: Dictionary) -> bool: return b.rect.size.is_equal_approx(Vector2(190, 48)))
+	await mouse(big[0].rect.get_center() if not big.is_empty() else Vector2.ZERO, 1)
+	check("the big button buys an item", me.items.size() == 1 and me.gold < gold, str(me.items))
+	hud._tab(1)
+	await process_frame
+	await process_frame
+	gold = me.gold
+	var tile := hud.buttons.filter(func(b: Dictionary) -> bool: return b.get("right", Callable()).is_valid() and b.right.get_bound_arguments() == ["tomato"])
+	await mouse(tile[0].rect.get_center() if not tile.is_empty() else Vector2.ZERO, 2)
+	check("a right click buys from the shelf", me.items.has("tomato") and me.gold < gold, str(me.items))
 	await key(KEY_P)
 	check("P closes shop", not hud.shop_open)
 	await key(KEY_Q, true)

@@ -61,6 +61,10 @@ func _bars() -> void:
 			if not hero and u.kind != Unit.Kind.MINION and u.hp >= u.max_hp and u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE:
 				continue
 			var h := 2.8 if hero else (1.5 if u.kind == Unit.Kind.MINION else (7.0 if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE else (4.6 if u.radius > 1.4 else 1.9)))
+			if u.kind == Unit.Kind.MINION:
+				var v: UnitView = hud.game.views.get(u.id)
+				if v and v.baked < UnitView.FLY:                  # still in the air on its way from the oven
+					continue
 			var pos := hud.game.drawn_at(u)
 			var p := hud.game.screen_of(pos, h)
 			if not view.has_point(p):

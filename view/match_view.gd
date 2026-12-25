@@ -33,6 +33,7 @@ var panaro: Panaro
 var weather: Weather
 var tally := {"coffee": {}, "basket": {}, "paid": {}, "bonk": {}, "lotto": {}, "order": {}}      # hero id -> how often, for the prizes at the end
 var neighbours: Neighbours
+var bakery: Bakery
 var ruins: Ruins
 var traffic: Traffic
 var fog_now := PackedFloat32Array()
@@ -113,6 +114,9 @@ func _ready() -> void:
 	neighbours = Neighbours.new()
 	neighbours.game = self
 	add_child(neighbours)
+	bakery = Bakery.new()
+	bakery.game = self
+	add_child(bakery)
 	var pigeons := Pigeons.new()
 	pigeons.game = self
 	add_child(pigeons)
@@ -333,6 +337,8 @@ func _sync_units(alpha: float, dt: float) -> void:
 				add_child(v)
 				v.setup(u, my_team if me else -1)
 				views[u.id] = v
+				if u.kind == Unit.Kind.MINION and world.wave_no > 0 and world.t - (world.next_wave - World.WAVE_EVERY) < 0.25:
+					v.bake(bakery.mouth(u.team, u.lane))
 			v.stun = u.stunned(world.t) and not over
 			v.party = 0 if world.winner < 0 or not over or u.kind == Unit.Kind.MONSTER else (1 if u.team == world.winner else -1)
 			v.sync(alpha, dt, shown(u) and u.pos.distance_squared_to(focus) < reach)

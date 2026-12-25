@@ -35,7 +35,7 @@ class Icon:
         gy, gx = np.gradient(d); L = np.hypot(gx, gy) + 1e-9; rim = np.clip(1 + d / bevel, 0, 1); lit = (-gx * .55 + -gy * -.0 + gy * -.80) / L          # rows run downward, so gy is flipped
         k = np.clip(.5 - d * N / 2.4, 0, 1); f = 1 + rim * (-gx / L * .30 * 1.0 + gy / L * -.38) * 1.0 + .10 * y; col = np.array(c, float) * f[..., None] + (shine * rim ** 2 * np.clip((-gx * .55 - gy * .80) / L, 0, 1) ** 6)[..., None]
         s.c = s.c * (1 - k[..., None]) + np.clip(col, 0, 1) * k[..., None]; s.a = s.a + (1 - s.a) * k
-    def steam(s, cx, cy, h=.34): [s.flat(curve([(cx + o, cy), (cx + o + .06, cy + h * .33), (cx + o - .04, cy + h * .66), (cx + o + .05, cy + h)], [.030, .036, .030, .008]), (1, 1, 1), .75) for o in (-.12, .12)]
+    def steam(s, cx, cy, h=.34): [s.flat(curve([(cx + o + .055 * np.sin(q * 7), cy + h * q) for q in np.linspace(0, 1, 14)], [.040 * (1 - q) ** .6 + .006 for q in np.linspace(0, 1, 14)]), (1, 1, 1), .6) for o in (-.12, .12)]
 
 # ---- the items
 def knife(s): s.put(poly((-.10, -.02), (.72, .80), (.80, .55), (.16, -.24)), STEEL); s.flat(rod(.02, -.10, .72, .62, .012), (1, 1, 1), .6); s.put(rod(-.66, -.66, -.08, -.10, .115), (.36, .20, .13)); [s.flat(ball(-.52 + i * .17, -.52 + i * .17, .035), GOLD) for i in range(3)]
@@ -226,10 +226,26 @@ def horns_down(s):
     cuff(s, 0, .82); s.put(rod(-.26, .16, -.36, -.74, .125, .095), FLESH, .10); s.put(rod(.28, .16, .40, -.62, .115, .085), FLESH, .10); s.put(any_(box(0, .32, .37, .31, .15), box(0, .56, .20, .16, .08)), FLESH, .16); [s.put(rod(b, .24, b, .04, .125, .115), FLESH, .10) for b in (-.09, .13)]; s.put(curve([(-.36, .40), (-.18, .20), (.14, .16)], [.13, .125, .10]), FLESH, .10); [s.flat(rod(a, -.40, a + d, -.66, .012, .034), (1, .86, .42)) for a, d in ((-.04, -.02), (.10, .02))]
 def beckon(s):
     cuff(s, -.80, .16, 86); [s.put(curve([(-.06, .32 - .02 * i), (.40 + .05 * i, .34 - .10 * i), (.56 + .04 * i, .04 - .13 * i), (.40 + .03 * i, -.22 - .12 * i)], [.125, .120, .105, .085]), FLESH if i % 2 else SHADE, .10) for i in range(4)]; s.put(any_(ball(-.20, .14, .38, .29), box(-.46, .15, .16, .20, .08)), FLESH, .16); s.put(curve([(-.28, .0), (.0, -.26), (.24, -.34)], [.14, .125, .090]), FLESH, .10); [swoosh(s, .10, .0, r, -150, -100, .05, (1, .86, .42)) for r in (.78, .98)]
+# ---- small white signs for the numbers of an item, in the order of Ui.SIGNS
+W1 = (1, 1, 1)
+def g_ad(s): s.flat(poly((-.34, -.14), (.62, .90), (.90, .62), (-.14, -.34)), W1); s.flat(rod(-.62, -.02, -.02, -.62, .10), W1); s.flat(rod(-.44, -.44, -.76, -.76, .13), W1)
+def g_ap(s): s.flat(star(0, 0, .95, .30, 4), W1); s.flat(star(.62, .62, .34, .10, 4), W1)
+def g_aspd(s): s.flat(poly((.20, .96), (-.56, -.12), (-.04, -.12), (-.24, -.96), (.58, .20), (.06, .20)), W1)
+def g_crit(s): s.flat(ring(0, 0, .60, .11), W1); [s.flat(rod(a * .44, b * .44, a * .92, b * .92, .10), W1) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))]; s.flat(ball(0, 0, .16), W1)
+def shield_(k=1.0): return soft(poly((-.66 * k, .70 * k), (0, .90 * k), (.66 * k, .70 * k), (.58 * k, -.16 * k), (0, -.90 * k), (-.58 * k, -.16 * k)), .04)
+def g_armor(s): s.flat(shield_(), W1)
+def g_mr(s): s.flat(np.maximum(shield_(), -star(0, .04, .50, .17, 4)), W1)
+def g_hp(s): s.flat(heart(0, -.02, 1.55), W1)
+def g_mana(s): s.flat(any_(ball(0, -.30, .56), poly((-.50, -.10), (0, .95), (.50, -.10))), W1)
+def g_ms(s): s.flat(soft(poly((-.46, .80), (.10, .80), (.12, .0), (.72, -.24), (.80, -.60), (-.46, -.60)), .08), W1); [s.flat(rod(-.96, b, -.66, b, .06), W1) for b in (.42, .06, -.30)]
+def g_haste(s): s.flat(ring(0, 0, .74, .12), W1); s.flat(rod(0, 0, 0, .46, .09), W1); s.flat(rod(0, 0, .32, -.16, .09), W1)
+def g_ls(s): s.flat(np.maximum(heart(0, -.02, 1.55), -any_(box(0, .02, .12, .38, .02), box(0, .02, .38, .12, .02))), W1)
+def g_pen(s): s.flat(np.maximum(shield_(.86), -rod(-1, -1, 1, 1, .17)), W1); s.flat(rod(-.86, -.86, .62, .62, .07), W1); s.flat(poly((.92, .92), (.36, .74), (.74, .36)), W1)
+SIGNS = [g_ad, g_ap, g_aspd, g_crit, g_armor, g_mr, g_hp, g_mana, g_ms, g_haste, g_ls, g_pen]
 HANDS = [pinched, perfect, horns_down, beckon]
 def paint(name, icons):
     sheet = Image.new("RGBA", (COLS * SIZE, -(-len(icons) // COLS) * SIZE))
     for i, f in enumerate(icons):
         s = Icon(); f(s); rgba = (np.dstack([np.clip(s.c, 0, 1), np.clip(s.a, 0, 1)]) * 255).astype(np.uint8); sheet.paste(Image.fromarray(rgba).resize((SIZE, SIZE), Image.LANCZOS), (i % COLS * SIZE, i // COLS * SIZE))
     sheet.save(os.path.join(OUT, name + ".png"), optimize=True); print("painted", len(icons), name)
-if __name__ == "__main__": paint("items", ITEMS); paint("abilities", ABILITIES); paint("hands", HANDS)
+if __name__ == "__main__": paint("hands", HANDS); paint("signs", SIGNS)      # items and abilities: tools/build_icons.sh

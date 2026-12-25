@@ -160,5 +160,5 @@ func _arrow(p: Vector2, c: Color, s: float, face: Unit) -> void:
 		var r := Rect2(tip - dir * (s + 22.0) - Vector2(16, 16), Vector2(32, 32))
 		draw_rect(r, Color(0.08, 0.06, 0.08, 0.9))
 		if game.hud.portraits.has(face.key):
-			draw_texture_rect(game.hud.portraits[face.key], r, false)
+			draw_texture_rect_region(game.hud.portraits[face.key], r, Rect2(36, 40, 288, 288))
 		draw_rect(r, c, false, 1.5)

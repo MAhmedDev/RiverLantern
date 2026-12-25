@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of short-lived things in a real match: impacts with their debris, bubbles, a falling oven, the end.
-## -- out=/dir only=scraps|bubble|tower|end|birds|ride|quay|boats|lotto|order|folk|bulbs|ults|taxi|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
+## -- out=/dir only=scraps|bubble|oven|tower|end|birds|ride|quay|boats|lotto|order|folk|bulbs|ults|taxi|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
 func _initialize() -> void:
 	var o := {"out": "", "skip": "0", "only": "scraps"}
 	for a in OS.get_cmdline_user_args():
@@ -65,6 +65,13 @@ func _initialize() -> void:
 			for u in w.heroes:
 				g.say(u, "kill", 1.0)
 			await _shot(0.3, "%s/bubble.png" % o.out)
+		"oven":                                  # a wave comes out: the peel in, the crew in the air, on its feet, away
+			g.zoom = 17.0
+			g.focus = Vector2(20.5, 51.0)
+			w.t = w.next_wave - 1.6
+			await _shot(1.0, "%s/oven0.png" % o.out)
+			for i in 5:
+				await _on([0.95, 0.25, 0.3, 0.4, 0.9][i], "%s/oven%d.png" % [o.out, i + 1])
 		"tower":
 			for s in w.structures:
 				if s.kind == Unit.Kind.TOWER and s.alive:

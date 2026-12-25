@@ -133,7 +133,7 @@ func _pass_news(dt: float) -> void:
 			news.pop_front()
 
 func _news() -> void:
-	var x := (size.x + 700.0 if shop_open and game.me else size.x) * 0.5
+	var x := (size.x + 76.0 + SHOP_W if shop_open and game.me else size.x) * 0.5
 	if not news.is_empty() and game.intro <= 0.0:
 		var n := news[0]
 		var a := clampf(minf(n.t * 6.0, (n.dur - n.t) * 3.0), 0, 1)
@@ -141,8 +141,11 @@ func _news() -> void:
 		var dark := Color(0.05, 0.04, 0.07, 0.55 * a)
 		var none := Color(dark, 0.0)
 		for s: float in [-1.0, 1.0]:                       # a strip that fades out to both sides
-			draw_polygon(PackedVector2Array([Vector2(x, 72), Vector2(x + s * wide, 72), Vector2(x + s * wide, 106), Vector2(x, 106)]), PackedColorArray([dark, none, none, dark]))
-		txt(Vector2(x, 97), n.s, 24, Color(n.c, a), 1, serif, 6)
+			draw_polygon(PackedVector2Array([Vector2(x, 80), Vector2(x + s * wide, 80), Vector2(x + s * wide, 114), Vector2(x, 114)]), PackedColorArray([dark, none, none, dark]))
+		var big := 24
+		while big > 14 and serif.get_string_size(n.s, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > 2.0 * (size.x - x) - 20.0:
+			big -= 1
+		txt(Vector2(x, 105), n.s, big, Color(n.c, a), 1, serif, 6)
 	if not quick.is_empty():
 		txt(Vector2(x, size.y - 222), quick.s, 18, Color(quick.c, clampf((quick.dur - quick.t) * 5.0, 0, 1)), 1, font, 5)
 
@@ -259,8 +262,7 @@ func _tonight() -> void:
 	var a := clampf(minf(p * 7.0, (1.0 - p) * 7.0), 0.0, 1.0)
 	var c := Vector2(size.x * 0.5, 128)
 	var wide := 940.0
-	draw_rect(Rect2(c.x - wide * 0.5, c.y, wide, 570), Color(0.06, 0.05, 0.08, 0.86 * a))
-	draw_rect(Rect2(c.x - wide * 0.5, c.y, wide, 570), Color(BRASS, 0.8 * a), false, 1.5)
+	skin("panel", Rect2(c.x - wide * 0.5, c.y, wide, 570), Color(1, 1, 1, a))
 	txt(c + Vector2(0, 46), "Tonight", 34, Color(1.0, 0.82, 0.48, a), 1, serif, 7)
 	for t in 2:
 		txt(c + Vector2(-250 if t == 0 else 250, 46), Game.TEAM[t], 26, Color(Game.TEAM_COLOR[t].lightened(0.15), a), 1, serif, 6)
@@ -276,10 +278,7 @@ func _tonight() -> void:
 			var s := -1.0 if u.team == 0 else 1.0
 			var r := Rect2(c.x + s * (wide * 0.5 - 64 + slide) - 42, y, 84, 84)
 			var shade := Color(1, 1, 1, a * late)
-			draw_rect(r, Color(Heroes.DB[u.key].color.darkened(0.6), shade.a))
-			if portraits.has(u.key):
-				draw_texture_rect(portraits[u.key], r, false, shade)
-			draw_rect(r, Color(1.0, 0.85, 0.5, shade.a) if u == game.me else Color(Game.TEAM_COLOR[u.team], 0.8 * shade.a), false, 3.0 if u == game.me else 1.5)
+			round_face(r.get_center(), 42, portraits.get(u.key), Color(Heroes.DB[u.key].color.darkened(0.45), shade.a), Color(1.0, 0.85, 0.5, shade.a) if u == game.me else Color(Game.TEAM_COLOR[u.team], 0.9 * shade.a), shade)
 			var x := c.x + s * (wide * 0.5 - 122 + slide)
 			_beside(Vector2(x, y + 38), u.name, 21, Color(PAPER if u != game.me else Color(1.0, 0.88, 0.55), shade.a), s, serif)
 			_beside(Vector2(x, y + 60), Heroes.DB[u.key].title + ("  -  you" if u == game.me else ""), 13, Color(0.80, 0.76, 0.72, shade.a), s, font)
@@ -302,26 +301,30 @@ func _hue(u: Unit) -> Color:
 func _top() -> void:
 	var w := game.world
 	var c := size.x * 0.5
-	panel(Rect2(c - 170, 0, 340, 46))
-	txt(Vector2(c - 66, 33), str(w.team_kills[0]), 26, Game.TEAM_COLOR[0], 1, serif)
-	txt(Vector2(c + 66, 33), str(w.team_kills[1]), 26, Game.TEAM_COLOR[1], 1, serif)
+	panels.append(Rect2(c - 210, 0, 420, 78))
+	skin("top", Rect2(c - 210, -12, 420, 78))
+	txt(Vector2(c - 74, 24), str(w.team_kills[0]), 25, PAPER, 1, serif)
+	txt(Vector2(c + 74, 24), str(w.team_kills[1]), 25, PAPER, 1, serif)
 	@warning_ignore("integer_division")
-	txt(Vector2(c, 29), "%d:%02d" % [int(w.t) / 60, int(w.t) % 60], 19, PAPER, 1)
+	txt(Vector2(c, 28), "%d:%02d" % [int(w.t) / 60, int(w.t) % 60], 17, Color(0.10, 0.12, 0.24), 1, null, 0)
 	for team in 2:
-		var x := c - 162 if team == 0 else c + 162
-		txt(Vector2(x, 20), "%d put out" % w.towers_down[1 - team], 11, DIM, 0 if team == 0 else 2)
+		var x := c - 192 if team == 0 else c + 192
+		txt(Vector2(x, 14), "%d ovens out" % w.towers_down[1 - team], 11, PAPER, 0 if team == 0 else 2)
 		var s := ""
 		if w.siren_stacks[team] > 0: s += "Song x%d " % w.siren_stacks[team]
-		txt(Vector2(x, 36), s, 11, Color(0.6, 1.0, 0.8), 0 if team == 0 else 2)
+		txt(Vector2(x, 28), s, 11, Color(0.75, 1.0, 0.86), 0 if team == 0 else 2)
 		s = ""                                             # what runs out: under the panel, from the middle outwards
 		if w.t < w.mountain_until[team]: s = "Lava %ds  " % int(w.mountain_until[team] - w.t)
 		if w.t < w.mad_until[team]: s += "Quick hands %ds  " % int(w.mad_until[team] - w.t)
 		if w.t < w.fear_until[team]: s += "Hands afraid %ds" % int(w.fear_until[team] - w.t)
-		txt(Vector2(c - 12 if team == 0 else c + 12, 62), s.strip_edges(), 12, Color(1.0, 0.86, 0.45), 2 if team == 0 else 0)
+		txt(Vector2(c - 48 if team == 0 else c + 48, 54), s.strip_edges(), 12, Color(1.0, 0.86, 0.45), 2 if team == 0 else 0)
 	if game.me:
-		draw_rect(Rect2(6, 5, 132, 46), Color(0.05, 0.05, 0.08, 0.55))
-		txt(Vector2(12, 24), "%d / %d / %d" % [game.me.kills, game.me.deaths, game.me.assists], 18)
-		txt(Vector2(12, 44), "%d minions   %d fps" % [game.me.cs, Engine.get_frames_per_second()], 13, DIM)
+		skin("tip", Rect2(8, 6, 150, 44))
+		txt(Vector2(20, 25), "%d / %d / %d" % [game.me.kills, game.me.deaths, game.me.assists], 17)
+		txt(Vector2(20, 42), "%d minions" % game.me.cs, 12, DIM)
+	if game.settings.get("fps", true):
+		var n := Engine.get_frames_per_second()
+		txt(Vector2(146, 42) if game.me else Vector2(16, 24), "%d fps" % n, 12, Color(0.6, 1.0, 0.65) if n >= 58 else (Color(1.0, 0.85, 0.4) if n >= 40 else Color(1.0, 0.5, 0.42)), 2 if game.me else 0)
 
 ## Allies down the left edge: face, level, health and mana, and a small flame that lights when their ultimate is ready.
 ## Kept to a narrow strip so it hides as little of the ground as possible.
@@ -331,19 +334,20 @@ func _team() -> void:
 	for h in w.heroes:
 		if h.team != game.my_team or h == game.me:
 			continue
-		var r := Rect2(10, y, 46, 46)
-		panels.append(Rect2(7, y - 3, 52, 66))
-		draw_rect(Rect2(7, y - 3, 52, 64), Color(0.05, 0.05, 0.08, 0.7))
+		var r := Rect2(12, y, 46, 46)
+		panels.append(Rect2(7, y - 3, 60, 66))
 		_face(r, h, not h.alive)
 		if not h.alive:
 			txt(r.get_center() + Vector2(0, 8), str(ceili(h.respawn_at - w.t)), 22, Color(1.0, 0.75, 0.65), 1)
-		draw_rect(Rect2(r.end - Vector2(18, 15), Vector2(18, 15)), Color(0.05, 0.05, 0.08, 0.9))
-		txt(r.end - Vector2(9, 3), str(h.level), 12, PAPER, 1, null, 0)
-		bar(Rect2(10, y + 48, 46, 6), h.hp_frac() if h.alive else 0.0, Color(0.30, 0.78, 0.35) if h.hp_frac() > 0.35 else Color(0.95, 0.45, 0.25))
-		bar(Rect2(10, y + 55, 46, 4), h.mana / maxf(1.0, h.max_mana) if h.alive else 0.0, Color(0.28, 0.48, 0.95))
+		dot(r.end - Vector2(5, 7), 9.5, Color(1.0, 0.85, 0.5))
+		dot(r.end - Vector2(5, 7), 8.2, Color(0.05, 0.10, 0.24))
+		txt(r.end - Vector2(5, 3), str(h.level), 12, PAPER, 1, null, 0)
+		slab(Rect2(10, y + 49, 50, 14), Color(0.03, 0.06, 0.14, 0.9), Color.TRANSPARENT, 0.0, 4.0)
+		bar(Rect2(12, y + 51, 46, 6), h.hp_frac() if h.alive else 0.0, Color(0.30, 0.78, 0.35) if h.hp_frac() > 0.35 else Color(0.95, 0.45, 0.25))
+		bar(Rect2(12, y + 58, 46, 3), h.mana / maxf(1.0, h.max_mana) if h.alive else 0.0, Color(0.28, 0.48, 0.95))
 		if h.rank(3) > 0:
 			var wait := h.cd[3] - w.t
-			var q := Vector2(56, y + 2)
+			var q := Vector2(58, y + 6)
 			if wait <= 0.0 and h.alive:
 				dot(q, 9.0 + sin(clock * 5.0) * 1.0, Color(1.0, 0.75, 0.3, 0.30))
 				dot(q, 6.0, Color(0.05, 0.05, 0.08, 0.95))
@@ -354,17 +358,14 @@ func _team() -> void:
 		y += 70.0
 
 func _face(r: Rect2, u: Unit, gray := false) -> void:
-	draw_rect(r, Heroes.DB[u.key].color.darkened(0.65))
-	if portraits.has(u.key):
-		draw_texture_rect(portraits[u.key], r, false, Color(0.4, 0.4, 0.45) if gray else Color.WHITE)
-	draw_rect(r, _hue(u), false, 1.5)
+	round_face(r.get_center(), r.size.x * 0.5, portraits.get(u.key), Heroes.DB[u.key].color.darkened(0.45), _hue(u), Color(0.4, 0.4, 0.45) if gray else Color.WHITE)
 
 func _feed() -> void:
 	var y := 58.0
 	for f in feed:
 		var a := clampf(7.0 - f.t, 0, 1)
 		var x := size.x - 190.0
-		draw_rect(Rect2(x, y, 180, 32), Color(0.05, 0.05, 0.08, 0.7 * a))
+		slab(Rect2(x, y, 180, 32), Color(0.03, 0.07, 0.17, snappedf(0.75 * a, 0.05)), Color(BRASS, snappedf(0.5 * a, 0.05)), 1.0, 16.0)
 		if f.u:
 			_face(Rect2(x + 4, y + 2, 28, 28), f.u)
 		else:
@@ -386,22 +387,39 @@ func _dock() -> void:
 	var u := game.me
 	var w := game.world
 	var c := size.x * 0.5
-	var r := Rect2(c - 400, size.y - 118, 800, 118)
-	panel(r)
+	var whole := Rect2(c - 430, size.y - 136, 860, 136)
+	panels.append(whole)
+	if spying:
+		frames.append(whole)
+	skin("dock", Rect2(whole.position, Vector2(860, 150)))
+	var r := Rect2(whole.position + Vector2(28, 19), Vector2(800, 118))
 	var hc: Color = Heroes.DB[u.key].color
-	# portrait, level, experience
-	var pr := Rect2(r.position + Vector2(10, 10), Vector2(86, 86))
-	_face(pr, u, not u.alive)
-	bar(Rect2(pr.position + Vector2(0, 90), Vector2(86, 6)), u.xp / w.xp_needed(u.level) if u.level < World.MAX_LEVEL else 1.0, Color(0.75, 0.55, 1.0))
-	dot(pr.end - Vector2(8, 8), 14, INK)
-	txt(pr.end - Vector2(8, 2), str(u.level), 15, PAPER, 1)
+	# portrait on its plate, level, experience round the rim
+	var pc := whole.position + Vector2(62, 60)
+	var pr := Rect2(pc - Vector2(47, 47), Vector2(94, 94))
+	panels.append(Rect2(pc - Vector2(64, 74), Vector2(128, 140)))
+	round_face(pc, 47, portraits.get(u.key), hc.darkened(0.25), Color.TRANSPARENT, Color.WHITE if u.alive else Color(0.4, 0.4, 0.45))
+	skin("medal", Rect2(pc - Vector2(66, 66), Vector2(132, 132)))
+	var grown := u.xp / w.xp_needed(u.level) if u.level < World.MAX_LEVEL else 1.0
+	draw_arc(pc, 45.5, PI * 0.5, PI * 0.5 + TAU * grown, 40, Color(0.80, 0.62, 1.0), 3.0, true)
+	dot(pc + Vector2(44, 44), 17, Color(1.0, 0.83, 0.45))
+	dot(pc + Vector2(44, 44), 14.5, Color(0.04, 0.12, 0.32))
+	txt(pc + Vector2(44, 50), str(u.level), 16, PAPER, 1)
 	# stats
-	var st := [["Attack", roundi(u.ad)], ["Ability", roundi(u.ap)], ["Armor", roundi(u.armor)], ["Resist", roundi(u.mr)], ["Speed", roundi(u.ms_now * 100)], ["Rate", "%.2f" % u.aspd_now]]
-	for i in 6:
+	var st := [["ad", "%d" % roundi(u.ad)], ["armor", "%d" % roundi(u.armor)], ["aspd", "%.2f" % u.aspd_now], ["ap", "%d" % roundi(u.ap)], ["mr", "%d" % roundi(u.mr)], ["ms", "%d" % roundi(u.ms_now * 100)], ["crit", "%d%%" % roundi(u.crit * 100)], ["haste", "%d" % roundi(u.haste)], ["ls", "%d%%" % roundi(u.lifesteal * 100)]]
+	for i in 9:
 		@warning_ignore("integer_division")
-		var q := r.position + Vector2(106 + (i / 3) * 74, 28 + (i % 3) * 24)
-		txt(q, st[i][0], 10, DIM, 0, null, 0)
-		txt(q + Vector2(38, 1), str(st[i][1]), 13, PAPER, 0, null, 0)
+		var q := r.position + Vector2(108 + (i / 3) * 49, 32 + (i % 3) * 27)
+		var ok_: bool = i < 6 or not str(st[i][1]).begins_with("0")
+		sign_(Rect2(q + Vector2(0, -12), Vector2(14, 14)), st[i][0], Color.TRANSPARENT if ok_ else Color(0.4, 0.46, 0.6))
+		txt(q + Vector2(17, 0), st[i][1], 12, PAPER if ok_ else Color(0.5, 0.55, 0.66), 0, null, 0)
+	var over_stats := Rect2(r.position + Vector2(102, 14), Vector2(146, 90))
+	if over_stats.has_point(mouse()):
+		var many := ""
+		for k: Array in [["Attack damage", "%d" % roundi(u.ad)], ["Ability power", "%d" % roundi(u.ap)], ["Armor", "%d  (%d%% less physical damage)" % [roundi(u.armor), roundi(100.0 - 10000.0 / (100.0 + u.armor))]], ["Magic resist", "%d  (%d%% less magic damage)" % [roundi(u.mr), roundi(100.0 - 10000.0 / (100.0 + u.mr))]],
+			["Attacks per second", "%.2f" % u.aspd_now], ["Move speed", "%d" % roundi(u.ms_now * 100)], ["Critical chance", "%d%%" % roundi(u.crit * 100)], ["Ability haste", "%d" % roundi(u.haste)], ["Life steal", "%d%%" % roundi(u.lifesteal * 100)], ["Health per second", "%.1f" % u.hreg], ["Mana per second", "%.1f" % u.mreg]]:
+			many += ("" if many == "" else "\n") + k[0] + ":  " + k[1]
+		tip = {"title": u.name + ", level %d" % u.level, "body": many, "pos": Vector2(over_stats.get_center().x, whole.position.y)}
 	# abilities
 	var x := r.position.x + 262
 	var names := ["Q", "W", "E", "R", "D", "F"]
@@ -419,50 +437,58 @@ func _dock() -> void:
 		if left > 0.0 and learned:
 			_sweep(br, left / u.cd_max[i])
 			txt(br.get_center() + Vector2(0, 7), ("%d" % ceili(left)) if left > 1.0 else "%.1f" % left, 19, Color.WHITE, 1)
-		draw_rect(br, Color.WHITE if u.next_slot == i else (BRASS if ok else Color(0.3, 0.3, 0.33)), false, 2.0)   # white: pressed early, about to happen
-		txt(br.position + Vector2(4, 14), names[i], 12, PAPER)
+		edge(br, Color(1.7, 1.7, 1.7) if u.next_slot == i else (Color.WHITE if ok else Color(0.5, 0.55, 0.7)))   # white: pressed early, about to happen
+		txt(br.position + Vector2(6, 15), names[i], 12, PAPER)
 		if i < 4:
 			for k in (3 if i == 3 else 5):
-				draw_rect(Rect2(br.position + Vector2(4 + k * 10, s + 3), Vector2(7, 4)), Color(1.0, 0.82, 0.4) if k < u.ranks[i] else Color(0.25, 0.25, 0.28))
+				dot(br.position + Vector2(s * 0.5 + (k - (1.0 if i == 3 else 2.0)) * 10.0, s + 7), 3.0, Color(1.0, 0.82, 0.4) if k < u.ranks[i] else Color(0.16, 0.24, 0.42))
 			if u.can_rank(i):
-				var up := Rect2(br.position + Vector2(s * 0.5 - 14, -36 - absf(sin(clock * 4.0)) * 3.0), Vector2(28, 26))
+				var up := Rect2(br.position + Vector2(s * 0.5 - 14, -54 - absf(sin(clock * 4.0)) * 3.0), Vector2(28, 26))
 				panels.append(up)
 				button(up, "+", _rank.bind(i), true, 20)
 		if br.has_point(mouse()):
 			hover_slot = i
-			tip = {"title": a.name + ("  (rank %d)" % u.rank(i) if i < 4 else ""), "body": ability_text(u.key, i, u), "pos": Vector2(br.get_center().x, r.position.y), "right": "%d mana   %.0fs" % [Heroes.val(a.mana, maxi(1, u.rank(i))), Heroes.val(a.cd, maxi(1, u.rank(i))) * 100.0 / (100.0 + (u.haste if i < 4 else 0.0))]}
+			tip = {"title": a.name + ("  (rank %d)" % u.rank(i) if i < 4 else ""), "body": ability_text(u.key, i, u), "pos": Vector2(br.get_center().x, whole.position.y), "right": "%d mana   %.0fs" % [Heroes.val(a.mana, maxi(1, u.rank(i))), Heroes.val(a.cd, maxi(1, u.rank(i))) * 100.0 / (100.0 + (u.haste if i < 4 else 0.0))]}
 	# bars
-	var hb := Rect2(r.position + Vector2(262, 84), Vector2(338, 14))
+	var hb := Rect2(r.position + Vector2(262, 82), Vector2(338, 15))
 	bar(hb, u.hp / maxf(u.max_hp, u.hp + u.shield), Color(0.30, 0.78, 0.35))
 	if u.shield > 1.0:
 		var tot := maxf(u.max_hp, u.hp + u.shield)
 		draw_rect(Rect2(hb.position + Vector2(hb.size.x * u.hp / tot, 0), Vector2(hb.size.x * u.shield / tot, hb.size.y)), Color(0.9, 0.9, 0.95, 0.9))
+	for k in range(1, int(u.max_hp / 200.0) + 1):      # a notch for every 200 health
+		var nx := hb.position.x + hb.size.x * k * 200.0 / maxf(u.max_hp, u.hp + u.shield)
+		if nx < hb.end.x - 2.0:
+			draw_line(Vector2(nx, hb.position.y), Vector2(nx, hb.position.y + hb.size.y * 0.45), Color(0, 0, 0, 0.45), 1.0)
+	skin("tube", hb.grow(2))
 	txt(hb.get_center() + Vector2(0, 5), "%d / %d" % [u.hp, u.max_hp], 12, Color.WHITE, 1)
 	if u.hp < u.max_hp and u.alive:
 		txt(Vector2(hb.end.x - 5, hb.end.y - 3), "+%.1f" % u.hreg, 11, Color(0.80, 1.0, 0.80, 0.9), 2)
-	var mb := Rect2(hb.position + Vector2(0, 16), Vector2(338, 11))
+	var mb := Rect2(hb.position + Vector2(0, 19), Vector2(338, 11))
 	bar(mb, u.mana / u.max_mana, Color(0.28, 0.48, 0.95))
+	skin("tube", mb.grow(2))
 	txt(mb.get_center() + Vector2(0, 4), "%d / %d" % [u.mana, u.max_mana], 10, Color.WHITE, 1)
 	if u.mana < u.max_mana and u.alive:
 		txt(Vector2(mb.end.x - 5, mb.end.y - 2), "+%.1f" % u.mreg, 10, Color(0.80, 0.90, 1.0, 0.9), 2)
 	# items and gold
 	for i in 6:
 		@warning_ignore("integer_division")
-		var ir := Rect2(r.position + Vector2(616 + (i % 3) * 42, 10 + (i / 3) * 42), Vector2(38, 38))
+		var ir := Rect2(r.position + Vector2(615 + (i % 3) * 42, 15 + (i / 3) * 41), Vector2(37, 37))
 		if i < u.items.size():
-			stamp(ir, "item_icon", [u.items[i]])
+			item_icon(ir, u.items[i])
+			edge(ir)
 			if ir.has_point(mouse()):
-				tip = {"title": Items.DB[u.items[i]].name, "body": Items.describe(u.items[i]), "pos": Vector2(ir.get_center().x, r.position.y)}
+				tip = {"title": Items.DB[u.items[i]].name, "body": Items.describe(u.items[i]), "pos": Vector2(ir.get_center().x, whole.position.y)}
 		else:
-			draw_rect(ir, Color(0.1, 0.1, 0.13))
-		draw_rect(ir, Color(0.4, 0.34, 0.26), false, 1.0)
+			skin("empty", ir.grow(1))
 	var can := w.can_shop(u)
-	button(Rect2(r.position + Vector2(616, 94), Vector2(122, 20)), "%d gold  (P)" % int(u.gold), toggle_shop, shop_open or (can and int(clock * 2) % 2 == 0 and u.gold > 900), 13)
+	button(Rect2(r.position + Vector2(613, 96), Vector2(124, 20)), "%d gold  (P)" % int(u.gold), toggle_shop, shop_open or (can and int(clock * 2) % 2 == 0 and u.gold > 900), 13)
 	var pd: Dictionary = Heroes.DB[u.key].passive
 	if pr.has_point(mouse()):
-		tip = {"title": pd.name + "  (passive)", "body": pd.desc + "\n\nPractice: " + Heroes.DB[u.key].trick, "pos": Vector2(pr.get_center().x, r.position.y)}
-	txt(r.position + Vector2(748, 30), "Recall", 11, DIM)
-	button(Rect2(r.position + Vector2(746, 36), Vector2(44, 30)), "B", func() -> void: w.cmd_recall(u), u.recall_end > 0.0)
+		tip = {"title": pd.name + "  (passive)", "body": pd.desc + "\n\nPractice: " + Heroes.DB[u.key].trick, "pos": Vector2(pr.get_center().x + 90, whole.position.y - 12)}
+	txt(r.position + Vector2(783, 34), "Home", 12, PAPER, 1)
+	button(Rect2(r.position + Vector2(758, 42), Vector2(50, 36)), "B", func() -> void: w.cmd_recall(u), u.recall_end > 0.0)
+	if not shop_open:
+		_next_up(Rect2(whole.position + Vector2(640, -37), Vector2(200, 34)), u)
 
 func _rank(i: int) -> void:
 	if game.world.rank_up(game.me, i):
@@ -481,8 +507,9 @@ func _sweep(r: Rect2, f: float) -> void:
 func _minimap() -> void:
 	var w := game.world
 	var ms := Vector2(304, 190)
-	map_rect = Rect2(size - ms - Vector2(8, 8), ms)
-	panel(map_rect.grow(4))
+	map_rect = Rect2(size - ms - Vector2(16, 16), ms)
+	panels.append(map_rect.grow(12))
+	draw_rect(map_rect, Color(0.04, 0.10, 0.22))
 	draw_texture_rect(map_tex, map_rect, false)
 	if game.me and fog_shade:
 		draw_texture_rect(fog_shade, map_rect, false)
@@ -538,6 +565,7 @@ func _minimap() -> void:
 	var br := game.ground_at(size)
 	var vr := Rect2(map_rect.position + Vector2(game.ground_at(Vector2(0, size.y * 0.5)).x, tl.y) * k, Vector2(game.ground_at(Vector2(size.x, size.y * 0.5)).x - game.ground_at(Vector2(0, size.y * 0.5)).x, br.y - tl.y) * k)
 	draw_rect(vr.abs().intersection(map_rect), Color(1, 1, 1, 0.6), false, 1.0)
+	skin("map", map_rect.grow(12))
 
 ## A first-time explanation, low on the left where nothing else lives.
 func _hint() -> void:
@@ -596,7 +624,7 @@ func _board() -> void:
 			txt(Vector2(r.position.x + 490, y + 21), str(int(h.gold_earned)) if game.me == null or team == game.my_team or result >= 0 else "-", 14, PAPER, 1)
 			txt(Vector2(r.position.x + 570, y + 21), str(int(h.dmg_heroes)), 14, PAPER, 1)
 			for i in h.items.size():
-				stamp(Rect2(r.position.x + 660 + i * 31, y + 2, 28, 28), "item_icon", [h.items[i]])
+				item_icon(Rect2(r.position.x + 660 + i * 31, y + 2, 28, 28), h.items[i])
 			y += 33
 	if result >= 0:
 		if prizes.is_empty():
@@ -638,152 +666,343 @@ func _prizes() -> Array[Dictionary]:
 			break
 	return out
 
+const SHOP_W := 900.0
+const FILTERS := ["", "ad", "ap", "aspd", "crit", "armor", "mr", "hp", "mana", "haste", "ls"]
+const GOLD := Color(1.0, 0.85, 0.4)
+var shop_pick := ""           # the item shown on the right
+var shop_filter := ""         # only items that give this
+
+## The shop: what suits this hero or everything there is on the left, the chosen item and all it is made of on the right.
 func _shop() -> void:
 	var u := game.me
-	var w := game.world
-	var r := Rect2(60, 70, 640, size.y - 260)
+	var can := game.world.can_shop(u)
+	var r := Rect2(76, 88, SHOP_W, size.y - 282)
 	panel(r, Color(0.07, 0.07, 0.1, 0.97))
-	var can := w.can_shop(u)
-	txt(r.position + Vector2(20, 30), "The Corner Shop", 22, BRASS, 0, serif)
-	txt(r.position + Vector2(620, 28), "%d gold" % int(u.gold), 18, Color(1, 0.85, 0.4), 2)
-	txt(r.position + Vector2(620 - font.get_string_size("%d gold" % int(u.gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x - 18, 28), "" if can else "Go home to buy (B)", 13, Color(1, 0.6, 0.5), 2)
-	var tabs := ["Your build", "Attack", "Magic", "Defense", "Basics", "Parts"]
-	for i in 6:
-		button(Rect2(r.position + Vector2(20 + i * 101, 44), Vector2(97, 26)), tabs[i], _tab.bind(i), shop_tab == i, 13)
-	var ids: Array = []
-	match shop_tab:
-		0:
-			_build_path(r, u, can)
-		5: ids = Items.DB.keys().filter(func(k: String) -> bool: return Items.is_part(k) and not Items.DB[k].has("starter"))
-		4: ids = Items.DB.keys().filter(func(k: String) -> bool: return k.begins_with("boots") or Items.DB[k].has("starter"))
-		_:
-			var want: Array = [["ad", "aspd"], ["ap"], ["armor", "mr", "hp"]][shop_tab - 1]
-			ids = Items.DB.keys().filter(func(k: String) -> bool:
-				if Items.is_part(k) or k.begins_with("boots"):
-					return false
-				for s: String in want:
-					if Items.DB[k].stats.has(s):
-						return shop_tab != 3 or not (Items.DB[k].stats.has("ad") or Items.DB[k].stats.has("ap"))
-				return false)
-	@warning_ignore("integer_division")
-	var rows := (ids.size() + 1) / 2
-	var tall := clampf((r.size.y - 84 - 56) / maxf(1.0, rows) - 5.0, 44.0, 72.0)
-	var good := _good_buy(u) if can else ""
-	for i in ids.size():
-		var id: String = ids[i]
-		@warning_ignore("integer_division")
-		var q := r.position + Vector2(20 + (i % 2) * 303, 84 + (i / 2) * (tall + 5.0))
-		var ir := Rect2(q, Vector2(297, tall))
-		if ir.end.y > r.end.y - 8:
-			break
-		var cost := Items.price(id, u.items)
-		var afford := can and u.gold >= cost
-		var hov := ir.has_point(mouse())
-		var pic := tall - 8.0
-		var tx := q.x + pic + 13.0
-		draw_rect(ir, Color(0.22, 0.18, 0.14) if hov else Color(0.12, 0.12, 0.15))
-		draw_rect(ir, Color(1.0, 0.85, 0.4) if id == good else (BRASS if afford else Color(0.28, 0.27, 0.28)), false, 2.4 if id == good else 1.2)
-		item_icon(Rect2(q + Vector2(4, 4), Vector2(pic, pic)), id, afford or u.items.has(id))
-		txt(Vector2(tx, q.y + 18), Items.DB[id].name + ("  (owned)" if u.items.has(id) else ""), 14, PAPER if afford or hov else Color(0.76, 0.74, 0.71))
-		if tall > 58.0:
-			txt(Vector2(tx, q.y + 35), _in_short(id, ir.end.x - tx - 6.0), 11, DIM)
-		txt(Vector2(tx, ir.end.y - 9), str(cost), 14, Color(1, 0.85, 0.4) if u.gold >= cost else Color(0.85, 0.48, 0.42))
-		if id == good:
-			txt(Vector2(tx + 44, ir.end.y - 9), "a good buy now", 11, Color(1.0, 0.85, 0.4))
-		var from := ""
-		var parts: Array = Items.DB[id].get("from", [])
-		var had := u.items.duplicate()
-		for k in parts.size():                               # what it is made of; bright if you have it already
-			var c: String = parts[k]
-			from += ("\nMade of: " if from == "" else ", ") + Items.DB[c].name
-			var got := had.has(c)
-			had.erase(c)
-			item_icon(Rect2(ir.end - Vector2((parts.size() - k) * 24.0 + 2.0, 26.0), Vector2(21, 21)), c, got)
-		if hov:
-			tip = {"title": Items.DB[id].name, "body": Items.describe(id) + from, "pos": Vector2(60 + 640 + 175, ir.position.y), "right": str(cost)}
-		hot(ir, _buy.bind(id))
-	txt(Vector2(r.position.x + 20, r.end.y - 14), "Click any picture to buy it.  Right-click below to sell for 70%.", 12, DIM)
-	for i in u.items.size():
-		var ir := Rect2(r.position.x + 366 + i * 43, r.end.y - 46, 38, 38)
-		stamp(ir, "item_icon", [u.items[i]])
-		draw_rect(ir, BRASS, false, 1.0)
-		if ir.has_point(mouse()):
-			tip = {"title": Items.DB[u.items[i]].name, "body": Items.describe(u.items[i]), "pos": Vector2(60 + 640 + 175, ir.position.y), "right": "sell %d" % int(Items.DB[u.items[i]].cost * 0.7)}
-		hot(ir, func() -> void: pass, _sell.bind(i))
-
-## The stats of an item on one line, as many as fit.
-func _in_short(id: String, width: float) -> String:
-	var s := ""
-	for line in Items.describe(id).split("\n"):
-		if not line.begins_with("+"):
-			break
-		var longer := line if s == "" else s + ", " + line.trim_prefix("+")
-		if font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x > width:
-			break
-		s = longer
-	return s
-
-## One row for each item of the usual build, in order: the item, what is still to pay, and the parts it is made of. Every piece can be bought here.
-func _build_path(r: Rect2, u: Unit, can: bool) -> void:
 	var build := Items.build_of(u)
 	var goal := Items.next_of(u, build)
-	var good := _good_buy(u) if can else ""
-	var rows := build.filter(func(k: String) -> bool: return k != "boots")
-	if u.level > 1 or not u.items.is_empty():
-		rows = rows.filter(func(k: String) -> bool: return not Items.DB[k].has("starter") or u.items.has(k))
-	var tall := clampf((r.size.y - 84 - 56) / rows.size() - 5.0, 48.0, 74.0)
-	for i in rows.size():
-		var id: String = rows[i]
-		var q := r.position + Vector2(20, 84 + i * (tall + 5.0))
-		var row := Rect2(q, Vector2(600, tall))
-		var own := u.items.has(id)
-		draw_rect(row, Color(0.20, 0.16, 0.12) if id == goal else Color(0.12, 0.12, 0.15))
-		draw_rect(row, Color(1.0, 0.85, 0.4) if id == goal else Color(0.28, 0.27, 0.28), false, 1.8 if id == goal else 1.0)
-		var pic := tall - 10.0
-		_piece(Rect2(q + Vector2(5, 5), Vector2(pic, pic)), id, u, own, can, id == good, false)
-		var tx := q.x + pic + 15.0
-		txt(Vector2(tx, q.y + 19), Items.DB[id].name, 14, PAPER if not own else Color(0.62, 0.86, 0.60))
-		if tall > 56.0:
-			txt(Vector2(tx, q.y + 35), _in_short(id, 285.0 - pic), 11, DIM)
-		var left := Items.price(id, u.items)
-		if own:
-			txt(Vector2(tx, row.end.y - 9), "yours", 13, Color(0.62, 0.86, 0.60))
-		else:
-			txt(Vector2(tx, row.end.y - 9), str(left), 14, Color(1, 0.85, 0.4) if u.gold >= left else Color(0.85, 0.48, 0.42))
-			if left < int(Items.DB[id].cost):
-				txt(Vector2(tx + 40, row.end.y - 9), "of %d" % Items.DB[id].cost, 11, DIM)
-			elif id == goal:
-				txt(Vector2(tx + 40, row.end.y - 9), "next", 11, Color(1.0, 0.85, 0.4))
-		var parts: Array = Items.DB[id].get("from", [])
-		var had: Array = [] if own else u.items.duplicate()
-		var x := q.x + 322.0
-		for k in parts.size():
-			var c: String = parts[k]
-			var have := had.has(c)
-			had.erase(c)
-			if k > 0:
-				txt(Vector2(x - 9, q.y + tall * 0.5 + 5), "+", 15, DIM, 1)
-			_piece(Rect2(x, q.y + 5, 34, 34), c, u, have or own, can, c == good and id == goal, true)
-			txt(Vector2(x + 17, row.end.y - 5), str(Items.DB[c].cost), 11, DIM, 1)
-			var y := x + 38.0
-			for d: String in Items.DB[c].get("from", []):
-				var got := had.has(d)
-				had.erase(d)
-				_piece(Rect2(y, q.y + 11, 24, 24), d, u, got or have or own, can, d == good and id == goal, true)
-				txt(Vector2(y + 12, row.end.y - 5), str(Items.DB[d].cost), 10, DIM, 1)
-				y += 27.0
-			x = y + 16.0
+	awning(r)
+	txt(r.position + Vector2(34, 60), "The Corner Shop", 23, Color(1.0, 0.86, 0.5), 0, serif)
+	button(Rect2(r.position + Vector2(256, 38), Vector2(150, 28)), "%s's build" % u.name if u.name.length() < 13 else "Your build", _tab.bind(0), shop_tab == 0, 14)
+	button(Rect2(r.position + Vector2(412, 38), Vector2(110, 28)), "All items", _tab.bind(1), shop_tab == 1, 14)
+	if not can:
+		txt(Vector2(r.position.x + 330, r.end.y - 32), "Go home to buy (B)", 14, Color(1, 0.6, 0.5))
+	var left := Rect2(r.position + Vector2(18, 78), Vector2(SHOP_W - 36 if shop_tab == 0 else 566.0, r.size.y - 78 - 76))
+	if shop_tab == 0:
+		_build_tree(left, u, build, goal, can)
+	else:
+		if shop_pick == "":
+			shop_pick = goal if goal != "" else String(build[-1])
+		_all_items(left, u, can)
+		draw_line(r.position + Vector2(598, 44), Vector2(r.position.x + 598, r.end.y - 20), Color(BRASS, 0.45), 1.0)
+		_detail(Rect2(r.position + Vector2(612, 40), Vector2(270, r.size.y - 58)), u, can)
+	# what you carry, and your gold
+	var foot := r.end.y - 66
+	draw_line(Vector2(left.position.x, foot), Vector2(left.end.x, foot), Color(BRASS, 0.45), 1.0)
+	for i in 6:
+		var ir := Rect2(r.position.x + 36 + i * 46, foot + 9, 40, 40)
+		if i >= u.items.size():
+			skin("empty", ir.grow(1))
+			continue
+		var id: String = u.items[i]
+		item_icon(ir, id)
+		edge(ir)
+		if ir.has_point(mouse()):
+			tip = {"title": Items.DB[id].name, "body": Items.describe(id) + "\nRight-click to sell", "pos": Vector2(76 + SHOP_W + 175, ir.position.y), "right": "sell %d" % int(Items.DB[id].cost * 0.7)}
+		hot(ir, _pick.bind(id), _sell.bind(i))
+	txt(Vector2(left.end.x - 22, foot + 25), "%d gold" % int(u.gold), 19, GOLD, 2)
+	txt(Vector2(left.end.x - 22, foot + 43), "Right-click an item to buy", 11, DIM, 2)
 
-## A picture of an item that can be pointed at and bought.
-func _piece(b: Rect2, id: String, u: Unit, own: bool, can: bool, good: bool, small: bool) -> void:
-	var left := Items.price(id, u.items)
-	item_icon(b, id, own or (can and u.gold >= left))
-	var c := Color(0.45, 0.80, 0.45) if own else (Color(1.0, 0.85, 0.4) if good else (BRASS if can and u.gold >= left else Color(0.28, 0.27, 0.28)))
-	draw_rect(b, c, false, 2.4 if good or own else 1.2)
+func _heading(p: Vector2, s: String, wide: float) -> void:
+	txt(p, s, 13, Color(0.86, 0.74, 0.48))
+	var x := p.x + font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 10.0
+	draw_line(Vector2(x, p.y - 4), Vector2(p.x + wide, p.y - 4), Color(BRASS, 0.28), 1.0)
+
+## An item on the shelf: its picture with the price under it. Left-click shows it, right-click or a second click buys it.
+func _shelf(b: Rect2, id: String, u: Unit, can: bool, good := false, own := false, cost := true) -> void:
+	var left := 0 if own else Items.price(id, u.items)
+	var pay := u.gold >= left
+	item_icon(b, id, own or pay)
+	edge(b, Color(0.42, 1.25, 0.8) if own else (Color(1.6, 1.6, 1.5) if good or id == shop_pick else Color.WHITE if pay else Color(0.55, 0.6, 0.75)))
 	if b.has_point(mouse()):
 		draw_rect(b, Color(1, 1, 1, 0.14))
-		tip = {"title": Items.DB[id].name, "body": Items.describe(id) + ("\nClick to buy" if can and u.gold >= left and small else ""), "pos": Vector2(60 + 640 + 175, b.position.y), "right": str(left)}
-	hot(b, _buy.bind(id))
+		tip = {"title": Items.DB[id].name, "body": Items.describe(id), "pos": Vector2(76 + SHOP_W + 175, b.position.y), "right": str(left)}
+	if cost:
+		txt(Vector2(b.get_center().x, b.end.y + 14), "owned" if own else str(left), 12, Color(0.62, 0.86, 0.60) if own else (GOLD if pay else Color(0.72, 0.70, 0.68)), 1)
+	hot(b, _buy.bind(id) if id == shop_pick and can else _pick.bind(id), _buy.bind(id))
+
+## The whole build as a tree, from left to right in the order to buy it: every item with its parts below it. Under it the one thing to buy now.
+func _build_tree(a: Rect2, u: Unit, build: Array, goal: String, can: bool) -> void:
+	var good := _good_buy(u)
+	var rows := build.filter(func(k: String) -> bool: return k != "boots" and not Items.DB[k].has("starter"))
+	var wide := a.size.x / rows.size()
+	var y := a.position.y
+	var focus: String = goal if rows.has(goal) else (rows[0] if goal != "" else "")
+	var had := u.items.duplicate()
+	var line := Color(BRASS, 0.75)
+	for i in rows.size():
+		var id: String = rows[i]
+		var own := u.items.has(id)
+		var x := a.position.x + wide * (i + 0.5)
+		if id == focus:
+			slab(Rect2(x - wide * 0.5 + 3, y, wide - 6, 236), Color(0.10, 0.25, 0.50, 0.75), GOLD, 1.5)
+		var p := Rect2(x - 29, y + 24, 58, 58)
+		txt(Vector2(x, y + 17), "have it" if own else ("NEXT" if id == focus else str(i + 1)), 13, Color(0.62, 0.86, 0.60) if own else (GOLD if id == focus else DIM), 1)
+		if i > 0:                                        # an arrow from the one before
+			var m := Vector2(x - wide * 0.5, p.get_center().y)
+			draw_line(m - Vector2(26, 0), m + Vector2(22, 0), line, 2.0)
+			draw_colored_polygon(PackedVector2Array([m + Vector2(30, 0), m + Vector2(20, -6), m + Vector2(20, 6)]), line)
+		var parts: Array = Items.DB[id].get("from", [])
+		var bus := p.end.y + 36.0
+		if not parts.is_empty():
+			draw_line(Vector2(x, bus - 3), Vector2(x, bus), line, 1.5)
+		var gap := minf(66.0, (wide - 10.0) / maxf(1.0, parts.size()))
+		if parts.size() > 1:
+			draw_line(Vector2(x - gap * (parts.size() - 1) * 0.5, bus), Vector2(x + gap * (parts.size() - 1) * 0.5, bus), line, 1.5)
+		for k in parts.size():
+			var c: String = parts[k]
+			var px := x + (k - (parts.size() - 1) * 0.5) * gap
+			var got := own or (id == focus and had.has(c))
+			if id == focus:
+				had.erase(c)
+			draw_line(Vector2(px, bus), Vector2(px, bus + 6), line, 1.5)
+			_shelf(Rect2(px - 17, bus + 6, 34, 34), c, u, can, c == good and id == focus, got)
+			var small: Array = Items.DB[c].get("from", [])
+			var g2 := minf(30.0, gap / maxf(1.0, small.size()))
+			for j in small.size():
+				var sx := px + (j - (small.size() - 1) * 0.5) * g2
+				var have := got or (id == focus and had.has(small[j]))
+				if id == focus and not got:
+					had.erase(small[j])
+				draw_line(Vector2(sx, bus + 57), Vector2(sx, bus + 62), line, 1.5)
+				_shelf(Rect2(sx - 13, bus + 62, 26, 26), small[j], u, can, small[j] == good and id == focus, have, false)
+		_shelf(p, id, u, can, id == good, own)
+		var words: String = Items.DB[id].name
+		var z := 13
+		while z > 10 and font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > wide - 10.0:
+			z -= 1
+		txt(Vector2(x, p.end.y + 29), words, z, PAPER, 1)
+	# the one thing to do now
+	y += 246.0
+	var id := shop_pick if shop_pick != "" else (good if good != "" else goal)
+	var box := Rect2(a.position.x + 3, y, a.size.x - 6, 98)
+	slab(box, Color(0.08, 0.20, 0.42, 0.9), GOLD if id == good else Color(BRASS, 0.6), 2.0 if id == good else 1.0)
+	if id == "":
+		txt(box.position + Vector2(18, 42), "The build is finished.", 18, GOLD, 0, serif)
+		txt(box.position + Vector2(18, 66), "Anything else is a question of taste: look under All items.", 13, PAPER)
+	else:
+		var left := Items.price(id, u.items)
+		item_icon(Rect2(box.position + Vector2(12, 11), Vector2(76, 76)), id, true)
+		edge(Rect2(box.position + Vector2(12, 11), Vector2(76, 76)))
+		var tx := box.position.x + 104
+		var head: String = "BUY NOW" if id == good and can else ("READY: GO HOME AND BUY" if id == good else ("SAVE UP FOR" if shop_pick == "" else "CHOSEN"))
+		txt(Vector2(tx, y + 20), head, 12, GOLD)
+		txt(Vector2(tx, y + 42), Items.DB[id].name, 19, PAPER, 0, serif)
+		stat_line(Vector2(tx, y + 63), id, 430.0, 13)
+		var why: String = "A part of " + Items.DB[focus].name + "." if focus != "" and id != focus and id in _all_parts(focus) else String(Items.DB[id].get("desc", ""))
+		while font.get_string_size(why, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > 520.0:
+			why = why.trim_suffix("...").rsplit(" ", true, 1)[0] + "..."
+		txt(Vector2(tx, y + 84), why, 12, Color(0.80, 0.82, 0.88))
+		var pay := can and u.gold >= left
+		button(Rect2(box.end.x - 206, y + 24, 190, 48), "Buy for %d" % left if u.gold >= left else "%d gold to go" % ceili(left - u.gold), _buy.bind(id), pay, 17, pay)
+	# what they do to you, and what starts a match
+	y += 114.0
+	var low := a.end.y - y
+	if low < 62.0:
+		return
+	var size_ := minf(46.0, low - 32.0)
+	var hurt := _threat(u)
+	_heading(Vector2(a.position.x + 6, y + 6), "Hurt by their %s damage? Swap one of these in" % ("magic" if hurt == "mr" else "physical"), 470)
+	var help := Items.DB.keys().filter(func(k: String) -> bool: return Items.DB[k].stats.has(hurt) and not Items.is_part(k))
+	for i in mini(help.size(), 7):
+		_shelf(Rect2(a.position.x + 8 + i * (size_ + 16), y + 15, size_, size_), help[i], u, can, false, u.items.has(help[i]))
+	_heading(Vector2(a.position.x + 500, y + 6), "To start with", a.size.x - 506)
+	var first := Items.DB.keys().filter(func(k: String) -> bool: return Items.DB[k].has("starter") or k == "boots")
+	for i in first.size():
+		_shelf(Rect2(a.position.x + 502 + i * (size_ + 16), y + 15, size_, size_), first[i], u, can, first[i] == good, u.items.has(first[i]))
+
+## Every part of an item, and the parts of those.
+func _all_parts(id: String) -> Array:
+	var out := []
+	for c: String in Items.DB[id].get("from", []):
+		out.append(c)
+		out.append_array(_all_parts(c))
+	return out
+
+## Over the bag while you play: the next thing to buy, how far the money goes, and a call when it is enough.
+func _next_up(at: Rect2, u: Unit) -> void:
+	var goal := Items.next_of(u, Items.build_of(u))
+	if goal == "":
+		return
+	var step := Items.step_to(goal, u.items, u.gold)
+	var ready_ := step != ""
+	var id := step if ready_ else goal
+	panels.append(at)
+	slab(at, Color(0.05, 0.14, 0.32, 0.95), GOLD if ready_ else Color(BRASS, 0.7), 1.5 if ready_ else 1.0, 6.0)
+	item_icon(Rect2(at.position + Vector2(3, 3), Vector2(at.size.y - 6, at.size.y - 6)), id)
+	var words: String = Items.DB[id].name
+	var z := 12
+	while z > 10 and font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > at.size.x - at.size.y - 8.0:
+		z -= 1
+	txt(at.position + Vector2(at.size.y + 3, 14), words, z, PAPER)
+	var cost := Items.price(id, u.items)
+	if ready_:
+		txt(at.position + Vector2(at.size.y + 3, 28), "%d: buy it now" % cost if game.world.can_shop(u) else "%d: go home (B)" % cost, 11, GOLD)
+	else:
+		bar(Rect2(at.position + Vector2(at.size.y + 3, 21), Vector2(at.size.x - at.size.y - 12, 7)), u.gold / maxf(1.0, cost), GOLD)
+	if at.has_point(mouse()):
+		tip = {"title": words, "body": Items.describe(id) + ("" if id == goal else "\nA part of " + Items.DB[goal].name), "pos": Vector2(at.get_center().x, at.position.y - 4), "right": str(cost)}
+	hot(at, toggle_shop)
+
+## "mr" if most of what the other team deals is magic, otherwise "armor".
+func _threat(u: Unit) -> String:
+	var sum := {"mr": 0.0, "armor": 0.0}
+	for h in game.world.heroes:
+		if h.team != u.team:
+			sum["mr" if Heroes.DB[h.key].style in ["mage", "healer"] or h.key == "ciuccio" else "armor"] += 300.0 + h.dmg_heroes
+	return "mr" if sum["mr"] > sum["armor"] else "armor"
+
+## Everything, from the cheap to the dear, with a column of signs that leave only what gives that.
+func _all_items(a: Rect2, u: Unit, can: bool) -> void:
+	var tall := minf(34.0, a.size.y / FILTERS.size())
+	for i in FILTERS.size():
+		var f: String = FILTERS[i]
+		var b := Rect2(a.position + Vector2(4, i * tall + 2), Vector2(30, tall - 4))
+		var on := shop_filter == f
+		slab(b, Color(0.10, 0.26, 0.52) if on or b.has_point(mouse()) else Color(0.04, 0.09, 0.20), GOLD if on else Color(BRASS, 0.35), 1.0, 5.0)
+		if f == "":
+			txt(b.get_center() + Vector2(0, 4), "All", 11, PAPER, 1)
+		else:
+			var z := minf(17.0, tall - 8.0)
+			sign_(Rect2(b.get_center() - Vector2(z, z) * 0.5, Vector2(z, z)), f)
+			if b.has_point(mouse()):
+				tip = {"title": String(Items.STAT_LABEL[f]).capitalize(), "body": "Show only items that give this.", "pos": Vector2(76 + SHOP_W + 175, b.position.y), "right": ""}
+		hot(b, _sieve.bind(f))
+	var groups := {"To start with, and boots": [], "Parts": [], "Half-way": [], "Finished": []}
+	for id: String in Items.DB:
+		var d: Dictionary = Items.DB[id]
+		if shop_filter != "" and not d.stats.has(shop_filter):
+			continue
+		var g := "Finished"
+		if d.has("starter") or id.begins_with("boots"):
+			g = "To start with, and boots"
+		elif Items.is_part(id):
+			g = "Half-way" if d.has("from") else "Parts"
+		groups[g].append(id)
+	var room := a.size.x - 50.0
+	var z := 48.0
+	while z > 24.0:                      # as large as fits
+		var need := 0.0
+		for g: String in groups:
+			if not groups[g].is_empty():
+				need += 22.0 + ceilf(groups[g].size() / floorf(room / (z + 13.0))) * (z + 21.0)
+		if need <= a.size.y:
+			break
+		z -= 1.0
+	var per := int(room / (z + 13.0))
+	var good := _good_buy(u) if can else ""
+	var y := a.position.y
+	for g: String in groups:
+		var ids: Array = groups[g]
+		if ids.is_empty():
+			continue
+		ids.sort_custom(func(p: String, q: String) -> bool: return Items.DB[p].cost < Items.DB[q].cost)
+		_heading(Vector2(a.position.x + 46, y + 14), g, room)
+		y += 22.0
+		for i in ids.size():
+			@warning_ignore("integer_division")
+			_shelf(Rect2(a.position.x + 48 + (i % per) * (z + 13.0), y + (i / per) * (z + 21.0), z, z), ids[i], u, can, ids[i] == good)
+		y += ceilf(ids.size() / float(per)) * (z + 21.0)
+
+## The chosen item: what it grows into, the tree of its parts, what it gives, and a button to buy it.
+func _detail(a: Rect2, u: Unit, can: bool) -> void:
+	var id := shop_pick
+	var mid := a.get_center().x
+	var into := Items.DB.keys().filter(func(k: String) -> bool: return id in Items.DB[k].get("from", []))
+	var y := a.position.y + 14.0
+	_heading(Vector2(a.position.x, y), "Builds into" if not into.is_empty() else ("Made of" if Items.DB[id].has("from") else "The item"), a.size.x)
+	y += 10.0
+	if not into.is_empty():
+		for i in mini(into.size(), 8):
+			_shelf(Rect2(a.position.x + 2 + i * 33.5, y, 28, 28), into[i], u, can, false, false, false)
+		y += 40.0
+	var had := u.items.duplicate()
+	var top := Rect2(mid - 25, y, 50, 50)
+	var parts: Array = Items.DB[id].get("from", [])
+	var line := Color(BRASS, 0.8)
+	if not parts.is_empty():
+		var w := a.size.x / parts.size()
+		var bus := y + 72.0
+		draw_line(Vector2(mid, top.end.y), Vector2(mid, bus), line, 1.5)
+		if parts.size() > 1:
+			draw_line(Vector2(a.position.x + w * 0.5, bus), Vector2(a.end.x - w * 0.5, bus), line, 1.5)
+		for k in parts.size():
+			var c: String = parts[k]
+			var x := a.position.x + w * (k + 0.5)
+			var own := had.has(c)
+			had.erase(c)
+			draw_line(Vector2(x, bus), Vector2(x, bus + 8), line, 1.5)
+			_shelf(Rect2(x - 19, bus + 8, 38, 38), c, u, can, false, own)
+			var sub_: Array = Items.DB[c].get("from", [])
+			if sub_.is_empty():
+				continue
+			var gap := minf(36.0, w / sub_.size())
+			var y2 := bus + 72.0
+			draw_line(Vector2(x, y2 - 7), Vector2(x, y2), line, 1.5)
+			if sub_.size() > 1:
+				draw_line(Vector2(x - gap * (sub_.size() - 1) * 0.5, y2), Vector2(x + gap * (sub_.size() - 1) * 0.5, y2), line, 1.5)
+			for j in sub_.size():
+				var x2 := x + (j - (sub_.size() - 1) * 0.5) * gap
+				var got := own or had.has(sub_[j])
+				if not own:
+					had.erase(sub_[j])
+				draw_line(Vector2(x2, y2), Vector2(x2, y2 + 6), line, 1.5)
+				_shelf(Rect2(x2 - 14, y2 + 6, 28, 28), sub_[j], u, can, false, got)
+	_shelf(top, id, u, can, true)
+	y += 66.0
+	if not parts.is_empty():
+		y += 72.0
+		if parts.any(func(c: String) -> bool: return Items.DB[c].has("from")):
+			y += 54.0
+	y += 18.0
+	draw_line(Vector2(a.position.x, y - 14), Vector2(a.end.x, y - 14), Color(BRASS, 0.28), 1.0)
+	var words: String = Items.DB[id].name
+	txt(Vector2(a.position.x + 2, y + 8), words, 18 if serif.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x < a.size.x else 15, Color(1.0, 0.90, 0.66), 0, serif)
+	y += 28.0
+	var low := a.end.y - 46.0
+	var n := 0
+	for k: String in SIGN:
+		if Items.DB[id].stats.has(k) and y + (n / 2) * 20.0 < low:
+			var v: float = Items.DB[id].stats[k]
+			var p := Vector2(a.position.x + 2 + (n % 2) * 135, y + (n / 2) * 20.0)
+			sign_(Rect2(p.x, p.y - 12, 15, 15), k)
+			txt(p + Vector2(20, 0), SIGN[k][2] % roundi(v / 3.4 * 100.0 if k == "ms" else (v * 100.0 if v < 1.0 else v)) + " " + SHORT.get(k, ""), 12, PAPER)
+			n += 1
+	@warning_ignore("integer_division")
+	y += (n + 1) / 2 * 20.0 + 4.0
+	if Items.DB[id].has("desc"):
+		var say := ""
+		for word: String in String(Items.DB[id].desc).split(" "):
+			if font.get_string_size(say + " " + word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > a.size.x - 4.0:
+				if y < low:
+					txt(Vector2(a.position.x + 2, y), say, 12, Color(0.80, 0.80, 0.84))
+				y += 16.0
+				say = word
+			else:
+				say = word if say == "" else say + " " + word
+		if y < low:
+			txt(Vector2(a.position.x + 2, y), say, 12, Color(0.80, 0.80, 0.84))
+	var left := Items.price(id, u.items)
+	button(Rect2(a.position.x + 20, a.end.y - 42, a.size.x - 40, 34), "Buy for %d" % left, _buy.bind(id), can and u.gold >= left, 16, can and u.gold >= left)
+
+const SHORT := {"ad": "attack", "ap": "power", "aspd": "attack speed", "crit": "critical", "armor": "armor", "mr": "magic resist", "hp": "health", "mana": "mana", "ms": "move speed", "haste": "haste", "ls": "life steal", "apen": "armor pen.", "mpen": "magic pen."}
+
+func _pick(id: String) -> void:
+	shop_pick = id
+	game.sfx.play("click")
+
+func _sieve(f: String) -> void:
+	shop_filter = f
+	game.sfx.play("click")
 
 ## The next thing in the usual order that can be paid for now: the item itself or a part of it.
 func _good_buy(u: Unit) -> String:
@@ -792,10 +1011,13 @@ func _good_buy(u: Unit) -> String:
 
 func _tab(i: int) -> void:
 	shop_tab = i
+	shop_pick = ""
 	game.sfx.play("click")
 
 func _buy(id: String) -> void:
-	if not game.world.buy(game.me, id):
+	if game.world.buy(game.me, id):
+		shop_pick = ""                # on to the next thing in the build
+	else:
 		var why := "Go home to buy"
 		if game.world.can_shop(game.me):
 			why = "Not enough gold" if game.me.gold < Items.price(id, game.me.items) else "No free item slot"
@@ -807,24 +1029,26 @@ func _sell(i: int) -> void:
 
 func _menu() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5))
-	var r := Rect2(size.x * 0.5 - 330, size.y * 0.5 - 220, 660, 440)
+	var r := Rect2(size.x * 0.5 - 330, size.y * 0.5 - 240, 660, 480)
 	panel(r, Color(0.07, 0.07, 0.1, 0.98))
-	txt(r.position + Vector2(330, 42), "Paused", 28, BRASS, 1, serif)
+	awning(r)
+	txt(r.position + Vector2(330, 58), "Paused", 28, BRASS, 1, serif)
 	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "blink / mend"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
 	for i in keys.size():
-		txt(r.position + Vector2(40, 78 + i * 20), keys[i][0], 14, BRASS)
-		txt(r.position + Vector2(180, 78 + i * 20), keys[i][1], 14)
+		txt(r.position + Vector2(40, 96 + i * 22), keys[i][0], 14, BRASS)
+		txt(r.position + Vector2(180, 96 + i * 22), keys[i][1], 14)
 	var x := r.position.x + 400
 	var s := game.settings
-	button(Rect2(x, r.position.y + 70, 220, 34), "Resume", escape, true)
-	button(Rect2(x, r.position.y + 114, 220, 30), "Cast on: %s" % ("key release" if s.get("cast_on_release", false) else "key press"), _flip.bind("cast_on_release"), false, 13)
-	button(Rect2(x, r.position.y + 150, 220, 30), "Edge scrolling: %s" % ("on" if s.get("edge_pan", true) else "off"), _flip.bind("edge_pan"), false, 13)
-	button(Rect2(x, r.position.y + 186, 220, 30), "Sound: %d%%" % roundi(s.get("sound", 0.8) * 100), _step.bind("sound"), false, 13)
-	button(Rect2(x, r.position.y + 222, 220, 30), "Music: %d%%" % roundi(s.get("music", 0.4) * 100), _step.bind("music"), false, 13)
-	button(Rect2(x, r.position.y + 258, 220, 30), "Graphics: %s" % Menu.GRAPHICS[int(s.get("quality", 1))], _graphics, false, 13)
-	button(Rect2(x, r.position.y + 330, 220, 30), "Hints: %s" % ("on" if s.get("hints", true) else "off"), _hints, false, 13)
-	button(Rect2(x, r.position.y + 294, 220, 30), "Camera kick on hits: %s" % ("on" if s.get("camera_kick", true) else "off"), _flip.bind("camera_kick"), false, 13)
-	button(Rect2(x, r.position.y + 370, 220, 34), "Leave match", func() -> void: leave.emit())
+	button(Rect2(x, r.position.y + 86, 220, 34), "Resume", escape, true)
+	button(Rect2(x, r.position.y + 130, 220, 30), "Cast on: %s" % ("key release" if s.get("cast_on_release", false) else "key press"), _flip.bind("cast_on_release"), false, 13)
+	button(Rect2(x, r.position.y + 166, 220, 30), "Edge scrolling: %s" % ("on" if s.get("edge_pan", true) else "off"), _flip.bind("edge_pan"), false, 13)
+	button(Rect2(x, r.position.y + 202, 220, 30), "Sound: %d%%" % roundi(s.get("sound", 0.8) * 100), _step.bind("sound"), false, 13)
+	button(Rect2(x, r.position.y + 238, 220, 30), "Music: %d%%" % roundi(s.get("music", 0.4) * 100), _step.bind("music"), false, 13)
+	button(Rect2(x, r.position.y + 274, 220, 30), "Graphics: %s" % Menu.GRAPHICS[int(s.get("quality", 1))], _graphics, false, 13)
+	button(Rect2(x, r.position.y + 346, 220, 30), "Hints: %s" % ("on" if s.get("hints", true) else "off"), _hints, false, 13)
+	button(Rect2(x, r.position.y + 310, 220, 30), "Camera kick on hits: %s" % ("on" if s.get("camera_kick", true) else "off"), _flip.bind("camera_kick"), false, 13)
+	button(Rect2(x, r.position.y + 382, 220, 30), "Frame counter: %s" % ("on" if s.get("fps", true) else "off"), _flip.bind("fps"), false, 13)
+	button(Rect2(x, r.position.y + 418, 220, 34), "Leave match", func() -> void: leave.emit())
 
 ## Off, or on and told from the beginning again.
 func _hints() -> void:
@@ -839,7 +1063,7 @@ func _graphics() -> void:
 	game.sfx.play("click")
 
 func _flip(k: String) -> void:
-	game.settings[k] = not game.settings.get(k, k in ["edge_pan", "camera_kick"])
+	game.settings[k] = not game.settings.get(k, k in ["edge_pan", "camera_kick", "fps"])
 	game.sfx.play("click")
 
 func _step(k: String) -> void:

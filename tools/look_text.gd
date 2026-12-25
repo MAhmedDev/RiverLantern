@@ -73,8 +73,10 @@ func _initialize() -> void:
 			v.world.fear_until[team] = v.world.t + 45.0
 		await _look(hud, "late, " + k)
 		hud.shop_open = true
-		for t in 6:
-			hud.shop_tab = t
+		for t in 6:                                      # the first page, everything, and four of the signs
+			hud.shop_tab = mini(t, 1)
+			hud.shop_filter = ["", "", "ad", "ap", "armor", "hp"][t]
+			hud.shop_pick = ["", "long_peel", "red_horn", "boots", "drain_cover", "tomato"][t]
 			for home: bool in [true, false]:
 				u.pos = v.world.spawn_of(u) if v.world.has_method("spawn_of") else (u.pos if home else Vector2(80, 50))
 				u.pos = u.pos if home else Vector2(80, 50)

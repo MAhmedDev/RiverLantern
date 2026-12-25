@@ -451,6 +451,17 @@ def supporter(_=0):
         s.add(cloth, top + V(-.46, -.36, -.06), top + V(.06, .04, .06), col, "arm_r", .001)
     g = V(.20, .52, -.215); D = V(.80, .36, -.20); D = D / np.linalg.norm(D); q = s.mat((.20, .52, .86), METAL, rough=.35); s.limb(g - D * .09, g + D * .16, .012, .020, q, "arm_l"); s.lathe(g + D * .15, [(0, .020), (.045, .032), (.085, .070)], q, "arm_l", R=np.stack([np.cross(D, V(0, 0, 1)) / np.linalg.norm(np.cross(D, V(0, 0, 1))), D, np.cross(np.cross(D, V(0, 0, 1)) / np.linalg.norm(np.cross(D, V(0, 0, 1))), D)], 1), thick=.008); s.ball(g + D * .175, V(.024, .024, .024), s.mat((.05, .05, .08), LEATHER), "arm_l", .002); s.ball(g - D * .10, .018, wh, "arm_l")          # and a horn, for the parts of the evening when it is too quiet
     return s, dict(voxel=.0060, faces=5600)
+def baker(team):
+    """Bakes the soldiers. Up since three, floury to the elbows, and nobody else touches the peel."""
+    t = dict(T[team], hair=(.62, .60, .58), skin=(.84, .56, .42)); s = Creature({}); c, m = cook(s, t, .25, .42, .215, hr=.158, seed=team, coat=(.95, .93, .88)); k = .158 / .150
+    wh, dk, wd, pale, ch, dough = s.mat(CREAM, CLOTH), s.mat((.12, .10, .10), LEATHER), s.mat((.58, .38, .20), WOOD), s.mat((.78, .60, .38), WOOD), s.mat((.93, .46, .36), SKIN), s.mat((.95, .86, .68), CLOTH)
+    toque(s, c, wh, m["cl"], k=1.06, tall=.19); limbs(s, m["ja"], m["sk"], dk, .25, .068, .095, (0, .55, .185), (.30, .44, .150), (.12, .38, -.200), ar=.056)
+    [s.ball(c + V(.104, -.030, .088 * z) * k, V(.026, .026, .030) * k, ch, "head", .012) for z in (1, -1)]; [s.limb(c + V(.134, -.052, .010 * z) * k, c + V(.110, -.030, .125 * z) * k, .030 * k, .008 * k, m["ha"], "head", .008) for z in (1, -1)]
+    s.joints["skirt_f"] = V(0, .42, 0); s.lathe(V(.012, .12, 0), [(0, .262), (.16, .250), (.32, .232), (.40, .205)], wh, "chest", thick=.013, folds=6, amp=.012, R=rot(Y, 180), open_front=1.9, bone2=["skirt_f"]); s.lathe(V(.006, .455, 0), [(-.020, .243), (.020, .240)], m["cl"], "chest", thick=.012)
+    [s.ball(V(.262 * np.cos(a), y, .262 * np.sin(a)), V(.010, .030, .026), dough, "chest", .004, rot(Y, -np.degrees(a))) for a, y in ((.25, .30), (-.40, .24), (.05, .19))]
+    for q, h in (("r", V(.30, .44, .150)), ("l", V(.12, .38, -.200))): a = s.joints["arm_" + q]; e = (a + h) / 2 + V(-.035, -.040, .030 * np.sign(h[2])); s.ring(e, .056, .016, wh, "arm_" + q, R=rot(Z, 40))          # sleeves rolled up
+    A, B = V(-.25, .335, -.150), V(1.62, .52, .02); d = (B - A) / np.linalg.norm(B - A); s.limb(A, B, .020, .018, wd, "chest"); s.ball(A, .032, wd, "chest", .004); R = rot(Z, np.degrees(np.arcsin(d[1]))); o = B + d * .20
+    s.slab(o, V(.235, .013, .200), pale, "chest", R=R, bevel=.060); s.ball(o + V(0, .012, 0), V(.12, .008, .10), wh, "chest", .003, R); return s, dict(voxel=.0062, faces=6400)
 def strillone(_=0):
     """Sells The Evening Crust before the evening is over. The headline changes, the shouting does not."""
     t = dict(skin=(.74, .50, .36), hair=(.16, .09, .06), cloth=(.80, .14, .10), metal=(.30, .20, .12)); s = Creature({}); c, m = cook(s, t, .22, .33, .140, hr=.142, mous=None, coat=(.90, .86, .76), kind=1.0); k = .142 / .150; dk, ve, cp, pap, ink, bag = s.mat((.16, .09, .06), LEATHER), s.mat((.36, .26, .20), CLOTH), s.mat((.42, .32, .24), CLOTH), s.mat((.95, .92, .84), CLOTH), s.mat((.10, .09, .10), CLOTH), s.mat((.62, .42, .22), LEATHER)
@@ -694,7 +705,7 @@ def pot(_=0):
     s = Creature(dict(hips=(0, 9, 0), hair=(0, 9, 0)), floor=-.02); t, e, l, l2 = s.mat((.80, .38, .20), CLOTH, rough=.8), s.mat((.20, .13, .09), CLOTH), s.mat((.20, .55, .16), CLOTH), s.mat((.34, .68, .22), CLOTH); s.lathe(V(0, 0, 0), [(0, .24), (.38, .33)], t, "root"); s.lathe(V(0, .36, 0), [(0, .37), (.10, .38)], t, "root", thick=.025); s.lathe(V(0, .34, 0), [(0, .33), (.08, .33)], e, "root")
     r = np.random.default_rng(3); [s.ball(V(.26 * np.cos(a) * q, .55 + .22 * (1 - q) + .06 * np.sin(5 * a), .26 * np.sin(a) * q), V(.13, .05, .10), (l, l2)[i % 2], "root", .01, rot(Y, np.degrees(-a)) @ rot(Z, 24 * r.uniform(-1, 1.4))) for i, (a, q) in enumerate((x, q) for q, n in ((1.05, 9), (.55, 6), (.1, 2)) for x in np.linspace(0, 6.28, n + 1)[:-1])]; return s, dict(voxel=.013, faces=2200)
 
-ALL = {f"{f.__name__}{t}": (f, t) for f in (melee, ranged, siege, tower, core) for t in (0, 1)}
+ALL = {f"{f.__name__}{t}": (f, t) for f in (melee, ranged, siege, tower, core, baker) for t in (0, 1)}
 ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, signora, panaro, player, musician, zampognaro, supporter, strillone, taxi, tourist, chandelier, drum, hoof, scooter, riders_couple, riders_boxes, riders_family, riders_nonna, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ, p_keys, p_card, p_note, p_lemon, p_box, customer, piano, horn, haunt, pot)})
 ALL.update({f"{f.__name__}{t}{x}": (lambda t, f=f, who=who: f(t, who), t) for f, x, who in ((melee, "b", "zia"), (melee, "c", "nonno"), (ranged, "b", "ninnella"), (ranged, "c", "spilungone")) for t in (0, 1)})
 PAINTS = {"": (.05, .62, .58), "_r": (.80, .06, .05), "_y": (.97, .70, .16)}
