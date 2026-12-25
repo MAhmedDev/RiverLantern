@@ -428,6 +428,22 @@ def supporter(_=0):
     [s.ball(c + V(-.02 + a * .085, .10, b * .09), V(.060, .050, .060), m["ha"], "head", .02) for a, b in AROUND(6)]; s.ball(c + V(-.02, .135, 0), V(.09, .05, .09), m["ha"], "head", .02); lips(s, c, .142 / .150, shout=.7)
     h = V(.17, .38, .215); u = V(.10, 1, .02); u = u / np.linalg.norm(u); s.limb(h - u * .06, h + u * .46, .012, .012, wd, "arm_r"); f = h + u * .37; [s.slab(f + V(-.055 - .075 * i, .010 * np.sin(i * 1.7), .010 * np.cos(i * 1.4)), V(.040, .078, .005), (red, wh, m["ja"])[i], "arm_r", bevel=.003, R=rot(Y, 9 * (-1) ** i)) for i in range(3)]
     return s, dict(voxel=.0066, faces=3800)
+def kid(who):
+    """Plays in the street until somebody calls from a window, and then for another hour. The right foot does the kicking."""
+    girl = who == "b"; t = dict(skin=(.80, .56, .42) if girl else (.72, .47, .34), hair=(.30, .14, .07) if girl else (.09, .06, .05), cloth=(.95, .93, .86), metal=(.95, .93, .86)); col = (.88, .16, .12) if girl else (.98, .80, .20)
+    s = Creature({}); c, m = cook(s, t, .245, .245, .112, hr=.132, mous=None, coat=col, kind=1.0 if girl else .35); k = .132 / .150; sh, sk, wh, bt, rib = s.mat((.16, .28, .60) if girl else (.12, .44, .24), CLOTH), m["sk"], s.mat(CREAM, CLOTH), s.mat((.12, .10, .11) if girl else (.90, .30, .12), LEATHER), s.mat((.98, .80, .22), CLOTH)
+    J = s.joints; J.update(hips=V(0, .26, 0), leg_r=V(0, .27, .054), leg_l=V(0, .27, -.054), arm_r=V(0, .43, .100), arm_l=V(0, .43, -.100)); s.ball(V(0, .275, 0), V(.112, .070, .114), sh, "root", .02)
+    for q, z in (("r", 1), ("l", -1)):
+        s.limb(V(0, .29, .054 * z), V(.004, .185, .060 * z), .058, .056, sh, "leg_" + q, .015); s.limb(V(.004, .20, .060 * z), V(0, .075, .060 * z), .034, .030, sk, "leg_" + q, .006); s.limb(V(0, .115, .060 * z), V(0, .060, .060 * z), .036, .034, wh, "leg_" + q, .004); s.ball(V(.030, .034, .062 * z), V(.076, .036, .042), bt, "leg_" + q, .006)
+        a = J["arm_" + q]; e = a + V(-.015, -.085, .065 * z); h = e + V(.070, -.040, .045 * z); s.limb(a, a + (e - a) * .7, .042, .042, m["ja"], "arm_" + q, .015); s.limb(a + (e - a) * .6, e, .030, .028, sk, "arm_" + q, .006); s.limb(e, h, .028, .025, sk, "arm_" + q, .006); s.ball(h, .034, sk, "arm_" + q, .008)
+    s.ring(V(.0, .318, 0), .113, .010, wh, "chest", .003); lips(s, c, k, shout=.8); C = c + V(-.028, .062, 0) * k
+    s.ball(C, V(.134, .106, .142) * k, m["ha"], "head", .012)
+    if girl:
+        for z in (1, -1): b = c + V(-.040, .070, .150 * z) * k; s.ring(b, .022, .012, rib, "head", R=rot(X, 70 * z)); s.limb(b, b + V(-.035, -.020, .070 * z), .034, .042, m["ha"], "cape1", .015); s.limb(b + V(-.035, -.020, .070 * z), b + V(-.055, -.110, .085 * z), .042, .008, m["ha"], "cape1", .015)
+        J["cape1"] = V(-.035, .62, 0); [s.limb(c + V(.108, .108, z) * k, c + V(.085, .125, z * 1.3) * k, .030 * k, .034 * k, m["ha"], "head", .01) for z in (-.06, -.02, .02, .06)]
+    else:
+        [s.limb(C + V(.06 * np.cos(a), .070, .085 * np.sin(a)) * k, C + V(.115 * np.cos(a) + .02, .125 + .02 * np.sin(3 * a), .135 * np.sin(a)) * k, .045 * k, .008, m["ha"], "head", .015) for a in np.arange(0, 6.2, .70)]
+    return s, dict(voxel=.0062, faces=3600)
 # ---------------------------------------------------------------- props for the big moments
 def chandelier(_=0):
     """Two tiers, forty drops, and it was only rented."""
@@ -613,6 +629,7 @@ ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mo
 ALL.update({f"{f.__name__}{t}{x}": (lambda t, f=f, who=who: f(t, who), t) for f, x, who in ((melee, "b", "zia"), (melee, "c", "nonno"), (ranged, "b", "ninnella"), (ranged, "c", "spilungone")) for t in (0, 1)})
 PAINTS = {"": (.05, .62, .58), "_r": (.80, .06, .05), "_y": (.97, .70, .16)}
 def parked(paint): s, o = scooter(paint=paint, lit=False); return s, dict(voxel=.0135, faces=1500)       # the same one, seen from further away and never close
+ALL.update({"kid_" + w: (lambda w=w: kid(w), None) for w in "ab"})
 ALL.update({"parked" + k: (lambda p=p: parked(p), None) for k, p in PAINTS.items()})
 ALL.update(scooter_r=(lambda: scooter(paint=PAINTS["_r"]), None), scooter_y=(lambda: scooter(paint=PAINTS["_y"]), None))
 def job(k):

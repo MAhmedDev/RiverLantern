@@ -101,6 +101,7 @@ static func settle() -> void:
 		_early = -1
 
 var parked: Array[Array] = []           # scooters at the kerb: [place, turn, which paint]
+var games: Array[Array] = []            # two places with nothing between them, for children and a ball
 var busy: Array[Vector3] = []           # where something stands on the pavement: x, y, radius
 var bare: Array[Vector2] = []           # and where nothing does
 var _light: Image
@@ -121,6 +122,8 @@ func _lay(s: Scenery) -> void:
 	_festoons()
 	small = false
 	_washing_lines()
+	_pitches()                     # these two last: they only take what is left
+	_park()
 	_light = _lamplight()
 	scn = null
 	ground = Callable()
@@ -516,6 +519,8 @@ func _line(a: Vector2, b: Vector2, y: float, h: float, kind: int, posts := true)
 	if posts:
 		for p: Vector2 in [a, b]:
 			_bar(Vector3(p.x, y, p.y), Vector3(p.x, y + h + 0.06, p.y), 0.026 if kind == CLOTH else 0.05, Color(0.50, 0.44, 0.38))
+			if kind == HIDE:
+				busy.append(Vector3(p.x, p.y, 0.1))
 	var sag := func(t: float) -> float: return y + h - 0.05 * L * 0.5 * sin(PI * t)
 	for k in 4:
 		var t0 := k / 4.0
@@ -630,7 +635,31 @@ func _street() -> void:
 				bare.append(p)
 			if room > 0.0:
 				busy.append(Vector3(p.x, p.y, room))
-	_park()
+
+## Children play where there is room for a pass, and not two games in one street.
+func _pitches() -> void:
+	var order := bare.duplicate()
+	order.sort_custom(func(a: Vector2, b: Vector2) -> bool: return _luck(a, 6.0) < _luck(b, 6.0))
+	for a: Vector2 in order:
+		if games.size() >= 10:
+			return
+		if games.any(func(g: Array) -> bool: return a.distance_to(g[0]) < 17.0) or a.y < 4.0 or a.y > 88.0:
+			continue
+		for b in bare:
+			var l := a.distance_to(b)
+			if l < 2.3 or l > 3.4:
+				continue
+			var way := (b - a) / l
+			if absf(way.x) < 0.45:                     # seen from the south, so that neither hides the other
+				continue
+			if trees.any(func(t: Array) -> bool: return minf(t[0].distance_to(a), t[0].distance_to(b)) < 1.3):
+				continue
+			if _fits(a + way * 0.45, way) and _fits(b - way * 0.45, way) and _fits((a + b) * 0.5, way):
+				games.append([a, b])
+				for i in 6:
+					var q := a.lerp(b, i / 5.0)
+					busy.append(Vector3(q.x, q.y, 0.45))
+				break
 
 ## Scooters along the kerb, wherever one fits: clear of the street, the houses and everything else that stands about. The place decides, never the dice.
 func _park() -> void:
@@ -846,6 +875,7 @@ func _festoons() -> void:
 				var tops: Array[Vector3] = []
 				for e in ends:
 					var g: float = ground.call(e)
+					busy.append(Vector3(e.x, e.y, 0.1))
 					_bar(Vector3(e.x, g, e.y), Vector3(e.x, g + 3.5, e.y), 0.045, wood)
 					_turned(e, g + 3.5, [[0.0, 0.09], [0.10, 0.07], [0.16, 0.0]], 6, shades[n % 6])
 					tops.append(Vector3(e.x, g + 3.42, e.y))

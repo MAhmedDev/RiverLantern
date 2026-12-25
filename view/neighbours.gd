@@ -6,6 +6,8 @@ const PLAYS := 45.0            # seconds a musician plays, and then rests
 const NEAR := 26.0             # only those this close to the middle of the picture are kept moving
 var game: MatchView
 var umbrellas: MultiMesh
+const PASS := 1.35             # seconds from one foot to the other
+var games: Array[Dictionary] = []       # {a, b: the children, ball, from, to: their places, seed}
 var folk: Array[Dictionary] = []        # {at, kind, node, seed, cheer: when they were last given a reason}
 
 func _ready() -> void:
@@ -24,6 +26,49 @@ func _ready() -> void:
 			_add(stands[n % 4], p, _to_street(p))
 			n += 1
 	_umbrellas()
+	for g in city.games:
+		_game(g[0], g[1])
+
+## Two children and a ball. No umbrellas for them: nobody has ever stopped for rain.
+func _game(a: Vector2, b: Vector2) -> void:
+	var g := {"from": a, "to": b, "seed": fposmod(a.x * 0.37 + a.y * 0.71, 1.0), "cheer": -99.0}
+	for k: String in ["a", "b"]:
+		var m := Creatures.spawn("kid_" + k)
+		var at := a if k == "a" else b
+		m.position = Vector3(at.x, game.scenery.height_at(at), at.y)
+		m.rotation.y = -(b - a if k == "a" else a - b).angle()
+		m.scale = Vector3.ONE * 1.25
+		m.visibility_range_end = 75.0
+		add_child(m)
+		g[k] = m
+	g.ball = Creatures.spawn("p_ball")
+	g.ball.scale = Vector3.ONE * 0.62
+	g.ball.visibility_range_end = 75.0
+	add_child(g.ball)
+	games.append(g)
+
+func _play(g: Dictionary, t: float) -> void:
+	var beat: float = t / PASS + g.seed * 10.0
+	var n := floori(beat)
+	var f := beat - n                                          # how far this pass has come
+	var there := n % 2 == 0
+	var off: Vector2 = (g.to - g.from).normalized() * 0.36
+	var p: Vector2 = (g.from + off).lerp(g.to - off, f if there else 1.0 - f)
+	var luck := fposmod(sin(n * 12.9898 + g.seed * 78.0) * 43758.5, 1.0)
+	var high := 0.12 if luck < 0.45 else (0.7 if luck < 0.85 else 1.5)      # along the ground, a chip, or showing off
+	g.ball.position = Vector3(p.x, game.scenery.height_at(p) + 0.16 + 4.0 * high * f * (1.0 - f), p.y)
+	g.ball.rotation = Vector3(0, -off.angle(), (-1.0 if there else 1.0) * beat * 7.0)
+	for k: String in ["a", "b"]:
+		var mine := there == (k == "a")                      # it leaves this foot now, or comes to it
+		var swing := f if mine else f - 1.0                  # -1 to 1, the kick at 0
+		var pose := Vector4(t * 7.0, 0.16, 1.0, g.seed)
+		if swing > -0.24 and swing < 0.22:
+			pose.x = lerpf(-PI * 0.5, PI * 0.5, smoothstep(-0.12, 0.04, swing))
+			pose.y = smoothstep(-0.24, -0.12, swing) * smoothstep(0.22, 0.06, swing)
+		var since: float = t - g.cheer
+		if since > 0.0 and since < 2.2:
+			pose.z = 0.22 + 0.10 * sin(since * 13.0 + (0.0 if mine else 2.0))
+		g[k].set_instance_shader_parameter("pose", pose)
 
 func _in_town(p: Vector2) -> bool:
 	return p.x > 2.0 and p.y > 2.0 and p.x < GameMap.W - 2.0 and p.y < 95.0 and not game.world.map.walkable(p)
@@ -54,6 +99,9 @@ func cheer(p: Vector2, far := 13.0) -> void:
 	for f in folk:
 		if f.at.distance_to(p) < far:
 			f.cheer = game.world.t + f.seed * 0.5
+	for g in games:
+		if g.from.distance_to(p) < far:
+			g.cheer = game.world.t + g.seed * 0.5
 
 ## One for everybody, folded away to nothing until it rains.
 func _umbrellas() -> void:
@@ -141,4 +189,7 @@ func _process(_dt: float) -> void:
 			pose.x = since * 12.0
 			pose.y = 0.35
 		f.node.set_instance_shader_parameter("pose", pose)
+	for g in games:
+		if g.from.distance_squared_to(game.focus) < NEAR * NEAR:
+			_play(g, t)
 	game.sfx.corner(tune, near)
