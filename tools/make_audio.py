@@ -101,4 +101,5 @@ for i, ((ch, mel), lively) in enumerate(tune):
 music[:SR * 4] += music[total:]
 y = music[:total]; y = np.fft.irfft(np.fft.rfft(y)[:len(y) // 4 + 1], len(y) // 2)       # half the rate: half the file
 save("music", np.tanh(y / np.abs(y).max() * 1.6), .5, SR // 2)
+save("flutter", mix(*[(i * .042 + .004 * (i % 3), noise(.05, .014, .03, .22) * (1 - i / 22)) for i in range(20)]), .45)      # a flock going up
 print("wrote", len(os.listdir(OUT)), "files")

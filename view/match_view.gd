@@ -76,6 +76,9 @@ func _ready() -> void:
 	traffic = Traffic.new()
 	traffic.game = self
 	add_child(traffic)
+	var pigeons := Pigeons.new()
+	pigeons.game = self
+	add_child(pigeons)
 	aim_ring = Fx.disc_mesh(1.0, Color(0.7, 0.9, 1.0, 0.55), 0.03, 0.012)
 	aim_mark = Fx.disc_mesh(1.0, Color(0.7, 0.9, 1.0, 0.8), 0.20, 0.06)
 	for m: MeshInstance3D in [aim_ring, aim_mark]:
