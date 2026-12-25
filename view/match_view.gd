@@ -37,6 +37,7 @@ var over := false
 var drag_from := Vector2.ZERO
 var dragging := false
 var cost := {}   # smoothed microseconds per stage, printed by the test run
+var lap := {}    # the same for the latest frame only, read by tools/cpu_profile.gd
 const FW := 80
 const FH := 50
 
@@ -95,6 +96,7 @@ func _terrain() -> void:
 			var i := y * GameMap.W + x
 			img.set_pixel(x, y, Color(map.walk[i], map.road[i], map.water[i], 1.0 if map.reeds[i] > 0 else 0.0))
 	scenery = Scenery.new()
+	scenery.world = world
 	add_child(scenery)
 	Scenery.view_quality(get_tree().root, int(settings.get("quality", 1)))
 	scenery.build(map, int(settings.get("quality", 1)), ImageTexture.create_from_image(img))
@@ -104,6 +106,7 @@ func _terrain() -> void:
 var _t0 := 0
 func _lap(k: String) -> void:
 	var now := Time.get_ticks_usec()
+	lap[k] = now - _t0
 	cost[k] = lerpf(cost.get(k, 0.0), now - _t0, 0.05)
 	_t0 = now
 

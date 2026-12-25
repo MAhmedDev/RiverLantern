@@ -183,6 +183,7 @@ func _draw() -> void:
 	if menu_open:
 		_menu()
 	draw_tip()
+	game.lap["hud"] = Time.get_ticks_usec() - t0
 	game.cost["hud"] = lerpf(game.cost.get("hud", 0.0), Time.get_ticks_usec() - t0, 0.05)
 
 func _hue(u: Unit) -> Color:

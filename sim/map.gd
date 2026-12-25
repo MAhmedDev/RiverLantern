@@ -5,6 +5,10 @@ class_name GameMap extends RefCounted
 const W := 160
 const H := 100
 const CENTER_X := 80.0
+const BODY := 0.32       # how far feet keep from a wall
+const FINE := 4          # samples per unit in the wall-distance table
+const NOTCH := 24.0      # steps per unit of distance stored in that table
+const CARRY := 2.5       # the furthest a leap is carried on so that it clears a wall
 
 const LANE_NAMES := ["Ridge Road", "Causeway", "Marsh Walk"]
 const FOUNTAIN := [Vector2(6, 50), Vector2(154, 50)]
@@ -22,6 +26,8 @@ var reeds := PackedByteArray()
 var water := PackedByteArray()
 var road := PackedByteArray()
 var nearest := PackedInt32Array()
+var gap := PackedFloat32Array()    # per cell: distance from its middle to the nearest wall; negative inside walls
+var fine := PackedByteArray()      # the same, sampled 4 times per unit, 128 = the wall's face
 var lanes: Array[PackedVector2Array] = []
 var lane_cum: Array[PackedFloat32Array] = []
 var lane_len := PackedFloat32Array()
@@ -33,6 +39,7 @@ func _init() -> void:
 	_make_lanes()
 	_paint()
 	_make_nearest()
+	_make_gap()
 	for team in 2:
 		var g := AStarGrid2D.new()
 		g.region = Rect2i(0, 0, W, H)
@@ -105,29 +112,34 @@ func _paint() -> void:
 	discs.append([KING_PIT, 8.0])
 	for team in 2:
 		discs.append([Vector2(14, 50) if team == 0 else Vector2(146, 50), 17.0])
+	# A little wobble keeps the walls from looking ruler-straight; mirrored so it stays fair.
+	var wobble := PackedFloat32Array()
+	wobble.resize(W * H)
 	for y in H:
 		for x in W:
-			var p := Vector2(x + 0.5, y + 0.5)
-			var i := y * W + x
-			if x < 2 or y < 4 or x >= W - 2 or y >= H - 4:
-				continue
-			# A little wobble keeps the walls from looking ruler-straight; mirrored so it stays fair.
-			var mx := minf(p.x, W - p.x)
-			var wob := 0.5 * sin(mx * 0.9 + p.y * 0.35) + 0.4 * sin(p.y * 1.1 - mx * 0.4)
-			for s: Array in segs:
-				var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, s[0], s[1]))
-				if d < s[2] + wob * 0.6:
-					walk[i] = 1
-					if s[3] == 1 and d < 3.4 + wob * 0.4:
-						road[i] = 1
-					elif s[3] == 2 and d < 3.6 + wob * 0.5:
-						water[i] = 1
-			for d2: Array in discs:
-				if p.distance_to(d2[0]) < d2[1] + wob * 0.6:
-					walk[i] = 1
-			for pit: Vector2 in [MIRE_PIT, KING_PIT]:
-				if p.distance_to(pit) < 6.0 + wob:
+			var mx := minf(x + 0.5, W - x - 0.5)
+			wobble[y * W + x] = 0.5 * sin(mx * 0.9 + (y + 0.5) * 0.35) + 0.4 * sin((y + 0.5) * 1.1 - mx * 0.4)
+	for s: Array in segs:
+		var a: Vector2 = s[0]
+		var b: Vector2 = s[1]
+		for i in _cells_near(a.min(b), a.max(b), float(s[2]) + 1.0):
+			var p := _middle(i)
+			var wob := wobble[i]
+			var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
+			if d < s[2] + wob * 0.6:
+				walk[i] = 1
+				if s[3] == 1 and d < 3.4 + wob * 0.4:
+					road[i] = 1
+				elif s[3] == 2 and d < 3.6 + wob * 0.5:
 					water[i] = 1
+	for d2: Array in discs:
+		for i in _cells_near(d2[0], d2[0], float(d2[1]) + 1.0):
+			if _middle(i).distance_to(d2[0]) < d2[1] + wobble[i] * 0.6:
+				walk[i] = 1
+	for pit: Vector2 in [MIRE_PIT, KING_PIT]:
+		for i in _cells_near(pit, pit, 7.0):
+			if _middle(i).distance_to(pit) < 6.0 + wobble[i]:
+				water[i] = 1
 	for i in W * H:
 		if road[i] == 1:
 			water[i] = 0
@@ -145,6 +157,66 @@ func _paint() -> void:
 				if q.length() < 1.0 and walk[y * W + x] == 1:
 					reeds[y * W + x] = rid
 		rid += 1
+
+static func _middle(i: int) -> Vector2:
+	@warning_ignore("integer_division")
+	return Vector2(i % W + 0.5, i / W + 0.5)
+
+## Cells inside the playable border whose middle may lie within `r` of the box from lo to hi.
+static func _cells_near(lo: Vector2, hi: Vector2, r: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for y in range(maxi(4, int(lo.y - r) - 1), mini(H - 4, int(hi.y + r) + 2)):
+		for x in range(maxi(2, int(lo.x - r) - 1), mini(W - 2, int(hi.x + r) + 2)):
+			out.append(y * W + x)
+	return out
+
+## Measures how far every spot is from the nearest wall, which gives smooth walls to slide along.
+func _make_gap() -> void:
+	gap.resize(W * H)
+	for side in 2:
+		# Two sweeps hand each cell the offset to the closest cell of the other kind.
+		var off := PackedVector2Array()
+		off.resize(W * H)
+		for i in W * H:
+			off[i] = Vector2.ZERO if walk[i] == side else Vector2(99, 99)
+		for back in 2:
+			var s := 1 if back == 0 else -1
+			for y0 in H:
+				var y := y0 if back == 0 else H - 1 - y0
+				for x0 in W:
+					var x := x0 if back == 0 else W - 1 - x0
+					var i := y * W + x
+					var best := off[i]
+					if best == Vector2.ZERO:
+						continue
+					var bd := _box(best)
+					for o: Vector2i in [Vector2i(-s, 0), Vector2i(-s, -s), Vector2i(0, -s), Vector2i(s, -s)]:
+						var nx := x + o.x
+						var ny := y + o.y
+						if nx < 0 or ny < 0 or nx >= W or ny >= H:
+							continue
+						var c := off[ny * W + nx] + Vector2(o)
+						var d := _box(c)
+						if d < bd:
+							bd = d
+							best = c
+					off[i] = best
+		for i in W * H:
+			if walk[i] != side:
+				gap[i] = sqrt(_box(off[i])) * (1.0 if side == 0 else -1.0)
+	var bytes := PackedByteArray()
+	bytes.resize(W * H)
+	for i in W * H:
+		bytes[i] = clampi(roundi(128.0 + gap[i] * NOTCH), 0, 255)
+	var img := Image.create_from_data(W, H, false, Image.FORMAT_L8, bytes)
+	img.resize(W * FINE, H * FINE, Image.INTERPOLATE_BILINEAR)
+	fine = img.get_data()
+
+## Squared distance from the middle of a cell to the box of the cell `o` cells away.
+static func _box(o: Vector2) -> float:
+	var x := maxf(0.0, absf(o.x) - 0.5)
+	var y := maxf(0.0, absf(o.y) - 0.5)
+	return x * x + y * y
 
 func _make_nearest() -> void:
 	nearest.resize(W * H)
@@ -177,15 +249,90 @@ func walkable(p: Vector2) -> bool:
 func reed_at(p: Vector2) -> int:
 	return reeds[cell(p)]
 
-func clamp_walk(p: Vector2) -> Vector2:
-	var i := cell(p)
-	if walk[i] == 1:
-		return p.clamp(Vector2(0.1, 0.1), Vector2(W - 0.1, H - 0.1))
-	var n := nearest[i]
-	@warning_ignore("integer_division")
-	return Vector2(n % W + 0.5, n / W + 0.5)
+## Distance from p to the nearest wall; negative inside one.
+func room(p: Vector2) -> float:
+	var x := clampf(p.x - 0.5, 0.0, W - 1.001)
+	var y := clampf(p.y - 0.5, 0.0, H - 1.001)
+	var ix := int(x)
+	var iy := int(y)
+	var i := iy * W + ix
+	var tx := x - ix
+	return lerpf(lerpf(gap[i], gap[i + 1], tx), lerpf(gap[i + W], gap[i + W + 1], tx), y - iy)
 
-## True when no wall lies between a and b (used for sight and straight-line walking).
+## The direction straight away from the nearest wall.
+func away(p: Vector2) -> Vector2:
+	return Vector2(room(p + Vector2(0.4, 0)) - room(p - Vector2(0.4, 0)), room(p + Vector2(0, 0.4)) - room(p - Vector2(0, 0.4))).normalized()
+
+## The closest spot to p where a body fits. Moving to settle(p + step) slides smoothly along walls.
+func settle(p: Vector2, r := BODY) -> Vector2:
+	p = p.clamp(Vector2(1, 1), Vector2(W - 1.1, H - 1.1))
+	if fine[int(p.y * FINE) * W * FINE + int(p.x * FINE)] > 128 + int((r + 0.25) * NOTCH):
+		return p
+	for i in 5:
+		var g := room(p)
+		if g >= r - 0.01:
+			return p
+		p += away(p) * minf(1.5, r - g)
+	if room(p) > 0.05 and walk[cell(p)] == 1:
+		return p
+	return _middle(nearest[cell(p)])
+
+func clamp_walk(p: Vector2) -> Vector2:
+	return settle(p)
+
+## True when a body can walk straight from a to b without brushing a wall.
+func walk_line(a: Vector2, b: Vector2) -> bool:
+	var d := b - a
+	var l := d.length()
+	if l < 0.05:
+		return true
+	d /= l
+	var need := 128 + int((BODY - 0.05) * NOTCH)
+	# Whoever stands squeezed against a wall may still walk out of (or into) that spot.
+	var out_of := 0.8 if room(a) < BODY else 0.0
+	var into := l - (0.8 if room(b) < BODY else 0.0)
+	var s := 0.0
+	while s < l:
+		var free := fine[int((a.y + d.y * s) * FINE) * W * FINE + int((a.x + d.x * s) * FINE)] - need
+		if free < 0 and ((s > out_of and s < into) or free + need < 128):
+			return false
+		s += maxf(0.2, free / NOTCH)      # nothing is closer than this, so nothing can be missed
+	return true
+
+## Leaps (dashes and blinks). One that ends on open ground clears whatever is in between. One that ends inside a wall
+## carries on across if it got past the middle; otherwise it stays on this side. Returns the length of a leap that
+## clears walls, or -1 for one that keeps to the ground and slides along them.
+func hop(from: Vector2, dir: Vector2, dist: float) -> float:
+	if _fits(from + dir * dist):
+		return dist
+	var near := dist
+	while near > 0.0 and not _fits(from + dir * near):
+		near -= 0.1
+	var far := dist
+	while far <= dist + CARRY and not _fits(from + dir * far):
+		far += 0.1
+	if far - dist <= minf(CARRY, dist - near):
+		return far
+	# Not across. It may still have cleared an earlier, thinner wall on the way.
+	return -1.0 if near <= 0.0 or walk_line(from, from + dir * near) else near
+
+func _fits(p: Vector2) -> bool:
+	return p.x > 1.0 and p.y > 1.0 and p.x < W - 1.0 and p.y < H - 1.0 and room(p) >= BODY - 0.05
+
+## Where a leap ends.
+func landing(from: Vector2, dir: Vector2, dist: float) -> Vector2:
+	var over := hop(from, dir, dist)
+	if over >= 0.0:
+		return settle(from + dir * over)
+	var n := ceili(dist / 0.5)
+	for i in n:
+		var q := settle(from + dir * dist / n)
+		if q.distance_to(from) < 0.25 * dist / n:
+			break
+		from = q
+	return from
+
+## True when no wall lies between a and b (used for sight).
 func clear_line(a: Vector2, b: Vector2) -> bool:
 	var d := b - a
 	var n := int(ceilf(maxf(absf(d.x), absf(d.y)) * 1.5))
@@ -220,28 +367,59 @@ func set_danger(team: int, circles: Array) -> void:
 					g.set_point_weight_scale(Vector2i(x, y), 7.0)
 
 func find_path(team: int, a: Vector2, b: Vector2, avoid := false) -> PackedVector2Array:
-	b = clamp_walk(b)
-	a = clamp_walk(a)
-	if clear_line(a, b) and not (avoid and crosses_danger(team, a, b)):
+	b = settle(b)
+	a = settle(a)
+	if _open(team, a, b, avoid):
 		return PackedVector2Array([b])
 	var raw := astar[clampi(team, 0, 1)].get_point_path(Vector2i(a), Vector2i(b), true)
 	if raw.is_empty():
 		return PackedVector2Array([b])
 	raw[raw.size() - 1] = b
 	# String-pull: skip every waypoint that a straight walk can bypass.
-	var out := PackedVector2Array()
-	var cur := a
+	var out := PackedVector2Array([a])
 	var i := 0
 	while i < raw.size():
-		var j := mini(i + 14, raw.size() - 1)
-		while j > i:
-			if clear_line(cur, raw[j]) and not (avoid and crosses_danger(team, cur, raw[j])):
-				break
-			j -= 1
-		cur = raw[j]
-		out.append(cur)
+		var from := out[out.size() - 1]
+		var j := mini(i + 31, raw.size() - 1)
+		if not _open(team, from, raw[j], avoid):
+			var hidden := j
+			j = i
+			while hidden - j > 1:
+				@warning_ignore("integer_division")
+				var mid := (j + hidden) / 2
+				if _open(team, from, raw[mid], avoid):
+					j = mid
+				else:
+					hidden = mid
+		out.append(raw[j])
 		i = j + 1
+	# Then draw the string tight: slide each corner toward the straight line between its neighbours.
+	for lap in 2:
+		i = 1
+		while i < out.size() - 1:
+			var p := out[i - 1]
+			var n := out[i + 1]
+			if _open(team, p, n, avoid):
+				out.remove_at(i)
+				continue
+			var from := out[i]
+			var to := Geometry2D.get_closest_point_to_segment(from, p, n)
+			var lo := 0.0
+			var hi := 1.0
+			for k in 4:
+				var mid := (lo + hi) * 0.5
+				var q := from.lerp(to, mid)
+				if room(q) >= BODY and _open(team, p, q, avoid) and _open(team, q, n, avoid):
+					lo = mid
+				else:
+					hi = mid
+			out[i] = from.lerp(to, lo)
+			i += 1
+	out.remove_at(0)
 	return out
+
+func _open(team: int, a: Vector2, b: Vector2, avoid: bool) -> bool:
+	return walk_line(a, b) and not (avoid and crosses_danger(team, a, b))
 
 func lane_point(lane: int, s: float) -> Vector2:
 	var cum := lane_cum[lane]
