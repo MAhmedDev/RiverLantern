@@ -12,6 +12,7 @@ var fx: Fx
 var debris: Debris
 var scenery: Scenery
 var hud: Hud
+var pointer: Pointer
 var cam: Camera3D
 var focus := Vector2(20, 50)
 var zoom := 25.0
@@ -37,6 +38,7 @@ var over := false
 var drag_from := Vector2.ZERO
 var dragging := false
 var cost := {}   # smoothed microseconds per stage, printed by the test run
+var lap := {}    # the same for the latest frame only, read by tools/cpu_profile.gd
 const FW := 80
 const FH := 50
 
@@ -79,6 +81,9 @@ func _ready() -> void:
 		m.visible = false
 		m.position.y = 0.08
 		add_child(m)
+	pointer = Pointer.new()
+	pointer.game = self
+	add_child(pointer)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = Hud.new()
@@ -94,6 +99,7 @@ func _terrain() -> void:
 			var i := y * GameMap.W + x
 			img.set_pixel(x, y, Color(map.walk[i], map.road[i], map.water[i], 1.0 if map.reeds[i] > 0 else 0.0))
 	scenery = Scenery.new()
+	scenery.world = world
 	add_child(scenery)
 	Scenery.view_quality(get_tree().root, int(settings.get("quality", 1)))
 	scenery.build(map, int(settings.get("quality", 1)), ImageTexture.create_from_image(img))
@@ -103,6 +109,7 @@ func _terrain() -> void:
 var _t0 := 0
 func _lap(k: String) -> void:
 	var now := Time.get_ticks_usec()
+	lap[k] = now - _t0
 	cost[k] = lerpf(cost.get(k, 0.0), now - _t0, 0.05)
 	_t0 = now
 
@@ -119,11 +126,13 @@ func _process(dt: float) -> void:
 			if world.winner >= 0:
 				break
 	_held_mouse()
-	_camera(dt)
 	var alpha := clampf(acc / World.DT, 0.0, 1.0)
 	_lap("sim")
-	_sync_units(alpha, dt)
+	_sync_units(alpha, dt * _flow() if not over else dt)
 	_lap("units")
+	_camera(dt)
+	pointer.refresh(dt)
+	_lap("pointer")
 	_sync_shots(alpha)
 	_sync_zones()
 	_sync_lanterns(dt)
@@ -136,6 +145,7 @@ func _process(dt: float) -> void:
 	sfx.focus = focus
 	hud.queue_redraw()
 
+var pan_speed := Vector2.ZERO
 var intro := 0.0           # counts down while the camera settles at the start of a match
 
 func _camera(dt: float) -> void:
@@ -143,29 +153,59 @@ func _camera(dt: float) -> void:
 		intro = maxf(0.0, intro - dt / 2.6)
 		if intro == 0.0 and me and me.is_player and world.t < 20.0:
 			hud.shop_open = true      # the camera has settled: time to buy a first item
-	var mp := get_viewport().get_mouse_position()
-	var size := get_viewport().get_visible_rect().size
 	var follow := me != null and (locked or Input.is_key_pressed(KEY_SPACE))
+	var push := Vector2.ZERO
 	if follow and (me.alive or Input.is_key_pressed(KEY_SPACE)):
-		focus = focus.lerp(me.prev.lerp(me.pos, clampf(acc / World.DT, 0, 1)), minf(1.0, dt * 14.0))
+		# The hero sits a little above the middle, because the panel at the bottom hides part of the view. Following is exact at a walk
+		# and eases into dashes and jumps.
+		var v: UnitView = views.get(me.id)
+		var goal := drawn_at(me) + Vector2(0, zoom * 0.05)
+		if v and v.rig and not v.rig.dashing:
+			focus += v.rig.vel * dt * _flow()
+		focus = focus.lerp(goal, 1.0 - exp(-dt * 15.0))
+		pan_speed = Vector2.ZERO
 	elif not over:
-		var pan := Vector2.ZERO
-		if get_window().has_focus() and settings.get("edge_pan", true):
-			if mp.x <= 3: pan.x -= 1
-			if mp.x >= size.x - 4: pan.x += 1
-			if mp.y <= 3: pan.y -= 1
-			if mp.y >= size.y - 4: pan.y += 1
-		if Input.is_key_pressed(KEY_LEFT): pan.x -= 1
-		if Input.is_key_pressed(KEY_RIGHT): pan.x += 1
-		if Input.is_key_pressed(KEY_UP): pan.y -= 1
-		if Input.is_key_pressed(KEY_DOWN): pan.y += 1
-		focus += pan * dt * 34.0
+		if get_window().has_focus() and settings.get("edge_pan", true) and not hud.modal():
+			push = _edge(get_viewport().get_mouse_position(), get_viewport().get_visible_rect().size)
+		pointer.pan = push
+		if Input.is_key_pressed(KEY_LEFT): push.x -= 1
+		if Input.is_key_pressed(KEY_RIGHT): push.x += 1
+		if Input.is_key_pressed(KEY_UP): push.y -= 1
+		if Input.is_key_pressed(KEY_DOWN): push.y += 1
+		# Reaches full speed within a tenth of a second, stops sooner, and covers the same part of the screen at every zoom
+		pan_speed = pan_speed.lerp(push.limit_length(1.0) * (10.0 + zoom * 1.15), 1.0 - exp(-dt * (16.0 if push != Vector2.ZERO else 26.0)))
+		focus += pan_speed * dt
+	if follow or over:
+		pointer.pan = Vector2.ZERO
 	focus = focus.clamp(Vector2(4, 4), Vector2(GameMap.W - 4, GameMap.H - 2))
 	var ease_in := intro * intro * (3.0 - 2.0 * intro)
 	var far := lerpf(zoom, 58.0, ease_in)
 	cam.position = Vector3(focus.x + 14.0 * ease_in, far * lerpf(0.84, 0.55, ease_in), focus.y + far * lerpf(0.58, 0.85, ease_in))
 	cam.look_at(Vector3(focus.x + 9.0 * ease_in, 0, focus.y - 0.2))
 	scenery.frame(cam, far)
+
+## The edge the mouse is pushing against. Near a corner it counts as both, so diagonals are easy to hit.
+func _edge(mp: Vector2, size: Vector2) -> Vector2:
+	var near := Vector2(-1.0 if mp.x <= 3.0 else (1.0 if mp.x >= size.x - 4.0 else 0.0), -1.0 if mp.y <= 3.0 else (1.0 if mp.y >= size.y - 4.0 else 0.0))
+	if near == Vector2.ZERO:
+		return near
+	var c := size.y * 0.07
+	if near.y == 0.0:
+		near.y = -1.0 if mp.y < c else (1.0 if mp.y > size.y - c else 0.0)
+	if near.x == 0.0:
+		near.x = -1.0 if mp.x < c else (1.0 if mp.x > size.x - c else 0.0)
+	return near
+
+## How fast the match is running: 0 while paused.
+func _flow() -> float:
+	return 0.0 if paused or over else speed
+
+## Where a unit is drawn at this moment. Anything that must line up with the picture uses this, not the position in the rules.
+func drawn_at(u: Unit) -> Vector2:
+	var v: UnitView = views.get(u.id)
+	if v and v.spot != Vector2.INF and v.visible and v.dying < 0.0:
+		return v.spot
+	return u.prev.lerp(u.pos, clampf(acc / World.DT, 0.0, 1.0))
 
 func ground_at(screen: Vector2) -> Vector2:
 	var o := cam.project_ray_origin(screen)
@@ -185,13 +225,17 @@ func unit_under(screen: Vector2, want_enemy := true) -> Unit:
 	var best: Unit = null
 	var bd := INF
 	var px := (screen_of(focus + Vector2(1, 0)) - screen_of(focus)).length()
+	var here := ground_at(screen)
 	for l: Array in [world.heroes, world.monsters, world.minions, world.structures]:
 		for u: Unit in l:
 			if not u.alive or not shown(u) or (want_enemy and u.team == my_team) or u == me:
 				continue
 			var tall := 1.9 if u.kind == Unit.Kind.HERO else (3.6 if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE or u.radius > 1.4 else 0.9)
-			var a := screen_of(u.pos)
-			var b := screen_of(u.pos, tall)
+			var at := drawn_at(u)
+			if absf(at.x - here.x) > 5.0 or absf(at.y - here.y) > 6.0:
+				continue
+			var a := screen_of(at)
+			var b := screen_of(at, tall)
 			var d := screen.distance_to(Geometry2D.get_closest_point_to_segment(screen, a, b))
 			var r := (u.radius + (0.45 if u.kind == Unit.Kind.HERO else 0.25)) * px
 			if d < r and d - (px if u.kind == Unit.Kind.HERO else 0.0) < bd:
@@ -207,6 +251,7 @@ func _sync_units(alpha: float, dt: float) -> void:
 			var v: UnitView = views.get(u.id)
 			if v == null or v.dying >= 0.0:
 				v = UnitView.new()
+				v.world = world
 				add_child(v)
 				v.setup(u, my_team if me else -1)
 				views[u.id] = v
@@ -239,7 +284,7 @@ func _sync_shots(alpha: float) -> void:
 			n = _make_shot(s)
 			add_child(n)
 			shot_views[s.id] = n
-		var p := s.pos - s.dir * s.speed * World.DT * (1.0 - alpha)
+		var p := s.pos + s.dir * minf(s.speed * World.DT * alpha, s.left if s.homing == null else maxf(0.0, s.pos.distance_to(s.homing.pos) - 0.3))   # where it is now, like the heroes
 		var h := 1.0
 		if s.src.kind == Unit.Kind.TOWER and s.homing:
 			h = lerpf(1.0, 4.6, clampf(p.distance_to(s.homing.pos) / 8.0, 0.0, 1.0))
@@ -486,8 +531,8 @@ func _consume_events() -> void:
 					hud.number(e)
 					if e.v.kind != Unit.Kind.HERO and views.has(e.v.id):
 						views[e.v.id].hurt = maxf(views[e.v.id].hurt, clampf(e.amount / e.v.max_hp * 5.0, 0.25, 0.9))
-					if e.v.kind == Unit.Kind.HERO and views.has(e.v.id) and views[e.v.id].rig and e.amount > e.v.max_hp * 0.04:
-						views[e.v.id].rig.hurt()
+					if e.v.kind == Unit.Kind.HERO and views.has(e.v.id) and e.amount > e.v.max_hp * 0.012:
+						views[e.v.id].hurt_anim(e)
 					if e.v.kind == Unit.Kind.HERO or (e.u and e.u.kind == Unit.Kind.HERO):
 						var c := Color(1.0, 0.75, 0.4) if e.type == "phys" else Color(0.65, 0.6, 1.0)
 						fx.sparks(e.v.pos, c, 5 if e.slot < 0 else 9)
@@ -582,8 +627,9 @@ func _consume_events() -> void:
 func _held_mouse() -> void:
 	if me == null or over or paused or hud.modal() or not me.alive:
 		return
+	# Holding the button steers continuously: a new order for every step of the rules
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and world.t > hold_move_at and not hud.over_ui(get_viewport().get_mouse_position()):
-		hold_move_at = world.t + 0.15
+		hold_move_at = world.t + 0.03
 		var mp := get_viewport().get_mouse_position()
 		if unit_under(mp) == null and me.order != Unit.Order.ATTACK:
 			world.cmd_move(me, ground_at(mp))
@@ -607,11 +653,11 @@ func _mouse(e: InputEventMouseButton) -> void:
 			var p := ground_at(e.position)
 			if u and world.can_target(me, u):
 				world.cmd_attack(me, u)
-				fx.click(u.pos, true)
+				pointer.click(u.pos, Pointer.FOE, u)
 			else:
 				world.cmd_move(me, p)
-				fx.click(p, false)
-				hold_move_at = world.t + 0.25
+				pointer.click(me.goal, Pointer.GO)
+				hold_move_at = world.t + 0.16
 		MOUSE_BUTTON_LEFT:
 			if me == null or over:
 				return
@@ -626,9 +672,10 @@ func _attack_move(mp: Vector2) -> void:
 	var u := unit_under(mp)
 	if u and world.can_target(me, u):
 		world.cmd_attack(me, u)
+		pointer.click(u.pos, Pointer.FOE, u)
 	else:
 		world.cmd_attack_move(me, ground_at(mp))
-	fx.click(ground_at(mp), true)
+		pointer.click(me.goal, Pointer.WILD)
 
 const KEYS := {KEY_Q: 0, KEY_W: 1, KEY_E: 2, KEY_R: 3, KEY_D: 4, KEY_F: 5}
 
@@ -720,10 +767,11 @@ func _sync_aim() -> void:
 	aim_mark.visible = false
 	if me == null or not me.alive:
 		return
+	var here := drawn_at(me)
 	if attack_cursor:
 		aim_ring.visible = true
 		aim_ring.scale = Vector3.ONE * (me.atk_range + 0.5)
-		aim_ring.position = Vector3(me.pos.x, 0.08, me.pos.y)
+		aim_ring.position = Vector3(here.x, 0.08, here.y)
 		return
 	if slot < 0:
 		return
@@ -735,10 +783,10 @@ func _sync_aim() -> void:
 		return
 	aim_ring.visible = true
 	aim_ring.scale = Vector3.ONE * r
-	aim_ring.position = Vector3(me.pos.x, 0.08, me.pos.y)
+	aim_ring.position = Vector3(here.x, 0.08, here.y)
 	if aim_slot >= 0 and a.kind == "blast":
 		var p := ground_at(get_viewport().get_mouse_position())
-		p = me.pos + (p - me.pos).limit_length(r)
+		p = here + (p - here).limit_length(r)
 		aim_mark.visible = true
 		aim_mark.scale = Vector3.ONE * float(a.radius)
 		aim_mark.position = Vector3(p.x, 0.08, p.y)
@@ -750,8 +798,8 @@ func _sync_aim() -> void:
 		aim_mark.scale = Vector3.ONE * 0.6
 		aim_mark.position = Vector3(p.x, 0.08, p.y)
 	elif aim_slot >= 0 and a.kind in ["line", "dash", "cone"]:
-		var dir := (ground_at(get_viewport().get_mouse_position()) - me.pos).normalized()
-		var p := me.pos + dir * r
+		var dir := (ground_at(get_viewport().get_mouse_position()) - here).normalized()
+		var p := here + dir * r
 		aim_mark.visible = true
 		aim_mark.scale = Vector3.ONE * maxf(0.4, a.get("width", 0.8))
 		aim_mark.position = Vector3(p.x, 0.08, p.y)
