@@ -7,3 +7,11 @@ tmp/
 review/*.mp4
 __pycache__/
 build/
+*.log
+
+# Blender backups
+*.blend[0-9]*
+
+# Generated voices stay on this computer until their terms for sharing are clear
+audio/voice/
+audio/originals/
