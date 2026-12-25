@@ -167,3 +167,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   (`Sculpts.shade`, made in parallel by `cast_shades`), match heroes have detail levels (`Sculpts.lods`), and every flock of pigeons is its own object, so those out of sight are not drawn. Side by side the pictures look
   the same. The count is taken in a tiny window, where heroes simplify sooner than on a full screen. Price: the first match of a session loads 0.45 s longer. Christmas costs 4% more triangles and no draw calls.
 - `tools/look_text.gd` waits for the menu instead of leaving a match that does not exist.
+- Whole figures next to each other: Mimì was the plainest. Now a stage coat with satin lapels and collar, turned-up cuffs, gold buttons, notes embroidered on the tails, a ruffled shirt front and piped trousers.
+  `Sculpt.touch` takes a `reach`, so details can be laid on coats as well as faces. Next plainest: Carmela's shirt and Rosaria's blouse.

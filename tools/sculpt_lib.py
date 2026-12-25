@@ -85,9 +85,9 @@ class Sculpt:
             for u in under: d = u["fn"](p); q = max(u["k"], 1e-4); h = np.clip(.5 + .5 * (f - d) / q, 0, 1); f = f + (d - f) * h - q * h * (1 - h)
             return f
         return fn
-    def touch(s, m, frm, d, bone="head"):
+    def touch(s, m, frm, d, bone="head", reach=.16):
         """Where a line from frm along d meets that surface."""
-        d = np.array(d, float) / np.linalg.norm(d); t = np.linspace(0, .16, 640) * s.fk; f = s.skin(m, bone)(np.array(frm)[None] + t[:, None] * d); i = int(np.argmax(f < 0)); assert f[i] < 0, "misses the face"; return np.array(frm) + t[i] * d
+        d = np.array(d, float) / np.linalg.norm(d); t = np.linspace(0, reach, int(reach * 4000)) * s.fk; f = s.skin(m, bone)(np.array(frm)[None] + t[:, None] * d); i = int(np.argmax(f < 0)); assert f[i] < 0, "misses the surface"; return np.array(frm) + t[i] * d
     def mask(s, m, over, inside, lo, hi, off=.004, thick=.004, bone="head", k=.003):
         """A stiff film over the face where inside(p) is negative; p is measured from the middle of the head."""
         f = s.skin(over, bone); s.add(lambda p: np.maximum(np.abs(f(p) - off) - thick, inside((p - s.fc) / s.fk)), s.fc + V(*lo) * s.fk, s.fc + V(*hi) * s.fk, m, bone, k)
