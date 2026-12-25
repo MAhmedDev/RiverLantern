@@ -27,6 +27,7 @@ var rng := RandomNumberGenerator.new()
 var bufs := {}
 var buf: Buf
 var home := Vector2.ZERO
+var small := false                     # small things are kept apart: they vanish far away, and cast no shadow on the lowest setting
 var free := PackedByteArray()
 var cap := PackedFloat32Array()
 var gw := GameMap.W + M * 2
@@ -43,7 +44,9 @@ func build(s: Scenery) -> void:
 	_survey()
 	for size: Vector2i in [Vector2i(6, 5), Vector2i(5, 5), Vector2i(6, 4), Vector2i(5, 4), Vector2i(4, 5), Vector2i(4, 4), Vector2i(5, 3), Vector2i(4, 3), Vector2i(3, 4), Vector2i(3, 3), Vector2i(4, 2), Vector2i(3, 2), Vector2i(2, 3), Vector2i(2, 2)]:
 		_fit(size)
+	small = true
 	_street()
+	small = false
 	_washing_lines()
 	var light := _lamplight()
 	scn.plant_mats.append(finish(scn, light))
@@ -112,9 +115,13 @@ func _fit(size: Vector2i) -> void:
 
 # ---------------------------------------------------------------- pieces
 
+func _detail(on: bool) -> void:
+	small = on
+	_open(home)
+
 func _open(p: Vector2) -> void:
 	home = p
-	var key := Vector2i(floori(p.x / Scenery.CHUNK), floori(p.y / Scenery.CHUNK))
+	var key := Vector3i(floori(p.x / Scenery.CHUNK), floori(p.y / Scenery.CHUNK), int(small))
 	if not bufs.has(key):
 		bufs[key] = Buf.new()
 	buf = bufs[key]
@@ -196,8 +203,12 @@ func _house(r: Rect2, low: float) -> void:
 	elif tiled and g + h + 0.8 < g + low + 0.8:
 		_pitched(c, half, g + h)
 	else:
+		_detail(true)
 		_terrace(c, half, g + h, col, low + g - (g + h))
+		_detail(false)
+	_detail(true)
 	_front(c, half, g, n, h, rnd, col)
+	_detail(false)
 
 ## Pantiles on two slopes, ridge along the longer side.
 func _pitched(c: Vector2, half: Vector2, y: float) -> void:
@@ -485,7 +496,7 @@ func finish(parent: Node3D, light: Texture2D = null) -> ShaderMaterial:
 	for t: Array in [["noise_tex", "noise"], ["rock_n", "rock_normal"], ["slab_a", "slab_albedo"]]:
 		sm.set_shader_parameter(t[0], Scenery.tex(t[1]))
 	sm.set_shader_parameter("lamp_tex", light)
-	for key: Vector2i in bufs:
+	for key: Vector3i in bufs:
 		var b: Buf = bufs[key]
 		if b.i.is_empty():
 			continue
@@ -503,5 +514,9 @@ func finish(parent: Node3D, light: Texture2D = null) -> ShaderMaterial:
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
 		mi.material_override = sm
+		if key.z == 1 and scn:
+			mi.visibility_range_end = 95.0
+			if scn.quality == 0:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
 	return sm

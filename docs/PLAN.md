@@ -19,7 +19,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 
 - [x] 1. Major bugs and performance
 - [x] 2. Naples: map, characters, items, monsters, gameplay, sound, interface
-- [ ] 3. Major bugs and performance again
+- [x] 3. Major bugs and performance again
 - [ ] 4. Own ideas; better and better models
 
 ## Decisions
@@ -46,3 +46,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   lamplight at night as one small texture instead of real lights. Coffee bars brew cups to drink; scooters cross the map every
   50 seconds (`World._update_traffic`). Title screen: a terrace over the bay with Vesuvius. README and ART rewritten; unused forest
   code and textures removed. Next: step 3.
+- Step 3. Fixed: the coffee sound's import file named a target that could never exist, so it was silent; `play.sh` imported only once
+  ever, so anything new stayed missing after an update (it now looks for changes, and says so if the models are not built).
+  Low graphics: small things on the houses no longer cast shadows. Measured: 2.9 ms of the game's own code per frame in a team fight,
+  one frame in 1200 above 8.3 ms; 150-390 thousand triangles in view. `tools/look_map.gd` now prints that.

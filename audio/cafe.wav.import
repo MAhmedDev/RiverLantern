@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://6y5dv0xuapb6"
-path="res://.godot/imported/cafe.wav-8aca772491bcdedbddfd7ed233293451.sample"
+path="res://.godot/imported/cafe.wav-9abff69e32f9df684d346b23452b25f1.sample"
 
 [deps]
 
 source_file="res://audio/cafe.wav"
-dest_files=["res://.godot/imported/cafe.wav-8aca772491bcdedbddfd7ed233293451.sample"]
+dest_files=["res://.godot/imported/cafe.wav-9abff69e32f9df684d346b23452b25f1.sample"]
 
 [params]
 
