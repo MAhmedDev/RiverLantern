@@ -10,6 +10,7 @@ const TEXT := {
 	"cup": ["A cup is waiting", "Hurt or tired? Walk up to your coffee bar and drink: some health, some mana and quick feet."],
 	"paid": ["One for a stranger", "You left a paid coffee at the bar for 15 gold. Whoever drinks there next gets a better one, friend or rival, and you get 35 gold in thanks."],
 	"basket": ["A basket on a rope", "A grandmother has let something warm down from her balcony. Stand under it: health, mana and a little gold for whoever comes first. There is one on their half too."],
+	"hands": ["Speak with your hands", "Keys 1 to 4: what do you want, perfect, against bad luck, come here. It changes nothing, and it matters a great deal. Somebody may answer."],
 	"horn": ["Mind the scooters", "That horn means scooters in three seconds, along the dashed lines. They knock everyone aside. Step off, or dash over them."],
 	"lotto": ["Numbers are being called", "Win the draw by standing at the table, on the bridge that is marked, with no rival beside you. Every number means something."],
 	"order": ["Somebody is hungry", "Pass your own Great Oven (B takes you home) and you carry a hot pizza. Bring it to the boat before they do. Fall, and they eat it."],
@@ -51,6 +52,7 @@ func tick(dt: float) -> void:
 	var w := game.world
 	var u := game.me
 	if w.t > 4.0: tell("start")
+	if w.t > 100.0 and w.t - u.last_combat > 5.0: tell("hands")
 	if w.t > 30.0 and u.points > 0: tell("points")
 	if w.map.reed_at(u.pos) > 0: tell("washing")
 	for s in w.structures:

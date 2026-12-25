@@ -1,5 +1,6 @@
 class_name Overlay extends Ui
 ## Health bars and damage numbers: everything on screen that has to keep up with moving units. Drawn under the panels.
+const HAND := preload("res://art/hands.png")
 var hud: Hud
 var paper := StyleBoxFlat.new()
 
@@ -110,12 +111,17 @@ func _bubble(u: Unit, p: Vector2) -> void:
 		return
 	var a := clampf(age * 8.0, 0.0, 1.0) * clampf((2.6 - age) * 4.0, 0.0, 1.0)
 	var w := font.get_string_size(b.s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 18.0
-	var r := Rect2(p - Vector2(w * 0.5, 24.0 + 4.0 * a), Vector2(w, 22))
+	var tall := 74.0 if b.has("hand") else 22.0
+	var r := Rect2(p - Vector2(w * 0.5, tall + 2.0 + 4.0 * a), Vector2(w, tall))
 	paper.bg_color = Color(0.98, 0.95, 0.87, 0.94 * a)
 	paper.border_color = Color(0.25, 0.16, 0.12, 0.8 * a)
 	draw_style_box(paper, r)
 	draw_colored_polygon(PackedVector2Array([Vector2(p.x - 5, r.end.y - 1), Vector2(p.x + 5, r.end.y - 1), Vector2(p.x, r.end.y + 6)]), Color(0.98, 0.95, 0.87, 0.94 * a))
-	txt(Vector2(p.x, r.position.y + 16), b.s, 13, Color(0.20, 0.12, 0.10, a), 1, null, 0)
+	if b.has("hand"):                                  # the hand shakes a little: it means it
+		var shake: float = sin(age * 15.0) * 3.5 * clampf(1.6 - age, 0.0, 1.0)
+		var off := Vector2(shake, 0) if b.hand > 0 else Vector2(0, shake)
+		draw_texture_rect_region(HAND, Rect2(Vector2(p.x - 26, r.position.y + 1) + off, Vector2(52, 52)), Rect2(b.hand * 96, 0, 96, 96), Color(1, 1, 1, a))
+	txt(Vector2(p.x, r.end.y - 6), b.s, 13, Color(0.20, 0.12, 0.10, a), 1, null, 0)
 
 ## The number over the lottery table, how far along the draw is, and how long until it starts.
 func _lotto() -> void:

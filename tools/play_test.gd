@@ -123,6 +123,10 @@ func _run() -> void:
 	check("minimap click moves camera", g.focus.x > 100.0 and not g.locked, str(g.focus))
 	await key(KEY_Y)
 	check("Y locks camera", g.locked)
+	await key(KEY_3)
+	check("3 speaks with the hands", g.bubbles.get(me.id, {}).get("hand", -1) == 2, str(g.bubbles.get(me.id, {})))
+	await key(KEY_1)
+	check("one gesture at a time", g.bubbles.get(me.id, {}).get("hand", -1) == 2)
 	await key(KEY_ESCAPE)
 	var t0 := w.t
 	await wait(0.3)

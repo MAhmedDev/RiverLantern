@@ -146,3 +146,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Balance with the paid coffee, bars not yet solid (seeds 1001-1072): sides 38 to 34; heroes 34% (Sasà) to 62% (Pasquale). Second batch with solid bars and table: seeds 1101-1172. Judge both together.
 - 'O panaro (`World.baskets`, `view/panaro.gd`, models `signora` and `panaro`): four pairs of balconies that lie alike on both halves; first to come takes the basket. Over 12 bot matches about 13 were taken in each,
   81 in the west and 76 in the east, a quarter by a rival. No trees are planted in front of these houses. If the city's plan changes, `BASKET_HOUSES` must be found anew (`City.fronts`).
+- Speed after today's additions, against this morning's version (d9e2b10): 0.9 ms a step of the rules in both, 3.1 to 3.3 ms of script a frame in both, no frame above 9 ms. `tools/cpu_profile.gd` also runs with --headless.
+- Balance over 288 matches (seeds 801-972, 1001-1172; the later half with paid coffee and partly solid bars): every hero 44 to 56%, sides 145 to 143. Nothing changed. Baskets are not in these figures.
+- Hands: keys 1 to 4 (`MatchView.gesture`, `Lines.HANDS`, `art/hands.png` from `tools/make_icons.py`). Those standing near may answer, and bots use them after a kill, a scooter, a coffee. Only for show. The horns
+  point down on purpose: that is against bad luck, up would be an insult.

@@ -167,6 +167,7 @@ func _process(dt: float) -> void:
 	_sync_shots(alpha)
 	_sync_zones()
 	_sync_cafes(dt)
+	_answer()
 	_sync_threads()
 	_lap("fx")
 	_sync_fog(dt)
@@ -749,11 +750,39 @@ func _count(what: String, u: Unit) -> void:
 
 var bow := Vector2(80, 50)       # where the camera goes when the match is over
 var bubbles: Dictionary = {}     # unit id -> {s, t: when it was said}
+const HANDY := {"kill": 1, "bonk": 0, "coffee": 1, "back": 2}
+var _answers: Array[Dictionary] = []      # who will answer a gesture, how and when
+var _waved := 0.0                # when the player may use their hands again
 var _said: Dictionary = {}       # unit id -> when they may speak again
 
 ## A hero says something over their head, now and then.
+## Says something with the hands. Whoever stands by may answer, half a second or so later.
+func gesture(u: Unit, n: int, answer := true) -> void:
+	bubbles[u.id] = {"s": Lines.HANDS[n], "hand": n, "t": world.t}
+	_said[u.id] = world.t + 6.0
+	if views.has(u.id) and not u.casting():
+		views[u.id].cast_anim(2, 0.3)
+	if u == me:
+		sfx.play("click", 0.8, 0.8)
+	if not answer:
+		return
+	var near := world.heroes.filter(func(h: Unit) -> bool: return h != u and h != me and h.alive and shown(h) and h.pos.distance_to(u.pos) < 13.0)
+	near.sort_custom(func(a: Unit, b: Unit) -> bool: return a.pos.distance_squared_to(u.pos) < b.pos.distance_squared_to(u.pos))
+	for i in mini(2, near.size()):
+		if randf() < 0.75 - 0.35 * i:
+			_answers.append({"u": near[i], "n": Lines.ANSWERS[n][0 if near[i].team == u.team else 1], "at": world.t + randf_range(0.6, 1.3) + 0.5 * i})
+
+func _answer() -> void:
+	for a in _answers:
+		if world.t >= a.at and a.u.alive and shown(a.u):
+			gesture(a.u, a.n, false)
+	_answers = _answers.filter(func(a: Dictionary) -> bool: return world.t < a.at)
+
 func say(u: Unit, about: String, chance: float) -> void:
 	if u == null or u.kind != Unit.Kind.HERO or not shown(u) or world.t < _said.get(u.id, 0.0) or randf() > chance:
+		return
+	if HANDY.has(about) and randf() < 0.3:             # some things are better said without words
+		gesture(u, HANDY[about], false)
 		return
 	var s := Lines.pick(u.key, about)
 	if s != "":
@@ -863,6 +892,10 @@ func _key(e: InputEventKey) -> void:
 		KEY_S, KEY_H: world.cmd_stop(me)
 		KEY_B: world.cmd_recall(me)
 		KEY_P: hud.toggle_shop()
+		KEY_1, KEY_2, KEY_3, KEY_4:
+			if me.alive and world.t >= _waved:
+				_waved = world.t + 1.5
+				gesture(me, e.keycode - KEY_1)
 		KEY_G:
 			var p := hud.minimap_point(get_viewport().get_mouse_position())
 			rally(p if p != Vector2.INF else ground_at(get_viewport().get_mouse_position()))

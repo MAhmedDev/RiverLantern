@@ -742,7 +742,7 @@ func _menu() -> void:
 	var r := Rect2(size.x * 0.5 - 330, size.y * 0.5 - 220, 660, 440)
 	panel(r, Color(0.07, 0.07, 0.1, 0.98))
 	txt(r.position + Vector2(330, 42), "Paused", 28, BRASS, 1, serif)
-	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "blink / mend"], ["A, then click", "attack-move"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"]]
+	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "blink / mend"], ["A, then click", "attack-move"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
 	for i in keys.size():
 		txt(r.position + Vector2(40, 82 + i * 23), keys[i][0], 14, BRASS)
 		txt(r.position + Vector2(180, 82 + i * 23), keys[i][1], 14)

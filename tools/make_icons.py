@@ -185,9 +185,23 @@ def year(s): lemon(s, -.02, -.04, 1.06); s.put(poly((-.46, -.30), (-.20, -.24), 
 ABILITIES = [peel_slap, calzone, hot_tray, four_hundred, provolone, out_of_kitchen, queue, good_cheese, loose_cutter, wrong_way, wheelie, rush_hour, hooves, thick_skin, downhill, not_moving, high_c, crescendo, stage_left, chandelier,
              letter, objection, red_tape, closing_argument, through_legs, keepy, step_over, seven, crate, hook, wet_deck, midnight, hot_splash, one_sugar, extra_foam, on_the_house, ladle, laugh, tarantella, curtain_call,
              carpet, fingers, coming_down, the_piano, keys_, only_wind, through_wall, haunted, cards, salt, horns_up, big_horn, broken_string, flowerpot, window, balcony, squirt, ice_slice, peel, year, shortcut, emergency]
+# ---- hands: what the heroes say with them (view/match_view.gd, GESTURES), in the order of the keys 1 to 4
+FLESH, SHADE = (.93, .69, .51), (.80, .55, .39)
+def cuff(s, cx, cy, a=0): s.put(box(cx, cy, .30, .17, .05, a), (.16, .30, .54), .06); u, v = turn(a, cx, cy); s.flat(both(np.abs(v - .10) - .025, np.abs(u) - .28), (.97, .94, .86))
+def pinched(s):
+    [s.flat(rod(z * .62, .30, z * .80, .52, .030, .012), (1, .86, .42)) or s.flat(rod(z * .66, .04, z * .92, .08, .030, .012), (1, .86, .42)) for z in (1, -1)]; cuff(s, 0, -.80)
+    [s.put(curve([(b, -.26), (b * 1.45, .16), (b * .42, .66)], [.13, .135, .095]), SHADE, .10) for b in (-.09, .10)]; s.put(any_(ball(0, -.38, .35, .29), box(0, -.54, .20, .16, .08)), FLESH, .16); [s.put(curve([(b, -.24), (b * 1.42, .14), (b * .34, .68)], [.14, .135, .092]), FLESH, .10) for b in (-.27, .28)]; s.put(curve([(.06, -.36), (.05, .10), (.0, .56)], [.16, .145, .10]), FLESH, .10); s.flat(ball(.0, .56, .055, .075), (1, .88, .78), .8)
+def perfect(s):
+    cuff(s, .10, -.82); s.put(rod(.34, -.20, .66, .46, .125, .100), FLESH, .10); s.put(rod(.24, -.12, .36, .70, .130, .105), FLESH, .10); s.put(rod(.08, -.08, .04, .82, .135, .110), FLESH, .10); s.put(any_(ball(.12, -.36, .36, .30), box(.10, -.54, .20, .16, .08)), FLESH, .16)
+    s.put(curve([(-.06, -.12), (-.18, .32), (-.46, .40), (-.62, .16)], [.135, .125, .115, .095]), FLESH, .10); s.put(curve([(-.04, -.46), (-.34, -.36), (-.60, .02)], [.15, .135, .10]), FLESH, .10); [s.flat(star(a, b, r, r * .3, 4), (1, .86, .42)) for a, b, r in ((-.70, .74, .20), (-.90, -.40, .13), (.84, .82, .13))]
+def horns_down(s):
+    cuff(s, 0, .82); s.put(rod(-.26, .16, -.36, -.74, .125, .095), FLESH, .10); s.put(rod(.28, .16, .40, -.62, .115, .085), FLESH, .10); s.put(any_(box(0, .32, .37, .31, .15), box(0, .56, .20, .16, .08)), FLESH, .16); [s.put(rod(b, .24, b, .04, .125, .115), FLESH, .10) for b in (-.09, .13)]; s.put(curve([(-.36, .40), (-.18, .20), (.14, .16)], [.13, .125, .10]), FLESH, .10); [s.flat(rod(a, -.40, a + d, -.66, .012, .034), (1, .86, .42)) for a, d in ((-.04, -.02), (.10, .02))]
+def beckon(s):
+    cuff(s, -.80, .16, 86); [s.put(curve([(-.06, .32 - .02 * i), (.40 + .05 * i, .34 - .10 * i), (.56 + .04 * i, .04 - .13 * i), (.40 + .03 * i, -.22 - .12 * i)], [.125, .120, .105, .085]), FLESH if i % 2 else SHADE, .10) for i in range(4)]; s.put(any_(ball(-.20, .14, .38, .29), box(-.46, .15, .16, .20, .08)), FLESH, .16); s.put(curve([(-.28, .0), (.0, -.26), (.24, -.34)], [.14, .125, .090]), FLESH, .10); [swoosh(s, .10, .0, r, -150, -100, .05, (1, .86, .42)) for r in (.78, .98)]
+HANDS = [pinched, perfect, horns_down, beckon]
 def paint(name, icons):
     sheet = Image.new("RGBA", (COLS * SIZE, -(-len(icons) // COLS) * SIZE))
     for i, f in enumerate(icons):
         s = Icon(); f(s); rgba = (np.dstack([np.clip(s.c, 0, 1), np.clip(s.a, 0, 1)]) * 255).astype(np.uint8); sheet.paste(Image.fromarray(rgba).resize((SIZE, SIZE), Image.LANCZOS), (i % COLS * SIZE, i // COLS * SIZE))
     sheet.save(os.path.join(OUT, name + ".png"), optimize=True); print("painted", len(icons), name)
-if __name__ == "__main__": paint("items", ITEMS); paint("abilities", ABILITIES)
+if __name__ == "__main__": paint("items", ITEMS); paint("abilities", ABILITIES); paint("hands", HANDS)

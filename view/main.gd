@@ -201,6 +201,10 @@ func _test_run() -> void:
 		match_view.scenery.hour_override = float(opts.hour)
 	if opts.has("rain"):       # rain=20: twenty seconds into a shower; rain=90: the streets are drying
 		match_view.weather.starts = w.t - float(opts.rain)
+	if opts.has("hand") and match_view.me:       # hand=0 to 3: speaks with that hand, and so does everybody near
+		for h in w.heroes:
+			if h == match_view.me or h.pos.distance_to(match_view.me.pos) < 14.0:
+				match_view.gesture(h, (int(opts.hand) + (0 if h == match_view.me else h.id)) % 4, false)
 	if opts.has("zoom"):
 		match_view.zoom = float(opts.zoom)
 	if opts.has("at"):

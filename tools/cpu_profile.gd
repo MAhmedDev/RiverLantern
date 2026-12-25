@@ -2,6 +2,8 @@ extends SceneTree
 ## What a frame costs the processor while a match runs, and which frames hitch and why.
 ## tools/screen.sh godot --path . --resolution 640x360 --audio-driver Dummy -s tools/cpu_profile.gd -- hero=carmela auto=1 seed=2 skip=600
 ##
+## On a computer that draws with its processor use --headless instead of tools/screen.sh: the script times stay true, "draw" means nothing.
+##
 ## skip=600       match time to jump to before measuring      secs=40   real seconds to measure
 ## quality=1      graphics preset                             fps=60    pace, so nothing waits for the graphics card
 ## until=fight    run on to the first big hero fight          top=12    how many of the slowest frames to list

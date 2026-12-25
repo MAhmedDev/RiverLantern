@@ -19,6 +19,10 @@ const SAY := {
 	"sasa": {"kill": ["Squeezed!", "Sour?", "Fresh today!"], "coffee": ["Try it with lemon. No?"], "paid": ["I owe somebody a lemonade."], "bonk": ["My lemons!"], "ult": ["First prize!", "Look at the size of it!"], "back": ["Ice is still cold."], "lotto": ["Lemonade for everyone. Paid."], "oven": ["Now, something cold?"], "order": ["Squeeze of lemon on it?"]},
 }
 
+## The four hands on keys 1 to 4 (art/hands.png), and what somebody standing by answers: their own side, the other side.
+const HANDS := ["What do you want?!", "Perfect!", "Bad luck, stay away!", "Come here!"]
+const ANSWERS := [[0, 0], [1, 0], [2, 2], [1, 0]]
+
 ## The lottery's numbers: what they stand for, and what the side that wins one gets.
 const NUMBERS := {
 	22: ["the madman", "quick hands and quicker feet for 30 seconds"],
