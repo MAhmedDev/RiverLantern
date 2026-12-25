@@ -119,7 +119,11 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.game = self
 	layer.add_child(hud)
-	if City.natale() and world.t < 1.0:
+	if City.capodanno():
+		var botti := Botti.new()
+		botti.game = self
+		add_child(botti)
+	elif City.natale() and world.t < 1.0:
 		hud.announce("Buon Natale! The whole city has dressed up for it", Color(1.0, 0.84, 0.45), 4.0)
 	sfx.play("horn", 0.7)
 

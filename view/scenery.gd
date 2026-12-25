@@ -651,6 +651,10 @@ func frame(cam: Camera3D, zoom: float) -> void:
 static func dusk_at(t: float) -> float:
 	return smoothstep(200.0, 1200.0, t)
 
+## On the last night of the year it is dark long before midnight.
+static func late_at(t: float) -> float:
+	return lerpf(0.55, 1.0, smoothstep(0.0, 420.0, t))
+
 ## d = 0 golden hour, 0.5 dusk, 1 night. The ground and houses lose more light than characters do, so fights stay readable.
 func _hour(d: float) -> void:
 	dusk = d
@@ -684,7 +688,7 @@ func follow(focus: Vector2, heroes: Array[Unit]) -> void:
 	for m in plant_mats:
 		m.set_shader_parameter("walkers", w)
 	if world:
-		var d := dusk_at(world.t) if hour_override < 0.0 else hour_override
+		var d := (late_at(world.t) if City.capodanno() else dusk_at(world.t)) if hour_override < 0.0 else hour_override
 		if absf(d - dusk) > 0.004 or absf(gloom - _gloom) > 0.01 or (gloom == 0.0 and _gloom > 0.0):
 			_gloom = gloom
 			_hour(d)

@@ -175,3 +175,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   (`shape=2100x900`) and `tools/test.sh` now also tries ultrawide and 4:3. Found: on tall screens (16:10, 4:3) the hint on the stall lay over other names. It now has a fixed place under the panel, and the name lights up.
 - The corner musicians can be heard: a slow pastorale on the bagpipes at Christmas, a jig on the squeezebox the rest of the year (`tools/make_audio.py`, both our own tunes, loops of 24 and 15 s). Only within about
   14 m of the middle of the picture; the music steps back meanwhile; each plays 45 s and rests 45 s. Checked by measurement only (every note in tune, even level, clean loop); nobody has listened yet.
+- Capodanno (31 December and 1 January, `view/botti.gd`): dusk from the start and night after seven minutes, rockets from roofs and pavements now and then, and from everywhere for 22 s when it strikes midnight at 10:00.
+  For the eye and ear only. Fewer rockets when the picture is full of effects; it never rains that night. All fireworks, the winner's too, now burst into streaks in their own colour instead of pale dots.

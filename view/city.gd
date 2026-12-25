@@ -35,6 +35,15 @@ static func natale() -> bool:
 	var d := Time.get_date_dict_from_system()
 	return (d.month == 12 and d.day >= 8) or (d.month == 1 and d.day <= 6)
 
+static var last_night := -1             # the same for capodanno=1 and capodanno=0; more than 1 is the second at which it strikes midnight
+
+## New Year's Eve and the night after, with fireworks (Botti) and an early dusk.
+static func capodanno() -> bool:
+	if last_night >= 0:
+		return last_night > 0
+	var d := Time.get_date_dict_from_system()
+	return (d.month == 12 and d.day == 31) or (d.month == 1 and d.day == 1)
+
 func _init() -> void:
 	leaf_rng.seed = 7
 

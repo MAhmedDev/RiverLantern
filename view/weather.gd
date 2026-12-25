@@ -18,6 +18,8 @@ func _ready() -> void:
 	r.seed = hash("rain%d" % game.world.rng.seed)
 	if r.randf() < 0.55:
 		starts = r.randf_range(150.0, 780.0) * (0.6 if game.world.quick else 1.0)
+		if City.capodanno():
+			starts = INF             # nobody would forgive it
 	var many: int = DROPS[clampi(int(game.settings.get("quality", 1)), 0, 2)]
 	for rings in 2:
 		var q := QuadMesh.new()

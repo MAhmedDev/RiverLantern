@@ -35,6 +35,8 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 
 From 8 December to 6 January the city is dressed for Christmas: comets and garlands, trees hung with small pizzas, and bagpipers on the corners. Add `-- natale=1` to see it on any other day, `-- natale=0` to do without.
 
+On 31 December and 1 January it is dark early and people let off rockets from the roofs. Ten minutes into the match it strikes midnight. Add `-- capodanno=1` to see it on any other day, `-- capodanno=0` to do without, `-- capodanno=60` for midnight at second 60.
+
 Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High is the default.
 
 ## What is different here

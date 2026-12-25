@@ -255,24 +255,46 @@ func scraps(p: Vector2, key: String, n := 9, speed := 5.0, wide := 0.4) -> void:
 	e.color_initial_ramp = g
 	_puff(e, p, 0.5, _scrap_mat(SCRAPS[key][0]), 0.42, [Color.WHITE, Color.WHITE])
 
-## A rocket goes up from here and opens. `late` is how many seconds to wait first.
-func firework(p: Vector2, c: Color, late := 0.0, high := 5.5) -> void:
+## A rocket goes up from here and opens. `late` is how many seconds to wait first, `low` where it stands: a roof, for one.
+func firework(p: Vector2, c: Color, late := 0.0, high := 5.5, low := 0.5) -> void:
 	var tw := create_tween()
 	tw.tween_interval(maxf(late, 0.01))
 	tw.tween_callback(func() -> void:
 		var m := bolt_mesh(1.8, 0.28, vivid(c), 1.4)
 		add_child(m)
 		m.rotation = Vector3(0, 0, PI * 0.5)
-		m.position = Vector3(p.x, 0.5, p.y)
+		m.position = Vector3(p.x, low, p.y)
 		var up := create_tween()
 		up.tween_property(m, "position:y", high, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 		up.tween_callback(func() -> void:
 			m.queue_free()
 			_bloom(p, c, high)))
 
+static var _streak: CylinderMesh
+
+## A burning streak, thick in front, drawn in its own colour by day as well as by night.
+static func _streak_mat(c: Color) -> StandardMaterial3D:
+	var k := "streak" + c.to_html()
+	if not _spark_mats.has(k):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		m.albedo_color = Color.from_hsv(c.h, minf(1.0, c.s * 1.15), 1.0) * 1.22          # brighter, and the night turns every colour white
+		m.albedo_color.a = 1.0
+		_spark_mats[k] = m
+	return _spark_mats[k]
+
 func _bloom(p: Vector2, c: Color, high: float) -> void:
 	if count > 60:
 		return
+	if _streak == null:
+		_streak = CylinderMesh.new()
+		_streak.top_radius = 0.042
+		_streak.bottom_radius = 0.006
+		_streak.height = 0.85
+		_streak.radial_segments = 5
+		_streak.rings = 0
 	for ring_ in 2:
 		var e := CPUParticles3D.new()
 		e.amount = 60 if ring_ == 0 else 24
@@ -286,7 +308,9 @@ func _bloom(p: Vector2, c: Color, high: float) -> void:
 		e.damping_max = 4.6
 		e.scale_amount_min = 0.6
 		e.scale_amount_max = 1.2
-		_puff(e, p, high, _spark_mat(vivid(c) if ring_ == 0 else Color(1.0, 0.92, 0.70), true), 0.17, [Color.WHITE, Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
+		e.particle_flag_align_y = true               # every one points the way it flies
+		_puff(e, p, high, _streak_mat(vivid(c) if ring_ == 0 else Color(1.0, 0.86, 0.50)), 0.17, [Color.WHITE, Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
+		e.mesh = _streak
 	glint(p, vivid(c), 7.0, 14.0, 0.7, high)
 
 func dust(p: Vector2, r: float) -> void:
