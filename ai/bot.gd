@@ -895,7 +895,12 @@ func _go(p: Vector2, avoid := true) -> void:
 	# Avoid re-pathing every think when the goal barely moved.
 	if me.order == Unit.Order.MOVE and p.distance_to(move_goal) < 0.7 and world.t - move_at < 1.5:
 		return
-	if me.pos.distance_to(p) < 0.35:
+	if me.boat >= 0 or me.pos.distance_to(p) < 0.35:
+		return
+	var x := world.taxi_for(me, p)      # a boat is quicker?
+	if x >= 0:
+		if me.hail != x:
+			world.cmd_board(me, x)
 		return
 	move_goal = p
 	move_at = world.t

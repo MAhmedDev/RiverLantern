@@ -508,6 +508,10 @@ func _minimap() -> void:
 			draw_circle(p, 4.6, Color(0, 0, 0, 0.7))
 			draw_circle(p, 3.6, Color(0.86, 0.60, 0.28))
 			draw_circle(p, 1.9, Color(1.0, 0.95, 0.85))
+	for x: Dictionary in w.taxis:
+		var p: Vector2 = map_rect.position + w.taxi_at(x) * k
+		draw_rect(Rect2(p - Vector2(4.0, 2.6), Vector2(8.0, 5.2)), Color(0, 0, 0, 0.75))
+		draw_rect(Rect2(p - Vector2(3.0, 1.6), Vector2(6.0, 3.2)), Color(1.0, 0.80, 0.16))
 	if w.order.spot >= 0:
 		pizza(map_rect.position + World.ORDER_SPOTS[w.order.spot] * k, 7.5 + sin(w.t * 5.0))
 	for c in w.camps:      # when each boss is due

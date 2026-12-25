@@ -50,10 +50,17 @@ const ORDER_FIRST := 285.0       # halfway between two draws of the lottery
 const ORDER_EVERY := 150.0
 const ORDER_STAYS := 75.0        # as long as a hungry man can wait
 const ORDER_R := 2.8
-const ORDER_SPOTS := [Vector2(80, 20), Vector2(80, 80)]     # a rowing boat on the channel, as far from one kitchen as from the other
+const ORDER_SPOTS := [Vector2(80, 23.5), Vector2(80, 76.5)]     # a rowing boat on the channel, as far from one kitchen as from the other
 const KITCHEN_R := 11.0          # this close to your own Great Oven there is always a box ready
 const ORDER_TIP := 110.0
 const ORDER_SHARE := 30.0
+const TAXI_FIRST := 45.0         # the water taxis: one from the middle bridge to the top lane, one to the bottom lane
+const TAXI_PACE := 10.0          # three times as fast as walking
+const TAXI_R := 1.6              # how near the boat to stand
+const TAXI_BOARD := 0.6          # and for how long, without being hurt
+const TAXI_CALM := 1.0           # not within this long of a wound
+const TAXI_REST := 3.0           # the boatman gets his breath back
+const TAXI_BACK := 12.0          # with nobody aboard he goes back to the middle after this long
 const SIREN_FIRST := 300.0
 const SIREN_RESPAWN := 270.0
 const MOUNTAIN_FIRST := 780.0
@@ -98,6 +105,7 @@ var horned := false
 var lotto := {"at": LOTTO_FIRST, "lane": -1, "n": 0, "open": false, "by": -1, "progress": 0.0}   # lane and n are known once the crier calls
 var baskets := {"at": BASKET_FIRST, "pair": -1, "left": [false, false], "until": 0.0}     # one on each half; left: still hanging there
 var order := {"at": ORDER_FIRST, "spot": -1, "until": 0.0}     # spot is known while somebody waits for a pizza
+var taxis: Array = []             # {"line", "s": metres from the middle, "end": 0 middle, 1 lane, -1 under way, "to", "rider", "ready", "board", "caller"}
 var mad_until := [-1.0, -1.0]      # by team: quick hands and feet
 var fear_until := [-1.0, -1.0]     # by team: its kitchen hands are too frightened to hit properly
 var siren_stacks := [0, 0]
@@ -124,6 +132,8 @@ func _init(seed_value: int = 1, shared_map: GameMap = null) -> void:
 	for p: Vector2 in GameMap.CAFES:
 		cafes.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1, "cups": 0, "brewed": 0.0, "paid": -1})
 		bars.append(_body(p, CAFE_BODY))
+	for line in 2:
+		taxis.append({"line": line, "s": 0.0, "end": 0, "to": 0, "rider": null, "ready": TAXI_FIRST, "board": 0.0, "since": 0.0})
 
 ## A short match: money and experience come faster, heroes are back sooner, the ovens are weaker and everything turns up earlier.
 ## Call it before the first step.
@@ -389,6 +399,7 @@ func can_act(u: Unit) -> bool:
 func cmd_move(u: Unit, p: Vector2, avoid := false) -> void:
 	if not u.alive:
 		return
+	u.hail = -1
 	u.recall_end = -1.0
 	u.order = Unit.Order.MOVE
 	u.order_at = t
@@ -403,6 +414,7 @@ func cmd_attack(u: Unit, v: Unit) -> void:
 		return
 	if u.order == Unit.Order.ATTACK and u.target == v:
 		return
+	u.hail = -1
 	u.recall_end = -1.0
 	if u.windup_target != v and not _swing_lands(u):
 		_cancel_windup(u)
@@ -411,9 +423,16 @@ func cmd_attack(u: Unit, v: Unit) -> void:
 	u.target = v
 	u.repath_at = 0.0
 
+## Walk to a water taxi and get in. If it is at the other end, the boatman comes over.
+func cmd_board(u: Unit, line: int) -> void:
+	var c := map.taxi_ways[line]
+	cmd_move(u, map.taxi_stop(line, 0 if u.pos.distance_to(c.sample_baked(0.0)) < u.pos.distance_to(c.sample_baked(c.get_baked_length())) else 1))
+	u.hail = line
+
 func cmd_attack_move(u: Unit, p: Vector2) -> void:
 	if not u.alive:
 		return
+	u.hail = -1
 	u.recall_end = -1.0
 	u.order = Unit.Order.AMOVE
 	u.order_at = t
@@ -421,6 +440,9 @@ func cmd_attack_move(u: Unit, p: Vector2) -> void:
 	_path_to(u, p, false)
 
 func cmd_stop(u: Unit) -> void:
+	u.hail = -1
+	if u.boat >= 0:
+		_leave_taxi(taxis[u.boat], true)      # over the side
 	u.recall_end = -1.0
 	u.next_slot = -1
 	u.order = Unit.Order.IDLE
@@ -429,7 +451,7 @@ func cmd_stop(u: Unit) -> void:
 	_cancel_windup(u)
 
 func cmd_recall(u: Unit) -> void:
-	if not can_act(u) or u.recall_end > 0.0:
+	if not can_act(u) or u.recall_end > 0.0 or u.boat >= 0:
 		return
 	cmd_stop(u)
 	u.recall_end = t + RECALL_TIME
@@ -607,6 +629,7 @@ func step() -> void:
 	_update_shots()
 	_update_zones()
 	_update_traffic()
+	_update_taxis()
 	if not shoved.is_empty():
 		_step_shoves()
 	_separate()
@@ -652,6 +675,8 @@ func _status(u: Unit) -> void:
 	if t < u.tempo_until:
 		asp += 0.04 * u.tempo
 	u.ms_now = u.ms * (1.0 + haste) * (1.0 - slow)
+	if u.kind == Unit.Kind.HERO and map.wading(u.pos):
+		u.ms_now *= GameMap.WADE
 	u.aspd_now = minf(2.5, u.aspd * (1.0 + asp))
 	u.dmg_rate *= 0.965
 	if tick % 15 == 0:
@@ -710,6 +735,8 @@ func _update_hero(u: Unit) -> void:
 			u.goal = u.pos
 			emit({"t": "recalled", "u": u})
 		return
+	if u.boat >= 0:
+		return                             # sitting down; the arms are free for abilities
 	_combat_step(u)
 
 ## Shared attack/move logic for heroes.
@@ -1940,7 +1967,7 @@ func _in_way(u: Unit, dir: Vector2, reach: float) -> Unit:
 ## walk, a hero who is attacking or casting stands firm, and one between attacks only slips sideways.
 func _separate() -> void:
 	for h in heroes:
-		if not h.alive:
+		if not h.alive or h.boat >= 0:
 			continue
 		if (tick + h.id) % 8 == 0:
 			_notice(h)
@@ -2362,6 +2389,101 @@ func _update_baskets() -> void:
 	if t >= baskets.until or not baskets.left[0] and not baskets.left[1]:
 		baskets.pair = -1
 		baskets.at += BASKET_EVERY * (0.7 if quick else 1.0)
+
+## Where the boat is now.
+func taxi_at(x: Dictionary) -> Vector2:
+	return map.taxi_ways[x.line].sample_baked(x.s)
+
+## Which water taxi would get someone there sooner than their own feet, or -1.
+func taxi_for(u: Unit, p: Vector2) -> int:
+	var walk := (u.pos.distance_to(p) * 1.15 + map.wet_way(u.pos, p) * (1.0 / GameMap.WADE - 1.0)) / maxf(1.0, u.ms)
+	for x: Dictionary in taxis:
+		if x.end < 0 or t < x.ready - 1.0 or x.rider != null:
+			continue
+		var c := map.taxi_ways[x.line]
+		var far := c.get_baked_length()
+		var here := u.pos.distance_to(map.taxi_stop(x.line, x.end))
+		var there := map.taxi_stop(x.line, 1 - x.end).distance_to(p)
+		if here < 16.0 and there < 30.0 and (here + there) * 1.1 / maxf(1.0, u.ms) + far / TAXI_PACE + TAXI_BOARD + 3.0 < walk:
+			return x.line
+	return -1
+
+func _update_taxis() -> void:
+	for x: Dictionary in taxis:
+		var far := map.taxi_ways[x.line].get_baked_length()
+		var u: Unit = x.rider
+		if u != null and (not u.alive or u.stunned(t) or u.push_until > t or u.dash_left > 0.0 or u.pos.distance_to(taxi_at(x)) > 0.6):
+			_leave_taxi(x, true)
+			u = null
+		if x.end < 0:
+			var goal := far if x.to == 1 else 0.0
+			var left := absf(goal - x.s)
+			var from_shore := minf(minf(x.s, far - x.s), left)
+			x.s = move_toward(x.s, goal, TAXI_PACE * clampf(0.35 + from_shore * 0.35, 0.35, 1.0) * DT)
+			if u != null:
+				u.pos = taxi_at(x)
+			if is_equal_approx(x.s, goal):
+				x.end = x.to
+				x.ready = t + TAXI_REST
+				x.since = t
+				if u != null:
+					_leave_taxi(x, false)
+			continue
+		if t < x.ready:
+			continue
+		var first: Unit = null
+		var called := false
+		for h in heroes:
+			if h.hail != x.line or not h.alive:
+				continue
+			if h.pos.distance_to(map.taxi_stop(x.line, x.end)) < TAXI_R:
+				if (first == null or h == x.get("next")) and can_act(h) and t - h.last_hurt > TAXI_CALM and h.push_until < t:
+					first = h
+			elif h.pos.distance_to(map.taxi_stop(x.line, 1 - x.end)) < TAXI_R + 4.0:
+				called = true
+		if first != null:
+			x.board = x.board + DT if x.get("next") == first else 0.0
+			x["next"] = first
+			if x.board >= TAXI_BOARD:
+				x.rider = first
+				x.board = 0.0
+				first.boat = x.line
+				first.hail = -1
+				first.path.clear()
+				first.order = Unit.Order.IDLE
+				first.order_at = t
+				first.target = null
+				_cancel_windup(first)
+				first.pos = taxi_at(x)
+				_send_taxi(x)
+			continue
+		x.board = 0.0
+		x["next"] = null
+		if called or x.end == 1 and t - x.since > TAXI_BACK:
+			_send_taxi(x)
+
+func _send_taxi(x: Dictionary) -> void:
+	x.to = 1 - x.end
+	x.end = -1
+	emit({"t": "taxi", "line": x.line, "u": x.rider, "to": x.to, "pos": taxi_at(x)})
+
+## Out of the boat: onto the steps at the end of the ride, or into the water on the way.
+func _leave_taxi(x: Dictionary, wet: bool) -> void:
+	var u: Unit = x.rider
+	x.rider = null
+	if u == null:
+		return
+	u.boat = -1
+	if not u.alive:
+		return
+	if wet:
+		if u.dash_left <= 0.0:
+			u.pos = map.settle(u.pos)
+	else:
+		u.pos = map.settle(map.taxi_stop(x.line, x.end))
+		if u.order in [Unit.Order.MOVE, Unit.Order.AMOVE] and u.goal.distance_to(u.pos) > 0.5:
+			_path_to(u, u.goal, false)       # an order given on board is carried out on land
+	emit({"t": "taxi_off", "u": u, "wet": wet, "pos": u.pos, "line": x.line})
 
 func _update_order() -> void:
 	if order.spot < 0:

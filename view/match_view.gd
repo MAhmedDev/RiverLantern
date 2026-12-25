@@ -28,6 +28,7 @@ var zone_views: Dictionary = {}
 var cafe_views: Array = []
 var lottery: Lottery
 var delivery: Delivery
+var taxi: Taxi
 var panaro: Panaro
 var weather: Weather
 var tally := {"coffee": {}, "basket": {}, "paid": {}, "bonk": {}, "lotto": {}, "order": {}}      # hero id -> how often, for the prizes at the end
@@ -97,6 +98,9 @@ func _ready() -> void:
 	delivery = Delivery.new()
 	delivery.game = self
 	add_child(delivery)
+	taxi = Taxi.new()
+	taxi.game = self
+	add_child(taxi)
 	panaro = Panaro.new()
 	panaro.game = self
 	add_child(panaro)
@@ -335,6 +339,8 @@ func _sync_units(alpha: float, dt: float) -> void:
 				var step := scenery.foot_y(u.pos)
 				if u.vel != Vector2.ZERO:                      # a foot goes up before the step, not on it
 					step = maxf(step, scenery.foot_y(u.pos + u.vel * 0.11))
+				if u.boat >= 0:                                # on the boards of the water taxi
+					step = taxi.boats[u.boat].position.y + 0.12
 				v.position.y = lerpf(v.position.y, step, minf(1.0, dt * 14.0))
 	for id: int in views.keys():
 		var v: UnitView = views[id]
@@ -758,6 +764,8 @@ func _consume_events() -> void:
 				if e.t == "order_done":
 					_count("order", e.u)
 				delivery.news(e)
+			"taxi", "taxi_off":
+				taxi.news(e)
 			"basket_down", "basket_taken":
 				if e.t == "basket_taken":
 					_count("basket", e.u)
@@ -909,6 +917,9 @@ func _mouse(e: InputEventMouseButton) -> void:
 			if u and world.can_target(me, u):
 				world.cmd_attack(me, u)
 				pointer.click(u.pos, Pointer.FOE, u)
+			elif taxi.under(p) >= 0 and me.boat < 0:
+				world.cmd_board(me, taxi.under(p))
+				pointer.click(world.taxi_at(world.taxis[taxi.under(p)]), Pointer.GO)
 			else:
 				world.cmd_move(me, p)
 				pointer.click(me.goal, Pointer.GO)

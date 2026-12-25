@@ -25,7 +25,7 @@ void fragment() {
 	vec2 suv = SCREEN_UV + rip * 0.022 * clamp(gap, 0.0, 1.0);
 	float gap2 = eye_depth(suv, INV_PROJECTION_MATRIX) - surf;
 	if (gap2 < 0.0) { suv = SCREEN_UV; gap2 = gap; }
-	float court = smoothstep(9.5, 6.0, distance(q, vec2(80.0, 30.0)));       // The Mountain's bed: clear over its paving
+	float court = smoothstep(6.4, 5.0, distance(q, vec2(80.0, 30.0)));       // dark and warm round The Mountain's island
 	float mire = smoothstep(9.5, 5.0, distance(q, vec2(80.0, 70.0)));        // Parthenope's cove: clear turquoise
 	vec3 bed = textureLod(screen_tex, suv, clamp(gap2, 0.0, 1.0) * 1.5).rgb;
 	float murk = 1.0 - exp(-gap2 * mix(1.9, 1.15, court) * (1.0 - mire * 0.35));

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of short-lived things in a real match: impacts with their debris, bubbles, a falling oven, the end.
-## -- out=/dir only=scraps|bubble|tower|end|birds|ride|quay|boats|lotto|order|folk|bulbs|ults|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
+## -- out=/dir only=scraps|bubble|tower|end|birds|ride|quay|boats|lotto|order|folk|bulbs|ults|taxi|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
 func _initialize() -> void:
 	var o := {"out": "", "skip": "0", "only": "scraps"}
 	for a in OS.get_cmdline_user_args():
@@ -31,6 +31,34 @@ func _initialize() -> void:
 				g.fx.scraps(p, k, 12, 5.6, 0.8)
 				i += 1
 			await _shot(0.4, "%s/scraps.png" % o.out)
+		"taxi":                                  # at the steps, just off, at the volcano (line 0) or the harbour (line 1), and arriving
+			var line := int(o.get("line", "1"))
+			var u: Unit = w.heroes[int(o.get("who", "0"))]
+			w.brains.clear()
+			for l in 2:                         # is there water under the whole boat, all the way?
+				var c := w.map.taxi_ways[l]
+				var worst := [-9.0, Vector2.ZERO]
+				for i in int(c.get_baked_length() / 0.5):
+					var p := c.sample_baked(i * 0.5)
+					var way := (c.sample_baked(i * 0.5 + 0.5) - p).normalized()
+					for q: Vector2 in [p, p + way * 1.7, p - way * 1.7, p + way.orthogonal() * 0.75, p - way.orthogonal() * 0.75]:
+						if g.scenery.height_at(q) > worst[0] and i > 2 and i * 0.5 < c.get_baked_length() - 1.5:
+							worst = [g.scenery.height_at(q), q]
+				print("taxi %d: highest ground under the boat %.2f at %s (water stands at %.2f)" % [l, worst[0], worst[1], River.WATER_Y])
+			g.zoom = 25.0
+			u.pos = w.map.settle(w.map.taxi_stop(line, 0))
+			u.prev = u.pos
+			g.focus = u.pos
+			w.cmd_board(u, line)
+			await _shot(0.35, "%s/taxi%d_0.png" % [o.out, line])
+			for i in 3:
+				var until: float = [7.0, 16.0, 27.0][i]
+				Engine.time_scale = 1.0
+				RenderingServer.render_loop_enabled = false
+				while w.taxis[line].s < until and w.taxis[line].end != 1:
+					g.focus = u.pos
+					await process_frame
+				await _on(0.0, "%s/taxi%d_%d.png" % [o.out, line, i + 1])
 		"bubble":
 			g.focus = w.heroes[0].pos
 			g._said.clear()

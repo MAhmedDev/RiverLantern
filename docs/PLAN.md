@@ -90,7 +90,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   the camera takes in the winners as well as the oven, and `until=win` in the game's test options goes straight there. An oven that is put out leaves a ruin with
   cooling embers and smoke (`view/ruins.gd`, sculpts `ruin0`, `ruin1`). Low, because people may walk through it.
 - Balance over 120 matches with the fifteen: only the carries were off, the rest 44% to 57%. Mimi 64% (attack damage 60 to 59, tempo 4% to 3%), Gaetano 39% (a little health and damage, stronger burn).
-- Step 4, ground: The Mountain has boiled its bed dry (it was a pond; the rules never look at water depth), and the channel has a quay: a raised kerb and a
+- Step 4, ground: The Mountain stands on a round island in the channel (the rules never look at water depth), and the channel has a quay: a raised kerb and a
   straight wall instead of a sloping bank. `hour=0..1` in the game's test options shows any time of day.
 - Step 4, the seafront and the night: a lido of striped parasols and sunbeds along the bay (`City._lido`), and street lamps, corner lamps and coloured bulbs that
   visibly glow after dark (`City.glows`, `halo.gdshader`: one draw call, no cost by day).

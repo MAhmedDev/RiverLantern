@@ -641,6 +641,32 @@ def customer(_=0):
         if p["along"]: p["along"] = tuple(x + off for x in p["along"])
     s.joints["head"] = V(-.12, .52, 0); s.lit = [(B + V(0, .34, 0), .16, .4)]
     return s, dict(voxel=.0088, faces=9000)
+def taxi(_=0):
+    """The water taxi: a yellow gozzo with a chequered stripe, a striped awning over the bow, and a boatman standing at the stern with his oar. Its bow is +Z."""
+    t = dict(skin=(.80, .54, .39), hair=(.12, .09, .07), cloth=(.95, .93, .86), metal=(.80, .62, .30)); s = Creature({}); hl, tr, wd, rd, wh, bk, lm, ir = s.mat((1.0, .80, .05), WOOD, glow=.12), s.mat((.95, .92, .84), WOOD), s.mat((.50, .31, .17), WOOD), s.mat((.84, .13, .10), CLOTH), s.mat((.97, .95, .90), CLOTH), s.mat((.07, .07, .09), WOOD), s.mat(CREAM, GLOW, glow=1.5), s.mat((.25, .23, .23), METAL)
+    L, W = 1.45, .62; keel = lambda z: -.20 + .30 * np.abs(z / L) ** 2.4; rim = lambda z: .24 + .22 * (z / L) ** 2; half = lambda z: W * np.sqrt(np.clip(1 - (z / L) ** 2, 0, 1))
+    def hull(p, k=0.0): z = p[:, 2]; h = p[:, 1]; t_ = np.clip((h - keel(z)) / (rim(z) - keel(z) + .02), 0, 1); return np.maximum(np.maximum(np.abs(p[:, 0]) - (half(z) - k) * (.40 + .60 * t_ ** .6), np.maximum(keel(z) + k * 1.4 - h, h - rim(z) - k)), np.abs(z) - L * .975 + k) * .7
+    s.add(hull, V(-.8, -.25, -1.5), V(.8, .6, 1.5), hl, "root", .006); s.add(lambda p: hull(p, .055), V(-.8, -.25, -1.5), V(.8, .6, 1.5), hl, "root", .006, cut=True)
+    Z = np.linspace(-L * .97, L * .97, 21); [s.limb(V(g * half(Z[i]), rim(Z[i]), Z[i]), V(g * half(Z[i + 1]), rim(Z[i + 1]), Z[i + 1]), .034, .034, tr, "root") for i in range(20) for g in (1, -1)]
+    for g in (1, -1):                                                                     # the chequers along both sides
+        for i in range(16):
+            for j in range(2):
+                z = -1.02 + i * .136; a = V(g * (half(z) + .004), rim(z) - .075 - .062 * j, z); d = np.degrees(np.arctan2(half(z + .05) - half(z - .05), .1)) * g; s.slab(a, V(.012, .030, .070), bk if (i + j) % 2 else wh, "root", R=rot(Y, d), bevel=.003)
+    s.slab(V(0, -.02, 0), V(.40, .018, .95), wd, "root"); s.slab(V(0, .15, .30), V(.50, .020, .11), wd, "root"); s.slab(V(0, .17, .30), V(.40, .022, .10), rd, "root", bevel=.012)
+    P = [V(g * .30, .40, z) for g in (1, -1) for z in (.62, 1.06)]; [s.limb(p - V(0, .14, 0), p + V(0, .62, 0), .016, .016, wd, "root") for p in P]      # the awning over the bow
+    for i in range(6): z = .54 + i * .12; s.slab(V(0, 1.03, z), V(.40, .014, .060), rd if i % 2 else wh, "root", bevel=.006, bend=.12); [s.slab(V(g * .40, .985, z), V(.010, .050, .056), rd if i % 2 else wh, "root", bevel=.004) for g in (1, -1)]
+    s.limb(V(0, .44, 1.40), V(0, .72, 1.42), .020, .016, ir, "root"); s.ball(V(0, .78, 1.42), V(.070, .085, .070), lm, "root"); s.joints["hair"] = V(0, .70, 1.42); s.lit = [(V(0, .78, 1.42), .30, .5)]
+    base = len(s.parts); c, m = cook(s, t, .30, .50, .165, hr=.150, coat=(.95, .93, .88)); off = V(0, -.02, -.86); s.joints.update(hips=off + V(0, .30, 0), arm_r=off + V(0, .58, .16), arm_l=off + V(0, .58, -.16))
+    nv = s.mat((.12, .18, .42), CLOTH); straw = s.mat((.92, .78, .44), CLOTH); [s.ring(V(0, .40 + .060 * i, 0), .170 - .006 * i, .013, nv, "chest", R=rot(X, 90) if False else None) for i in range(4)]
+    s.lathe(c + V(-.01, .082, 0), [(-.008, .225), (.010, .215)], straw, "head"); s.lathe(c + V(-.01, .085, 0), [(0, .140), (.085, .132), (.095, .06)], straw, "head", k=.015); s.lathe(c + V(-.01, .092, 0), [(0, .146), (.032, .143)], nv, "head"); s.lathe(c + V(0, -.165, 0), [(0, .10), (.035, .085)], rd, "chest")
+    for q, z in (("r", 1), ("l", -1)): a = V(.0, .58, .165 * z); h = V(.27, .52 + .10 * z, .05 + .08 * z); e = V(.13, .46, .20 * z); s.limb(a, e, .054, .050, m["ja"], "arm_" + q, .02); s.limb(e, h, .048, .040, m["sk"], "arm_" + q, .02); s.ball(h, .050, m["sk"], "arm_" + q, .012)
+    s.limb(V(.30, 1.05, .10), V(.52, -.55, -.10), .020, .020, wd, "arm_r", .003); s.slab(V(.55, -.68, -.12), V(.012, .20, .070), wd, "arm_r", bevel=.008); [s.limb(V(0, .02, .075 * g), V(0, .30, .070 * g), .070, .075, nv, "root", .02) for g in (1, -1)]
+    R = rot(Y, -90)                                                                       # he looks toward the bow, not over the side
+    for p in s.parts[base:]:
+        f0 = p["fn"]; p["fn"] = (lambda q, f0=f0: f0((q - off) @ R)); lo, hi = p["lo"], p["hi"]; C = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]) @ R.T + off; p["lo"], p["hi"] = C.min(0), C.max(0)
+        if p["along"]: p["along"] = tuple(R @ x + off for x in p["along"])
+    s.joints["head"] = off + V(0, .66, 0); s.joints["arm_r"], s.joints["arm_l"] = off + R @ V(0, .58, .16), off + R @ V(0, .58, -.16)
+    return s, dict(voxel=.0098, faces=14000)
 def p_lemon(_=0):
     s = Creature({}, floor=-9); y, w, l = s.mat((.98, .80, .12), LEATHER, rough=.3, glow=.45), s.mat((1.0, .96, .72), LEATHER, rough=.2, glow=.6), s.mat((.20, .54, .16), CLOTH); s.ball(V(0, 0, 0), V(.24, .20, .20), y, "root"); s.limb(V(.17, 0, 0), V(.32, 0, 0), .085, .030, y, "root", .06); s.limb(V(-.17, 0, 0), V(-.28, 0, 0), .070, .026, y, "root", .06); s.ball(V(-.30, .07, 0), V(.11, .012, .050), l, "root", .002, rot(Z, -30)); return s, dict(voxel=.012, faces=1200)
 def piano(_=0):
@@ -669,7 +695,7 @@ def pot(_=0):
     r = np.random.default_rng(3); [s.ball(V(.26 * np.cos(a) * q, .55 + .22 * (1 - q) + .06 * np.sin(5 * a), .26 * np.sin(a) * q), V(.13, .05, .10), (l, l2)[i % 2], "root", .01, rot(Y, np.degrees(-a)) @ rot(Z, 24 * r.uniform(-1, 1.4))) for i, (a, q) in enumerate((x, q) for q, n in ((1.05, 9), (.55, 6), (.1, 2)) for x in np.linspace(0, 6.28, n + 1)[:-1])]; return s, dict(voxel=.013, faces=2200)
 
 ALL = {f"{f.__name__}{t}": (f, t) for f in (melee, ranged, siege, tower, core) for t in (0, 1)}
-ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, signora, panaro, player, musician, zampognaro, supporter, strillone, tourist, chandelier, drum, hoof, scooter, riders_couple, riders_boxes, riders_family, riders_nonna, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ, p_keys, p_card, p_note, p_lemon, p_box, customer, piano, horn, haunt, pot)})
+ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, signora, panaro, player, musician, zampognaro, supporter, strillone, taxi, tourist, chandelier, drum, hoof, scooter, riders_couple, riders_boxes, riders_family, riders_nonna, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ, p_keys, p_card, p_note, p_lemon, p_box, customer, piano, horn, haunt, pot)})
 ALL.update({f"{f.__name__}{t}{x}": (lambda t, f=f, who=who: f(t, who), t) for f, x, who in ((melee, "b", "zia"), (melee, "c", "nonno"), (ranged, "b", "ninnella"), (ranged, "c", "spilungone")) for t in (0, 1)})
 PAINTS = {"": (.05, .62, .58), "_r": (.80, .06, .05), "_y": (.97, .70, .16)}
 def parked(paint): s, o = scooter(paint=paint, lit=False); return s, dict(voxel=.0135, faces=1500)       # the same one, seen from further away and never close

@@ -270,14 +270,18 @@ def source():
     for a, d in around(8, .39): P = [b + V(a * .28, .34, d * .28), b + V(a * .36, .70, d * .36), b + V(a * .28, 1.06, d * .28)]; s.limb(P[0], P[1], .020, .018, br, "root"); s.limb(P[1], P[2], .018, .018, br, "root")
     [s.ring(b + V(0, y, 0), r, .016, br, "root") for y, r in ((.70, .355), (1.04, .295))]; s.lathe(b, [(1.04, .40), (1.09, .36), (1.24, .20), (1.44, .07), (1.52, .02)], rf, "root"); s.ring(b + V(0, 1.60, 0), .07, .014, br, "root", R=rot((0, 0, 1), 90)); s.lit += [(c, .45, .45)]; return s, dict(voxel=.0115, faces=17000)
 def kerb():
-    """The side of a bridge: low enough to step over, with three arches for the river. Runs along Z, eleven units long."""
-    s = Prop(2.6, floor=-.42); st, tr = s.mat((.78, .62, .40), STONE), s.mat((.56, .54, .54), STONE); s.bricks = {st: (.085, .20)}; k = 2.6; hump = lambda z: .30 * (lambda t: t * t * (3 - 2 * t))(np.clip((7.0 - np.abs(z * k)) / 4.0, 0, 1))
-    def side(p): top = (hump(p[:, 2]) + .10) / k; return np.maximum(np.maximum(np.abs(p[:, 0]) - .055, np.abs(p[:, 2]) - 2.18), np.maximum(p[:, 1] - top, -.42 - p[:, 1]))
+    """The side of a bridge: a low wall with arches for the river, open in the middle, where wide steps go down into the water (toward +X).
+    Runs along Z, eleven units long. World measures are divided by k."""
+    k = 2.6; s = Prop(k, floor=-.42); st, tr, sp, ir, lamp = s.mat((.78, .62, .40), STONE), s.mat((.56, .54, .54), STONE), s.mat((.60, .56, .52), STONE), s.mat((.20, .18, .18), METAL), s.mat(CREAM, GLASS, glow=1.2); s.bricks = {st: (.085, .20), sp: (9.0, .46)}
+    hump = lambda z: .30 * (lambda t: t * t * (3 - 2 * t))(np.clip((7.0 - np.abs(z * k)) / 4.0, 0, 1)); gap = .90
+    def side(p): top = (hump(p[:, 2]) + .10) / k; z = np.abs(p[:, 2]); return np.maximum(np.maximum(np.abs(p[:, 0]) - .055, np.maximum(z - 2.18, gap - z)), np.maximum(p[:, 1] - top, -.42 - p[:, 1]))
     s.add(side, V(-.1, -.42, -2.2), V(.1, .2, 2.2), st, "root", .004)
-    def cap(p): top = (hump(p[:, 2]) + .13) / k; d = np.stack([np.abs(p[:, 0]) - .085, np.abs(p[:, 2]) - 2.20, np.abs(p[:, 1] - top) - .020], 1); j = np.abs(p[:, 2] / .20 - np.rint(p[:, 2] / .20)) * .20; return np.linalg.norm(np.maximum(d + .01, 0), axis=1) + np.minimum((d + .01).max(1), 0) - .01 + .010 * np.clip(1 - j / .012, 0, 1)
+    def cap(p): top = (hump(p[:, 2]) + .13) / k; z = np.abs(p[:, 2]); d = np.stack([np.abs(p[:, 0]) - .085, np.maximum(z - 2.20, gap - z), np.abs(p[:, 1] - top) - .020], 1); j = np.abs(p[:, 2] / .20 - np.rint(p[:, 2] / .20)) * .20; return np.linalg.norm(np.maximum(d + .01, 0), axis=1) + np.minimum(d.max(1), 0) - .01 + .010 * np.clip(1 - j / .010, 0, 1)
     s.add(cap, V(-.1, .0, -2.22), V(.1, .2, 2.22), tr, "root", .004)
-    for z in (-1.02, 0, 1.02): y0 = -.13; s.add(lambda p, z=z: np.maximum(np.hypot((p[:, 2] - z) / .40, (p[:, 1] - y0) / .205) - 1, y0 * 3 - p[:, 1]) * .2, V(-.2, -.42, z - .45), V(.2, .15, z + .45), st, "root", .004, cut=True)
-    return s, dict(voxel=.0105, faces=6000)
+    for z in (-1.42, 1.42): y0 = -.13; s.add(lambda p, z=z: np.maximum(np.hypot((p[:, 2] - z) / .36, (p[:, 1] - y0) / .205) - 1, y0 * 3 - p[:, 1]) * .2, V(-.2, -.42, z - .45), V(.2, .15, z + .45), st, "root", .004, cut=True)
+    for i in range(5): y1 = (.30 - .17 * i) / k; x0, x1 = (-.10 + .40 * i) / k, (.36 + .40 * i) / k; w = (gap * k - .10 + .12 * i) / k; s.slab(V((x0 + x1) / 2, (y1 - .42) / 2, 0), V((x1 - x0) / 2 + .004, (y1 + .42) / 2, w), sp, "root", bevel=.003)      # five steps, a little wider each time
+    for g in (1, -1): c = V(0, 0, g * gap); s.slab(c + V(0, -.10, 0), V(.105, .30, .105), st, "root", bevel=.012); s.slab(c + V(0, .215, 0), V(.125, .022, .125), tr, "root", bevel=.010); s.ball(c + V(0, .30, 0), V(.075, .075, .075), lamp, "root"); s.ring(c + V(0, .245, 0), .055, .014, ir, "root")
+    return s, dict(voxel=.0105, faces=9000)
 
 # ---------------------------------------------------------------- the two sides
 SIDE = {0: dict(stone=(.88, .76, .54), dark=(.62, .52, .40), metal=(.80, .60, .28), a=(.10, .46, .22), b=(.96, .92, .82)), 1: dict(stone=(.80, .46, .32), dark=(.46, .26, .20), metal=(.76, .48, .24), a=(.84, .14, .08), b=(.98, .84, .56))}

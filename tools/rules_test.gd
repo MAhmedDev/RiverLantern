@@ -22,9 +22,89 @@ func _init() -> void:
 	_tower()
 	_mountain()
 	_area()
+	_steps()
+	_taxi()
+	_wade()
 	for n in 3:                                      # the first, second and third hero of every place
 		_dash(n)
 	quit(bad)
+
+## From the water beside each bridge a hero climbs straight onto it, wherever they stand.
+func _steps() -> void:
+	var w := world()
+	var h := w.heroes[0]
+	h.max_hp = 1e6
+	var worst := 0.0
+	for y: float in [50.0, 88.0, 12.0]:
+		for from: Vector2 in [Vector2(77, 6), Vector2(80, 6), Vector2(83, 6), Vector2(77, -6), Vector2(80, -6), Vector2(83, -6)]:
+			for to: Vector2 in [Vector2(76, 0), Vector2(80, 0), Vector2(84, 0)]:
+				h.hp = h.max_hp
+				h.pos = w.map.settle(Vector2(from.x, y + from.y))
+				var a := h.pos
+				w.cmd_move(h, Vector2(to.x, y + to.y))
+				var went := 0.0
+				for i in 300:
+					var b := h.pos
+					w.step()
+					went += b.distance_to(h.pos)
+					if h.pos.distance_to(h.goal) < 0.3:
+						break
+				worst = maxf(worst, went / a.distance_to(h.goal))
+	ok("out of the water straight onto a bridge", worst < 1.35, "longest way %.2f of the shortest" % worst)
+
+## Water slows a hero by a quarter, a bridge does not, and a way round it is taken when it is quicker.
+func _wade() -> void:
+	var w := world()
+	var h := w.heroes[0]
+	var took: Array[float] = []
+	for y: float in [50.0, 63.0]:
+		h.pos = w.map.settle(Vector2(78, y))
+		w.cmd_move(h, Vector2(81.5, y))
+		w.step()
+		var a := h.pos
+		for i in 15:
+			w.step()
+		took.append(a.distance_to(h.pos))
+	ok("wading is slower than walking", absf(took[1] / took[0] - GameMap.WADE) < 0.03, "%.2f of the usual speed" % (took[1] / took[0]))
+	var worst := 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 300:
+		var a := w.map.settle(Vector2(rng.randf_range(62, 98), rng.randf_range(8, 92)))
+		var b := w.map.settle(Vector2(rng.randf_range(62, 98), rng.randf_range(8, 92)))
+		var way := w.map.find_path(0, a, b)
+		if w.map.walk_line(a, b):
+			worst = maxf(worst, w.map.toil(a, way) - w.map.toil(a, PackedVector2Array([b])))
+	ok("never a slower way than straight ahead", worst < 0.6, "worst %.2f" % worst)
+
+func _taxi() -> void:
+	for line in 2:
+		var w := world()
+		var h := w.heroes[line]
+		while w.t < World.TAXI_FIRST:
+			w.step()
+		h.pos = w.map.settle(Vector2(80, 50))
+		w.cmd_board(h, line)
+		var t0 := w.t
+		var left := -1.0
+		while w.t < t0 + 20.0 and not (left > 0.0 and h.boat < 0):
+			w.step()
+			if h.boat >= 0 and left < 0.0:
+				left = w.t
+		ok("water taxi to the %s lane" % ["top", "bottom"][line], left > 0.0 and absf(h.pos.y - [12.0, 88.0][line]) < 7.0, "aboard after %.1f s, there after %.1f s, at %s" % [left - t0, w.t - t0, h.pos])
+		# the boat goes home by itself; a knock throws the passenger into the water
+		while w.taxis[line].end != 0:
+			w.step()
+		h.pos = w.map.settle(Vector2(80, 50))
+		w.cmd_board(h, line)
+		while h.boat < 0 and w.t < t0 + 90.0:
+			w.step()
+		for i in 45:
+			w.step()
+		w.shove(h, Vector2(1.5, 0))
+		for i in 15:
+			w.step()
+		ok("a knock ends the ride", h.boat < 0 and w.taxis[line].rider == null and w.map.walkable(h.pos), str(h.pos))
 
 func _tower() -> void:
 	var w := world()

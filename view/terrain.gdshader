@@ -106,9 +106,9 @@ void fragment() {
 		float well = distance(p, vec2(mix(6.0, 154.0, team), 50.0)); if (well < 3.4) { float rim = smoothstep(0.10 + aa, 0.10 - aa, abs(well - 2.75)) + smoothstep(0.32, 0.26, abs(well - 2.95)) * 0.0; float wave = pow(0.5 + 0.5 * sin(well * 5.0 - TIME * 1.6 + mid.r * 3.0), 3.0); float in_ = smoothstep(2.66 + aa, 2.66 - aa, well); ra = mix(ra, fire * 0.03, in_); ra = mix(ra, metal * 1.3, clamp(rim, 0.0, 1.0)); ro = mix(ro, vec3(1.0, 0.12, 0.5), in_); glow += fire * fire * in_ * (0.16 + 0.75 * wave) * (1.0 - well / 3.4 * 0.5) * mix(0.8, 1.4, dusk) * alive; road = max(road, max(in_, clamp(rim, 0.0, 1.0))); }
 	}
 	// Where The Mountain sleeps: black rock with fire in the joints.
-	vec2 kq = p - vec2(80.0, 30.0); float kr = length(kq);
+	vec2 kq = (p - vec2(80.0, 30.0)) * 1.55; float kr = length(kq);
 	if (kr < 9.0) {
-		vec2 st = rings(kq, 1.45, 1.9); float kept = clamp((7.9 - kr + (mid.g - 0.5) * 3.4 + (st.y - 0.5) * 2.2) * 1.5, 0.0, 1.0) * smoothstep(0.6, 0.1, land); float an = atan(kq.y, kq.x); float k = 6.2832 / 12.0; float da = abs(mod(an + k * 0.5, k) - k * 0.5) * kr;
+		vec2 st = rings(kq, 1.45, 1.9); float kept = clamp((8.3 - kr + (mid.g - 0.5) * 1.2) * 1.5, 0.0, 1.0) * smoothstep(0.6, 0.1, land); float an = atan(kq.y, kq.x); float k = 6.2832 / 12.0; float da = abs(mod(an + k * 0.5, k) - k * 0.5) * kr;
 		float sun = max(smoothstep(0.05, -0.05, da - 0.42 * (6.6 - kr) / 3.6) * step(3.0, kr), smoothstep(0.24, 0.16, abs(kr - 2.65))); vec3 pv = vec3(0.036, 0.042, 0.054) * (0.62 + 0.5 * st.y) * (0.75 + 0.45 * mid.g); pv = mix(pv, vec3(0.010, 0.011, 0.016), sun * 0.85); pv = mix(pv, vec3(0.008, 0.009, 0.013), smoothstep(2.45, 2.35, kr) * 0.8); pv = mix(vec3(0.014, 0.018, 0.020), pv, st.x);
 		ra = mix(ra, pv * 1.7, kept); road = max(road, kept); glow += vec3(1.0, 0.075, 0.004) * kept * (sun * 2.2 + (1.0 - st.x) * 1.1) * (0.65 + 0.35 * sin(TIME * 0.9 + kr * 1.7 + mid.r * 6.0)) * mix(0.75, 1.2, dusk); rn = mix(rn, vec3(0.5, 0.5, 1.0), kept); ro = mix(ro, vec3(1.0, 0.7, 0.6), kept);
 	}
@@ -140,7 +140,7 @@ void fragment() {
 	}
 	// Damp banks and river bed
 	float wet = smoothstep(0.10, -0.12, wp.y) * inside;
-	float paved = road * smoothstep(9.0, 7.0, kr); a = mix(a, vec3(0.105, 0.095, 0.070) * (0.7 + 0.6 * mid.g), wet * 0.62 * (1.0 - paved));
+	float paved = road * smoothstep(8.6, 8.0, kr); a = mix(a, vec3(0.105, 0.095, 0.070) * (0.7 + 0.6 * mid.g), wet * 0.62 * (1.0 - paved));
 	a *= mix(1.0, 0.50, wet * (1.0 - paved));
 	float rough = mix(o.g, 0.22, wet * 0.8);
 	a *= 0.72 + 0.36 * big.b;

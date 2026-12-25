@@ -28,6 +28,9 @@ var reeds := PackedByteArray()
 var water := PackedByteArray()
 var road := PackedByteArray()
 var nearest := PackedInt32Array()
+const WADE := 0.75                    # wading through the channel: this share of the usual speed
+var deep := PackedByteArray()         # per cell: 1 where one wades
+var taxi_ways: Array[Curve2D] = []
 var gap := PackedFloat32Array()    # per cell: distance from its middle to the nearest wall; negative inside walls
 var fine := PackedByteArray()      # the same, sampled 4 times per unit, 128 = the wall's face
 var lanes: Array[PackedVector2Array] = []
@@ -41,7 +44,9 @@ var danger: Array = [[], []]
 func _init() -> void:
 	_make_lanes()
 	_make_shortcuts()
+	_make_taxi_ways()
 	_paint()
+	_make_deep()
 	_make_nearest()
 	_make_gap()
 	for team in 2:
@@ -57,6 +62,8 @@ func _init() -> void:
 			for x in W:
 				if walk[y * W + x] == 0:
 					g.set_point_solid(Vector2i(x, y), true)
+				elif deep[y * W + x] == 1:
+					g.set_point_weight_scale(Vector2i(x, y), 1.0 / WADE)
 		astar.append(g)
 
 static func mirror(p: Vector2) -> Vector2:
@@ -71,6 +78,28 @@ func _make_shortcuts() -> void:
 			var bend := way.limit_length(2.0)
 			c.add_point(SHORTCUT[i] if side == 0 else mirror(SHORTCUT[i]), -bend * Vector2(1 - 2 * side, 1), bend * Vector2(1 - 2 * side, 1))
 		shortcuts.append(c)
+
+## The water taxis: from the steps of the middle bridge round the coffee bar and past the boss pit, up to the top lane or down to the
+## bottom one, always on open water.
+const TAXI := [
+	[Vector2(80, 44.1), Vector2(78.6, 42.8), Vector2(77.8, 41.0), Vector2(77.8, 38.6), Vector2(76.4, 35.7), Vector2(73.9, 32.4), Vector2(73.5, 30.0), Vector2(73.9, 27.6), Vector2(75.8, 24.6), Vector2(78.6, 21.4), Vector2(80, 17.8)],
+	[Vector2(80, 55.9), Vector2(81.4, 57.2), Vector2(82.2, 59.0), Vector2(82.2, 61.6), Vector2(82.1, 65.0), Vector2(83.2, 70.0), Vector2(82.6, 75.0), Vector2(81.0, 79.0), Vector2(80, 82.2)]]
+func _make_taxi_ways() -> void:
+	for line in 2:       # 0 to the top lane, 1 to the bottom lane; one passes to the left and one to the right
+		var pts := PackedVector2Array()
+		pts.append_array(PackedVector2Array(TAXI[line]))
+		var c := Curve2D.new()
+		c.bake_interval = 0.4
+		for i in pts.size():
+			var bend := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]) * 0.16
+			c.add_point(pts[i], -bend, bend)
+		taxi_ways.append(c)
+
+## The foot of the steps where one gets in and out; end 0 is the middle, 1 the lane.
+func taxi_stop(line: int, end: int) -> Vector2:
+	var c := taxi_ways[line]
+	var way := 1.0 if line == 1 else -1.0
+	return c.sample_baked(0.0) + Vector2(0, -1.0 * way) if end == 0 else c.sample_baked(c.get_baked_length()) + Vector2(0, 1.0 * way)
 
 func _make_lanes() -> void:
 	var half := [
@@ -257,6 +286,40 @@ func _make_nearest() -> void:
 func cell(p: Vector2) -> int:
 	return clampi(int(p.y), 0, H - 1) * W + clampi(int(p.x), 0, W - 1)
 
+## Water to wade through: the channel and the harbour, but not the bridges, their steps or the volcano's island.
+func _make_deep() -> void:
+	deep.resize(W * H)
+	for i in W * H:
+		var p := _middle(i)
+		var isle := p.distance_to(MOUNTAIN_PIT)
+		var wet := walk[i] == 1 and (water[i] == 1 or isle < 7.6) and isle > 5.4
+		if absf(p.x - 80.0) < 2.5:
+			for y: float in [12.0, 50.0, 88.0]:
+				wet = wet and absf(p.y - y) > 4.6
+		deep[i] = 1 if wet else 0
+
+func wading(p: Vector2) -> bool:
+	return deep[cell(p)] == 1
+
+## How much of the straight way from a to b leads through water.
+func wet_way(a: Vector2, b: Vector2) -> float:
+	if maxf(a.x, b.x) < 70.0 or minf(a.x, b.x) > 90.0:
+		return 0.0
+	var l := a.distance_to(b)
+	var n := ceili(l / 0.6)
+	var wet := 0
+	for i in n:
+		wet += deep[cell(a.lerp(b, (i + 0.5) / n))]
+	return l * wet / maxf(1.0, n)
+
+## What a way costs, in metres of dry street.
+func toil(a: Vector2, path: PackedVector2Array) -> float:
+	var sum := 0.0
+	for p in path:
+		sum += a.distance_to(p) + wet_way(a, p) * (1.0 / WADE - 1.0)
+		a = p
+	return sum
+
 func walkable(p: Vector2) -> bool:
 	return walk[cell(p)] == 1
 
@@ -383,29 +446,35 @@ func set_danger(team: int, circles: Array) -> void:
 func find_path(team: int, a: Vector2, b: Vector2, avoid := false) -> PackedVector2Array:
 	b = settle(b)
 	a = settle(a)
-	if _open(team, a, b, avoid):
+	var direct := _open(team, a, b, avoid)
+	if direct and wet_way(a, b) < 3.0:
 		return PackedVector2Array([b])
 	var raw := astar[clampi(team, 0, 1)].get_point_path(Vector2i(a), Vector2i(b), true)
 	if raw.is_empty():
 		return PackedVector2Array([b])
 	raw[raw.size() - 1] = b
+	var soaked := PackedFloat32Array([0.0])      # water crossed so far, so that a short cut never leads through more of it
+	for k in range(1, raw.size()):
+		soaked.append(soaked[k - 1] + wet_way(raw[k - 1], raw[k]))
+	var at := 0.0
 	# String-pull: skip every waypoint that a straight walk can bypass.
 	var out := PackedVector2Array([a])
 	var i := 0
 	while i < raw.size():
 		var from := out[out.size() - 1]
 		var j := mini(i + 31, raw.size() - 1)
-		if not _open(team, from, raw[j], avoid):
+		if not _short_cut(team, from, raw[j], avoid, soaked[j] - at):
 			var hidden := j
 			j = i
 			while hidden - j > 1:
 				@warning_ignore("integer_division")
 				var mid := (j + hidden) / 2
-				if _open(team, from, raw[mid], avoid):
+				if _short_cut(team, from, raw[mid], avoid, soaked[mid] - at):
 					j = mid
 				else:
 					hidden = mid
 		out.append(raw[j])
+		at = soaked[j]
 		i = j + 1
 	# Then draw the string tight: slide each corner toward the straight line between its neighbours.
 	for lap in 2:
@@ -413,7 +482,8 @@ func find_path(team: int, a: Vector2, b: Vector2, avoid := false) -> PackedVecto
 		while i < out.size() - 1:
 			var p := out[i - 1]
 			var n := out[i + 1]
-			if _open(team, p, n, avoid):
+			var wet := wet_way(p, out[i]) + wet_way(out[i], n)
+			if _short_cut(team, p, n, avoid, wet):
 				out.remove_at(i)
 				continue
 			var from := out[i]
@@ -423,14 +493,19 @@ func find_path(team: int, a: Vector2, b: Vector2, avoid := false) -> PackedVecto
 			for k in 4:
 				var mid := (lo + hi) * 0.5
 				var q := from.lerp(to, mid)
-				if room(q) >= BODY and _open(team, p, q, avoid) and _open(team, q, n, avoid):
+				if room(q) >= BODY and _open(team, p, q, avoid) and _open(team, q, n, avoid) and wet_way(p, q) + wet_way(q, n) <= wet + 0.6:
 					lo = mid
 				else:
 					hi = mid
 			out[i] = from.lerp(to, lo)
 			i += 1
 	out.remove_at(0)
+	if direct and toil(a, PackedVector2Array([b])) <= toil(a, out) + 0.5:
+		return PackedVector2Array([b])
 	return out
+
+func _short_cut(team: int, a: Vector2, b: Vector2, avoid: bool, wet: float) -> bool:
+	return _open(team, a, b, avoid) and wet_way(a, b) <= wet + 0.8
 
 func _open(team: int, a: Vector2, b: Vector2, avoid: bool) -> bool:
 	return walk_line(a, b) and not (avoid and crosses_danger(team, a, b))

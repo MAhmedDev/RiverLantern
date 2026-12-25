@@ -225,9 +225,11 @@ func _sculpt() -> void:
 			var wet_ := smoothstep(5.4, 4.6, off) * smoothstep(2.9, 3.3, e) * smoothstep(6.4, 4.4, e)
 			h = lerpf(h, minf(h, -0.55), wet_)
 			return maxf(h, 0.30 * smoothstep(7.0, 3.0, off)) if e < 3.0 else h)
-	_shape(Rect2(70, 20, 20, 20), func(p: Vector2, h: float) -> float:      # the volcano has boiled its bed dry
+	_shape(Rect2(70, 20, 20, 20), func(p: Vector2, h: float) -> float:      # the volcano: a round island of black rock, with the channel running past it on both sides
 		var a := (p - GameMap.MOUNTAIN_PIT).angle()
-		return lerpf(h, maxf(h, 0.0), smoothstep(8.3, 7.7, p.distance_to(GameMap.MOUNTAIN_PIT) + 0.35 * sin(a * 5.0) + 0.22 * sin(a * 11.0 + 1.0))))
+		var far := p.distance_to(GameMap.MOUNTAIN_PIT)
+		h = lerpf(h, minf(h, -0.58), smoothstep(8.1, 7.5, far + 0.18 * sin(a * 7.0)))
+		return lerpf(h, 0.14, smoothstep(5.5, 5.0, far + 0.14 * sin(a * 5.0) + 0.10 * sin(a * 11.0 + 1.0))))
 	for c: Array in places.clearings:
 		if c[2] < 0.0:
 			continue
@@ -317,9 +319,14 @@ func dist_at(p: Vector2) -> float:
 func foot_y(p: Vector2) -> float:
 	var y := clampf(height_at(p), -0.42, 0.32)
 	var off := absf(p.x - 80.0)
-	if off < 5.6:                                       # up and over the low walls at the sides of the bridges
+	if off < 5.6:                                       # up and over the low walls at the sides of the bridges, or up the steps between them
 		for by: float in Landmarks.BRIDGES:
 			var d := absf(absf(p.y - by) - 3.0)
+			if off < 2.3:
+				var out := absf(p.y - by) - 3.0
+				if out > -0.5 and out < 2.2:
+					y = maxf(y, 0.32 - 0.42 * clampf(out - 0.1, 0.0, 2.0))
+				continue
 			if d < 0.8:
 				var top := 0.18 + 0.30 * smoothstep(7.0, 3.0, off)
 				y = maxf(y, lerpf(y, top, smoothstep(0.8, 0.3, d)))
