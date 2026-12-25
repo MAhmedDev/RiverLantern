@@ -37,7 +37,7 @@ const DB := {
 		"trick": "Press Slag Swing during Kiln Charge. It lands as you arrive and hits 40% harder.",
 		"passive": {"id": "laststand", "name": "Banked Heat", "desc": "Dropping below 35% health grants a shield worth 18% of maximum health. 70s cooldown."},
 		"abilities": [
-			{"name": "Slag Swing", "kind": "cone", "desc": "Sweep molten slag in front of you, slowing everything hit. Started during Kiln Charge, it hits 40% harder.", "from_dash": 1.4, "range": 4.2, "angle": 80, "cast": 0.25, "cd": [7, -0.6], "mana": [35, 3], "dmg": [70, 38], "ad": 0.7, "type": "phys", "slow": [0.25, 1.5]},
+			{"name": "Slag Swing", "kind": "cone", "desc": "Sweep molten slag in front of you, slowing everything hit. Started during Kiln Charge, it hits 40% harder.", "from_dash": 1.4, "range": 4.2, "angle": 80, "cast": 0.25, "cd": [7, -0.6], "mana": [35, 3], "dmg": [80, 43], "ad": 0.7, "type": "phys", "slow": [0.25, 1.5]},
 			{"name": "Stoke", "kind": "buff", "desc": "Harden your shell with a shield and pick up speed.", "cast": 0.0, "cd": [14, -1.0], "mana": [50, 0], "shield": [80, 45], "shield_hp": 0.07, "haste": [0.18, 2.5], "dur": 3.5},
 			{"name": "Kiln Charge", "kind": "dash", "desc": "Lower your shoulder, then charge. The first enemy hero struck is stunned.", "range": 7.0, "speed": 15, "width": 0.7, "cast": 0.35, "cd": [15, -1.0], "mana": [60, 0], "dmg": [60, 35], "ad": 0.5, "type": "phys", "stun": 1.0, "stop": true},
 			{"name": "Meltdown", "kind": "zone", "desc": "Vent the furnace. The ground around you burns and slows enemies.", "self": true, "follow": true, "range": 0, "radius": 5.0, "dur": 5.0, "cast": 0.25, "cd": [110, -15], "mana": [100, 0], "dps": [60, 35], "ap": 0.15, "ad": 0.25, "type": "magic", "slow": [0.35, 0.6]},
@@ -135,7 +135,7 @@ const DB := {
 		"trick": "Slow them with Barbed Line, then drop the keg on their head. The middle of a blast hits 40% harder.",
 		"passive": {"id": "burn", "name": "Powder Burn", "desc": "Attacks set heroes alight for 18 + 15% attack damage over 3s."},
 		"abilities": [
-			{"name": "Keg Toss", "kind": "blast", "desc": "Lob a keg that explodes on landing. A direct hit deals 40% more.", "core": [0.45, 1.4], "range": 8.5, "radius": 2.1, "delay": 0.55, "cast": 0.2, "cd": [8, -0.6], "mana": [50, 5], "dmg": [70, 40], "ad": 0.9, "type": "phys"},
+			{"name": "Keg Toss", "kind": "blast", "desc": "Lob a keg that explodes on landing. A direct hit deals 40% more.", "core": [0.45, 1.4], "range": 8.5, "radius": 2.1, "delay": 0.55, "cast": 0.2, "cd": [8, -0.6], "mana": [50, 5], "dmg": [80, 45], "ad": 0.9, "type": "phys"},
 			{"name": "Barbed Line", "kind": "line", "desc": "Cast a hooked line that badly slows the first enemy hit.", "range": 9.5, "width": 0.5, "speed": 16, "cast": 0.25, "cd": [13, -1.0], "mana": [45, 0], "dmg": [65, 36], "ad": 0.6, "type": "phys", "slow": [0.5, 1.75]},
 			{"name": "Slick Deck", "kind": "buff", "desc": "Slide around the battlefield with extra speed and faster attacks.", "cast": 0.0, "cd": [16, -1.2], "mana": [45, 0], "haste": [0.25, 2.5], "aspd": [0.25, 0.08], "dur": 4.0},
 			{"name": "Depth Charge", "kind": "blast", "desc": "Launch the big one a very long way. A direct hit deals 40% more.", "core": [0.45, 1.4], "range": 18, "radius": 3.4, "delay": 1.0, "cast": 0.35, "cd": [95, -13], "mana": [100, 0], "dmg": [220, 120], "ad": 1.2, "type": "phys", "slow": [0.4, 1.5]},

@@ -25,6 +25,14 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 
 Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High is the default.
 
+## Getting better at it
+
+- **Attack, then step.** Hold still until your weapon bar turns white and full, then move. Moving before that loses the attack. Moving within 0.2 s after it gives a short burst of speed.
+- **Press early.** A key pressed up to 0.3 s before it can work is remembered. Orders given during a cast or a dash start when it ends.
+- **Cast on the move.** An ability started during a dash winds up while you travel. Blink works in the middle of a cast and carries it along.
+- **Watch the ground and the lamps.** Stuns, roots and ultimates mark the ground before they come out. The four lamps under an enemy's health bar go dark when you have seen that ability used.
+- **Learn your hero's combination.** Point at your portrait to read it.
+
 ## How it is put together
 
 | Folder | What it holds |
@@ -50,4 +58,6 @@ Textures and sound: `tools/make_textures.py`, `tools/make_audio.py`.
 
     tools/review.sh <round-name> <output-dir>
 
-Runs the error check, 21 control tests, 8 bot matches and 8 screenshots in about 45 seconds, and adds a row to `review/history.csv`. `tools/frame_profile.gd` measures graphics cost; run it on its own, since anything else using the graphics card skews it.
+Runs the error check, 33 control tests, 8 bot matches and 8 screenshots in about 45 seconds, and adds a row to `review/history.csv`. `tools/frame_profile.gd` measures graphics cost; run it on its own, since anything else using the graphics card skews it.
+
+Skill and fairness: `tools/reaction_table.gd` lists how long every ability leaves to dodge it, `tools/skill_test.gd` measures what each kind of skill is worth in mirrored duels, and `tools/hands_report.gd` shows how well bots aim, step and combine at each difficulty.

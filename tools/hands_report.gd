@@ -1,6 +1,6 @@
 extends SceneTree
 ## How well bots use their hands in a whole match, by difficulty.
-## godot --headless --path . -s tools/hands_report.gd -- [seed=1] [n=2] [dawn=hard] [dusk=normal]
+## godot --headless --path . -s tools/hands_report.gd -- [seed=1] [n=2] [dawn=hard] [dusk=normal] [w0={}] [w1={}]
 ##
 ##   landed   share of shots and areas aimed at a hero that hit a hero
 ##   broken   share of swings at heroes that were lost by moving or casting too early
@@ -9,7 +9,7 @@ extends SceneTree
 const Match := preload("res://tools/sim_match.gd")
 
 func _init() -> void:
-	var o := {"seed": "1", "n": "2", "dawn": "hard", "dusk": "normal"}
+	var o := {"seed": "1", "n": "2", "dawn": "hard", "dusk": "normal", "w0": "{}", "w1": "{}"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
@@ -19,7 +19,7 @@ func _init() -> void:
 	var sum := [{}, {}]
 	var minutes := 0.0
 	for i in int(o.n):
-		var w := Match.setup(map, int(o.seed) + i, levels)
+		var w := Match.setup(map, int(o.seed) + i, levels, [JSON.parse_string(o.w0), JSON.parse_string(o.w1)])
 		var aimed: Dictionary = {}          # hero and slot -> when it was thrown at a hero
 		while w.winner < 0 and w.t < 2700.0:
 			w.step()

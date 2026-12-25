@@ -42,7 +42,7 @@ func _tells() -> void:
 			m = Fx.disc_mesh(a.radius, c, 0.14, 0.03, 6.3, 1) if a.kind == "nova" else _strip(a, c)
 			game.add_child(m)
 			tells[h.id] = m
-		var at := h.prev.lerp(h.pos, clampf(game.acc / World.DT, 0.0, 1.0))
+		var at := game.drawn_at(h)
 		var dir := (h.cast_aim - h.pos).normalized() if h.cast_aim.distance_to(h.pos) > 0.05 else h.facing
 		var mid := at
 		if a.kind != "nova":
@@ -83,7 +83,7 @@ func _draw() -> void:
 
 ## Where the HUD draws a hero's health bar.
 func _bar_at(u: Unit) -> Vector2:
-	var p := game.screen_of(u.prev.lerp(u.pos, clampf(game.acc / World.DT, 0.0, 1.0)), 2.8)
+	var p := game.screen_of(game.drawn_at(u), 2.8)
 	return p + Vector2(-34.0, -12.0 - game.hud.lift.get(u.id, 0.0))
 
 func _lamps(h: Unit) -> void:
