@@ -4,7 +4,8 @@ var game: MatchView
 var numbers: Array[Dictionary] = []
 var feed: Array[Dictionary] = []
 var chat_lines: Array[Dictionary] = []
-var banner: Dictionary = {}
+var news: Array[Dictionary] = []      # what the whole city should hear, one after another; the first is showing
+var quick: Dictionary = {}            # a short word to the player, shown at once above the abilities
 var pings: Array[Dictionary] = []
 var show_board := false
 var shop_open := false
@@ -116,7 +117,40 @@ func feed_kill(e: Dictionary) -> void:
 		announce("You took down %s" % e.v.name, Color(0.6, 1.0, 0.65), 1.8)
 
 func announce(s: String, c := Color.WHITE, dur := 2.6) -> void:
-	banner = {"s": s, "c": c, "t": 0.0, "dur": dur}
+	news.append({"s": s, "c": c, "t": 0.0, "dur": dur, "since": game.world.t})
+	if news.size() > 4:
+		news.remove_at(1)
+
+func note(s: String, c := Color.WHITE, dur := 1.0) -> void:
+	quick = {"s": s, "c": c, "t": 0.0, "dur": dur}
+
+## Moves the news on: what is showing makes room sooner when more is waiting, and nothing stale is read out.
+func _pass_news(dt: float) -> void:
+	if not quick.is_empty():
+		quick.t += dt
+		if quick.t > quick.dur:
+			quick = {}
+	if news.is_empty() or game.intro > 0.0:
+		return
+	news[0].t += dt
+	if news[0].t > (news[0].dur if news.size() == 1 else minf(news[0].dur, 1.8)):
+		news.pop_front()
+		while not news.is_empty() and game.world.t - news[0].since > 8.0:
+			news.pop_front()
+
+func _news() -> void:
+	var x := (size.x + 700.0 if shop_open and game.me else size.x) * 0.5
+	if not news.is_empty() and game.intro <= 0.0:
+		var n := news[0]
+		var a := clampf(minf(n.t * 6.0, (n.dur - n.t) * 3.0), 0, 1)
+		var wide := serif.get_string_size(n.s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x * 0.5 + 60.0
+		var dark := Color(0.05, 0.04, 0.07, 0.55 * a)
+		var none := Color(dark, 0.0)
+		for s: float in [-1.0, 1.0]:                       # a strip that fades out to both sides
+			draw_polygon(PackedVector2Array([Vector2(x, 72), Vector2(x + s * wide, 72), Vector2(x + s * wide, 106), Vector2(x, 106)]), PackedColorArray([dark, none, none, dark]))
+		txt(Vector2(x, 97), n.s, 24, Color(n.c, a), 1, serif, 6)
+	if not quick.is_empty():
+		txt(Vector2(x, size.y - 222), quick.s, 18, Color(quick.c, clampf((quick.dur - quick.t) * 5.0, 0, 1)), 1, font, 5)
 
 func chat(u: Unit, s: String) -> void:
 	chat_lines.append({"name": u.name if u else "", "s": s, "t": 0.0, "me": u == game.me})
@@ -170,10 +204,7 @@ func _process(dt: float) -> void:
 	chat_lines = chat_lines.filter(func(n: Dictionary) -> bool: return n.t < 9.0)
 	pings = pings.filter(func(n: Dictionary) -> bool: return n.t < 3.0)
 	hints.tick(dt)
-	if not banner.is_empty() and game.intro <= 0.0:
-		banner.t += dt
-		if banner.t > banner.dur:
-			banner = {}
+	_pass_news(dt)
 
 # ---------------------------------------------------------------- drawing
 
@@ -193,9 +224,7 @@ func _draw() -> void:
 		txt(Vector2(size.x * 0.5, size.y - 20), "Watching bots   -   speed x%s   (+ and - to change, arrow keys to look around, Tab for scores)" % str(game.speed), 15, PAPER, 1)
 	_minimap()
 	_chat()
-	if not banner.is_empty() and game.intro <= 0.0:
-		var a := clampf(minf(banner.t * 6.0, (banner.dur - banner.t) * 3.0), 0, 1)
-		txt(Vector2((size.x + 700.0 if shop_open and game.me else size.x) * 0.5, size.y * 0.21), banner.s, 32 if not shop_open else 26, Color(banner.c.r, banner.c.g, banner.c.b, a), 1, serif, 7)
+	_news()
 	if game.me and not game.me.alive and result < 0:
 		txt(Vector2(size.x * 0.5, size.y * 0.33), "Back in %d" % ceili(game.me.respawn_at - game.world.t), 26, Color(1, 0.8, 0.7), 1, serif, 6)
 		txt(Vector2(size.x * 0.5, size.y * 0.33 + 26), "You can shop while you wait (P)", 14, DIM, 1)
@@ -596,6 +625,8 @@ func _shop() -> void:
 			ids = Items.BUILDS["support_tank" if u.role == "support" and key == "tank" else key].duplicate()
 			for id: String in ids.duplicate():
 				for c: String in Items.DB[id].get("from", []):
+					if c == "boots" and u.items.any(func(o: String) -> bool: return o.begins_with("boots_")):
+						continue                       # wears better ones already
 					if not ids.has(c):
 						ids.append(c)
 		5: ids = Items.DB.keys().filter(func(k: String) -> bool: return not Items.DB[k].has("from"))
@@ -694,7 +725,7 @@ func _buy(id: String) -> void:
 		var why := "Go home to buy"
 		if game.world.can_shop(game.me):
 			why = "Not enough gold" if game.me.gold < Items.price(id, game.me.items) else "No free item slot"
-		announce(why, Color(1, 0.75, 0.6), 1.0)
+		note(why, Color(1, 0.75, 0.6))
 
 func _sell(i: int) -> void:
 	if game.world.sell(game.me, i):

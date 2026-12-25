@@ -136,3 +136,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Looked at 24 creature and prop models close up (carts, ovens, scooter, crab, things thrown): nothing to redo.
 - Paid coffee (caffè sospeso): whoever drinks leaves one behind for 15 gold; the next other person to drink there, friend or rival, gets a coffee 1.6 times as good and the payer gets 35 gold. It outlives the bar's
   change of sides. In two matches about 27 were drunk in each, 4 in 10 by a rival. A golden saucer marks it, at shut bars too. Balance batch with it: seeds 1001-1072.
+- News for the whole city (lottery, ovens, bosses) now waits its turn under the top bar instead of lying over the fight in big letters; short words to the player ("Not ready") have their own place above the
+  abilities and no longer wipe the news out. The shop does not suggest Worn Sneakers to somebody who wears better ones.
+- Coffee bars are solid (`World.bars`, bodies like the ovens): heroes used to stand inside the model, about 130 seconds all told in one match, now none. Coffees per minute over 7 and 8 matches: 1.6 before,
+  1.4 after, within the usual spread. `tools/soak.gd` now reports heroes inside a bar or an oven.

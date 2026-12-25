@@ -1221,7 +1221,7 @@ func _do_cafe() -> void:
 	if i < 0:
 		_do_job()
 		return
-	if me.pos.distance_to(world.cafes[i].pos) > 1.5:
+	if me.pos.distance_to(world.cafes[i].pos) > 2.0:
 		_go(world.cafes[i].pos)
 
 # ---------------------------------------------------------------- growth

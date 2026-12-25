@@ -12,6 +12,7 @@ const FOUNTAIN_R := 7.0
 const TOWER_RANGE := 7.8
 const RECALL_TIME := 7.0
 const CAFE_TIME := 2.0
+const CAFE_BODY := 0.85
 const CAFE_BURN := 110.0
 const CAFE_SIGHT := 11.0
 const CAFE_CUPS := 3            # what an open bar keeps ready
@@ -72,6 +73,7 @@ var next_wave := FIRST_WAVE
 var wave_no := 0
 var camps: Array[Dictionary] = []
 var cafes: Array[Dictionary] = []
+var bars: Array[Unit] = []       # the same as bodies: nobody owns, sees or hits them, people only walk round them
 var scooters: Array[Dictionary] = []      # {id, side, s: how far along, pos, dir, hit: ids already bumped}
 var traffic_at := TRAFFIC_FIRST
 var horned := false
@@ -102,6 +104,12 @@ func _init(seed_value: int = 1, shared_map: GameMap = null) -> void:
 	camps.append({"pos": GameMap.MOUNTAIN_PIT, "type": "mountain", "at": MOUNTAIN_FIRST, "side": 2, "unit": null, "idx": 7})
 	for p: Vector2 in GameMap.CAFES:
 		cafes.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1, "cups": 0, "brewed": 0.0, "paid": -1})
+		var bar := Unit.new()
+		bar.kind = Unit.Kind.TOWER       # stands as firm as an oven
+		bar.team = 2
+		bar.pos = p
+		bar.radius = CAFE_BODY
+		bars.append(bar)
 
 ## A short match: money and experience come faster, heroes are back sooner, the ovens are weaker and everything turns up earlier.
 ## Call it before the first step.
@@ -700,7 +708,7 @@ func _path_to(u: Unit, p: Vector2, avoid: bool) -> void:
 ## A path whose corners and end keep clear of towers. A click on a tower means the foot of it.
 func _route(u: Unit, p: Vector2, avoid := false) -> PackedVector2Array:
 	var path := map.find_path(u.team, u.pos, p, avoid)
-	for s in structures:
+	for s: Unit in structures + bars:
 		if not s.alive or s == u.target:
 			continue
 		var need := s.radius + u.radius + 0.1
@@ -1628,7 +1636,7 @@ func _notice(u: Unit) -> void:
 	u.touch.clear()
 	var at := u.pos
 	var hero := u.kind == Unit.Kind.HERO
-	var lists: Array = [heroes, monsters, structures, minions] if hero else [heroes, lane_minions[u.lane][0], lane_minions[u.lane][1]]
+	var lists: Array = [heroes, monsters, structures, bars, minions] if hero else [heroes, lane_minions[u.lane][0], lane_minions[u.lane][1]]
 	if not hero and (u.target != null or absf(at.x - GameMap.CENTER_X) > 55.0):
 		lists.append(structures)      # on the march, only the ones in the base stand near the road
 	for l: Array in lists:

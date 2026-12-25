@@ -8,6 +8,7 @@ extends SceneTree
 ## Prints one line per match, a line per kind of problem with a count and the first example, and MEMORY lines.
 const Match := preload("res://tools/sim_match.gd")
 var found := {}
+var inside := {}            # hero id -> checks in a row spent inside something solid
 
 func _initialize() -> void:
 	var o := {"n": "6", "seed": "1", "view": "0", "speed": "8", "secs": "50", "quick": "0", "wild": "0"}
@@ -38,6 +39,7 @@ func _initialize() -> void:
 		if w.winner < 0:
 			note("match never ended", "seed %d" % s)
 		w.dispose()
+		inside.clear()
 		w = null
 		memory("after match %d" % (i + 1))
 	if o.wild == "1":
@@ -108,6 +110,14 @@ func report() -> void:
 	quit(1 if found.size() else 0)
 
 func check(w: World, s: int) -> void:
+	for h in w.heroes:                             # nobody may stand inside a bar or an oven for longer than it takes to be moved out
+		var deep := false
+		if h.alive and h.dash_left <= 0.0:
+			for b: Unit in w.structures + w.bars:
+				deep = deep or b.alive and h.pos.distance_to(b.pos) < b.radius + h.radius * 0.6
+		inside[h.id] = int(inside.get(h.id, 0)) + 1 if deep else 0
+		if inside[h.id] == 5:
+			note("hero inside a building", "%s at %s, %.0f s, seed %d" % [h.key, h.pos, w.t, s])
 	var at := "seed %d at %.1f s" % [s, w.t]
 	for l: Array in [w.heroes, w.minions, w.monsters, w.structures]:
 		for u: Unit in l:

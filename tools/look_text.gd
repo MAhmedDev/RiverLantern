@@ -104,7 +104,8 @@ func _initialize() -> void:
 func _look(ui: Ui, page: String, at := Vector2(-50, -50)) -> void:
 	Ui.finger = at
 	if ui is Hud:
-		ui.banner = {}
+		ui.news.assign([{"s": "Margherita drew 22: quick hands and quicker feet for 30 seconds", "c": Color.WHITE, "t": 1.0, "dur": 9.0, "since": 0.0}])
+		ui.quick = {"s": "%s drank the coffee you paid for" % "Nonna Concetta", "c": Color.WHITE, "t": 0.0, "dur": 9.0}
 		ui.numbers.clear()
 		ui.chat_lines.clear()
 	Ui.noted.clear()

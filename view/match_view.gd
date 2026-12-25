@@ -692,7 +692,7 @@ func _consume_events() -> void:
 					sfx.at("hit_big", e.pos, 0.9, 1.2)
 				say(e.u, "bonk", 0.8)
 				if e.u == me:
-					hud.announce("Look both ways!", Color(1.0, 0.86, 0.4), 1.6)
+					hud.note("Look both ways!", Color(1.0, 0.86, 0.4), 1.6)
 			"coffee":
 				_count("coffee", e.u)
 				say(e.u, "coffee", 0.35)
@@ -707,9 +707,9 @@ func _consume_events() -> void:
 					fx.ring(e.u.pos, 2.1, Color(1.0, 0.85, 0.35), 0.8)
 				if e.by == me:
 					hud.number({"gold": true, "pos": me.pos, "amount": int(World.PAID_THANKS)})
-					hud.announce("%s drank the coffee you paid for" % e.u.name, Color(1.0, 0.85, 0.45), 2.0)
+					hud.note("%s drank the coffee you paid for" % e.u.name, Color(1.0, 0.85, 0.45), 2.0)
 				elif e.u == me:
-					hud.announce("This one was paid for by %s" % e.by.name, Color(1.0, 0.85, 0.45), 2.0)
+					hud.note("This one was paid for by %s" % e.by.name, Color(1.0, 0.85, 0.45), 2.0)
 			"paid_left":
 				if e.u == me:
 					hud.hints.tell("paid")
@@ -822,7 +822,7 @@ func _key(e: InputEventKey) -> void:
 		return
 	if e.pressed and e.keycode == KEY_Y:
 		locked = not locked
-		hud.announce("Camera locked" if locked else "Camera free", Color.WHITE, 1.0)
+		hud.note("Camera locked" if locked else "Camera free", Color.WHITE, 1.0)
 	if me == null:
 		if e.pressed and e.keycode == KEY_EQUAL: speed = minf(8.0, speed * 2.0)
 		if e.pressed and e.keycode == KEY_MINUS: speed = maxf(0.5, speed * 0.5)
@@ -885,11 +885,11 @@ func _cast(slot: int) -> void:
 			world.cmd_move(me, goal)
 	elif me.alive:
 		if me.rank(slot) == 0:
-			hud.announce("Not learned yet (Ctrl + key to learn)", Color(1, 0.8, 0.6), 1.0)
+			hud.note("Not learned yet (Ctrl + key to learn)", Color(1, 0.8, 0.6), 1.0)
 		elif world.t < me.cd[slot]:
-			hud.announce("Not ready", Color(1, 0.8, 0.6), 0.6)
+			hud.note("Not ready", Color(1, 0.8, 0.6), 0.6)
 		elif me.mana < me.mana_cost(slot):
-			hud.announce("Not enough mana", Color(0.6, 0.8, 1.0), 0.8)
+			hud.note("Not enough mana", Color(0.6, 0.8, 1.0), 0.8)
 
 func _sync_aim() -> void:
 	var slot := aim_slot if aim_slot >= 0 else hud.hover_slot
