@@ -441,16 +441,40 @@ func _lamp(p: Vector2, g: float) -> void:
 	_turned(p, g + 2.75, [[0.0, 0.05], [0.10, 0.0]], 6, iron, STEEL)
 	lamps.append([p, 4.6, 1.0])
 
+## A market stall: a trestle with sloping crates, four poles and a striped cloth over the back half, so the goods still show from above.
 func _stall(p: Vector2, g: float) -> void:
 	var yaw := rng.randf_range(-0.3, 0.3)
-	_box(p, Vector2(0.52, 0.30), g, g + 0.46, Color(0.52, 0.36, 0.22), PLAIN, -1, Color.BLACK, yaw)
-	var goods := [Color(0.88, 0.14, 0.08), Color(1.0, 0.82, 0.12), Color(0.98, 0.52, 0.10), Color(0.24, 0.52, 0.16), Color(0.46, 0.12, 0.34), Color(0.70, 0.78, 0.84)]
 	var u := Vector2.from_angle(yaw)
+	var w := Vector2(-u.y, u.x)                          # toward the street
+	var wood := Color(0.52, 0.36, 0.22).darkened(rng.randf() * 0.25)
+	for s: Vector2 in [Vector2(-0.62, 0.30), Vector2(0.62, 0.30), Vector2(-0.62, -0.38), Vector2(0.62, -0.38)]:
+		var q := p + u * s.x + w * s.y
+		_bar(Vector3(q.x, g, q.y), Vector3(q.x, g + (0.42 if s.y > 0.0 else 1.42), q.y), 0.028, wood.darkened(0.3))
+	_box(p, Vector2(0.68, 0.34), g + 0.36, g + 0.42, wood, PLAIN, -1, Color.BLACK, yaw)
+	_box(p + w * 0.33, Vector2(0.68, 0.012), g + 0.10, g + 0.42, _pick([Color(0.66, 0.15, 0.12), Color(0.16, 0.36, 0.24), Color(0.20, 0.34, 0.52), Color(0.86, 0.80, 0.66)]), PLAIN, -1, Color.BLACK, yaw)
+	var goods := [Color(0.88, 0.14, 0.08), Color(1.0, 0.82, 0.12), Color(0.98, 0.52, 0.10), Color(0.24, 0.52, 0.16), Color(0.46, 0.12, 0.34), Color(0.70, 0.78, 0.84), Color(0.92, 0.88, 0.74)]
 	for k in 3:
 		var c := _pick(goods)
-		for j in 6:
-			var q := p + u * ((k - 1) * 0.33 + (j % 3 - 1) * 0.09) + Vector2(-u.y, u.x) * (floorf(j / 3.0) - 0.5) * 0.22
-			_turned(q, g + 0.52, [[-0.07, 0.0], [0.0, 0.075], [0.07, 0.0]], 6, c.darkened(rng.randf() * 0.15))
+		var o := p + u * (k - 1) * 0.44
+		for row in 2:                                      # two crates, the back one higher
+			var mid := o + w * (0.15 - row * 0.31)
+			var y := g + 0.42 + row * 0.13
+			_box(mid, Vector2(0.20, 0.145), y - row * 0.13, y + 0.09, wood.lightened(0.18), PLAIN, PLAIN, c.darkened(0.55), yaw)
+			var kind := c if rng.randf() < 0.6 else _pick(goods)
+			for j in 8:
+				var q := mid + u * ((j % 4 - 1.5) * 0.095) + w * ((floorf(j / 4.0) - 0.5) * 0.13)
+				_turned(q, y + 0.11 + 0.02 * float(j % 3 == 0), [[-0.055, 0.02], [0.0, 0.058], [0.055, 0.012]], 6, (kind as Color).darkened(rng.randf() * 0.18))
+	var cloth := _pick([Color(0.80, 0.16, 0.12), Color(0.14, 0.42, 0.26), Color(0.95, 0.70, 0.16), Color(0.16, 0.40, 0.66)])
+	for k in 8:
+		var a := p + u * ((k / 8.0 - 0.5) * 1.52)
+		var b := p + u * (((k + 1) / 8.0 - 0.5) * 1.52)
+		var col: Color = cloth if k % 2 == 0 else Color(0.95, 0.92, 0.84)
+		var f := func(q: Vector2, d: float, h: float) -> Vector3: return Vector3((q + w * d).x, g + h, (q + w * d).y)
+		_quad(f.call(a, 0.12, 1.18), f.call(b, 0.12, 1.18), f.call(b, -0.46, 1.46), f.call(a, -0.46, 1.46), col, PLAIN)
+		_quad(f.call(a, 0.125, 1.07), f.call(b, 0.125, 1.07), f.call(b, 0.12, 1.18), f.call(a, 0.12, 1.18), col.darkened(0.12), PLAIN)
+	for x: float in [-0.70, 0.70]:
+		var q := p + u * x
+		_bar(Vector3((q - w * 0.42).x, g + 1.42, (q - w * 0.42).y), Vector3((q + w * 0.12).x, g + 1.17, (q + w * 0.12).y), 0.018, wood.darkened(0.3))
 
 func _crates(p: Vector2, g: float) -> void:
 	for k in rng.randi_range(1, 3):

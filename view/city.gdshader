@@ -33,8 +33,27 @@ void fragment() {
 			c *= 1.0 - 0.30 * smoothstep(0.30, 0.0, abs(q.x)) * smoothstep(0.0, 0.26, q.y) * step(q.y, lo) * (shop ? 0.0 : 1.0) * nz.g * 1.6;
 			c = mix(c, mix(paint, vec3(0.86, 0.79, 0.65), 0.72), frame); float open = step(0.24, hash(vec2(id, 3.0)));
 			if (leafs > 0.5) { c = wood * (0.72 + 0.45 * smoothstep(0.35, 0.65, abs(fract(q.y * 17.0) - 0.5) * 2.0)); }
+			if (shop && abs(q.x) < hw + 0.04 && q.y > 0.95 && q.y < 1.15 && hash(vec2(id, 11.0)) < 0.62) {      // a painted board with a name nobody can read from up here
+				float k = hash(vec2(id, 12.0)); vec3 board = k < 0.3 ? vec3(0.05, 0.16, 0.10) : (k < 0.55 ? vec3(0.34, 0.045, 0.035) : (k < 0.8 ? vec3(0.05, 0.11, 0.24) : vec3(0.70, 0.62, 0.45))); vec2 l = vec2(q.x * 21.0, (q.y - 1.05) / 0.055); float cell = floor(l.x);
+				float glyph = step(abs(l.y), 0.55 + 0.45 * step(0.6, hash(vec2(cell, id)))) * step(abs(fract(l.x) - 0.5), 0.34) * step(0.22, abs(fract(l.x * (1.0 + step(0.5, hash(vec2(cell, id + 2.0)))) + l.y * 0.2) - 0.5)) * step(0.16, hash(vec2(cell, id + 5.0))) * step(abs(q.x), hw - 0.03);
+				c = mix(board, k < 0.8 ? vec3(0.86, 0.68, 0.34) : vec3(0.30, 0.05, 0.04), glyph * 0.9) * (0.85 + 0.3 * fine.g);
+			}
 			if (hole > 0.5) {
-				if (shop) { float plank = abs(fract(q.y * 9.0) - 0.5); c = hash(vec2(id, 7.0)) < 0.45 ? wood * 1.3 * (0.75 + 0.5 * step(0.06, abs(q.x))) : vec3(0.28, 0.29, 0.30) * (0.75 + 0.5 * plank); if (hash(vec2(id, 8.0)) < 0.40) { c = vec3(0.10, 0.07, 0.05); e = vec3(1.0, 0.56, 0.22) * (0.35 + 0.65 * q.y) * mix(0.55, 1.5, dusk); } }
+				if (shop) {
+					float v = hash(vec2(id, 8.0)); float w = abs(q.x) / hw; float soft = smoothstep(0.030, 0.008, aa);
+					if (v < 0.34) {          // open: a counter, shelves of things behind it, a lamp
+						float row = q.y * 5.2; vec2 cell = vec2(floor(q.x * 17.0), floor(row)); float good = hash(cell + id * 9.0); float item = step(abs(fract(q.x * 17.0) - 0.5), 0.40) * step(0.08, fract(row)) * step(fract(row), 0.36 + 0.44 * hash(cell + 3.1)); vec3 g = 0.5 + 0.5 * cos(6.2832 * (good + vec3(0.0, 0.36, 0.70)));
+						c = mix(vec3(0.10, 0.06, 0.035), g * vec3(0.42, 0.30, 0.18), item * soft); e = vec3(1.0, 0.56, 0.22) * (0.16 + 0.60 * q.y) * mix(0.55, 1.5, dusk) * mix(vec3(1.0), 0.25 + g, item * soft);
+						if (q.y < 0.27) { c = wood * (1.6 + 0.5 * step(0.235, q.y)) * (0.8 + 0.3 * step(0.08, abs(fract(q.x * 7.0) - 0.5))); e = vec3(0.0); }
+					} else if (v < 0.70) {   // a double door: panels, a gap, brass, a fanlight above
+						float py = fract(q.y / 0.31); float panel = step(abs(w - 0.52), 0.30) * step(0.13, py) * step(py, 0.87); float lip = panel - step(abs(w - 0.52), 0.24) * step(0.19, py) * step(py, 0.81);
+						c = wood * 1.55 * (1.0 - 0.26 * panel + 0.30 * lip) * (0.85 + 0.3 * fine.g) * mix(0.35, 1.0, step(0.035, w)); c = mix(c, vec3(0.80, 0.56, 0.20), smoothstep(0.024, 0.016, length(vec2(abs(q.x) - 0.035, q.y - 0.36))));
+						if (q.y > 0.64) { vec2 o = vec2(q.x, q.y - 0.64); float fan = step(0.10, abs(fract(atan(o.y, o.x) / 3.1416 * 5.0) - 0.5) * 2.0 * length(o) * 5.0); c = mix(wood * 1.3, vec3(0.05, 0.07, 0.09), fan * step(0.66, q.y)); e = vec3(1.0, 0.62, 0.28) * fan * step(0.66, q.y) * mix(0.05, 1.3, dusk) * step(0.4, hash(vec2(id, 6.0))); }
+					} else {                 // the roller is down, and somebody has been at it with a brush
+						float rib = 0.5 + 0.5 * sin(q.y * 95.0); vec3 pt = hash(vec2(id, 7.0)) < 0.5 ? vec3(0.21, 0.27, 0.26) : vec3(0.30, 0.22, 0.17); c = pt * mix(0.95, 0.62 + 0.62 * rib, soft) * (0.75 + 0.5 * nz.g); vec3 ink = 0.5 + 0.5 * cos(6.2832 * (hash(vec2(id, 4.0)) + vec3(0.0, 0.33, 0.67)));
+						float wave = q.y - 0.40 - 0.10 * sin(q.x * 21.0 + id * 40.0) - 0.05 * sin(q.x * 47.0); c = mix(c, ink * 0.55, smoothstep(0.034, 0.022, abs(wave)) * step(w, 0.82) * step(0.45, hash(vec2(id, 2.0)))); c *= mix(0.45, 1.0, step(0.05, q.y));
+					}
+				}
 				else if (open < 0.5) { c = wood * (0.72 + 0.45 * smoothstep(0.35, 0.65, abs(fract(q.y * 17.0) - 0.5) * 2.0)) * step(0.012, abs(q.x)); }
 				else { float bar = max(step(abs(q.x), 0.013), step(abs(q.y - 0.72), 0.013)); c = mix(vec3(0.045, 0.060, 0.075), vec3(0.86, 0.82, 0.74), bar); rough = 0.18; float lit = step(hash(vec2(id, 5.0)), mix(0.10, 0.72, dusk)); e = vec3(1.0, 0.62, 0.28) * lit * (1.0 - bar) * mix(0.35, 1.9, dusk) * (0.7 + 0.5 * fine.r); }
 			}

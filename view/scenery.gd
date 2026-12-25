@@ -436,6 +436,10 @@ func _plant() -> void:
 	var bins := {}
 	city = City.new()
 	city.build(self)
+	var paving := Paving.new()
+	paving.build(self)
+	add_child(paving)
+	plant_mats.append(paving.material_override)
 	for t: Array in city.trees:
 		var p: Vector2 = t[0]
 		var k: String = t[1]
