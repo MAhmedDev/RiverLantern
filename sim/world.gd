@@ -558,7 +558,7 @@ func _status(u: Unit) -> void:
 	else:
 		u.shield = 0.0
 	if t < u.tempo_until:
-		asp += 0.03 * u.tempo
+		asp += 0.04 * u.tempo
 	u.ms_now = u.ms * (1.0 + haste) * (1.0 - slow)
 	u.aspd_now = minf(2.5, u.aspd * (1.0 + asp))
 	u.dmg_rate *= 0.965
@@ -1247,7 +1247,7 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 	if src != null:
 		if src.kind == Unit.Kind.HERO:
 			if t < src.jinx_until:
-				amount *= 0.90
+				amount *= 0.88
 			if src.passive() == "execute" and dst.hp_frac() < 0.45:
 				amount *= 1.14
 			if dst.kind == Unit.Kind.MONSTER and src.role == "alleys":

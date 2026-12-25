@@ -120,3 +120,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   the streets stay as they were); window boxes get nine leaves each. Lichen on the roofs is read blurred and stains whole tiles, no more diagonal scratches.
 - Step 3 again, loading: `_quad` and `_turned` in `view/city.gd` write to the mesh in one go. Same meshes (compared number by number, differences below 0.000002),
   the city builds in 1.7 s instead of 3.4 s, a match starts in about 2.7 s instead of 4.4 s (measured with other work running).
+- Balance over 216 matches (seeds 501-572, 601-672, 701-772; 144 with deliveries): 42 to 61%. Pasquale beat both other mages 61% of the time and less damage changed nothing, so it is
+  his two holds: root 1.3 → 1.0 s. Mimì 42%: each quick attack in a row gives 4% instead of 3%. Zia Assunta 42%: jinxed heroes deal 12% less instead of 10%. To be checked with seeds 801-872.
