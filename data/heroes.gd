@@ -79,9 +79,9 @@ const DB := {
 		"trick": "Fight from the edge of your reach: the far end of Two Back Hooves hits 40% harder.",
 		"passive": {"id": "regen", "name": "Siesta", "desc": "After 5s out of combat, regenerate 2% of maximum health per second."},
 		"abilities": [
-			{"name": "Two Back Hooves", "kind": "cone", "desc": "Kick a wide arc. Physics does the rest: the far end hits 40% harder.", "range": 3.8, "angle": 120, "cast": 0.2, "cd": [6, -0.45], "mana": [30, 2], "dmg": [74, 38], "hp": 0.03, "ad": 0.7, "type": "magic", "tip": [0.58, 1.4]},
-			{"name": "Thick Skin", "kind": "buff", "desc": "Lay the ears back: absorb damage and restore health.", "cast": 0.0, "cd": [14, -1.0], "mana": [45, 0], "shield": [74, 42], "shield_hp": 0.07, "heal": [40, 25], "dur": 4.0},
-			{"name": "Downhill, With Lemons", "kind": "dash", "desc": "Rear up, then gallop ahead, stunning the first enemy hero in the way.", "range": 7.5, "speed": 14, "width": 0.7, "cd": [16, -1.1], "mana": [55, 0], "dmg": [55, 35], "hp": 0.03, "ad": 0.4, "type": "magic", "stun": 0.9, "stop": true, "cast": 0.3},
+			{"name": "Two Back Hooves", "kind": "cone", "desc": "Kick a wide arc. Physics does the rest: the far end hits 40% harder.", "range": 3.8, "angle": 120, "cast": 0.2, "cd": [6, -0.45], "mana": [30, 2], "dmg": [62, 31], "hp": 0.022, "ad": 0.55, "type": "magic", "tip": [0.58, 1.4]},
+			{"name": "Thick Skin", "kind": "buff", "desc": "Lay the ears back: absorb damage and restore health.", "cast": 0.0, "cd": [14, -1.0], "mana": [45, 0], "shield": [70, 38], "shield_hp": 0.055, "heal": [30, 19], "dur": 4.0},
+			{"name": "Downhill, With Lemons", "kind": "dash", "desc": "Rear up, then gallop ahead, stunning the first enemy hero in the way.", "range": 7.5, "speed": 14, "width": 0.7, "cd": [16, -1.1], "mana": [55, 0], "dmg": [45, 28], "hp": 0.022, "ad": 0.4, "type": "magic", "stun": 0.9, "stop": true, "cast": 0.3},
 			{"name": "Not Moving", "kind": "blast", "desc": "Sit down. The stubbornness spreads, holding every enemy in the area.", "range": 9, "radius": 3.0, "delay": 1.0, "cast": 0.25, "cd": [110, -15], "mana": [100, 0], "dmg": [170, 105], "hp": 0.03, "ad": 0.6, "type": "magic", "root": 1.9},
 		]},
 	"fiammetta": {

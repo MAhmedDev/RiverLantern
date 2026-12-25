@@ -37,6 +37,7 @@ var bakery: Bakery
 var dens: Dens
 var larder: Larder
 var coat_man: CoatMan
+var homeward: Homeward
 var ruins: Ruins
 var traffic: Traffic
 var fog_now := PackedFloat32Array()
@@ -126,6 +127,9 @@ func _ready() -> void:
 	larder = Larder.new()
 	larder.game = self
 	add_child(larder)
+	homeward = Homeward.new()
+	homeward.game = self
+	add_child(homeward)
 	coat_man = CoatMan.new()
 	coat_man.game = self
 	add_child(coat_man)
@@ -349,15 +353,26 @@ func _sync_units(alpha: float, dt: float) -> void:
 				add_child(v)
 				v.setup(u, my_team if me else -1)
 				views[u.id] = v
+				v.visible = shown(u)                 # or it would fade out where nobody may know of it
 				if u.kind == Unit.Kind.MINION and world.wave_no > 0 and world.t - (world.next_wave - World.WAVE_EVERY) < 0.25:
 					v.bake(bakery.mouth(u.team, u.lane))
 			v.stun = u.stunned(world.t) and not over
 			v.party = 0 if world.winner < 0 or not over or u.kind == Unit.Kind.MONSTER else (1 if u.team == world.winner else -1)
-			v.sync(alpha, dt, shown(u) and u.pos.distance_squared_to(focus) < reach)
+			var close := u.pos.distance_squared_to(focus) < reach
+			v.fades = me != null and u.team != my_team and close and not (u.kind in [Unit.Kind.TOWER, Unit.Kind.CORE])
+			v.sync(alpha, dt, shown(u) and close, close)
 			if u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE and v.visible:
 				var step := scenery.foot_y(u.pos)
 				if u.vel != Vector2.ZERO:                      # a foot goes up before the step, not on it
 					step = maxf(step, scenery.foot_y(u.pos + u.vel * 0.11))
+				if u.kind == Unit.Kind.HERO:
+					var up := homeward.lift(u)
+					var was: float = v.body.position.y
+					v.body.position.y = up.x
+					v.body.rotation.y += up.y
+					if was > 0.0 and up.x <= 0.0 and u.recall_end <= 0.0 and v.rig:
+						v.rig.landed = maxf(v.rig.landed, 1.0)
+						fx.dust(u.pos, 1.3)
 				if u.boat >= 0:                                # on the boards of the water taxi
 					step = taxi.boats[u.boat].position.y + 0.12
 				v.position.y = lerpf(v.position.y, step, minf(1.0, dt * 14.0))
@@ -732,6 +747,8 @@ func _consume_events() -> void:
 			"recalled", "respawn":
 				if shown(e.u):
 					fx.pillar(e.u.pos, Game.TEAM_COLOR[e.u.team], 6.0, 0.8)
+				if e.t == "recalled":
+					homeward.arrived(e.u)
 				if e.u == me:
 					focus = me.pos
 				if e.t == "respawn":
@@ -990,6 +1007,9 @@ func _key(e: InputEventKey) -> void:
 		return
 	if over or paused:
 		return
+	if e.pressed and hud.talking and e.keycode >= KEY_1 and e.keycode < KEY_1 + TeamBrain.ORDERS.size():
+		ask(e.keycode - KEY_1)
+		return
 	if KEYS.has(e.keycode):
 		var slot: int = KEYS[e.keycode]
 		if e.pressed and e.ctrl_pressed and slot < 4:
@@ -1015,6 +1035,8 @@ func _key(e: InputEventKey) -> void:
 		KEY_B: world.cmd_recall(me)
 		KEY_P: hud.toggle_shop()
 		KEY_T: deal()
+		KEY_Z: hud.undo()
+		KEY_ENTER, KEY_KP_ENTER: hud.talking = not hud.talking
 		KEY_1, KEY_2, KEY_3, KEY_4:
 			if me.alive and world.t >= _waved:
 				_waved = world.t + 1.5
@@ -1037,9 +1059,16 @@ func deal() -> void:
 	elif no == "have":
 		hud.note("You already have one", Color(1, 0.8, 0.6), 1.2)
 
+## An order to the team from the list in the chat.
+func ask(n: int) -> void:
+	hud.talking = false
+	hud.chat(me, TeamBrain.ORDERS[n] + ".")
+	(world.brains[my_team] as TeamBrain).ask(n, me)
+	sfx.play("click")
+
 func rally(p: Vector2) -> void:
 	var b: TeamBrain = world.brains[my_team]
-	b.rally = {"pos": world.map.clamp_walk(p), "until": world.t + 14.0}
+	b.call_to(world.map.clamp_walk(p))
 	fx.ring(p, 3.0, Color(0.5, 0.9, 1.0), 1.2)
 	fx.pillar(p, Color(0.5, 0.9, 1.0), 6.0, 1.2)
 	hud.ping(p)

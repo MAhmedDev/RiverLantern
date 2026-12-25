@@ -25,14 +25,14 @@ echo "took $SECONDS s"
 bad=0
 grep -hE '^FAIL' "$out/controls.log" && bad=1
 echo "controls: $(grep -c '^PASS' "$out/controls.log") pass, $(grep -c '^FAIL' "$out/controls.log") fail"
-[ "$(grep -c '^PASS' "$out/controls.log")" -ge "${CONTROLS:-21}" ] || { bad=1; echo "some control checks did not run"; }
+[ "$(grep -c '^PASS' "$out/controls.log")" -ge "${CONTROLS:-44}" ] || { bad=1; echo "some control checks did not run"; }
 grep -hE '^(MATCH|PROBLEM)' "$out"/match_*.log "$out/wild.log" "$out/view.log"
 grep -hP '^PROBLEM (?!none)' "$out"/match_*.log "$out/wild.log" "$out/view.log" > /dev/null && bad=1
 [ "$(cat "$out"/match_*.log | grep -c '^MATCH')" = 4 ] || { bad=1; echo "a match did not finish"; }
 grep -q '^MATCH' "$out/wild.log" || { bad=1; echo "the match with random players did not finish"; }
 grep -hE 'SAME|DIFF' "$out/same.log" | tail -1; grep -q 'SAME' "$out/same.log" || bad=1
 for f in "$out"/text.log "$out"/text_2100x900.log "$out"/text_1600x1200.log; do grep -h '^TEXT' "$f"; grep -q '^TEXT good' "$f" || { bad=1; echo "texts overlap or stick out: $f"; }; done
-grep -h '^FAIL' "$out/rules.log" && bad=1; echo "rules: $(grep -c '^PASS' "$out/rules.log") pass"; [ "$(grep -c '^PASS' "$out/rules.log")" -ge 32 ] || bad=1
+grep -h '^FAIL' "$out/rules.log" && bad=1; echo "rules: $(grep -c '^PASS' "$out/rules.log") pass"; [ "$(grep -c '^PASS' "$out/rules.log")" -ge 39 ] || bad=1
 grep -hE '^(PASS|FAIL)' "$out/overlap.log"; grep -q '^PASS' "$out/overlap.log" || bad=1
 grep -h '^BAD' "$out/power.log" && { bad=1; echo "a price or an upgrade in the shop makes no sense"; }; grep -q 'thermos' "$out/power.log" || bad=1
 if grep -lE 'SCRIPT ERROR|Parse Error' "$out"/*.log; then grep -hE -A4 'SCRIPT ERROR|Parse Error' "$out"/*.log | sort | uniq -c | sort -rn | head -20; bad=1; fi

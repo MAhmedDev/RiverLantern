@@ -28,8 +28,10 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 | Ctrl + Q W E R | Learn an ability |
 | D / F | Shortcut (a short jump) / Espresso, or the Slipper against animals if you play the alleys |
 | B / P / Tab | Recall / shop / scoreboard |
+| Z | Take back the last thing you bought or sold, until you leave home |
 | T | Buy from the man with the coat, or throw his brick |
 | G, or Alt + left click | Call your team to a place |
+| Enter | Ask your team: group, take the big monster, push, defend, fall back |
 | 1 2 3 4 | Speak with your hands: what do you want, perfect, against bad luck, come here |
 | Space / Y | Centre on your hero / lock or free the camera |
 | Mouse wheel | Zoom |
@@ -136,3 +138,7 @@ The usage is at the top of each file.
     tools/export.sh
 
 Makes `build/RiverRivals-linux.tar.gz`, which runs without Godot. It needs Godot's export templates for the same version.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Music, sounds and some of the pictures were generated from our own descriptions. Builds also carry the notices of Godot Engine and its libraries.

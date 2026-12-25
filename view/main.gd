@@ -381,6 +381,13 @@ func _seek(w: World, what: String) -> Vector2:
 				match_view.me.gold = maxf(match_view.me.gold, w.coat_price(match_view.me) + 80.0)
 				match_view.me.pos = w.coat_pos() + Vector2(1.2, 1.4)
 				return w.coat_pos()
+		elif what == "home":         # until=home: we are on our way home, home=0 to 1: how far
+			if w.t > 120.0 and match_view.me.alive and match_view.me.pos.distance_to(GameMap.FOUNTAIN[match_view.my_team]) > 40.0 and match_view.me.boat < 0 and match_view.me.pos.distance_to(Vector2(80, 50)) > 30.0:
+				var mind: TeamBrain = w.brains[match_view.my_team]
+				mind.bots.assign(mind.bots.filter(func(b: Bot) -> bool: return b.me != match_view.me))
+				w.cmd_stop(match_view.me)
+				match_view.me.recall_end = w.t + World.RECALL_TIME * (1.0 - float(opts.get("home", "0.6")))
+				return match_view.me.pos
 		elif what == "brick":        # until=brick: we have just thrown one at somebody
 			for h in w.heroes:
 				if w.t > 200.0 and h.alive and h.team != match_view.my_team and h.pos.distance_to(w.cores[h.team].pos) > 30.0 and not w.minions.any(func(m: Unit) -> bool: return m.alive and m.pos.distance_to(h.pos) < 12.0):

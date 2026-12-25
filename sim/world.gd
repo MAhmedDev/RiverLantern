@@ -11,6 +11,8 @@ const XP_RANGE := 15.0
 const FOUNTAIN_R := 7.0
 const TOWER_RANGE := 7.8
 const RECALL_TIME := 7.0
+const FRESH := 0.75             # how much faster a hero walks back into the city from home,
+const FRESH_FOR := 16.0         # for how long, unless somebody hurts them or they hurt somebody
 const CAFE_TIME := 2.0
 const CAFE_BODY := 0.85
 const CAFE_BURN := 110.0
@@ -500,7 +502,25 @@ func can_shop(u: Unit) -> bool:
 	return not u.alive or in_fountain(u)
 
 func buy(u: Unit, id: String) -> bool:
-	return can_shop(u) and _take(u, id, Items.price(id, u.items))
+	var before := u.items.duplicate()
+	var price := Items.price(id, u.items)
+	if not can_shop(u) or not _take(u, id, price):
+		return false
+	u.ledger.append([before, u.items.duplicate(), price])
+	return true
+
+## Takes back the last thing bought or sold, for the full price, until the hero leaves home.
+func undo(u: Unit) -> bool:
+	if not can_undo(u):
+		return false
+	var last: Array = u.ledger.pop_back()
+	u.items.assign(last[0])
+	u.gold += last[2]
+	recalc(u)
+	return true
+
+func can_undo(u: Unit) -> bool:
+	return can_shop(u) and not u.ledger.is_empty() and u.items == u.ledger[-1][1] and u.gold + u.ledger[-1][2] >= 0.0
 
 func _take(u: Unit, id: String, price: float) -> bool:
 	if u.gold < price:
@@ -520,8 +540,11 @@ func _take(u: Unit, id: String, price: float) -> bool:
 func sell(u: Unit, index: int) -> bool:
 	if not can_shop(u) or index < 0 or index >= u.items.size():
 		return false
-	u.gold += floorf(Items.DB[u.items[index]].cost * 0.7)
+	var before := u.items.duplicate()
+	var pay := floorf(Items.DB[u.items[index]].cost * 0.7)
+	u.gold += pay
 	u.items.remove_at(index)
+	u.ledger.append([before, u.items.duplicate(), -pay])
 	recalc(u)
 	return true
 
@@ -730,6 +753,15 @@ func _status(u: Unit) -> void:
 		u.shield = 0.0
 	if t < u.tempo_until:
 		asp += 0.04 * u.tempo
+	if u.kind == Unit.Kind.HERO:
+		if not u.ledger.is_empty() and not can_shop(u):
+			u.ledger.clear()
+		if t > 60.0 and in_fountain(u):
+			u.fresh_until = t + FRESH_FOR
+		elif u.last_combat > u.fresh_until - FRESH_FOR:
+			u.fresh_until = -1.0
+		if t < u.fresh_until:
+			haste = maxf(haste, FRESH)
 	u.ms_now = u.ms * (1.0 + haste) * (1.0 - slow)
 	if u.kind == Unit.Kind.HERO and map.wading(u.pos):
 		u.ms_now *= GameMap.WADE

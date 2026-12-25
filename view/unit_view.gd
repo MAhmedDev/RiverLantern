@@ -226,7 +226,17 @@ func _soon(ahead: float, v: Vector2) -> Vector2:
 		left -= l
 	return p
 
-func sync(alpha: float, dt: float, shown: bool) -> void:
+const FADE := 0.25
+var veil := 0.0                 # 1: not there at all
+var fades := false              # an enemy, whom the fog can hide
+
+func _veil(n: Node, v: float) -> void:
+	if n is GeometryInstance3D:
+		n.transparency = v
+	for c in n.get_children():
+		_veil(c, v)
+
+func sync(alpha: float, dt: float, shown: bool, near := true) -> void:
 	if dying >= 0.0:
 		dying += dt
 		if rig:
@@ -247,6 +257,15 @@ func sync(alpha: float, dt: float, shown: bool) -> void:
 		return
 	if shown and not visible:
 		spot = Vector2.INF
+	if fades and shown != visible or veil > 0.0:       # out of the fog and into it: a quarter of a second, not from one picture to the next
+		if shown and not visible:
+			veil = 1.0
+		veil = clampf(veil + (-dt if shown else dt) / FADE, 0.0, 1.0)
+		_veil(self, veil)
+		if not shown and near and veil < 1.0:
+			return                                     # where they were last seen
+		if not shown:
+			veil = 0.0
 	visible = shown
 	if not shown:
 		return

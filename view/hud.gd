@@ -64,11 +64,15 @@ func shade(seen: PackedFloat32Array) -> void:
 func modal() -> bool:
 	return menu_open or shop_open
 
+var talking := false            # the list of what one can ask of the team is open
+
 func toggle_shop() -> void:
 	shop_open = not shop_open
 
 func escape() -> void:
-	if shop_open:
+	if talking:
+		talking = false
+	elif shop_open:
 		shop_open = false
 	elif result < 0:
 		menu_open = not menu_open
@@ -377,6 +381,16 @@ func _feed() -> void:
 
 func _chat() -> void:
 	var y := size.y - 170.0
+	if game.me and result < 0 and not modal():
+		if talking:
+			var n := TeamBrain.ORDERS.size()
+			var r := Rect2(12, y - 12 - n * 32.0, 232, n * 32.0 + 12.0)
+			panel(r, Color(0.04, 0.07, 0.17, 0.95))
+			for i in n:
+				button(Rect2(r.position + Vector2(7, 7 + i * 32), Vector2(218, 28)), "%d   %s" % [i + 1, TeamBrain.ORDERS[i]], game.ask.bind(i), false, 14)
+			y = r.position.y - 12.0
+		else:
+			txt(Vector2(14, y + 24), "Enter: ask your team", 13, Color(PAPER, 0.75))
 	for i in range(chat_lines.size() - 1, -1, -1):
 		var l := chat_lines[i]
 		var a := clampf(9.0 - l.t, 0, 1)
@@ -795,6 +809,8 @@ func _shop() -> void:
 		if ir.has_point(mouse()):
 			tip = {"title": Items.DB[id].name, "body": Items.describe(id) + "\nRight-click to sell", "pos": Vector2(76 + SHOP_W + 175, ir.position.y), "right": "sell %d" % int(Items.DB[id].cost * 0.7)}
 		hot(ir, _pick.bind(id), _sell.bind(i))
+	if can:
+		button(Rect2(r.position.x + 330, foot + 14, 104, 30), "Undo (Z)", undo, false, 14, game.world.can_undo(u))
 	txt(Vector2(left.end.x - 22, foot + 25), "%d gold" % int(u.gold), 19, GOLD, 2)
 	txt(Vector2(left.end.x - 22, foot + 43), "Right-click an item to buy", 11, DIM, 2)
 
@@ -1113,16 +1129,23 @@ func _sell(i: int) -> void:
 	if game.world.sell(game.me, i):
 		game.sfx.play("gold")
 
+func undo() -> void:
+	if game.world.undo(game.me):
+		shop_pick = ""
+		game.sfx.play("gold")
+	elif shop_open:
+		note("Nothing to undo", Color(1, 0.75, 0.6), 1.0)
+
 func _menu() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5))
 	var r := Rect2(size.x * 0.5 - 330, size.y * 0.5 - 240, 660, 480)
 	panel(r, Color(0.07, 0.07, 0.1, 0.98))
 	awning(r)
 	txt(r.position + Vector2(330, 58), "Paused", 28, BRASS, 1, serif)
-	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "shortcut / espresso or slipper"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["T", "buy from the coat / throw a brick"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
+	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "shortcut / espresso or slipper"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["T", "buy from the coat / throw a brick"], ["G or Alt + click", "call allies to a spot"], ["Enter", "ask your team for something"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
 	for i in keys.size():
-		txt(r.position + Vector2(40, 94 + i * 21), keys[i][0], 14, BRASS)
-		txt(r.position + Vector2(180, 94 + i * 21), keys[i][1], 14)
+		txt(r.position + Vector2(40, 90 + i * 20), keys[i][0], 14, BRASS)
+		txt(r.position + Vector2(180, 90 + i * 20), keys[i][1], 14)
 	var x := r.position.x + 400
 	var s := game.settings
 	button(Rect2(x, r.position.y + 86, 220, 34), "Resume", escape, true)

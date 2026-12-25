@@ -163,9 +163,41 @@ func _bars() -> void:
 			elif u.recall_end > 0.0: note = "returning"
 			if note != "":
 				txt(r2.position + Vector2(w2 * 0.5, -19), note, 12, Color(1, 0.9, 0.4), 1)
+			if u == hud.game.me:
+				_eye(Vector2(lv.position.x - 17.0, r2.position.y + 7.0))
 			for i in u.bag.size():                             # what they carry: worth fighting for
 				_food(Vector2(r2.end.x + 12.0 + i * 17.0, r2.position.y + 6.0), 9.0, u.bag[i])
 			_bubble(u, r2.position + Vector2(w2 * 0.5, -20 if note == "" else -34))
+
+var _open := 0.0               # 1: the enemy sees us
+var _blink := 0.0
+
+## Beside our own bar: an open eye while the other side can see us, a closed one while we are hidden.
+func _eye(p: Vector2) -> void:
+	var on := hud.game.world.sees(1 - hud.game.my_team, hud.game.me)
+	var dt := get_process_delta_time()
+	if on and _open <= 0.0:
+		_blink = 1.0
+	_blink = maxf(0.0, _blink - dt * 2.0)
+	_open = move_toward(_open, 1.0 if on else 0.0, dt * 6.0)
+	var col := Color(0.62, 0.78, 0.95).lerp(Color(1.0, 0.42, 0.26), _open)
+	draw_circle(p, 13.0 + 5.0 * _blink, Color(0.03, 0.05, 0.12, 0.85), true, -1.0, true)
+	draw_arc(p, 13.0 + 5.0 * _blink, 0.0, TAU, 32, Color(col, 0.9), 1.5, true)
+	var lid := PackedVector2Array()
+	for i in 13:                                       # the upper lid comes down over the lower one
+		var x := i / 6.0 - 1.0
+		lid.append(p + Vector2(x * 8.5, lerpf(3.2, -5.2, _open) * (1.0 - x * x)))
+	draw_polyline(lid, col, 2.0, true)
+	var low := PackedVector2Array()
+	for i in 13:
+		var x := i / 6.0 - 1.0
+		low.append(p + Vector2(x * 8.5, 4.6 * (1.0 - x * x)))
+	draw_polyline(low, col, 2.0, true)
+	if _open > 0.5:
+		draw_circle(p + Vector2(0, -0.2), 3.0, col, true, -1.0, true)
+	else:
+		for x: float in [-5.0, 0.0, 5.0]:              # lashes
+			draw_line(p + Vector2(x, 4.5 - absf(x) * 0.25), p + Vector2(x * 1.25, 8.0 - absf(x) * 0.3), col, 1.5, true)
 
 ## What a hero has just said, in a small paper bubble over the bar.
 func _bubble(u: Unit, p: Vector2) -> void:
