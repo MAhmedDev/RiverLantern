@@ -14,6 +14,7 @@ var portraits: Dictionary = {}
 var habits := {}
 var counted := false      # this match is already in the record
 var opts := {}
+var faces := 1.0          # how many of the small portraits are made, 0 to 1
 
 func _ready() -> void:
 	randomize()
@@ -46,7 +47,10 @@ func _ready() -> void:
 		if opts.has("bench"):
 			add_child(Bench.new(self))
 	else:
+		faces = 0.0
 		show_menu()
+		if OS.has_feature("web"):
+			LoadingScreen.fetch(get_tree(), settings.hero)
 		await get_tree().process_frame      # the title first, then the faces, one by one
 		await Warmup.run(self)
 		await _make_portraits()
@@ -188,7 +192,11 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _make_portraits() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	for key: String in Heroes.DB.keys() + Dens.KINDS + World.FOOD.values() + ["coatman"]:
+	var all: Array = Heroes.DB.keys() + Dens.KINDS + World.FOOD.values() + ["coatman"]
+	for key: String in all:
+		faces = float(portraits.size()) / all.size()
+		while menu and menu.wall and Warmup.done() < 1.0:      # a face whose shader is not ready would stop the wall of pictures
+			await get_tree().process_frame
 		var vp := SubViewport.new()
 		vp.size = Vector2i(360, 360)
 		vp.msaa_3d = Viewport.MSAA_4X
@@ -245,6 +253,7 @@ func _make_portraits() -> void:
 		await RenderingServer.frame_post_draw
 		portraits[key] = ImageTexture.create_from_image(vp.get_texture().get_image())
 		vp.queue_free()
+	faces = 1.0
 
 func _exit_tree() -> void:
 	City.settle()
@@ -259,8 +268,28 @@ func show_menu() -> void:
 	add_child(layer)
 	layer.add_child(menu)
 
+## The wall of pictures between Play and the match, in front of everything.
+func show_wall(hero: String) -> LoadingScreen:
+	var layer := CanvasLayer.new()
+	layer.name = "WallLayer"
+	layer.layer = 100
+	add_child(layer)
+	var wall := LoadingScreen.new()
+	wall.star = hero
+	layer.add_child(wall)
+	wall.tree_exited.connect(layer.queue_free)
+	return wall
+
+func _lift(wall: LoadingScreen) -> void:
+	for i in 6:                          # the first pictures of the match take longest
+		await get_tree().process_frame
+	wall.leave()
+
 func start(watch := false) -> void:
 	_save()
+	if menu and menu.wall:
+		get_viewport().disable_3d = false
+		_lift(menu.wall)
 	counted = false
 	if has_node("MenuLayer"):
 		get_node("MenuLayer").queue_free()

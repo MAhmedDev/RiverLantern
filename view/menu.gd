@@ -28,22 +28,27 @@ func _process(dt: float) -> void:
 	scene.show_hero(main.settings.hero)
 	queue_redraw()
 	if going >= 0:
-		ready_ = maxf(ready_, Warmup.done())
-		if ready_ >= 1.0 or Time.get_ticks_msec() > patience:
+		wall.progress = maxf(wall.progress, Warmup.done() * 0.85 + main.faces * 0.15)
+		if (wall.shown >= 1.0 and wall.t > 2.4) or Time.get_ticks_msec() > patience:
 			main.start(going == 1)
 
 var going := -1               # 0 a match, 1 watching one: chosen, and waiting until the browser is ready for it
-var ready_ := 0.0
+var wall: LoadingScreen       # what is shown meanwhile
 var patience := 0
 
 func _go(watch: bool) -> void:
-	if Warmup.done() >= 1.0:
+	if not OS.has_feature("web") and not main.opts.has("wall"):      # wall=1 shows it outside a browser too
 		main.start(watch)
 	elif going < 0:
 		going = int(watch)
 		patience = Time.get_ticks_msec() + 60000
+		wall = main.show_wall(main.settings.hero)
+		get_viewport().disable_3d = true          # nobody sees the title any more
+		visible = false
 
 func _input(e: InputEvent) -> void:
+	if going >= 0:
+		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		if click_at(e.position):
 			get_viewport().set_input_as_handled()
@@ -61,8 +66,8 @@ func _draw() -> void:
 	_hero(Rect2(40, 100, 470, size.y - 344), s.hero, soft)
 	_match(Rect2(size.x - 432, 100, 392, 366), s, soft)
 	var px := size.x - 432.0
-	button(Rect2(px, 480, 392, 78), "PLAY" if going < 0 or ready_ >= 1.0 else "%d %%" % (ready_ * 100.0), _go.bind(false), true, 32, going < 0)
-	button(Rect2(px, 568, 124, 38), "Watch bots", _go.bind(true), false, 15, going < 0)
+	button(Rect2(px, 480, 392, 78), "PLAY", _go.bind(false), true, 32)
+	button(Rect2(px, 568, 124, 38), "Watch bots", _go.bind(true))
 	button(Rect2(px + 134, 568, 124, 38), "The stall", _visit.bind(true))
 	if not OS.has_feature("web"):      # a browser tab closes itself
 		button(Rect2(px + 268, 568, 124, 38), "Quit", func() -> void: get_tree().quit())

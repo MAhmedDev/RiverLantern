@@ -1,0 +1,226 @@
+class_name LoadingScreen extends Ui
+## What stands on the screen between Play and the match while a browser gets its graphics card ready: a wall of printed pictures, our heroes in
+## front of their streets. Each picture has three layers that slide past each other with the mouse and by themselves; the hero that was picked
+## climbs out of the big frame in the middle. The pictures are made by tools/make_loading.sh. Everything here is a plain picture on the screen,
+## so that this screen needs nothing new from the graphics card itself.
+const GAP := 12.0
+const DARK := Color(0.047, 0.055, 0.102)
+# On a sheet of 1600 by 900: [box, how near it hangs, where it slides in from, where the head goes (share of the box), size of the hero (0: only the
+# street, because the big hero reaches up in front of it), mirrored]
+const BOXES := [
+	[Rect2(-30, -30, 384, 580), 0.7, Vector2(-1, 0), Vector2(0.52, 0.36), 0.60, false], [Rect2(-30, 562, 384, 368), 1.0, Vector2(0, 1), Vector2(0.50, 0.40), 0.52, false],
+	[Rect2(366, -30, 344, 318), 0.8, Vector2(0, -1), Vector2(0.46, 0.45), 0.0, false], [Rect2(722, -30, 344, 318), 1.1, Vector2(0, -1), Vector2(0.62, 0.45), 0.46, true],
+	[Rect2(1078, -30, 552, 372), 0.9, Vector2(1, 0), Vector2(0.44, 0.42), 0.56, false], [Rect2(1078, 354, 270, 576), 1.2, Vector2(0, 1), Vector2(0.50, 0.34), 0.56, true],
+	[Rect2(1360, 354, 270, 306), 0.8, Vector2(1, 0), Vector2(0.44, 0.46), 0.42, true]]
+const BIG := [Rect2(366, 300, 700, 630), 1.5, Vector2(0, 1), Vector2(0.52, 0.10), 0.98, false]
+const COUNT := Rect2(1360, 672, 270, 258)
+# Which street a hero stands in, and which part of that picture (0 left or top, 1 right or bottom)
+const HOME := {
+	"gennaro": ["ovens", 0.30], "concetta": ["alley", 0.40], "nunzia": ["street", 0.80], "ciuccio": ["steps", 0.85], "fiammetta": ["wheel", 0.12], "pasquale": ["corner", 0.35],
+	"carmela": ["seafront", 0.45], "gaetano": ["moka", 0.30], "rosaria": ["moka", 0.58], "pulcinella": ["market", 0.75], "totonno": ["seafront", 0.10], "munaciello": ["alley", 0.75],
+	"assunta": ["street", 0.50], "mimi": ["corner", 0.80], "sasa": ["market", 0.30]}
+const ORDER := ["concetta", "ciuccio", "nunzia", "mimi", "carmela", "fiammetta", "pulcinella", "totonno", "rosaria", "sasa", "gaetano", "munaciello", "pasquale", "assunta", "gennaro"]
+const TURNS := [4, 1, 3, 5, 0, 6, 2]
+const TURN := 2.3             # seconds between one box changing its picture and the next
+
+static var pics := {}
+static var heads := {}
+var star := "gennaro"         # the hero in the big frame
+var progress := 0.0
+var shown := 0.0              # follows progress smoothly
+var t := 0.0
+var look := Vector2.ZERO      # where the viewer leans, -1 to 1
+var cards: Array[Dictionary] = []          # per box: who, since, before (who was there), and when it first slides in
+var queue: Array = []
+var coming := ""
+var next_turn := 4.0
+var gone := INF               # when the boxes started to slide away
+var turn_of := 0
+
+## What the wall needs first: the hero in the middle, the other boxes, and whoever comes next. One picture at a time, so that nothing stands
+## still meanwhile. Safe to call again.
+static func fetch(tree: SceneTree, middle: String) -> void:
+	if heads.is_empty():
+		heads = JSON.parse_string(FileAccess.get_file_as_string("res://art/loading/heads.json"))
+	await _bring(tree, ["title", "slice"])
+	for k: String in [middle] + cast(middle):
+		await want(tree, k)
+
+static func want(tree: SceneTree, k: String) -> void:
+	await _bring(tree, [HOME[k][0] + "_far", HOME[k][0] + "_near", k])
+
+static func _bring(tree: SceneTree, names: Array) -> void:
+	for n: String in names:
+		if not pics.has(n):
+			pics[n] = load("res://art/loading/%s.webp" % n)
+			await tree.process_frame
+
+## Who hangs in the seven boxes round the hero in the middle: everybody in front of a street of their own.
+static func cast(middle: String) -> Array:
+	var used := [HOME[middle][0]]
+	var out := []
+	for k: String in ORDER:
+		if out.size() < BOXES.size() and k != middle and not used.has(HOME[k][0]):
+			used.append(HOME[k][0])
+			out.append(k)
+	return out
+
+static func has(k: String) -> bool:
+	return pics.has(k) and pics.has(HOME[k][0] + "_far") and pics.has(HOME[k][0] + "_near")
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var here := cast(star)
+	queue = ORDER.filter(func(k: String) -> bool: return k != star and not here.has(k))
+	for i in BOXES.size():
+		cards.append({"who": here[i], "since": 0.0, "before": "", "delay": 0.10 + 0.09 * [0, 3, 1, 2, 4, 5, 6][i]})
+	await fetch(get_tree(), star)
+	_choose()
+
+## Whose turn it is next, in a street that hangs nowhere else at that moment.
+func _choose() -> void:
+	var used := [HOME[star][0]]
+	for i in cards.size():
+		if i != TURNS[turn_of % 7]:
+			used.append(HOME[cards[i].who][0])
+	coming = queue[0]
+	for k: String in queue:
+		if not used.has(HOME[k][0]):
+			coming = k
+			break
+	queue.erase(coming)
+	want(get_tree(), coming)
+
+## The match behind is ready: everything slides back out to where it came from.
+func leave() -> void:
+	gone = t
+	await get_tree().create_timer(1.0).timeout
+	pics.clear()          # a lot of memory on the graphics card
+	queue_free()
+
+static func _mirrored(box: Array, who: String) -> bool:
+	return box[5] and who != "carmela"          # she wears a number
+
+func _process(dt: float) -> void:
+	step(minf(dt, 0.05))          # after a pause it goes on where it was
+	queue_redraw()
+
+func step(dt: float) -> void:
+	t += dt
+	var m := ((mouse() / size) * 2.0 - Vector2.ONE).clamp(-Vector2.ONE, Vector2.ONE)
+	var drift := Vector2(sin(t * 0.42), 0.6 * sin(t * 0.31 + 1.0))
+	look = look.lerp(m * 0.75 + drift * 0.5, 1.0 - exp(-dt * 4.0))
+	shown = move_toward(shown, progress, dt * maxf(0.25, absf(progress - shown) * 3.0))
+	if t > next_turn and coming != "" and has(coming) and gone == INF:
+		next_turn = t + TURN
+		var c := cards[TURNS[turn_of % 7]]
+		queue.append(c.who)
+		c.before = c.who
+		c.who = coming
+		c.since = t
+		turn_of += 1
+		_choose()
+
+static func _ease(x: float) -> float:
+	return 1.0 - pow(1.0 - clampf(x, 0.0, 1.0), 4.0)
+
+## The part of a picture lying at `whole` that shows inside `clip`.
+func _piece(pic: Texture2D, whole: Rect2, clip: Rect2, flip := false, tint := Color.WHITE) -> void:
+	var r := whole.intersection(clip)
+	if r.size.x < 0.5 or r.size.y < 0.5:
+		return
+	var k := pic.get_size() / whole.size
+	var src := Rect2((r.position - whole.position) * k, r.size * k)
+	if flip:
+		src.position.x = pic.get_width() - src.end.x
+		r.size.x = -r.size.x
+	draw_texture_rect_region(pic, r, src, tint)
+
+## One picture in its frame. `age` counts from when it appeared: the camera keeps moving in, and what is near grows faster.
+func _scene(who: String, box: Array, r: Rect2, clip: Rect2, age: float, k: float) -> void:
+	var home: Array = HOME[who]
+	var lean := -look * k
+	for layer in 2:
+		var pic: Texture2D = pics[home[0] + ("_far" if layer == 0 else "_near")]
+		var grow := 1.14 + (0.010 if layer == 0 else 0.024) * minf(age, 12.0)
+		var z := maxf(r.size.x / pic.get_width(), r.size.y / pic.get_height()) * grow
+		var whole := pic.get_size() * z
+		var share := Vector2(1.0 - home[1] if _mirrored(box, who) else home[1], 0.62)
+		var at := r.position - (whole - r.size) * share + lean * (5.0 if layer == 0 else 15.0)
+		at = at.clamp(r.end - whole, r.position)
+		_piece(pic, Rect2(at, whole), clip, _mirrored(box, who))
+	if box != BIG and box[4] > 0.0:
+		_hero_in(who, box, r, clip, age, k)
+
+func _hero_in(who: String, box: Array, r: Rect2, clip: Rect2, age: float, k: float, tint := Color.WHITE) -> void:
+	var pic: Texture2D = pics[who]
+	var z: float = box[4] * k * (1.0 + 0.007 * minf(age, 14.0)) * {"ciuccio": 0.9, "munaciello": 1.1}.get(who, 1.0)
+	var head := Vector2(heads[who][0], heads[who][1])
+	if _mirrored(box, who):
+		head.x = pic.get_width() - head.x
+	var at: Vector2 = r.position + r.size * box[3] - head * z - look * k * 30.0 * box[1]
+	_piece(pic, Rect2(at, pic.get_size() * z), clip, _mirrored(box, who), tint)
+
+## Where a box hangs just now.
+func _where(box: Array, delay: float, sx: float, sy: float) -> Rect2:
+	var b: Rect2 = box[0]
+	var r := Rect2(b.position.x * sx, b.position.y * sy, b.size.x * sx + (sx - 1.0) * GAP, b.size.y * sy + (sy - 1.0) * GAP)
+	r.position += box[2] * size * (1.0 - _ease((t - delay) / 0.7)) - look * 7.0 * box[1] * minf(sx, sy)
+	r.position += box[2] * size * pow(clampf((t - gone) / 0.6 - delay * 0.3, 0.0, 1.0), 3.0)
+	return r
+
+func _draw() -> void:
+	begin()
+	draw_rect(Rect2(Vector2.ZERO, size), Color(DARK, 1.0 - smoothstep(0.1, 0.5, t - gone)))
+	var sx := size.x / 1600.0
+	var sy := size.y / 900.0
+	var k := minf(sx, sy)
+	for i in BOXES.size():
+		var c := cards[i]
+		if t < c.delay or not has(c.who):
+			if has(c.who) == false:
+				c.delay = t + 0.05
+			continue
+		var r := _where(BOXES[i], c.delay, sx, sy)
+		var f := _ease((t - c.since) / 0.6) if c.before != "" else 1.0
+		if f < 0.999:          # the new picture pushes across, a bar of the wall in front of it
+			var edge_x := r.position.x + r.size.x * f
+			_scene(c.before, BOXES[i], r, Rect2(edge_x, r.position.y, r.end.x - edge_x, r.size.y), t, k)
+			_scene(c.who, BOXES[i], r, Rect2(r.position, Vector2(r.size.x * f, r.size.y)), 0.0, k)
+			draw_rect(Rect2(edge_x - GAP * 0.5, r.position.y, GAP, r.size.y), DARK)
+		else:
+			_scene(c.who, BOXES[i], r, r, t - maxf(c.since, c.delay), k)
+	_counter(_where([COUNT, 1.0, Vector2(1, 0)], 0.8, sx, sy), k)
+	if has(star):
+		var r := _where(BIG, 0.0, sx, sy)
+		_scene(star, BIG, r, r, t, k)
+		var free := Rect2(Vector2(-size.x, -size.y), Vector2(size.x * 3.0, r.end.y + size.y))          # out of the frame on every side but the lower one
+		r.position += Vector2(0, 260.0 * k * (1.0 - _ease((t - 0.35) / 0.8)))
+		_hero_in(star, BIG, r, free, t, k, Color(1, 1, 1, smoothstep(0.30, 0.45, t) * (1.0 - smoothstep(0.35, 0.6, t - gone))))
+	if pics.has("title"):
+		var pic: Texture2D = pics.title
+		var f := _ease((t - 0.75) / 0.5)
+		var w := 660.0 * k * (1.0 + 0.35 * (1.0 - f))
+		var s := Vector2(w, w * pic.get_height() / pic.get_width())
+		if f > 0.0:
+			draw_texture_rect(pic, Rect2(Vector2(716.0 * sx, 806.0 * sy) - s * 0.5 - look * k * 20.0, s), false, Color(1, 1, 1, minf(1.0, f * 1.5) * (1.0 - smoothstep(0.0, 0.25, t - gone))))
+
+## How far it is: a Margherita that comes together slice by slice.
+func _counter(r: Rect2, k: float) -> void:
+	draw_rect(r, Color(0.80, 0.20, 0.13))
+	if not pics.has("slice"):
+		return
+	var pic: Texture2D = pics.slice
+	var at := Vector2(r.position.x + r.size.x * 0.45, r.position.y + r.size.y * 0.36) - look * k * 6.0
+	var z := 96.0 * k / pic.get_height()
+	for i in 8:
+		var f := _ease((shown * 8.0 - i) * 1.0)
+		draw_set_transform(at, (i + 0.5) * TAU / 8.0, Vector2.ONE * z)
+		draw_texture(pic, Vector2(-pic.get_width() * 0.5, -pic.get_height() * 0.945), Color(0.10, 0.02, 0.02, 0.30))
+		if f > 0.0:
+			draw_set_transform(at, (i + 0.5) * TAU / 8.0, Vector2.ONE * z * (1.0 + 0.5 * (1.0 - f)))
+			draw_texture(pic, Vector2(-pic.get_width() * 0.5, -pic.get_height() * 0.945), Color(1, 1, 1, f))
+	draw_set_transform(Vector2.ZERO)
+	txt(Vector2(at.x, at.y + 106.0 * k), "%d %%" % roundi(shown * 100.0), int(24 * k), Color(1.0, 0.93, 0.78), 1, font, 0)
