@@ -20,7 +20,8 @@ uniform float grain = 1.0;        // texture size on the creature
 instance uniform vec4 pose = vec4(0.0, 0.0, 1.0, 0.0);      // walk phase, stride 0-1, strike 0-1 (1 = resting), seed
 instance uniform vec4 state = vec4(0.0, 0.0, 1.0, 0.0);     // hurt flash, death 0-1, flame strength, stun
 instance uniform vec4 flame_tint : source_color = vec4(1.0);
-varying vec3 rest; varying vec4 surf; varying float flame; varying vec3 base; varying float up_n;
+varying vec3 rest; varying vec4 surf; varying float flame; varying vec2 fire;          // height in the flame 0-1, and how tall it is
+varying vec3 base; varying float up_n;
 
 mat3 rz(float a) { float s = sin(a), c = cos(a); return mat3(vec3(c, s, 0.0), vec3(-s, c, 0.0), vec3(0.0, 0.0, 1.0)); }
 mat3 ry(float a) { float s = sin(a), c = cos(a); return mat3(vec3(c, 0.0, -s), vec3(0.0, 1.0, 0.0), vec3(s, 0.0, c)); }
@@ -29,7 +30,7 @@ void vertex() {
 	vec3 v = VERTEX; vec3 n = NORMAL; vec3 piv = CUSTOM1.xyz; float ch = floor(CUSTOM1.w + 0.005); float w = clamp((CUSTOM1.w - ch) / 0.98, 0.0, 1.0);
 	float t = TIME + pose.w * 7.0; float ph = pose.x; float st = pose.y; float k = pose.z;
 	float raise = smoothstep(0.0, 0.32, k) * (1.0 - smoothstep(0.34, 0.46, k)); float hit = smoothstep(0.34, 0.46, k) * (1.0 - smoothstep(0.55, 1.0, k));
-	flame = 0.0; mat3 m = mat3(1.0);
+	flame = 0.0; fire = vec2(0.0, CUSTOM0.w); mat3 m = mat3(1.0);
 	if (ch == 2.0) { m = rz((raise * 1.75 - hit * 0.75 - sin(ph) * 0.28 * st + sin(t * 1.6) * 0.04) * w); }
 	else if (ch == 3.0) { m = rz((sin(ph) * 0.28 * st + raise * 0.25 - hit * 0.35 + sin(t * 1.6 + 1.0) * 0.04) * w); }
 	else if (ch == 4.0) { m = rz(sin(ph) * leg_swing * st * w); }
@@ -42,7 +43,11 @@ void vertex() {
 	if (ch > 1.5 && ch != 7.0 && ch != 12.0) { v = piv + m * (v - piv); n = m * n; }
 	if (ch == 12.0) { v.x -= hit * 0.16; v += vec3(0.0, sin(ph * 2.0) * 0.012 * st, 0.0); }
 	if (ch == 7.0) {
-		vec3 d = v - piv; float h = max(d.y, 0.0); float rel = h / max(hip * 0.0 + 0.0001 + h, 0.0001);
+		vec3 d = v - piv; float h = max(d.y, 0.0); float tall = max(CUSTOM0.w, 0.02); float fh = h / tall; fire.x = fh;
+		vec2 q = vec2((d.x * 0.9 + d.z * 0.7) / tall * 0.10 + pose.w, fh * 0.13 - t * 0.17);          // it boils upwards
+		float boil = textureLod(noise_tex, q, 4.0).r - 0.5; float leap = textureLod(noise_tex, vec2(q.x * 1.7 + 0.4, t * 0.21), 4.0).g - 0.45;
+		vec2 way = textureLod(noise_tex, vec2(q.x * 0.6 + 0.2, fh * 0.16 - t * 0.20), 3.0).rg - 0.5;          // the tongues sway, each a little on its own
+		d.xz += normalize(n.xz + vec2(0.0001)) * boil * tall * 0.09 * smoothstep(0.05, 0.5, fh) + way * tall * 0.34 * fh; d.y += tall * leap * 0.6 * fh * fh;
 		float lick = sin(t * 11.0 + h * 9.0) * 0.5 + sin(t * 17.3 + h * 14.0) * 0.3 + sin(t * 5.1) * 0.4;
 		d.y *= (1.0 + 0.10 * sin(t * 13.0) + 0.07 * sin(t * 7.7)) * mix(0.05, 1.0, state.z);
 		d.xz *= (1.0 + 0.06 * sin(t * 9.0)) * mix(0.05, 1.0, state.z);
@@ -92,7 +97,16 @@ void fragment() {
 	vec3 e = vec3(0.0);
 	if (kind == 6.0) {
 		float core = pow(clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.6);
-		if (flame > 0.5) { e = mix(c * c * vec3(0.75), c * 0.95 + vec3(0.06), core) * glow * 0.42 * flame_tint.rgb * flame_tint.rgb * state.z; c = vec3(0.0); }
+		bool mouth = building > 0.5 && glow > 3.5;          // the fire seen through an oven's door
+		if (flame > 0.5 || mouth) {
+			float big = flame > 0.5 ? max(fire.y, 0.05) : 1.2; vec2 q = vec2((rest.x * 0.9 + rest.z * 0.7) / big * 0.34, rest.y / big * 0.20 - (TIME + pose.w * 7.0) * 0.30);
+			float n1 = texture(noise_tex, q).r; float n2 = texture(noise_tex, q * vec2(2.3, 1.9) + 0.37).g; float n = n1 * 0.6 + n2 * 0.4;
+			float fh = flame > 0.5 ? fire.x : 0.30; float heat = 0.49 + core * 0.40 - fh * 0.84 + (n - 0.5) * 1.7;
+			if (flame > 0.5 && big > 0.2 && n < (fh - 0.55) * 0.75) { discard; }          // tips tear off
+			vec3 b = c * flame_tint.rgb; if (mouth) { b = mix(b, vec3(1.0, 0.72, 0.32), 0.8); }
+			vec3 deep_ = b * b * b * vec3(0.72, 0.36, 0.20); vec3 mid = b * b * vec3(1.05, 0.78, 0.30); vec3 hot = b * vec3(1.25, 1.12, 0.50);
+			e = mix(mix(deep_, mid, smoothstep(0.10, 0.34, heat)), hot, smoothstep(0.55, 0.85, heat)) * state.z; c = vec3(0.0);
+		}
 		else { e = c * glow * (0.85 + 0.15 * sin(TIME * 5.0 + rest.y * 9.0)) * mix(0.15, 1.0, state.z); }
 	} else if (glow > 0.0) { e = c * c * glow * 1.7 * flame_tint.rgb * state.z * (0.9 + 0.1 * sin(TIME * 11.0 + pose.w * 20.0)); }
 	if (building > 0.5) {

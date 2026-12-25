@@ -39,14 +39,21 @@ class Creature(Sculpt):
             C = C.copy(); st = KG[:, 0] == STONE; course, per, _ = s.masonry[0]; q = P[st]; row = np.floor(q[:, 1] / course); a = np.floor(np.arctan2(q[:, 2], q[:, 0]) / (2 * np.pi) * per + .5 * (row % 2) + .13 * np.sin(row * 2.7))
             h = np.abs(np.sin(row * 12.9898 + a * 78.233) * 43758.5453) % 1; g = np.abs(np.sin(row * 39.35 + a * 11.13) * 24634.63) % 1
             C[st, :3] *= (.74 + .46 * h)[:, None] * (1 + (g - .5)[:, None] * np.array([.16, .02, -.16]))
-        P = P * s.size; head = json.dumps(dict(verts=len(P), tris=len(t), hip=float(s.joints["hips"][1] * s.size), top=float(P[:, 1].max()))).encode()
+        P = P * s.size; lit = chan == 7; fires = [[float(x), float(z), float((P[q, 1] - L[q, 1]).max())] for x, z in np.unique(L[lit][:, [0, 2]], axis=0) for q in [lit & (L[:, 0] == x) & (L[:, 2] == z)]]          # where every fire stands and how high it burns
+        head = json.dumps(dict(verts=len(P), tris=len(t), fires=fires, hip=float(s.joints["hips"][1] * s.size), top=float(P[:, 1].max()))).encode()
         with open(path, "wb") as f:
             f.write(struct.pack("<I", len(head))); f.write(head)
             for a, ty in ((P, "<f4"), (N, "<f4"), (C, "<f4"), (SF, "<f4"), (K, "<f4"), (L, "<f4"), (t, "<i4")): f.write(np.ascontiguousarray(a).astype(ty).tobytes())
         return len(P), len(t)
 
 def flame(s, c, h, m, core=None, bone="hair"):
-    s.ball(c + V(0, h * .30, 0), V(h * .24, h * .30, h * .24), m, bone, h * .2); s.limb(c + V(0, h * .42, 0), c + V(-h * .04, h * 1.0, h * .02), h * .17, h * .012, m, bone, h * .2)
+    if h < .25: s.ball(c + V(0, h * .30, 0), V(h * .24, h * .30, h * .24), m, bone, h * .2); s.limb(c + V(0, h * .42, 0), c + V(-h * .04, h * 1.0, h * .02), h * .17, h * .012, m, bone, h * .2); return
+    s.ball(c + V(0, h * .20, 0), V(h * .23, h * .22, h * .23), m, bone, h * .05)
+    for i, (a, b) in enumerate([(0, 0)] + AROUND(6, .5)):                                   # one tall tongue and six round it, bent like an S, no two as high, with air between them
+        t = [1.30, .72, 1.02, .62, .90, .70, .98][i]; r = .0 if i == 0 else 1.; w = 1.25 if i == 0 else 1.; g = (i % 2 * 2 - 1) * .05
+        q0, q1, q2, q3 = (c + V(a * h * x * r - b * h * g * z, h * t * y, b * h * x * r + a * h * g * z) for x, y, z in ((.10, .12, 0), (.25, .42, 0), (.27, .70, 1), (.20, 1.0, 2.2)))
+        if i == 0: q2 += V(h * .06, 0, 0); q3 += V(-h * .05, 0, h * .03)
+        s.limb(q0, q1, h * .10 * w, h * .098 * w, m, bone, h * .03); s.limb(q1, q2, h * .098 * w, h * .058 * w, m, bone, h * .015); s.limb(q2, q3, h * .058 * w, h * .006, m, bone, h * .01)
 def octagon(s, y0, y1, r, m, bone="root", k=.004, bevel=.012):
     for i in range(4): s.slab(V(0, (y0 + y1) / 2, 0), V(r, (y1 - y0) / 2, r * .4142), m, bone, k, R=rot((0, 1, 0), 45 * i), bevel=bevel)
 AROUND = lambda n, o=0.0: [(np.cos(o + i * 2 * np.pi / n), np.sin(o + i * 2 * np.pi / n)) for i in range(n)]
@@ -287,7 +294,7 @@ def tower(team):
     s.lit = [(V(0, 2.0, 0), .14, .6)] + [(V(a * .42, 1.20, b * .42), .14, .55) for a, b in AROUND(4)]; return s, dict(voxel=.0092, faces=46000)
 def core(team):
     """The Great Oven: a tiled dome the size of a chapel, burning since somebody's great-grandmother."""
-    t = T[team]; s = Creature(dict(hips=(0, 5, 0), hair=(0, 1.72, 0), cape1=(0, .9, 0)), size=3.6, floor=-.01); st, tl, tr, br, em, fl, bk, wd, cr, cl = s.mat(t["stone"], STONE), s.mat(t["tile"], LEATHER, rough=.16), s.mat(t["stone2"], STONE), s.mat((.92, .68, .28), METAL, rough=.25), s.mat(FIRE, GLOW, glow=4.4), s.mat(HOT, GLOW, glow=6.0), s.mat(t["brick"], STONE), s.mat((.40, .25, .14), WOOD), s.mat(t["cloth2"], LEATHER, rough=.2), s.mat(t["cloth"], CLOTH)
+    t = T[team]; s = Creature(dict(hips=(0, 5, 0), hair=(0, 1.72, 0), cape1=(0, .9, 0)), dict(PEOPLE, arm_r=7, arm_l=7, leg_r=7, leg_l=7), size=3.6, floor=-.01); st, tl, tr, br, em, fl, bk, wd, cr, cl = s.mat(t["stone"], STONE), s.mat(t["tile"], LEATHER, rough=.16), s.mat(t["stone2"], STONE), s.mat((.92, .68, .28), METAL, rough=.25), s.mat(FIRE, GLOW, glow=4.4), s.mat(HOT, GLOW, glow=6.0), s.mat(t["brick"], STONE), s.mat((.40, .25, .14), WOOD), s.mat(t["cloth2"], LEATHER, rough=.2), s.mat(t["cloth"], CLOTH)
     s.masonry = {0: (.10, 26, .7), 2: (.10, 22, .8), 6: (.045, 40, .6)}; octagon(s, -.02, .08, .94, tr); octagon(s, .08, .16, .82, st); octagon(s, .16, .22, .74, tr); s.lathe(V(0, .20, 0), [(0, .66), (.34, .64), (.38, .68), (.42, .68)], st, "root"); [s.slab(V(.88 - i * .10, .035 + i * .04, 0), V(.10, .035 + i * .04, .24), st, "root", bevel=.008) for i in range(3)]
     # dome in rows of glazed tiles, two colours
     prof = lambda h: .64 * np.sqrt(max(0, 1 - (h / .78) ** 2)); s.lathe(V(0, .60, 0), [(h, prof(h)) for h in np.linspace(0, .72, 9)], tl, "root")
@@ -295,9 +302,10 @@ def core(team):
         h = .05 + r * .085; q = prof(h); n = int(2 * np.pi * q / .115); tilt = np.degrees(np.arctan2(prof(h - .03) - prof(h + .03), .06))
         for i, (a, b) in enumerate(AROUND(n, .5 * (r % 2) * 2 * np.pi / n)): s.slab(V(a * q, .60 + h, b * q), V(.014, .040, .050), cr if (i + r) % 3 == 0 else tl, "root", .003, R=out(a, b) @ rot(Z, tilt), bevel=.010)
     s.ring(V(0, .605, 0), .655, .034, br, "root"); [s.ring(V(0, .60 + h, 0), prof(h) + .012, .016, br, "root") for h in (.35, .60)]
+    torch = iter(["arm_r", "arm_l", "leg_r", "leg_l"])
     for a, b in AROUND(4): mouth(s, V(a * .665, .36, b * .665), a, b, .165, .24, bk, em, tr, wd, frame=.055)
     for i, (a, b) in enumerate(AROUND(4, .785)):
-        c = V(a * .80, .16, b * .80); s.slab(c + V(0, .06, 0), V(.085, .08, .085), tr, "root", bevel=.012, R=out(a, b)); s.limb(c + V(0, .12, 0), c + V(0, .50, 0), .046, .040, st, "root", .01); s.lathe(c + V(0, .48, 0), [(0, .045), (.03, .078), (.06, .082)], br, "root"); s.ball(c + V(0, .60, 0), V(.075, .078, .075), em, "root", .01); s.limb(c + V(0, .62, 0), c + V(0, .78, 0), .050, .004, em, "root", .03)
+        c = V(a * .80, .16, b * .80); s.slab(c + V(0, .06, 0), V(.085, .08, .085), tr, "root", bevel=.012, R=out(a, b)); s.limb(c + V(0, .12, 0), c + V(0, .50, 0), .046, .040, st, "root", .01); s.lathe(c + V(0, .48, 0), [(0, .045), (.03, .078), (.06, .082)], br, "root"); q = next(torch); s.joints[q] = c + V(0, .54, 0); flame(s, c + V(0, .53, 0), .30, fl, bone=q)
         g = AROUND(4, .785)[(i + 1) % 4]; e = V(g[0] * .80, .66, g[1] * .80); o = c + V(0, .50, 0); P = [o * (1 - f) + e * f + V(0, -.16 * np.sin(np.pi * f), 0) for f in np.linspace(0, 1, 8)]
         if i != 3: [s.ball(P[j], V(.020, .026, .020), (cl, cr, wd)[j % 3], "root", .002) for j in range(1, 7)]; [s.limb(P[j], P[j + 1], .005, .005, wd, "root", .002) for j in range(7)]
     # stacked wood, chimney with a crown of iron

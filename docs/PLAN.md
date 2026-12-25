@@ -186,3 +186,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Trattoria tables: ladder-back chairs with straw seats, a checked cloth in the colour of the pizzeria whose half it stands in, pizza, flask and glass; crates are slatted and heaped with fruit. The city's paint, cloth and
   washing go through `deep()` too, and yellow, straw and wood are left out of it in all three shaders (they turned to mustard). When a prop is rebuilt it must roll `rng` exactly as often as before, or everything after it moves:
   compare `city.tables`, `city.corners` and `city.rng.state` with an older copy.
+- Fire: `flame()` in `make_creatures.py` sculpts seven S-bent tongues with air between them (small flames stay a drop), the builder writes `fires` (place and height) into the model's header, `view/creatures.gd` puts the height
+  into CUSTOM0.w, and `creature.gdshader` sways the tongues, tears off the tips and colours them from yellow at the foot to deep orange at the tip out of the flame's own colour. A sculpt can have several fires: give each its
+  own limb with channel 7 (the Great Oven's four torches use the arms and legs). Rebuild the creatures after pulling this.

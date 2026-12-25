@@ -45,11 +45,17 @@ static func _load(key: String) -> Dictionary:
 		col[i] = Color(c[i * 4], c[i * 4 + 1], c[i * 4 + 2], c[i * 4 + 3])
 		for k in 3:
 			rest[i * 4 + k] = pos[i * 3 + k]
+	var limb: PackedFloat32Array
 	arr[Mesh.ARRAY_COLOR] = col
 	arr[Mesh.ARRAY_TEX_UV] = Sculpts._v2(floats.call(2))
 	arr[Mesh.ARRAY_TEX_UV2] = Sculpts._v2(floats.call(2))
+	limb = floats.call(4)
+	for fire: Array in head.get("fires", []):          # how high each fire burns, for the shader to colour it from foot to tip
+		for i in n:
+			if int(limb[i * 4 + 3] + 0.005) == 7 and absf(limb[i * 4] - fire[0]) + absf(limb[i * 4 + 2] - fire[1]) < 0.001:
+				rest[i * 4 + 3] = fire[2]
 	arr[Mesh.ARRAY_CUSTOM0] = rest
-	arr[Mesh.ARRAY_CUSTOM1] = floats.call(4)
+	arr[Mesh.ARRAY_CUSTOM1] = limb
 	arr[Mesh.ARRAY_INDEX] = f.get_buffer(int(head.tris) * 12).to_int32_array()
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
