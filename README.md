@@ -2,6 +2,14 @@
 
 A single-player, offline 5v5 lane battle for Linux, inspired by the genre League of Legends made famous. The heroes, map, art, sound and rules text are original. Nine bots play with and against you under your rules: same gold, same damage, same fog of war.
 
+## Set up
+
+The 3D models are not kept in git. Build them once after cloning, and again whenever a generator changes:
+
+    tools/build_models.sh
+
+This needs [uv](https://docs.astral.sh/uv/) and Python 3. It fetches fixed versions of its packages, builds 64 `.bin` files into `art/`, and checks them. Without the models the game does not work.
+
 ## Play
 
     ./play.sh
@@ -38,14 +46,27 @@ Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High i
 
 ## Generators (Python, no engine needed)
 
-    UV="uv run --with numpy --with scipy --with scikit-image --with fast-simplification --with pillow python"
-    $UV tools/make_heroes.py [key ...]       # ten heroes: match model and close-up model
-    $UV tools/make_creatures.py [key ...]    # minions, monsters, bosses, towers, lanterns, projectiles
-    $UV tools/preview.py out.png full|face key [key ...]    # look at a sculpt without the engine
+    tools/build_models.sh                          # every model, then the check
+    tools/build_models.sh heroes [key ...]         # ten heroes: match model and close-up model
+    tools/build_models.sh creatures [key ...]      # minions, monsters, bosses, towers, lanterns, projectiles
+    tools/build_models.sh landmarks [key ...]      # heroes' homes, gates, walls, river and boss scenery
+    python3 tools/check_models.py                  # only the check: nothing missing, sizes and numbers make sense
+
+The `.bin` files are plain data: a short JSON header, then lists of points, normals, colours and triangles. A new model must also be added to the list in `tools/check_models.py`.
+
+To look at heroes and creatures without the engine:
+
+    uv run --no-project --with numpy --with pillow python tools/preview.py out.png full|face key [key ...]
 
 Textures and sound: `tools/make_textures.py`, `tools/make_audio.py`.
 
 ## Checking a change
+
+This also needs `xvfb` and `xauth` (on Ubuntu: `sudo apt install xvfb xauth`). Build the models first.
+
+Without a graphics card (WSL, for example) the game is drawn on the processor, at several seconds per frame. Import and bot matches still work normally, but the control test and screenshots in `tools/review.sh` can run out of time. For a single picture, use the smallest settings:
+
+    xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --resolution 640x360 --audio-driver Dummy -- shot=/tmp/out.png quality=0 quit=1 hero=tamsin auto=1 skip=240 wait=1 seed=3
 
     tools/review.sh <round-name> <output-dir>
 
