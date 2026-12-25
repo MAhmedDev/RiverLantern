@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, shadows_disabled;
-// One drifting leaf: pointed oval with a midrib, cut out of a small quad.
+// One drifting bougainvillea petal: pointed oval with a midrib, cut out of a small quad.
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0; float w = 0.62 * pow(max(1.0 - p.x * p.x, 0.0), 0.8) * (1.0 - 0.22 * p.x);
 	if (abs(p.y) > w) { discard; }

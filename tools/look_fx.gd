@@ -1,5 +1,5 @@
 extends SceneTree
-## Stages every projectile and effect side by side in game lighting. -- shot=/path.png [at=0.12: seconds into the short effects]
+## Stages every projectile and effect side by side in game lighting. Run with --fixed-fps 60. -- shot=/path.png [at=0.12: seconds into the short effects]
 func _initialize() -> void:
 	var o := {"shot": "", "at": "0.12"}
 	for a in OS.get_cmdline_user_args():
@@ -21,13 +21,13 @@ func _initialize() -> void:
 	c.look_at_from_position(Vector3(0, 21, 15), Vector3(0, 0, 0.4))
 	var mv := MatchView.new()
 	var x := -11.0
-	for k: String in ["ondra", "kessa", "tamsin", "fenwick", "iveth", "quill", "maren", "osk"]:
+	for k: String in ["concetta", "nunzia", "carmela", "gaetano", "fiammetta", "pasquale", "rosaria", "pulcinella"]:
 		var s := Shot.new()
 		s.src = Unit.new()
 		s.src.kind = Unit.Kind.HERO
 		s.src.key = k
 		s.slot = 0
-		s.width = {"ondra": 0.9, "osk": 0.75, "quill": 0.8}.get(k, 0.65)
+		s.width = {"concetta": 0.9, "pulcinella": 0.75, "pasquale": 0.8}.get(k, 0.65)
 		var n := mv._make_shot(s)
 		n.position = Vector3(x, 1, -5.0)
 		w.add_child(n)
@@ -58,20 +58,22 @@ func _initialize() -> void:
 	z.position = Vector3(-5.6, 0.07, 1.6)
 	z.material_override.set_shader_parameter("fill", 0.4)
 	w.add_child(z)
-	z = Fx.disc_mesh(2.6, Heroes.DB.brannoc.color, 0.3, 0.03, 6.3, 2)
+	z = Fx.disc_mesh(2.6, Heroes.DB.gennaro.color, 0.3, 0.03, 6.3, 2)
 	z.position = Vector3(-0.4, 0.07, 1.6)
 	w.add_child(z)
+	RenderingServer.render_loop_enabled = false
 	for i in 20:
 		await process_frame
-	fx.burst(Vector2(5.4, 1.6), 2.4, Heroes.DB.iveth.color)
-	fx.cone(Vector2(9.0, 1.6), Vector2(1, 0), 4.2, 100, Heroes.DB.brannoc.color)
+	fx.burst(Vector2(5.4, 1.6), 2.4, Heroes.DB.fiammetta.color)
+	fx.cone(Vector2(9.0, 1.6), Vector2(1, 0), 4.2, 100, Heroes.DB.gennaro.color)
 	fx.pillar(Vector2(-9, 6.6), Color(1.0, 0.85, 0.4), 4.0, 0.7)
-	fx.ring(Vector2(-4, 6.6), 1.7, Heroes.DB.osk.color)
+	fx.ring(Vector2(-4, 6.6), 1.7, Heroes.DB.pulcinella.color)
 	fx.sparks(Vector2(0, 6.6), Color(1.0, 0.75, 0.4), 9)
-	fx.cone(Vector2(4, 6.6), Vector2(1, 0), 3.8, 120, Heroes.DB.hobb.accent)
-	fx.burst(Vector2(10, 6.6), 1.9, Heroes.DB.quill.accent)
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < float(o.at) * 1000.0:
+	fx.cone(Vector2(4, 6.6), Vector2(1, 0), 3.8, 120, Heroes.DB.ciuccio.accent)
+	fx.burst(Vector2(10, 6.6), 1.9, Heroes.DB.pasquale.accent)
+	var frames := maxi(3, int(float(o.at) * 60.0))
+	for i in frames:
+		RenderingServer.render_loop_enabled = i >= frames - 8
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(o.shot)

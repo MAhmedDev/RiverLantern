@@ -3,14 +3,14 @@ extends SceneTree
 ## godot --headless --path . -s tools/sim_match.gd -- [seed=1] [n=1] [dawn=hard] [dusk=hard] [max=45] [verbose=1]
 
 func _init() -> void:
-	var o := {"seed": "1", "n": "1", "dawn": "hard", "dusk": "hard", "max": "45", "verbose": "0", "w0": "", "w1": ""}
+	var o := {"seed": "1", "n": "1", "dawn": "hard", "dusk": "hard", "max": "45", "verbose": "0", "w0": "", "w1": "", "quick": "0", "food": "1"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			o[kv[0]] = kv[1]
 	var map := GameMap.new()
 	for i in int(o.n):
-		var r := play(map, int(o.seed) + i, [o.dawn, o.dusk], float(o.max) * 60.0, int(o.verbose), [_w(o.w0), _w(o.w1)])
+		var r := play(map, int(o.seed) + i, [o.dawn, o.dusk], float(o.max) * 60.0, int(o.verbose), [_w(o.w0), _w(o.w1)], o.quick == "1", o.food == "1")
 		print("RESULT ", JSON.stringify(r))
 	quit()
 
@@ -22,30 +22,53 @@ static func setup(map: GameMap, seed_value: int, levels: Array, weights := [{}, 
 	for team in 2:
 		world.brains.append(TeamBrain.new(world, team, weights[team]))
 	for role: String in Heroes.ROLES:
-		var two := Heroes.for_role(role)
-		if world.rng.randf() < 0.5:
-			two.reverse()
+		var two := Heroes.pair(role, world.rng)
 		for team in 2:
 			var u := world.add_hero(two[team], team)
 			world.brains[team].add_bot(u, levels[team])
 	return world
 
-static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, verbose: int, weights := [{}, {}]) -> Dictionary:
+static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, verbose: int, weights := [{}, {}], quick := false, food := true) -> Dictionary:
 	var world := setup(map, seed_value, levels, weights)
+	if quick:
+		world.hurry()
 	var t0 := Time.get_ticks_msec()
 	var modes := {}
 	var by_hero := {}
 	var log_at := 60.0
 	var casts := 0
-	var stat := {"mire": [0, 0], "king": [0, 0], "lantern": [0, 0], "tower_deaths": 0, "recalls": 0}
+	var stat := {"siren": [0, 0], "mountain": [0, 0], "cafe": [0, 0], "tower_deaths": 0, "recalls": 0, "coffee": 0, "bonk": 0, "lotto": [0, 0], "numbers": {}, "lotto_gone": 0, "order": [0, 0], "order_box": 0, "order_lost": 0, "order_gone": 0, "food": {}, "food_lost": 0, "pizza": [0, 0], "coat": [0, 0], "coat_n": 0, "coat_brick": 0, "brick": 0, "coat_role": {}}
 	while world.winner < 0 and world.t < max_t:
 		world.step()
+		if not food:                       # food=0: to compare with matches without ingredients
+			world.food.clear()
+			for h in world.heroes:
+				if not h.bag.is_empty():
+					h.bag.clear()
+					world.recalc(h)
 		for e in world.events:
 			match e.t:
 				"cast": casts += 1
 				"objective": stat[e.key][e.team] += 1
-				"lantern": stat.lantern[e.team] += 1
+				"cafe": stat.cafe[e.team] += 1
+				"lotto_gone": stat.lotto_gone += 1
+				"order_done": stat.order[e.team] += 1
+				"order_box", "order_lost", "order_gone": stat[e.t] += 1
+				"lotto_won":
+					stat.lotto[e.team] += 1
+					stat.numbers[str(e.n)] = int(stat.numbers.get(str(e.n), 0)) + 1
 				"recalled": stat.recalls += 1
+				"food": stat.food[e.u.role] = int(stat.food.get(e.u.role, 0)) + 1
+				"food_lost": stat.food_lost += e.n
+				"pizza": stat.pizza[e.team] += 1
+				"coat": stat.coat_n += 1
+				"brick": stat.brick += 1
+				"coat_sold":
+					stat.coat[e.u.team] += 1
+					stat.coat_brick += int(e.trick)
+					stat.coat_role[e.u.role] = int(stat.coat_role.get(e.u.role, 0)) + 1
+				"coffee": stat.coffee += 1
+				"bonk": stat.bonk += 1 if e.u.kind == Unit.Kind.HERO else 0
 				"kill":
 					if e.by and e.by.kind == Unit.Kind.TOWER:
 						stat.tower_deaths += 1
@@ -53,10 +76,10 @@ static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, ver
 						print("%5.1fm  %s killed %s (+%d)" % [world.t / 60.0, e.u.name if e.u else (e.by.key if e.by else "?"), e.v.name, e.assists.size()])
 				"tower":
 					if verbose > 0:
-						print("%5.1fm  -- %s lost %s lane %d" % [world.t / 60.0, ["Dawn", "Dusk"][e.v.team], e.v.name, e.v.lane])
+						print("%5.1fm  -- %s lost %s lane %d" % [world.t / 60.0, Game.TEAM[e.v.team], e.v.name, e.v.lane])
 				"say":
 					if verbose > 1:
-						print("%5.1fm  [%s] %s: %s" % [world.t / 60.0, ["Dawn", "Dusk"][e.team], e.u.name if e.u else "", e.text])
+						print("%5.1fm  [%s] %s: %s" % [world.t / 60.0, Game.TEAM[e.team], e.u.name if e.u else "", e.text])
 		world.events.clear()
 		if world.tick % 30 == 0:
 			for b in world.brains:

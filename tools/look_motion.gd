@@ -1,9 +1,9 @@
 extends SceneTree
 ## Films heroes moving under the real rules on a grid floor, and measures how far planted feet slide.
-## -- out=/path.png act=run|turn|weave|stop|start|attack|kite|cast|dash|hurt|die|idle|stun|won|lost [keys=a,b] [cols=14] [every=3] [from=0] [view=side|game|front] [slot=0] [fps=60] [mob=melee0]
+## -- out=/path.png act=run|turn|weave|stop|start|attack|kite|cast|dash|hurt|die|idle|stun|cheer|sulk [keys=a,b] [cols=14] [every=3] [from=0] [view=side|game|front] [slot=0] [fps=60] [mob=melee0]
 ## One row per hero, time runs to the right, `every` frames apart. Prints one SLIDE line per hero. `nodraw=1` only measures (works headless).
 const FLOOR := "shader_type spatial; void fragment(){ vec2 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz; vec2 g = abs(fract(p * 2.0 - 0.5) - 0.5) / fwidth(p * 2.0); float l = 1.0 - min(min(g.x, g.y), 1.0); float c = mod(floor(p.x) + floor(p.y), 2.0); ALBEDO = vec3(0.20 + c * 0.05) + l * 0.12; ROUGHNESS = 0.95; }"
-var o := {"out": "", "act": "run", "keys": "brannoc,kessa,iveth,tamsin,maren", "cols": "14", "every": "3", "from": "0", "view": "side", "slot": "0", "fps": "60", "w": "190", "h": "250"}
+var o := {"out": "", "act": "run", "keys": "gennaro,nunzia,fiammetta,carmela,rosaria", "cols": "14", "every": "3", "from": "0", "view": "side", "slot": "0", "fps": "60", "w": "190", "h": "250"}
 var w: World
 var units: Array[Unit] = []
 var foes: Array[Unit] = []
@@ -131,9 +131,11 @@ func _run() -> void:
 		for i in units.size():
 			views[i].stun = units[i].stunned(w.t)
 			if units[i].alive:
+				views[i].party = {"cheer": 1, "sulk": -1}.get(o.act, 0)
 				views[i].sync(clampf(acc / World.DT, 0.0, 1.0), dt, true)
 			else:
 				views[i].dying = maxf(views[i].dying, 0.0)
+				views[i].party = {"cheer": 1, "sulk": -1}.get(o.act, 0)
 				views[i].sync(1.0, dt, true)
 			_measure(i, foot, dt)
 			if o.has("tip"): _tip(i, dt)
@@ -251,7 +253,7 @@ func _mob_step(u: Unit) -> void:
 		if w.t >= u.windup_end: u.windup_target = null
 	elif o.act == "attack" and w.t >= u.atk_ready:
 		w._start_attack(u, foes[units.find(u)])
-	elif o.act != "attack" and o.act != "idle":
+	elif not o.act in ["attack", "idle", "cheer", "sulk"]:
 		u.pos += Vector2(u.ms * World.DT, 0)
 
 func _events() -> void:
@@ -275,7 +277,7 @@ func _measure(i: int, foot: Dictionary, dt: float) -> void:
 		return
 	var m: Dictionary = foot.get(i, {"n": 0, "all": 0, "slide": 0.0, "body": 0.0, "worst": 0.0, "air": 0, "low": 9.0, "at": {}, "was": v.position})
 	var sk := v.rig.sk
-	var names := ["foot_r", "foot_l"] if units[i].key != "hobb" else ["foot_r", "foot_l", "hand_r", "hand_l"]
+	var names := ["foot_r", "foot_l"] if units[i].key != "ciuccio" else ["foot_r", "foot_l", "hand_r", "hand_l"]
 	var x := sk.global_transform
 	var best := INF
 	var moved := 0.0

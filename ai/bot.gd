@@ -1,6 +1,6 @@
 class_name Bot extends RefCounted
 ## One computer-controlled hero. Each decision scores several modes and runs the best one:
-##   fight, retreat, recall, job (lane / jungle / boss / rally), gank, lantern
+##   fight, retreat, recall, job (lane / alleys / boss / rally), gank, cafe (open one), coffee (drink one), lotto (go and hold the table), order (take a pizza to the boat)
 ## Between decisions it handles fast reactions: dodging, kiting and spacing.
 
 ## No level gives bots extra stats, gold or vision. Only reactions, precision and judgement change.
@@ -14,8 +14,9 @@ const LEVELS := {
 	"master": {"slip": 0.0, "tech": 0.95, "late": 0.03, "react": 0.20, "aim": 0.10, "farm": 0.98, "think": 0.10, "dodge": 0.90, "noise": 0.03, "gank": 0.0},
 }
 const SKILL_ORDER := {
-	"brannoc": [0, 1, 2], "ondra": [0, 1, 2], "kessa": [0, 2, 1], "hobb": [0, 1, 2], "iveth": [0, 1, 2],
-	"quill": [0, 1, 2], "tamsin": [0, 1, 2], "fenwick": [0, 2, 1], "maren": [1, 2, 0], "osk": [0, 1, 2]}
+	"gennaro": [0, 1, 2], "concetta": [0, 1, 2], "nunzia": [0, 2, 1], "ciuccio": [0, 1, 2], "fiammetta": [0, 1, 2],
+	"pasquale": [0, 1, 2], "carmela": [0, 1, 2], "gaetano": [0, 2, 1], "rosaria": [1, 2, 0], "pulcinella": [0, 1, 2],
+	"totonno": [0, 1, 2], "munaciello": [0, 2, 1], "assunta": [0, 1, 2], "mimi": [0, 1, 2], "sasa": [1, 0, 2]}
 
 var brain: TeamBrain
 var world: World
@@ -34,6 +35,9 @@ var foes: Array[Unit] = []
 var friends: Array[Unit] = []
 var margin_at := 0.0
 var noise := 0.0
+var crumbs := Vector2.ZERO    # where an ingredient lies that we are after
+var larder := Vector2.ZERO    # under which balcony something is waiting for us
+var cup := -1                  # the bar we are off to for a coffee
 var gank: Dictionary = {}
 var next_gank_check := 0.0
 var shots_out: Array[Dictionary] = []
@@ -44,6 +48,11 @@ var strafe := 1.0
 var tech := 0.0
 var shoot_at := 0.0            # when the next attack will really be pressed; nobody is exactly on time
 var dash_seen := -1.0          # the dash for which the follow-up has already been decided
+var nerve := 0.0               # how readily this one bets everything on a fight
+var bet: Dictionary = {}       # {"foe", "until", "n": enemies there when it was made}: no running any more
+var bet_at := 0.0
+var bolt := Vector2.INF        # where to, while somebody is close behind
+var bolt_at := 0.0
 var why := ""                  # reason for the latest attack order, for the farming report
 
 func _init(brain_: TeamBrain, u: Unit, difficulty: String) -> void:
@@ -57,7 +66,8 @@ func _init(brain_: TeamBrain, u: Unit, difficulty: String) -> void:
 	tech = brain.w.get("tech", skill.tech)
 	rng.seed = world.rng.randi() + u.id * 7919
 	next_think = rng.randf() * 0.3
-	job = {"type": "jungle"} if role == "jungle" else {"type": "lane", "lane": Heroes.ROLE_LANE[role], "push": false}
+	nerve = rng.randf() + float({"assassin": 0.35, "fighter": 0.25, "tank": 0.10, "marksman": 0.05, "mage": 0.0, "healer": -0.35}.get(style, 0.0))
+	job = {"type": "alleys"} if role == "alleys" else {"type": "lane", "lane": Heroes.ROLE_LANE[role], "push": false}
 
 func dispose() -> void:
 	brain = null
@@ -84,7 +94,8 @@ func think() -> void:
 	if me.points > 0:
 		_level_up()
 	if not me.alive:
-		_shop()
+		if world.tick % 5 == 0:          # asked at every step here, unlike below
+			_shop()
 		mode = "job"
 		gank = {}
 		return
@@ -115,12 +126,20 @@ func think() -> void:
 			_go(me.pos + _home_dir().rotated(rng.randf_range(-1.0, 1.0)) * 1.5, false)
 		return
 	_decide()
+	if me.brick and _throw_brick():
+		return
 	match mode:
 		"fight": _fight()
 		"retreat": _retreat()
 		"recall": _recall()
 		"gank": _do_gank()
-		"lantern": _do_lantern()
+		"cafe": _do_cafe()
+		"coffee": _go(world.cafes[cup].pos)
+		"lotto": _do_lotto()
+		"basket": _go(larder)
+		"food": _go(crumbs)
+		"coat": _do_coat()
+		"order": _go(World.ORDER_SPOTS[world.order.spot])
 		_: _do_job()
 
 func _emergency() -> bool:
@@ -218,6 +237,10 @@ func _decide() -> void:
 	if _own_tower_near(me.pos, 5.0) and hpf > 0.35:
 		flee -= 0.25
 	scores["retreat"] = flee
+	_weigh_bet(target, near)
+	if not bet.is_empty():
+		scores["fight"] = maxf(scores.get("fight", 0.0), 1.15)
+		scores["retreat"] = minf(flee, 0.3)
 	# --- recall
 	if t > 60.0 and not world.in_fountain(me):
 		var need := 0.0
@@ -230,6 +253,8 @@ func _decide() -> void:
 			need = maxf(need, 0.5)
 		elif me.gold > w.recall_gold * 1.6:
 			need = maxf(need, 0.49)
+		if me.bag.size() > 0 and world.kitchens[me.team].in.size() + me.bag.size() >= World.BAG:      # what is in the bag would finish a pizza
+			need = maxf(need, 0.50 if role == "alleys" else 0.40) + 0.04
 		if near < 15.0:
 			need *= 0.4
 		if (job.type == "boss" or job.get("group", false)) and hpf > 0.5:
@@ -242,14 +267,38 @@ func _decide() -> void:
 		scores["recall"] = need
 	# --- gank and roam
 	if t >= next_gank_check:
-		next_gank_check = t + (1.0 if role == "jungle" else 2.5)
+		next_gank_check = t + (1.0 if role == "alleys" else 2.5)
 		_consider_gank()
 	if not gank.is_empty():
 		scores["gank"] = gank.score
-	# --- light a lantern on the way
-	var li := _lantern_to_light()
+	# --- open a coffee bar on the way
+	var li := _cafe_to_light()
 	if li >= 0:
-		scores["lantern"] = 0.47 + (0.06 if role in ["support", "jungle"] else 0.0)
+		scores["cafe"] = 0.47 + (0.06 if role in ["support", "alleys"] else 0.0)
+	# --- a coffee before going back in
+	cup = _coffee_near()
+	if cup >= 0:
+		scores["coffee"] = 0.50 + 0.25 * maxf(0.75 - hpf, 0.0) - 0.012 * me.pos.distance_to(world.cafes[cup].pos)
+	# --- a basket on a rope
+	var bite := _basket_worth()
+	if bite > 0.0:
+		scores["basket"] = bite
+	# --- something good lying in the street
+	var snack := _food_worth()
+	if snack > 0.0:
+		scores["food"] = snack
+	# --- a bargain in the alley
+	var deal := _coat_worth()
+	if deal > 0.0:
+		scores["coat"] = deal
+	# --- the lottery
+	var luck := _lotto_worth()
+	if luck > 0.0:
+		scores["lotto"] = luck
+	# --- a pizza to deliver
+	var tip := _order_worth()
+	if tip > 0.0:
+		scores["order"] = tip
 	scores[mode] = float(scores.get(mode, -1.0)) + (0.07 if scores.has(mode) else 0.0)
 	var best := "job"
 	var bs := -INF
@@ -258,6 +307,53 @@ func _decide() -> void:
 			bs = scores[k]
 			best = k
 	mode = best
+
+## Hurt, with somebody close behind: run, or turn round and try to take them along? Not everybody decides the same way, nor the same way twice.
+func _weigh_bet(foe: Unit, near: float) -> void:
+	var t := world.t
+	if not int(brain.w.get("bold", 3)) & 1:          # to compare with
+		return
+	if not bet.is_empty():
+		var f: Unit = bet.foe
+		if t < bet.until and f.alive and world.sees(me.team, f) and f.pos.distance_to(me.pos) < 9.0 and foes.size() <= bet.n:
+			return
+		bet = {}
+		bet_at = t + 2.5
+	if foe == null or t < bet_at or me.hp_frac() > 0.5 or near > 6.5:
+		return
+	bet_at = t + 0.8
+	if rng.randf() > skill.tech + 0.15:
+		return
+	var hit := (Fight.burst(world, brain, me) * 0.8) * Fight.resist(foe, 0.55)
+	var kill_in := maxf(0.4, (foe.hp + foe.shield - hit) / maxf(1.0, Fight.auto_dps(me) * Fight.resist(foe, 0.55))) + maxf(0.0, foe.pos.distance_to(me.pos) - world.attack_reach(me, foe)) / 3.5
+	var pain := 0.0
+	var blow := 0.0
+	for f in foes:
+		if f.pos.distance_to(me.pos) < 9.0:
+			pain += Fight.auto_dps(f)
+			blow += Fight.burst(world, brain, f) * 0.6
+	var tower := _enemy_tower_at(foe.pos)
+	if tower:
+		pain += tower.ad * tower.aspd * 1.4
+	for a in friends:                                    # somebody helps, or takes some of it
+		if a != me and a.pos.distance_to(foe.pos) < 8.0:
+			kill_in *= 0.65
+			pain *= 0.75
+	var mine := Fight.resist(me, 0.55)
+	var fall_in := maxf(0.2, (me.hp + me.shield - blow * mine) / maxf(1.0, pain * mine))
+	var odds := clampf(0.5 + (fall_in - kill_in) * 0.20, 0.0, 1.0)
+	var out := 0.25 + (near - foe.atk_range) * 0.07 + (me.ms_now - foe.ms_now) * 0.15      # the chance to get away
+	if me.ready(4, t):
+		out += 0.25
+	for s in 3:
+		if me.ranks[s] > 0 and me.ready(s, t) and me.ability(s).kind == "dash":
+			out += 0.15
+	if _own_tower_near(me.pos, 11.0):
+		out += 0.30
+	out -= 0.15 * maxf(0.0, foes.size() - friends.size())
+	if odds + nerve * 0.30 - clampf(out, 0.0, 1.0) * 0.55 + rng.randfn() * (0.05 + skill.noise) > 0.64 and odds > 0.44:
+		bet = {"foe": foe, "until": t + clampf(kill_in + 1.5, 2.5, 5.0), "n": foes.size()}
+		world.emit({"t": "bet", "u": me, "v": foe, "odds": odds})
 
 ## 0 near our own towers, 1 deep in enemy land.
 func _forwardness() -> float:
@@ -319,7 +415,7 @@ func _fight() -> void:
 	var d := target.pos.distance_to(me.pos)
 	if _use_abilities(target, d):
 		return
-	if me.hp_frac() < 0.35 and me.ready(5, world.t) and d < 9.0:
+	if role != "alleys" and me.hp_frac() < 0.35 and me.ready(5, world.t) and d < 9.0:
 		world.cast(me, 5, me.pos)
 	if ranged():
 		_kite(target, d)
@@ -390,7 +486,7 @@ func _use_abilities(target: Unit, d: float) -> bool:
 	# Ultimates wait for a fight worth having.
 	var big := kill > 0.35 or (foes.size() >= 2 and friends.size() >= 2 and margin > -0.5)
 	var sharp := _sharp()
-	for slot: int in ([3, 2, 1, 0] if sharp and me.key in ["iveth", "fenwick"] else [3, 2, 0, 1]):
+	for slot: int in ([3, 2, 1, 0] if sharp and me.key in ["fiammetta", "gaetano"] else [3, 2, 0, 1]):
 		if not me.ready(slot, t):
 			continue
 		var a := me.ability(slot)
@@ -469,7 +565,7 @@ func _worth_now(slot: int, a: Dictionary, target: Unit, d: float) -> bool:
 		return false                                      # save the swing for the charge
 	if a.has("tip") and d < a.range * a.tip[0] and t - me.cd[slot] < 0.6 and not target.stunned(t):
 		return false
-	if me.key == "quill" and slot == 1 and not target.rooted(t) and me.ranks[2] > 0 and me.cd[2] - t < 1.0:
+	if me.key == "pasquale" and slot == 1 and not target.rooted(t) and me.ranks[2] > 0 and me.cd[2] - t < 1.0:
 		return false                                      # bind first, then thunder
 	return true
 
@@ -499,7 +595,7 @@ func _during_dash() -> void:
 		if not me.ready(slot, world.t):
 			continue
 		var a := me.ability(slot)
-		var r: float = a.radius * 0.75 if a.kind == "nova" else (a.range * 0.85 if a.kind == "cone" else 0.0)
+		var r: float = a.radius * 0.75 if a.kind == "nova" else (a.range * 0.85 if a.kind == "cone" or a.has("from_dash") else 0.0)
 		for f in foes:
 			if f.pos.distance_to(land) < r:
 				kill = maxf(kill, _kill_chance(f))
@@ -628,10 +724,22 @@ func _dodge() -> bool:
 	var t := world.t
 	if _dodge_charge():
 		return true
-	if world.shots.is_empty() and world.zones.is_empty():
+	if world.shots.is_empty() and world.zones.is_empty() and world.scooters.is_empty():
 		return false
 	if me.casting() or me.stunned(t) or me.rooted(t) or me.dash_left > 0.0:
 		return false
+	for sc in world.scooters:
+		var v: Vector2 = me.pos - sc.pos
+		var along: float = v.dot(sc.dir)
+		if sc.s < 0.0 or along < -0.5 or along > 9.0 or me.key == "nunzia" or not _notices(sc.id):
+			continue
+		var side: Vector2 = sc.dir.orthogonal()
+		var off := v.dot(side)
+		var need := World.SCOOTER_R + me.radius + 0.3 - absf(off)
+		if need > 0.0:
+			var way := side * (1.0 if off >= 0.0 else -1.0)
+			_sidestep(way * (need + 0.4) if world.map.walkable(me.pos + way * (need + 0.3)) else -way * (absf(off) * 2.0 + need + 0.4), 0.25)
+			return true
 	for s in world.shots:
 		if s.team == me.team or s.homing != null or t - s.born < skill.react:
 			continue
@@ -811,7 +919,7 @@ func _retreat() -> void:
 			elif a.kind == "nova" and cd < a.radius * 0.8 and (slot != 3 or me.hp_frac() < 0.35):
 				if world.cast(me, slot, chaser.pos):
 					return
-		if me.hp_frac() < 0.4 and me.ready(5, t):
+		if role != "alleys" and me.hp_frac() < 0.4 and me.ready(5, t):
 			world.cast(me, 5, me.pos)
 		if me.hp_frac() < 0.24 and cd < 5.0 and me.ready(4, t) and me.hp_frac() > 0.02:
 			if world.cast(me, 4, me.pos + run * 4.2):
@@ -820,7 +928,32 @@ func _retreat() -> void:
 		if ranged() and chaser.atk_range < 3.0 and cd > chaser.atk_range + 2.2 and t >= me.atk_ready and cd < world.attack_reach(me, chaser) and me.hp_frac() > 0.3:
 			world.cmd_attack(me, chaser)
 			return
-	_go(_safe_spot(), true)
+	_go(_way_out(chaser, cd), true)
+
+## Good players do not run home in a straight line: they put a corner between themselves and whoever is after them.
+func _way_out(chaser: Unit, cd: float) -> Vector2:
+	var home := _safe_spot()
+	if chaser == null or cd > 9.0 or tech < 0.7 or not int(brain.w.get("bold", 3)) & 2 or me.pos.distance_to(home) < 9.0:
+		bolt = Vector2.INF
+		return home
+	if world.t < bolt_at:
+		return bolt if bolt != Vector2.INF and me.pos.distance_to(bolt) > 1.5 else home
+	bolt_at = world.t + 1.5
+	bolt = Vector2.INF
+	var ahead := _home_dir()
+	var base := me.pos.distance_to(home)
+	var best := 2.5
+	for i in 7:
+		var p := me.pos + ahead.rotated((i - 3) * 0.32) * (6.0 + 2.5 * rng.randf())
+		if not world.map.walkable(p) or not world.map.clear_line(me.pos, p) or world.map.wet_way(me.pos, p) > 0.3 or _enemy_tower_at(p, 1.0):
+			continue
+		if world.map.clear_line(chaser.pos + (chaser.vel if chaser.vel.length() < 8.0 else Vector2.ZERO), p):
+			continue                                   # no corner there: straight home is faster
+		var s := base - p.distance_to(home)
+		if s > best:
+			best = s
+			bolt = p
+	return bolt if bolt != Vector2.INF else home
 
 func _safe_spot() -> Vector2:
 	# Closest friendly tower that is behind us, otherwise home.
@@ -859,7 +992,12 @@ func _go(p: Vector2, avoid := true) -> void:
 	# Avoid re-pathing every think when the goal barely moved.
 	if me.order == Unit.Order.MOVE and p.distance_to(move_goal) < 0.7 and world.t - move_at < 1.5:
 		return
-	if me.pos.distance_to(p) < 0.35:
+	if me.boat >= 0 or me.pos.distance_to(p) < 0.35:
+		return
+	var x := world.taxi_for(me, p)      # a boat is quicker?
+	if x >= 0:
+		if me.hail != x:
+			world.cmd_board(me, x)
 		return
 	move_goal = p
 	move_at = world.t
@@ -868,7 +1006,7 @@ func _go(p: Vector2, avoid := true) -> void:
 func _do_job() -> void:
 	match job.type:
 		"lane": _lane(job.lane, job.get("push", false), job.get("group", false))
-		"jungle": _jungle()
+		"alleys": _alleys()
 		"boss": _boss()
 		"rally":
 			if me.pos.distance_to(job.pos) > 4.0:
@@ -1124,7 +1262,7 @@ func _clear_nearby() -> void:
 			if _farm(l, true) or _hit_structure(l):
 				return
 
-# ---------------------------------------------------------------- jungle, bosses, ganks, lanterns
+# ---------------------------------------------------------------- alleys, bosses, ganks, coffee bars
 
 func pick_camp() -> int:
 	var best := -1
@@ -1151,7 +1289,7 @@ func pick_camp() -> int:
 			best = i
 	return best
 
-func _jungle() -> void:
+func _alleys() -> void:
 	var i := pick_camp()
 	if i < 0:
 		# Nothing up: cover the nearest lane that could use a body.
@@ -1174,6 +1312,8 @@ func _attack_camp(i: int) -> void:
 	if m == null or not world.sees(me.team, m):
 		_go(c.pos + Vector2(1.5 if me.team == 1 else -1.5, 0))
 		return
+	if role == "alleys":
+		_slipper(m)
 	var d := m.pos.distance_to(me.pos)
 	var stingy := 0.25 if i < 12 else 0.4
 	if d < 6.0 and me.mana > me.max_mana * stingy:
@@ -1187,6 +1327,25 @@ func _attack_camp(i: int) -> void:
 			if fits and world.cast(me, slot, m.pos):
 				return
 	world.cmd_attack(me, m)
+
+## The slipper: a boss is kept for the last blow, and anybody who works the alleys may try to steal it. An ordinary animal gets
+## it when it is dear or hurts, but never when a boss is due and it would be missed.
+func _slipper(m: Unit) -> void:
+	if not me.ready(5, world.t) or m.pos.distance_to(me.pos) > Heroes.SLIPPER.range + m.radius:
+		return
+	var blow := Heroes.slipper(me.level)
+	if m.camp >= 12:
+		# Nobody hits the exact moment: the level of play decides how well the last sliver is judged.
+		var judged: float = m.hp * (1.0 + skill.noise * sin(world.t * 3.0 + me.id))
+		if judged <= blow:
+			world.cast(me, 5, m.pos, m)
+		return
+	for i in [12, 13]:
+		var due := brain.camp_eta[i] - world.t
+		if me.level >= 6 and due < 25.0 and job.type == "boss":
+			return
+	if m.hp <= blow or (m.hp > blow * 1.5 and me.hp_frac() < 0.6):
+		world.cast(me, 5, m.pos, m)
 
 func _boss() -> void:
 	var i: int = job.camp
@@ -1217,11 +1376,11 @@ func _consider_gank() -> void:
 		if ok:
 			return
 		gank = {}
-	if me.hp_frac() < 0.55 or me.level < (3 if role == "jungle" else 5) or role == "carry":
+	if me.hp_frac() < 0.55 or me.level < (3 if role == "alleys" else 5) or role == "carry":
 		return
 	if job.type == "boss" or job.get("group", false):
 		return
-	if role in ["ridge"] and brain.laning():
+	if role in ["steps"] and brain.laning():
 		return
 	if job.type == "lane" and brain.lane_info[job.lane].foes >= 3:
 		return   # do not abandon a wave to wander
@@ -1231,7 +1390,7 @@ func _consider_gank() -> void:
 		if f.team == me.team or not f.alive or not world.sees(me.team, f):
 			continue
 		var d := f.pos.distance_to(me.pos)
-		if d < 10.0 or d > (55.0 if role == "jungle" else 38.0) or brain._enemy_tower_guard(f):
+		if d < 10.0 or d > (55.0 if role == "alleys" else 38.0) or brain._enemy_tower_guard(f):
 			continue
 		var travel := d / me.ms_now
 		var depth := f.pos.x if f.team == 1 else GameMap.W - f.pos.x
@@ -1272,22 +1431,146 @@ func _do_gank() -> void:
 		cut = p
 	_go(cut)
 
-func _lantern_to_light() -> int:
+## One of our bars with a cup ready, when we could use it and the way there is quiet.
+func _coffee_near() -> int:
+	if me.hp_frac() > 0.72 and me.mana > me.max_mana * 0.35 or world.t < me.coffee_at or _emergency():
+		return -1
+	var best := -1
+	var bd := 13.0 if foes.is_empty() else 5.0
+	for i in world.cafes.size():
+		var l := world.cafes[i]
+		var d := me.pos.distance_to(l.pos)
+		if l.team == me.team and l.cups > 0 and d < bd and brain.threat(l.pos, 2.0) < friends.size() + 0.4:
+			bd = d
+			best = i
+	return best
+
+## How much fetching the nearest basket is worth now; 0 for not at all.
+func _basket_worth() -> float:
+	var b := world.baskets
+	if b.pair < 0 or not foes.is_empty() or _emergency() or job.type == "boss" or job.get("group", false):
+		return 0.0
+	var worth := 0.0
+	for side in 2:
+		var p := World.basket_spot(b.pair, side)
+		var d := me.pos.distance_to(p)
+		if not b.left[side] or d > (22.0 if role in ["support", "alleys"] else 14.0) or world.t + d / maxf(1.0, me.ms_now) > b.until or brain.threat(p, 2.0) > friends.size() + 0.3:
+			continue
+		var w := 0.53 + 0.22 * (1.0 - me.hp_frac()) - 0.008 * d
+		for o in brain.bots:                       # one is enough
+			if o != self and o.mode == "basket" and o.larder == p and o.me.pos.distance_to(p) < d:
+				w = 0.0
+		if w > worth:
+			worth = w
+			larder = p
+	return worth
+
+## How much picking up the nearest dropped ingredient is worth now; 0 for not at all. Only what lies close enough to be seen.
+func _food_worth() -> float:
+	if world.food.is_empty() or me.bag.size() >= World.BAG or not foes.is_empty() or me.hp_frac() < 0.35 or _emergency():
+		return 0.0
+	var best := 9.0
+	for f in world.food:
+		var d := me.pos.distance_to(f.pos)
+		if d < best and brain.threat(f.pos, 2.0) <= friends.size() + 0.3:
+			best = d
+			crumbs = f.pos
+	return 0.60 - 0.012 * best if best < 9.0 else 0.0
+
+## How much walking to the man with the coat is worth now; 0 for not at all. Whether it is a brick, nobody can tell.
+func _coat_worth() -> float:
+	if world.coat.spot < 0 or not foes.is_empty() or me.hp_frac() < 0.45 or _emergency() or job.type == "boss" or job.get("group", false):
+		return 0.0
+	var id: String = world.coat.item
+	if not Items.wants(me, id, _build()) or me.gold < world.coat_price(me) or me.items.size() - Items.uses(id, me.items).size() >= 6:
+		return 0.0
+	var p := world.coat_pos()
+	var d := me.pos.distance_to(p)
+	if d > (56.0 if role in ["support", "alleys"] else 46.0) or world.t + d * 1.15 / maxf(1.0, me.ms_now) > world.coat.until or brain.threat(p, 3.0) > friends.size() + 0.8:
+		return 0.0
+	return 0.63 - 0.002 * d
+
+func _do_coat() -> void:
+	if world.coat.spot < 0:
+		_do_job()
+	elif not world.coat_buy(me):
+		_go(world.coat_pos())
+
+## A brick is for the first rival hero who comes close enough to hit.
+func _throw_brick() -> bool:
+	var at: Unit = null
+	var near := 7.0
+	for f in foes:
+		var d := f.pos.distance_to(me.pos)
+		if d < near and not f.stunned(world.t):
+			near = d
+			at = f
+	if at == null or rng.randf() > 0.25:
+		return false
+	var off: Vector2 = Vector2.from_angle(rng.randf() * TAU) * skill.aim * rng.randf()
+	return world.throw_brick(me, at.pos + at.vel * (near / float(Heroes.BRICK.speed)) + off)
+
+## How much going to the lottery table is worth now; 0 for not at all.
+func _lotto_worth() -> float:
+	var l := world.lotto
+	if l.lane < 0 or me.hp_frac() < 0.45 or _emergency() or job.type == "boss" or job.get("group", false):
+		return 0.0
+	var p: Vector2 = World.LOTTO_SPOTS[l.lane]
+	var d := me.pos.distance_to(p)
+	var reach := 46.0 if role in ["support", "alleys"] else (38.0 if job.type == "lane" and job.lane == l.lane else 24.0)
+	var walk := d / maxf(1.0, me.ms_now)
+	if d > reach or not l.open and world.t + walk < l.at - 1.5 or l.open and world.t + walk > l.at + World.LOTTO_STAYS:
+		return 0.0
+	if brain.threat(p, 3.0) > friends.size() + 1.8:      # too many of them there already
+		return 0.0
+	var worth := 0.64 + (0.05 if l.n == 46 or l.n == 90 else 0.0) - d * 0.003
+	if l.n == 52 and me.hp_frac() < 0.75:
+		worth += 0.05
+	if l.open and l.by == me.team and d < World.LOTTO_R:      # nearly there: hold on
+		worth += 0.12
+	for b in brain.bots:                       # one or two are enough
+		if b != self and b.mode == "lotto" and b.me.pos.distance_to(p) < d:
+			worth -= 0.06
+	return worth
+
+## How much taking this pizza to the boat is worth now; 0 for not at all.
+func _order_worth() -> float:
+	if world.order.spot < 0 or not me.pizza or me.hp_frac() < 0.5 or _emergency() or job.type == "boss" or job.get("group", false):
+		return 0.0
+	var p: Vector2 = World.ORDER_SPOTS[world.order.spot]
+	var d := me.pos.distance_to(p)
+	if world.t + d * 1.15 / maxf(1.0, me.ms_now) > world.order.until or brain.threat(p, 3.0) > friends.size() + 1.6:
+		return 0.0
+	var worth := 0.64 - d * 0.001
+	for b in brain.bots:                       # let the nearest one run
+		if b != self and b.me.alive and b.me.pizza and b.mode == "order" and b.me.pos.distance_to(p) < d:
+			worth -= 0.12
+	return worth
+
+func _do_lotto() -> void:
+	if world.lotto.lane < 0:
+		_do_job()
+		return
+	var p: Vector2 = World.LOTTO_SPOTS[world.lotto.lane]
+	if me.pos.distance_to(p) > 1.4:
+		_go(p)
+
+func _cafe_to_light() -> int:
 	var t := world.t
 	if not foes.is_empty() or me.hp_frac() < 0.45 or t < 40.0:
 		return -1
 	var reach := 9.0
 	if role == "support":
 		reach = 16.0
-	elif role == "jungle":
+	elif role == "alleys":
 		reach = 12.0
 	if job.type == "boss" or job.get("group", false):
 		reach = 5.0
 	var best := -1
 	var bd := reach
-	for i in world.lanterns.size():
-		var l := world.lanterns[i]
-		if l.team == me.team and l.until - t > World.LANTERN_BURN * 0.35:
+	for i in world.cafes.size():
+		var l := world.cafes[i]
+		if l.team == me.team and l.until - t > World.CAFE_BURN * 0.35:
 			continue
 		var d := me.pos.distance_to(l.pos)
 		if d < bd and brain.threat(l.pos, 2.0) < friends.size() + 0.2:
@@ -1295,13 +1578,13 @@ func _lantern_to_light() -> int:
 			best = i
 	return best
 
-func _do_lantern() -> void:
-	var i := _lantern_to_light()
+func _do_cafe() -> void:
+	var i := _cafe_to_light()
 	if i < 0:
 		_do_job()
 		return
-	if me.pos.distance_to(world.lanterns[i].pos) > 1.5:
-		_go(world.lanterns[i].pos)
+	if me.pos.distance_to(world.cafes[i].pos) > 2.0:
+		_go(world.cafes[i].pos)
 
 # ---------------------------------------------------------------- growth
 
@@ -1325,10 +1608,7 @@ func _level_up() -> void:
 			return
 
 func _build() -> Array:
-	var key := style
-	if role == "support" and style == "tank":
-		key = "support_tank"
-	var build: Array = Items.BUILDS[key].duplicate()
+	var build: Array = Items.build_of(me).duplicate()
 	# Compare how much physical and magic damage the enemy team is really dealing.
 	var phys := 1.0
 	var magic := 1.0
@@ -1336,57 +1616,32 @@ func _build() -> Array:
 	for h in world.heroes:
 		if h.team != me.team:
 			var share := 300.0 + h.dmg_heroes
-			if Heroes.DB[h.key].style in ["mage", "healer"] or h.key == "hobb":
+			if Heroes.DB[h.key].style in ["mage", "healer"] or h.key == "ciuccio":
 				magic += share
 			else:
 				phys += share
 			tanky += h.armor
 	if magic > phys * 1.15:
-		var a := build.find("bulwark")
-		var m := build.find("mantle")
+		var a := build.find("sea_urchin")
+		var m := build.find("laundry_cape")
 		if a >= 0 and m > a:
-			build[a] = "mantle"
-			build[m] = "bulwark"
+			build[a] = "laundry_cape"
+			build[m] = "sea_urchin"
 		var b := build.find("boots_guard")
 		if b >= 0:
 			build[b] = "boots_ward"
 	if tanky / 5.0 > 75.0 and style in ["marksman", "assassin"]:
-		build.erase("sunder")
-		build.insert(2, "sunder")
+		build.erase("pizza_wheel")
+		build.insert(4, "pizza_wheel")
 	return build
 
 func _next_item() -> String:
-	for id: String in _build():
-		if not me.items.has(id) and not (id.begins_with("boots") and _has_big_boots()):
-			return id
-	return ""
-
-func _has_big_boots() -> bool:
-	for i in me.items:
-		if i.begins_with("boots_"):
-			return true
-	return false
+	return Items.next_of(me, _build())
 
 func _shop() -> void:
-	if not world.can_shop(me) or world.tick % 5 != 0:
+	if not world.can_shop(me):
 		return
 	for guard in 8:
 		var want := _next_item()
-		if want == "":
-			return
-		if me.gold >= Items.price(want, me.items):
-			if world.buy(me, want):
-				continue
-			return
-		# Not enough for the whole thing: buy the best component we can afford.
-		var need: Array = Items.DB[want].get("from", []).duplicate()
-		for own in me.items:
-			need.erase(own)
-		need.sort_custom(func(a: String, b: String) -> bool: return Items.DB[a].cost > Items.DB[b].cost)
-		var got := false
-		for c: String in need:
-			if me.gold >= Items.DB[c].cost and me.items.size() < 6 and world.buy(me, c):
-				got = true
-				break
-		if not got:
+		if want == "" or not Items.get_to(world, me, want):
 			return

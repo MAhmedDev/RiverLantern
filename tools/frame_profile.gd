@@ -1,6 +1,6 @@
 extends SceneTree
 ## Measures what a frame really costs, separately from getting it onto a screen.
-## xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 1600x900 --audio-driver Dummy -s tools/frame_profile.gd -- scene=lane seed=3 hero=tamsin auto=1 skip=240 quality=2
+## tools/screen.sh godot --path . --resolution 1600x900 --audio-driver Dummy -s tools/frame_profile.gd -- scene=lane seed=3 hero=carmela auto=1 skip=240 quality=2
 ##
 ## scene=lane|fight|empty   lane: first full wave clash in mid after `skip`; fight: first big hero fight after `skip`; empty: bare 3D world
 ## quality=0|1|2            same meaning as the game's "quality" setting

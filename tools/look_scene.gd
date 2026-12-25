@@ -1,6 +1,6 @@
 extends SceneTree
-## Stages a moment in the real match and films it: -- out=/dir act=crowd|melee|hover hero=quill [zoom=22] [shots=1] [every=2] [from=0]
-var o := {"out": "", "act": "crowd", "hero": "quill", "shots": "1", "every": "2", "from": "20", "zoom": "22"}
+## Stages a moment in the real match and films it: -- out=/dir act=crowd|melee|hover hero=pasquale [zoom=22] [shots=1] [every=2] [from=0]
+var o := {"out": "", "act": "crowd", "hero": "pasquale", "shots": "1", "every": "2", "from": "20", "zoom": "22"}
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)

@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, specular_schlick_ggx;
-// Water leaving the dam: glassy at the lip, torn white where it lands. UV.y runs downstream.
+// Water leaving the aqueduct: glassy at the lip, torn white where it lands. UV.y runs downstream.
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 varying vec3 wp;

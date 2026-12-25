@@ -129,6 +129,7 @@ func _puff(e: CPUParticles3D, p: Vector2, h: float, m: Material, size_: float, f
 	e.explosiveness = 1.0
 	e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	e.color_ramp = Gradient.new()
+	e.color_ramp.offsets = PackedFloat32Array(range(fade.size()).map(func(i: int) -> float: return float(i) / (fade.size() - 1)))
 	e.color_ramp.colors = PackedColorArray(fade)
 	e.position = Vector3(p.x, h, p.y)
 	add_child(e)
@@ -154,6 +155,164 @@ func sparks(p: Vector2, c: Color, n := 6, speed := 3.5, h := 0.9) -> void:
 	e.scale_amount_max = 1.0
 	_puff(e, p, h, _spark_mat(vivid(c), true), 0.26, [Color.WHITE, Color(1, 1, 1, 0)])
 
+# What flies up when a hero's ability lands: [shape, colours]
+const SCRAPS := {
+	"glass": ["shard", [Color(0.86, 0.96, 1.0), Color(0.70, 0.88, 1.0), Color(1.0, 1.0, 1.0)]],
+	"gold": ["bean", [Color(1.0, 0.80, 0.30), Color(0.92, 0.64, 0.20)]],
+	"stone": ["shard", [Color(0.50, 0.46, 0.43), Color(0.38, 0.35, 0.34), Color(0.62, 0.57, 0.52)]],
+	"clay": ["shard", [Color(0.80, 0.38, 0.20), Color(0.62, 0.28, 0.14), Color(0.28, 0.60, 0.20)]],
+	"coffee": ["drop", [Color(0.36, 0.19, 0.09), Color(0.52, 0.31, 0.16), Color(0.93, 0.85, 0.72)]],
+	"sea": ["drop", [Color(0.80, 0.94, 1.0), Color(0.52, 0.80, 0.96), Color(0.97, 1.0, 1.0)]],
+	"gennaro": ["leaf", [Color(0.30, 0.62, 0.20), Color(0.96, 0.94, 0.88), Color(0.96, 0.94, 0.88)]],
+	"concetta": ["wedge", [Color(1.0, 0.80, 0.32), Color(1.0, 0.88, 0.52), Color(0.94, 0.68, 0.22)]],
+	"nunzia": ["slice", [Color.WHITE]],
+	"ciuccio": ["lemon", [Color(1.0, 0.88, 0.20), Color(0.98, 0.94, 0.42), Color(0.45, 0.66, 0.22)]],
+	"fiammetta": ["leaf", [Color(0.86, 0.10, 0.20), Color(0.95, 0.30, 0.42), Color(0.62, 0.04, 0.14)]],
+	"pasquale": ["paper", [Color(0.97, 0.95, 0.88), Color(0.90, 0.88, 0.80)]],
+	"carmela": ["paper", [Color(0.20, 0.62, 0.30), Color(1.0, 0.84, 0.20), Color(0.97, 0.96, 0.92)]],
+	"gaetano": ["paper", [Color(0.92, 0.20, 0.16), Color(1.0, 0.80, 0.20), Color(0.20, 0.55, 0.90), Color(0.30, 0.75, 0.40)]],
+	"rosaria": ["bean", [Color(0.42, 0.22, 0.11), Color(0.30, 0.15, 0.07), Color(0.96, 0.92, 0.84)]],
+	"totonno": ["shard", [Color(0.44, 0.18, 0.09), Color(0.97, 0.95, 0.88), Color(0.62, 0.30, 0.14)]],
+	"munaciello": ["bean", [Color(1.0, 0.82, 0.32), Color(0.86, 0.62, 0.22), Color(0.80, 0.82, 0.88)]],
+	"assunta": ["paper", [Color(0.96, 0.93, 0.84), Color(0.88, 0.14, 0.12), Color(0.62, 0.22, 0.56)]],
+	"mimi": ["note", [Color(0.16, 0.14, 0.24), Color(0.86, 0.12, 0.16), Color(1.0, 0.92, 0.70)]],
+	"sasa": ["lemon", [Color(1.0, 0.88, 0.20), Color(1.0, 0.95, 0.50), Color(0.80, 0.94, 1.0)]],
+	"pulcinella": ["tube", [Color(1.0, 0.84, 0.46), Color(0.98, 0.76, 0.36)]]}
+static var _scrap_mats: Dictionary = {}
+
+## A small cut-out picture, drawn once. x points right, y up, both -1 to 1.
+static func _scrap_mat(shape: String) -> StandardMaterial3D:
+	if _scrap_mats.has(shape):
+		return _scrap_mats[shape]
+	const N := 40
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	for j in N:
+		for i in N:
+			var x := (i + 0.5) / N * 2.0 - 1.0
+			var y := 1.0 - (j + 0.5) / N * 2.0
+			var r := sqrt(x * x + y * y)
+			var c := Color(0, 0, 0, 0)
+			match shape:
+				"leaf":
+					if absf(y) < 0.52 * (1.0 - x * x): c = Color.WHITE.darkened(0.25 if absf(y) < 0.05 else 0.0)
+				"drop":
+					if Vector2(x + 0.3, y).length() < 0.42 or (x > -0.3 and absf(y) < 0.42 * (0.8 - x) / 1.1): c = Color.WHITE.darkened(0.0 if Vector2(x + 0.4, y - 0.12).length() < 0.16 else 0.14)
+				"shard":
+					if absf(x) * 0.9 + absf(y - x * 0.35) * 1.5 < 0.72: c = Color.WHITE.darkened(0.0 if y > x * 0.35 else 0.22)
+				"wedge":
+					if absf(y) < 0.42 * (x + 0.9) and x < 0.72: c = Color.WHITE.darkened(0.22 if Vector2(x - 0.3, y + 0.2).length() < 0.15 or Vector2(x - 0.05, y - 0.1).length() < 0.11 else (0.30 if x > 0.56 else 0.0))
+				"slice":
+					if absf(y) < 0.46 * (x + 0.95) and x < 0.86:
+						c = Color(0.80, 0.52, 0.22) if x > 0.60 else Color(0.90, 0.28, 0.14)
+						if x < 0.55 and (Vector2(x - 0.25, y - 0.18).length() < 0.19 or Vector2(x + 0.15, y + 0.05).length() < 0.15): c = Color(0.99, 0.96, 0.86)
+				"lemon":
+					if r < 0.66 or (absf(y) < 0.16 and absf(x) < 0.86): c = Color.WHITE.darkened(0.18 * clampf(-y + 0.2, 0.0, 1.0))
+				"paper":
+					if absf(x) < 0.52 and absf(y) < 0.74: c = Color.WHITE.darkened(0.28 if fposmod(y * 5.0, 1.0) < 0.28 and absf(x) < 0.38 else 0.0)
+				"note":
+					if Vector2((x + 0.22) * 0.8, y + 0.48).length() < 0.27 or (absf(x - 0.08) < 0.07 and y > -0.5 and y < 0.8) or (x > 0.05 and x < 0.55 and absf(y - 0.8 + x * 0.7) < 0.14): c = Color.WHITE
+				"bean":
+					if x * x / 0.62 + y * y / 0.30 < 1.0: c = Color.WHITE.darkened(0.45 if absf(y - 0.10 * sin(x * 4.0)) < 0.07 else 0.0)
+				"tube":
+					var a := absf(Vector2(x, y + 0.55).length() - 0.72)
+					if a < 0.25 and y > -0.55: c = Color.WHITE.darkened(0.25 * a / 0.25)
+			img.set_pixel(i, j, c)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	_scrap_mats[shape] = m
+	return m
+
+## Bits of a hero's trade, thrown up and tumbling back down.
+func scraps(p: Vector2, key: String, n := 9, speed := 5.0, wide := 0.4) -> void:
+	if count > 50 or not SCRAPS.has(key):
+		return
+	var e := CPUParticles3D.new()
+	e.amount = n
+	e.lifetime = 1.0
+	e.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	e.emission_sphere_radius = wide
+	e.direction = Vector3.UP
+	e.spread = 55.0
+	e.gravity = Vector3(0, -12.0, 0)
+	e.initial_velocity_min = speed * 0.6
+	e.initial_velocity_max = speed * 1.15
+	e.angle_min = -180.0
+	e.angle_max = 180.0
+	e.angular_velocity_min = -420.0
+	e.angular_velocity_max = 420.0
+	e.scale_amount_min = 0.65
+	e.scale_amount_max = 1.1
+	var shades: Array = SCRAPS[key][1]
+	var g := Gradient.new()
+	g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	g.offsets = PackedFloat32Array(range(shades.size()).map(func(i: int) -> float: return float(i) / shades.size()))
+	g.colors = PackedColorArray(shades)
+	e.color_initial_ramp = g
+	_puff(e, p, 0.5, _scrap_mat(SCRAPS[key][0]), 0.42, [Color.WHITE, Color.WHITE])
+
+## A rocket goes up from here and opens. `late` is how many seconds to wait first, `low` where it stands: a roof, for one.
+func firework(p: Vector2, c: Color, late := 0.0, high := 5.5, low := 0.5) -> void:
+	var tw := create_tween()
+	tw.tween_interval(maxf(late, 0.01))
+	tw.tween_callback(func() -> void:
+		var m := bolt_mesh(1.8, 0.28, vivid(c), 1.4)
+		add_child(m)
+		m.rotation = Vector3(0, 0, PI * 0.5)
+		m.position = Vector3(p.x, low, p.y)
+		var up := create_tween()
+		up.tween_property(m, "position:y", high, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		up.tween_callback(func() -> void:
+			m.queue_free()
+			_bloom(p, c, high)))
+
+static var _streak: CylinderMesh
+
+## A burning streak, thick in front, drawn in its own colour by day as well as by night.
+static func _streak_mat(c: Color) -> StandardMaterial3D:
+	var k := "streak" + c.to_html()
+	if not _spark_mats.has(k):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		m.albedo_color = Color.from_hsv(c.h, minf(1.0, c.s * 1.15), 1.0) * 1.22          # brighter, and the night turns every colour white
+		m.albedo_color.a = 1.0
+		_spark_mats[k] = m
+	return _spark_mats[k]
+
+func _bloom(p: Vector2, c: Color, high: float) -> void:
+	if count > 60:
+		return
+	if _streak == null:
+		_streak = CylinderMesh.new()
+		_streak.top_radius = 0.042
+		_streak.bottom_radius = 0.006
+		_streak.height = 0.85
+		_streak.radial_segments = 5
+		_streak.rings = 0
+	for ring_ in 2:
+		var e := CPUParticles3D.new()
+		e.amount = 60 if ring_ == 0 else 24
+		e.lifetime = 1.3
+		e.direction = Vector3.UP
+		e.spread = 180.0
+		e.gravity = Vector3(0, -2.2, 0)
+		e.initial_velocity_min = 6.2 if ring_ == 0 else 2.6
+		e.initial_velocity_max = 7.0 if ring_ == 0 else 3.4
+		e.damping_min = 3.6
+		e.damping_max = 4.6
+		e.scale_amount_min = 0.6
+		e.scale_amount_max = 1.2
+		e.particle_flag_align_y = true               # every one points the way it flies
+		_puff(e, p, high, _streak_mat(vivid(c) if ring_ == 0 else Color(1.0, 0.86, 0.50)), 0.17, [Color.WHITE, Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
+		e.mesh = _streak
+	glint(p, vivid(c), 7.0, 14.0, 0.7, high)
+
 func dust(p: Vector2, r: float) -> void:
 	if count > 45:
 		return
@@ -172,6 +331,34 @@ func dust(p: Vector2, r: float) -> void:
 	e.scale_amount_min = 0.7
 	e.scale_amount_max = 1.5
 	_puff(e, p, 0.3, _spark_mat(Color(0.42, 0.35, 0.29, 0.34), false), 1.1, [Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
+
+## Sparks that keep rising from a burning floor.
+static func embers(r: float) -> CPUParticles3D:
+	var e := CPUParticles3D.new()
+	e.amount = 46
+	e.lifetime = 0.9
+	e.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	e.emission_ring_axis = Vector3.UP
+	e.emission_ring_radius = r * 0.92
+	e.emission_ring_inner_radius = 0.4
+	e.emission_ring_height = 0.1
+	e.direction = Vector3.UP
+	e.spread = 14.0
+	e.gravity = Vector3(0, 2.4, 0)
+	e.initial_velocity_min = 0.8
+	e.initial_velocity_max = 2.2
+	e.scale_amount_min = 0.4
+	e.scale_amount_max = 1.3
+	var q := QuadMesh.new()
+	q.size = Vector2(0.30, 0.30)
+	q.material = _spark_mat(Color(1.0, 0.46, 0.10), true)
+	e.mesh = q
+	var g := Gradient.new()
+	g.set_color(0, Color.WHITE)
+	g.set_color(1, Color(1.0, 0.3, 0.1, 0.0))
+	e.color_ramp = g
+	e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return e
 
 func pillar(p: Vector2, c: Color, h := 5.0, dur := 0.7) -> void:
 	c = vivid(c)

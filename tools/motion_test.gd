@@ -21,7 +21,7 @@ func _uneven(a: PackedFloat32Array) -> float:
 
 func _run() -> void:
 	var main: Node = load("res://view/main.tscn").instantiate()
-	main.opts = {"hero": "tamsin"}
+	main.opts = {"hero": "carmela"}
 	root.add_child(main)
 	while main.match_view == null or main.match_view.hud == null:
 		await process_frame

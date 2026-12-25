@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-// A lantern's light on the water: a soft pool, and a streak that runs toward the camera and breaks up on the ripples.
+// A boat lamp's light on the water: a soft pool, and a streak that runs toward the camera and breaks up on the ripples.
 #include "res://view/float.gdshaderinc"
 varying vec3 tint; varying float amount; varying vec2 wp;
 void vertex() {

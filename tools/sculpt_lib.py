@@ -67,6 +67,52 @@ class Sculpt:
             d = np.maximum(d, np.maximum(ys[0] - h, h - ys[-1]))
             return np.maximum(d, (open_front - np.abs(t)) * np.maximum(l, .05)) if open_front else d
         s.add(fn, c - e, c + e, m, bone, k, False, bone2, (base + M @ V(0, y.max(), 0), base + M @ V(0, y.min(), 0)))
+    def sheet(s, base, prof, m, bone, over, off=.014, thick=.010, k=.008, back=False):
+        """A piece of cloth lying on the body: the surface of material `over` (as sculpted so far, arms left out) moved out by `off` and cut to the outline
+        prof = [(height, half width), ...] as seen from the front (or the back)."""
+        base = np.array(base, float); y = np.array([q[0] for q in prof], float); w = np.array([q[1] for q in prof], float); z = -1 if back else 1
+        under = [p for p in s.parts if p["m"] == over and p["b"] in ("chest", "spine", "hips") and not p["cut"]]
+        def fn(p):
+            f = np.full(len(p), 1.0)
+            for u in under: d = u["fn"](p); q = max(u["k"], 1e-4); h = np.clip(.5 + .5 * (f - d) / q, 0, 1); f = f + (d - f) * h - q * h * (1 - h)
+            q = p - base; edge = np.maximum(np.abs(q[:, 2]) - np.interp(q[:, 1], y, w), np.maximum(y[0] - q[:, 1], q[:, 1] - y[-1])); return np.maximum(np.maximum(np.abs(f - off) - thick, edge), -q[:, 0] * z)
+        s.add(fn, base + V(-.6 if back else 0, y[0], -w.max()), base + V(0 if back else .6, y[-1], w.max()), m, bone, k)
+    def skin(s, m, bone="head"):
+        """The surface of material m on one bone (or several, in a tuple) as sculpted so far, hollows left out, as a distance function."""
+        under = [p for p in s.parts if p["m"] == m and p["b"] in (bone if isinstance(bone, tuple) else (bone,)) and not p["cut"]]
+        def fn(p):
+            f = np.full(len(p), 1.0)
+            for u in under: d = u["fn"](p); q = max(u["k"], 1e-4); h = np.clip(.5 + .5 * (f - d) / q, 0, 1); f = f + (d - f) * h - q * h * (1 - h)
+            return f
+        return fn
+    def touch(s, m, frm, d, bone="head", reach=.16):
+        """Where a line from frm along d meets that surface."""
+        d = np.array(d, float) / np.linalg.norm(d); t = np.linspace(0, reach, int(reach * 4000)) * s.fk; f = s.skin(m, bone)(np.array(frm)[None] + t[:, None] * d); i = int(np.argmax(f < 0)); assert f[i] < 0, f"no surface from {np.round(frm, 3)} along {np.round(d, 2)} on {bone}"; return np.array(frm) + t[i] * d
+    def mask(s, m, over, inside, lo, hi, off=.004, thick=.004, bone="head", k=.003):
+        """A stiff film over the face where inside(p) is negative; p is measured from the middle of the head."""
+        f = s.skin(over, bone); s.add(lambda p: np.maximum(np.abs(f(p) - off) - thick, inside((p - s.fc) / s.fk)), s.fc + V(*lo) * s.fk, s.fc + V(*hi) * s.fk, m, bone, k)
+    def paint(s, m, over, inside, bone="chest", off=.0025, k=.001):
+        """Colour the surface of material over (as sculpted so far) wherever inside(p) is negative: stripes, bands, war paint."""
+        under = [p for p in s.parts if p["m"] == over and p["b"] == bone and not p["cut"]]; f = s.skin(over, bone)
+        s.add(lambda p: np.maximum(f(p) - off, inside(p)), np.min([p["lo"] for p in under], 0) - .02, np.max([p["hi"] for p in under], 0) + .02, m, bone, k)
+    # ---- hair
+    @staticmethod
+    def curve(P, n):
+        """n points along a smooth line through P, with two directions across it at each."""
+        P = np.array(P, float); Q = np.concatenate([[2 * P[0] - P[1]], P, [2 * P[-1] - P[-2]]]); t = np.linspace(0, len(P) - 1 - 1e-6, n); i = t.astype(int); u = (t - i)[:, None]; a, b, c, d = Q[i], Q[i + 1], Q[i + 2], Q[i + 3]
+        C = .5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u ** 2 + (3 * b - a - 3 * c + d) * u ** 3); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; side = np.cross(T, V(.31, .17, .93)); side /= np.linalg.norm(side, axis=1)[:, None]; return C, side, np.cross(T, side)
+    def lock(s, P, r, m, bone="hair", strands=3, turns=.6, tip=.25, k=.006, root=None):
+        """A lock of hair along P: a few strands lying round each other, thick at the root and thin at the tip. More turns make a ringlet. root: the bone of the first third."""
+        n = max(8, int(len(P) * 4 + turns * 9)); C, A, B = s.curve(P, n); f = np.linspace(0, 1, n); w = r * (1 - (1 - tip) * f ** 1.6)
+        for j in range(strands):
+            t = 6.283 * (j / strands + turns * f); L = C + (A * np.cos(t)[:, None] + B * np.sin(t)[:, None]) * (w * .52)[:, None]
+            for i in range(n - 1): s.limb(L[i], L[i + 1], w[i] * .62, w[i + 1] * .62, m, root if root and f[i] < .33 else bone, k)
+    def plait(s, P, r, m, bone="hair", knots=6, tip=.55, k=.004):
+        """Three strands over and under each other, as somebody's grandmother does it."""
+        n = knots * 9; C, A, B = s.curve(P, n); f = np.linspace(0, 1, n); w = r * (1 - (1 - tip) * f)
+        for j in range(3):
+            t = 6.283 * (j / 3 + knots * f / 2); L = C + (A * np.sin(t)[:, None] * .66 + B * np.sin(2 * t)[:, None] * .34) * w[:, None]
+            for i in range(n - 1): s.limb(L[i], L[i + 1], w[i] * .50, w[i + 1] * .50, m, bone, k)
     # ---- skeleton and base body
     def body(s, height=1.9, shoulder=.215, hip=.10, arm=1.0, leg=1.0, legs=1.0, head=1.0, spread=40):
         k = height / 1.9; J = s.joints; lift = legs; a = np.radians(spread)
@@ -77,11 +123,12 @@ class Sculpt:
         J.update(cape1=V(-.13, sy + .02, 0), cape2=V(-.20, sy - .38, 0), cape3=V(-.26, sy - .78, 0), skirt_f=V(.08, J["hips"][1], 0), skirt_b=V(-.08, J["hips"][1], 0), hair=J["head"] + V(-.08, .16, 0), prop=wr + V(.03, -.08, .04), float=V(0, 1.2, 0))
         for n in J: J[n] = J[n] * k
         s.k, s.ta, s.tl, s.hd = k, arm, leg, head
-    def arms(s, m, r=(.062, .048, .044, .034), sides="rl", to=1.0):
+    def arms(s, m, r=(.062, .048, .044, .034), sides="rl", to=1.0, upper=True):
         for q in sides:
             a, e, w = (s.joints[n + "_" + q] for n in ("arm", "fore", "hand")); t = s.ta * s.k
-            s.limb(a, e, r[0] * t, r[1] * t, m, "arm_" + q, .035); s.limb(e, e + (w - e) * to, r[2] * t, (r[2] + (r[3] - r[2]) * to) * t, m, "fore_" + q, .035); s.ball(e + (w - e) * .28, V(.046, .07, .046) * t, m, "fore_" + q, .04)
-            if to >= 1: s.ball(a + (e - a) * .42, V(.060, .10, .062) * t, m, "arm_" + q, .04)
+            if upper: s.limb(a, e, r[0] * t, r[1] * t, m, "arm_" + q, .035)          # leave it out under a long sleeve
+            s.limb(e, e + (w - e) * to, r[2] * t, (r[2] + (r[3] - r[2]) * to) * t, m, "fore_" + q, .035); s.ball(e + (w - e) * .28, V(.046, .07, .046) * t, m, "fore_" + q, .04)
+            if to >= 1 and upper: s.ball(a + (e - a) * .42, V(.060, .10, .062) * t, m, "arm_" + q, .04)
     def hand(s, q, m, grip=True):
         w, e = s.joints["hand_" + q], s.joints["fore_" + q]; d = (w - e) / np.linalg.norm(w - e); z = 1 if q == "r" else -1; k = s.k * (s.ta * .5 + .5); u = V(1, 0, 0) - d * d[0]; u /= np.linalg.norm(u); v = np.cross(d, u); B = "hand_" + q
         s.ball(w + d * .050 * k, V(.040, .048, .024) * k, m, B, .02, np.stack([u, d, v], 1))
@@ -96,6 +143,7 @@ class Sculpt:
         for q in "rl":
             f, n = s.joints["foot_" + q], s.joints["shin_" + q]; B = "foot_" + q; t = s.k * big; up = f + (n - f) * (top / .42)
             s.limb(f + V(0, .02, 0), up, .056 * t, .070 * t * s.tl, m, "shin_" + q, .03); s.ball(f + V(.005, -.035, 0) * t, V(.066, .055, .050) * t, m, B, .03); s.limb(f + V(.03, -.038, 0) * t, f + V(.135, -.058, .008 * (1 if q == "r" else -1)) * t, .046 * t, .036 * t, m, B, .03, flat=(1, 1.15, .92))
+            if top >= .25: s.ball(f + (n - f) * min(.62, top / .42 - .06) - V(.018, 0, 0) * s.tl * s.k, V(.070, .080, .067) * max(s.tl * s.k, t * .95), m, "shin_" + q, .03)          # a calf inside the boot, or the trousers come through when the knee bends
             s.slab(f + V(.055, -.084, 0) * t, V(.118, .010, .046) * t, sole, B, .01, bevel=.009)
             if cuff is not None: s.ring(up, .066 * t * s.tl, .016 * t, cuff, "shin_" + q, .01)
             for i in range(3): s.ring(f + (n - f) * (.05 + i * .10) + V(.004, 0, 0), .057 * t, .006 * t, sole, "shin_" + q if i else B, .004)
@@ -103,25 +151,48 @@ class Sculpt:
         J, k = s.joints, s.k; s.ball(J["chest"] + V(.005, .04, 0) * k, V(*chest) * k, m, "chest", .06); s.ball(J["spine"] + V(.0, .03, 0) * k, V(*waist) * k, m, "spine", .07); s.ball(J["hips"] + V(0, .01, 0) * k, V(*hips) * k, m, "hips", .06)
         s.limb(J["arm_r"] + V(0, .02, -.03) * k, J["arm_l"] + V(0, .02, .03) * k, .062 * k, .062 * k, m, "chest", .06)
         if belly: s.ball(J["spine"] + V(.05, .0, 0) * k, V(.13, .15, .16) * k * belly, m, "spine", .08)
-    def face(s, m, iris=(.25, .16, .08), nose=1.0, jaw=1.0, brow=1.0, lips=None, old=0.0, ears=True):
+    def grin(s, m, lp, c, k, g):
+        """A laughing mouth: the corners go out and up, the teeth show, and the cheeks have to make room."""
+        S = lambda *a: V(*a) * k; B = "head"; w, up, op = .030 + .009 * g, -.064 + .013 * g, .0050 + .0065 * g; dark, tooth = s.mat((.20, .05, .05), LEATHER, rough=.6), s.mat((.97, .95, .90), LEATHER, rough=.28)
+        def line(y, x, rad, mt, kk, cut=False, bow=.30):          # from the middle to the corner in three stretches; bow: how early it turns upwards
+            q = [S(x + .1000, y, 0), S(x + .0975, y + (up - y) * bow * .25, w * .34), S(x + .0905, y + (up - y) * bow * 1.5, w * .70), S(x + .0790, up, w)]
+            [s.limb(c + q[i] * V(1, 1, z), c + q[i + 1] * V(1, 1, z), rad[i] * k, rad[i + 1] * k, mt, B, kk, cut=cut) for i in range(3) for z in (1, -1)]
+        for z in (1, -1): s.ball(c + S(.076, -.036 + .006 * g, .050 * z), S(.027, .021, .023), m, B, .022); s.limb(c + S(.100, -.034, .030 * z), c + S(.085, up + .004, (w + .009) * z), .0036 * k, .0030 * k, m, B, .008, cut=True)
+        line(-.0715, .004, (op * 1.25, op * 1.2, op * .9, .0030), m, .004, True); line(-.0735, -.0065, (op * 1.05, op, op * .75, .0024), dark, .003)
+        line(-.0672, .0010, (op * .66, op * .64, op * .50, .0014), tooth, .0015, bow=.42)
+        line(-.0715 + op * 1.05, .0015, (.0044, .0048, .0040, .0022), lp, .004, bow=.42); line(-.0715 - op * 1.15, .0002, (.0064, .0060, .0048, .0022), lp, .005, bow=.24)
+
+    def face(s, m, iris=(.25, .16, .08), nose=1.0, jaw=1.0, brow=1.0, lips=None, old=0.0, ears=True, eye=1.0, brows=None, lash=False, smile=.5, arch=.5, grin=0.0):
+        """eye: size. brows: hair colour of thin eyebrows (leave out when the hero gets bushy ones). lash: painted lids. smile: -1 to 1, lips closed. grin: 0 to 1, teeth and all. arch: how high the brows go."""
         H = s.joints["head"]; k = s.k * s.hd; c = H + V(.012, .115, 0) * k; B = "head"; s.fc, s.fk = c, k; S = lambda *a: V(*a) * k
         s.limb(s.joints["neck"] - V(0, .03, 0) * s.k, H + S(-.004, .045, 0), .052 * s.k, .050 * k, m, "neck", .03)
         s.ball(c + S(-.018, .030, 0), S(.106, .108, .088), m, B, .04); s.ball(c + S(.026, -.030, 0), S(.074, .092, .070), m, B, .04)                      # skull, face
         s.limb(c + S(-.005, -.070, .048 * jaw), c + S(.062, -.108, .012), .026 * k * jaw, .024 * k, m, B, .035); s.limb(c + S(-.005, -.070, -.048 * jaw), c + S(.062, -.108, -.012), .026 * k * jaw, .024 * k, m, B, .035)
-        s.ball(c + S(.074, -.112, 0), S(.024, .020, .026 * jaw), m, B, .025)                                                                                 # chin
+        s.ball(c + S(.074, -.114, 0), S(.024, .020, .026 * jaw), m, B, .025)                                                                                 # chin
+        E = .0225 * eye                                                                                                                                       # eyes a third too big, so they can be read from the street
         for z in (1, -1):
-            s.ball(c + S(.064, -.036, .044 * z), S(.030, .026, .026), m, B, .035); s.limb(c + S(.090, .030, .014 * z), c + S(.070, .033, .058 * z), .0125 * k * brow, .0095 * k * brow, m, B, .016)
-            s.ball(c + S(.106, .004, .034 * z), S(.020, .0150, .024), m, B, .018, cut=True)                                                                 # eye sockets
+            s.ball(c + S(.066, -.036, .046 * z), S(.030, .025, .026), m, B, .03); s.limb(c + S(.088, .037, .014 * z), c + S(.068, .041, .060 * z), .0125 * k * brow, .0095 * k * brow, m, B, .016)
+            s.ball(c + S(.106, .004, .035 * z), S(.020, .019 * eye, .028 * eye), m, B, .018, cut=True)                                                       # eye sockets
             if ears: s.ball(c + S(-.012, -.006, .090 * z), S(.026, .036, .011), m, B, .012, rot((0, 1, 0), 24 * z)); s.ball(c + S(-.006, -.004, .099 * z), S(.013, .020, .007), m, B, .006, rot((0, 1, 0), 24 * z), cut=True)
-        s.limb(c + S(.096, .022, 0), c + S(.118 + .012 * nose, -.026, 0), .0095 * k, .0135 * k * nose, m, B, .014); s.ball(c + S(.108, -.031, .012), S(.011, .009, .009) * nose, m, B, .009); s.ball(c + S(.108, -.031, -.012), S(.011, .009, .009) * nose, m, B, .009)
+        s.limb(c + S(.096, .022, 0), c + S(.118 + .012 * nose, -.024, 0), .0090 * k, .0135 * k * nose, m, B, .014); s.ball(c + S(.108, -.029, .012), S(.011, .009, .009) * nose, m, B, .009); s.ball(c + S(.108, -.029, -.012), S(.011, .009, .009) * nose, m, B, .009)
         if old:
-            for z in (1, -1): s.limb(c + S(.100, -.030, .024 * z), c + S(.088, -.066, .036 * z), .004 * k, .003 * k, m, B, .01, cut=True)
+            for z in (1, -1): s.limb(c + S(.100, -.030, .026 * z), c + S(.088, -.066, .040 * z), .004 * k, .003 * k, m, B, .01, cut=True)
+        # mouth: an upper lip with two peaks, a fuller lower one, and the line between them, whose corners say how things are going
         lp = s.mat(lips, SKIN, rough=.42) if lips is not None else m
-        s.limb(c + S(.098, -.060, .020), c + S(.098, -.060, -.020), .0078 * k, .0078 * k, lp, B, .010); s.limb(c + S(.097, -.071, .015), c + S(.097, -.071, -.015), .0088 * k, .0088 * k, lp, B, .010); s.limb(c + S(.112, -.0655, .024), c + S(.112, -.0655, -.024), .0028 * k, .0028 * k, lp, B, .004, cut=True)
-        s.iris = np.array(iris, float); s.eyes = [c + S(.0705, .003, .0325), c + S(.0705, .003, -.0325)]; s.eye_r = .0180 * k
+        if grin: s.grin(m, lp, c, k, grin)
+        else:
+            up, wd = .0085 * smile, 1 + .10 * max(smile, 0)
+            for z in (1, -1):
+                s.limb(c + S(.1010, -.0605, .0015 * z), c + S(.1020, -.0580, .0075 * z), .0055 * k, .0062 * k, lp, B, .004); s.limb(c + S(.1020, -.0580, .0075 * z), c + S(.0860, -.0635 + up, .0290 * z), .0062 * k, .0022 * k, lp, B, .004)
+                s.limb(c + S(.1000, -.0735, 0), c + S(.0870, -.0660 + up, .0265 * z), .0092 * k, .0024 * k, lp, B, .005)
+            for z in (1, -1): s.limb(c + S(.1100, -.0665, 0), c + S(.0985, -.0665 + up * .5, .0175 * z), .0020 * k, .0020 * k, lp, B, .003, cut=True); s.limb(c + S(.0985, -.0665 + up * .5, .0175 * z), c + S(.0890, -.0650 + up * 1.2, .0315 * z), .0020 * k, .0016 * k, lp, B, .003, cut=True)
+        s.iris = np.array(iris, float); s.eyes = [c + S(.0690, .004, .0345), c + S(.0690, .004, -.0345)]; s.eye_r = E * k
+        if brows is not None or lash: hr = s.mat(brows if brows is not None else (.06, .035, .03), HAIR)
         for e, z in zip(s.eyes, (1, -1)):
-            s.ball(e, s.eye_r + .0036 * k, m, B, .007); s.ball(e + S(.0190, -.0022, .0012 * z), S(.0135, .0074, .0150), m, B, .0022, rot((1, 0, 0), -7 * z), cut=True)      # lids, then the opening
-            s.limb(e + S(.0165, .0088, -.0125 * z), e + S(.0125, .0082, .0160 * z), .0026 * k, .0022 * k, m, B, .003)                                                      # lid crease
+            s.ball(e, s.eye_r + .0036 * k, m, B, .007); s.ball(e + S(.90 * E, -.05 * E, .0012 * z), S(.76 * E, .50 * E, .83 * E), m, B, .0022, rot((1, 0, 0), -7 * z), cut=True)          # lids, then the opening
+            s.limb(e + S(.80 * E, .62 * E, -.62 * E * z), e + S(.58 * E, .60 * E, .80 * E * z), .0026 * k, .0022 * k, m, B, .003)                                                        # lid crease
+            if lash: P = [e + S(.86 * E, .34 * E, -.66 * E * z), e + S(1.06 * E, .52 * E, 0), e + S(.74 * E, .40 * E, .84 * E * z), e + S(.36 * E, .62 * E, 1.28 * E * z)]; [s.limb(P[i], P[i + 1], (.0019, .0032, .0030)[i] * k, (.0032, .0030, .0008)[i] * k, hr, B, .002) for i in range(3)]
+            if brows is not None: y = .0385 + .006 * arch; P = [c + S(.1050, y - .004 * arch + .0075 * smile, .0165 * z), c + S(.1000, y + .006 * arch, .040 * z), c + S(.0905, y + .004 * arch, .058 * z), c + S(.0740, y - .004, .076 * z)]; [s.limb(P[i], P[i + 1], (.0058, .0056, .0046)[i] * k, (.0056, .0046, .0018)[i] * k, hr, B, .003) for i in range(3)]
     # ---- mesh
     def fields(s, lo, hi, voxel):
         n = np.ceil((hi - lo) / voxel).astype(int) + 1; F = np.full((len(s.mats), *n), 1.0, np.float32)
@@ -199,7 +270,7 @@ class Sculpt:
         C = np.concatenate([np.clip(col, 0, 1) ** 2.2, np.clip(ao, .12, 1)[:, None]], 1); SF = np.stack([rough, metal], 1); KG = np.stack([kind, glow], 1).astype(float)
         if hasattr(s, "eyes"):
             seg = 20; ang = np.radians([0, 10, 20.5, 21, 32, 43, 43.5, 48, 49, 62, 80, 100]); dark = np.array(s.iris) * .35
-            tint = [(.01,) * 3] * 3 + [tuple(np.array(s.iris) * .8), tuple(np.array(s.iris) * 1.35), tuple(s.iris), tuple(dark), tuple(dark), (.70, .66, .62), (.74, .71, .67), (.68, .60, .56), (.5, .36, .32)]
+            tint = [(.01,) * 3] * 3 + [tuple(np.array(s.iris) * .8), tuple(np.array(s.iris) * 1.35), tuple(s.iris), tuple(dark), tuple(dark), (.88, .85, .81), (.92, .90, .87), (.80, .72, .68), (.5, .36, .32)]
             for q in s.eyes:
                 th = np.arange(seg) * 2 * np.pi / seg; d = np.stack([np.repeat(np.cos(ang), seg), np.outer(np.sin(ang), np.cos(th)).ravel(), np.outer(np.sin(ang), np.sin(th)).ravel()], 1); toe = -np.sign(q[2]) * .03; d = d @ rot((0, 1, 0), np.degrees(toe)).T; o = len(P)
                 i, j = np.meshgrid(np.arange(len(ang) - 1), np.arange(seg), indexing="ij"); a0, a1 = i * seg + j, i * seg + (j + 1) % seg; b0, b1 = a0 + seg, a1 + seg; ft = np.concatenate([np.stack([a0, b0, b1], -1).reshape(-1, 3), np.stack([a0, b1, a1], -1).reshape(-1, 3)])
@@ -208,8 +279,8 @@ class Sculpt:
                 SF = np.concatenate([SF, np.tile([.10, 0.], (k, 1))]); KG = np.concatenate([KG, np.tile([float(EYE), 0.], (k, 1))]); top = np.concatenate([top, np.tile([BONES.index("head"), 0, 0, 0], (k, 1))]); tw = np.concatenate([tw, np.tile([1., 0, 0, 0], (k, 1))]); t = np.concatenate([t, ft + o])
         return s.write(path, P, N, C, SF, KG, top, tw, t)
     def write(s, path, P, N, C, SF, KG, top, tw, t):
-        head = json.dumps(dict(bones=[dict(name=b, parent=BONES.index(PARENT[b]) if PARENT[b] else -1, at=[round(float(x), 5) for x in s.joints[b]]) for b in BONES], verts=len(P), tris=len(t))).encode()
+        head = json.dumps(dict(bones=[dict(name=b, parent=BONES.index(PARENT[b]) if PARENT[b] else -1, at=[round(float(x), 5) for x in s.joints[b]]) for b in BONES], verts=len(P), tris=len(t), **({"ink": [float(x) for x in s.ink]} if hasattr(s, "ink") else {}))).encode(); pr = np.zeros(len(P)); q = getattr(s, "print", pr); pr[:len(q)] = q
         with open(path, "wb") as f:
             f.write(struct.pack("<I", len(head))); f.write(head)
-            for a, ty in ((P, "<f4"), (N, "<f4"), (C, "<f4"), (SF, "<f4"), (KG, "<f4"), (np.concatenate([P, np.zeros((len(P), 1))], 1), "<f4"), (top, "<i4"), (tw, "<f4"), (t, "<i4")): f.write(np.ascontiguousarray(a).astype(ty).tobytes())
+            for a, ty in ((P, "<f4"), (N, "<f4"), (C, "<f4"), (SF, "<f4"), (KG, "<f4"), (np.concatenate([P, pr[:, None]], 1), "<f4"), (top, "<i4"), (tw, "<f4"), (t, "<i4")): f.write(np.ascontiguousarray(a).astype(ty).tobytes())
         return len(P), len(t)

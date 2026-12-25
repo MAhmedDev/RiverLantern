@@ -25,13 +25,26 @@ var acc := 0.0
 var views: Dictionary = {}
 var shot_views: Dictionary = {}
 var zone_views: Dictionary = {}
-var lantern_views: Array = []
+var cafe_views: Array = []
+var lottery: Lottery
+var delivery: Delivery
+var taxi: Taxi
+var panaro: Panaro
+var weather: Weather
+var tally := {"coffee": {}, "basket": {}, "paid": {}, "bonk": {}, "lotto": {}, "order": {}}      # hero id -> how often, for the prizes at the end
+var neighbours: Neighbours
+var bakery: Bakery
+var dens: Dens
+var larder: Larder
+var coat_man: CoatMan
+var homeward: Homeward
+var ruins: Ruins
+var traffic: Traffic
 var fog_now := PackedFloat32Array()
 var fog_goal := PackedFloat32Array()
 var fog_static: Dictionary = {}
 var fog_tex: ImageTexture
 var fog_at := 0.0
-var fog_map: ImageTexture       # dark tiles for the small map
 var since := 0.0                # time since the panels and the fog were last refreshed
 var aim_slot := -1
 var attack_cursor := false
@@ -39,12 +52,16 @@ var aim_ring: MeshInstance3D
 var aim_mark: MeshInstance3D
 var hold_move_at := 0.0
 var over := false
+var paper := Gazette.new()
 var drag_from := Vector2.ZERO
 var dragging := false
 var cost := {}   # smoothed microseconds per stage, printed by the test run
 var lap := {}    # the same for the latest frame only, read by tools/cpu_profile.gd
 const FW := 80
 const FH := 50
+
+signal done
+var built := false               # everything stands; with the loading page open that takes many frames
 
 func setup(world_: World, me_: Unit, settings_: Dictionary, sfx_: Sfx) -> void:
 	world = world_
@@ -54,23 +71,27 @@ func setup(world_: World, me_: Unit, settings_: Dictionary, sfx_: Sfx) -> void:
 	sfx = sfx_
 
 func _ready() -> void:
-	_terrain()
+	await Creatures.warm()
+	await Loading.step(0.25)
+	await _terrain()
 	fx = Fx.new()
 	add_child(fx)
+	await Loading.step(0.71)
 	debris = Debris.new(self)
 	add_child(debris)
+	await Loading.step(0.72)
 	cam = Camera3D.new()
 	cam.fov = 34
 	cam.far = 160
 	add_child(cam)
+	await Loading.step(0.74)
 	cam.make_current()
 	focus = me.pos if me else Vector2(80, 50)
 	fog_now.resize(FW * FH)
 	fog_goal.resize(FW * FH)
 	fog_tex = ImageTexture.create_from_image(Image.create_empty(FW, FH, false, Image.FORMAT_L8))
 	RenderingServer.global_shader_parameter_set("fog_tex", fog_tex)
-	fog_map = ImageTexture.create_from_image(Image.create_empty(FW, FH, false, Image.FORMAT_LA8))
-	for l in world.lanterns:
+	for l in world.cafes:
 		var post := Creatures.spawn("post")
 		post.position = Vector3(l.pos.x, 0, l.pos.y)
 		add_child(post)
@@ -79,7 +100,63 @@ func _ready() -> void:
 		li.omni_range = 9
 		li.light_energy = 0.0
 		post.add_child(li)
-		lantern_views.append({"post": post, "light": li, "lit": 0.0})
+		cafe_views.append({"post": post, "light": li, "lit": 0.0})
+	traffic = Traffic.new()
+	traffic.game = self
+	add_child(traffic)
+	await Loading.step(0.75)
+	lottery = Lottery.new()
+	lottery.game = self
+	add_child(lottery)
+	await Loading.step(0.76)
+	delivery = Delivery.new()
+	delivery.game = self
+	add_child(delivery)
+	await Loading.step(0.77)
+	taxi = Taxi.new()
+	taxi.game = self
+	add_child(taxi)
+	await Loading.step(0.78)
+	panaro = Panaro.new()
+	panaro.game = self
+	add_child(panaro)
+	await Loading.step(0.80)
+	weather = Weather.new()
+	weather.game = self
+	add_child(weather)
+	await Loading.step(0.81)
+	ruins = Ruins.new()
+	ruins.game = self
+	add_child(ruins)
+	await Loading.step(0.82)
+	neighbours = Neighbours.new()
+	neighbours.game = self
+	add_child(neighbours)
+	await Loading.step(0.83)
+	bakery = Bakery.new()
+	bakery.game = self
+	add_child(bakery)
+	await Loading.step(0.84)
+	dens = Dens.new()
+	dens.game = self
+	add_child(dens)
+	await Loading.step(0.86)
+	larder = Larder.new()
+	larder.game = self
+	add_child(larder)
+	await Loading.step(0.87)
+	homeward = Homeward.new()
+	homeward.game = self
+	add_child(homeward)
+	await Loading.step(0.88)
+	coat_man = CoatMan.new()
+	coat_man.game = self
+	add_child(coat_man)
+	await Loading.step(0.89)
+	var pigeons := Pigeons.new()
+	pigeons.game = self
+	add_child(pigeons)
+	await Loading.step(0.90)
 	aim_ring = Fx.disc_mesh(1.0, Color(0.7, 0.9, 1.0, 0.55), 0.03, 0.012)
 	aim_mark = Fx.disc_mesh(1.0, Color(0.7, 0.9, 1.0, 0.8), 0.20, 0.06)
 	for m: MeshInstance3D in [aim_ring, aim_mark]:
@@ -89,19 +166,24 @@ func _ready() -> void:
 	pointer = Pointer.new()
 	pointer.game = self
 	add_child(pointer)
+	await Loading.step(0.93)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = Hud.new()
 	hud.game = self
-	var bars := HudBars.new()
-	bars.game = self
-	bars.panels_hud = hud
-	layer.add_child(bars)
 	aware = Awareness.new(self)
-	aware.bars = bars
 	layer.add_child(aware)
 	layer.add_child(hud)
+	aware.bars = hud.over
+	if City.capodanno():
+		var botti := Botti.new()
+		botti.game = self
+		add_child(botti)
+	elif City.natale() and world.t < 1.0:
+		hud.announce("Buon Natale! The whole city has dressed up for it", Color(1.0, 0.84, 0.45), 4.0)
 	sfx.begin(self)
+	built = true
+	done.emit()
 
 func _terrain() -> void:
 	var map := world.map
@@ -114,7 +196,9 @@ func _terrain() -> void:
 	scenery.world = world
 	add_child(scenery)
 	Scenery.view_quality(get_tree().root, int(settings.get("quality", 1)))
-	scenery.build(map, int(settings.get("quality", 1)), ImageTexture.create_from_image(img))
+	await scenery.build(map, int(settings.get("quality", 1)), ImageTexture.create_from_image(img))
+	scenery.plant_mats.append(UnitView.air_mat())
+	UnitView.air_mat().set_shader_parameter("dusk", maxf(scenery.dusk, 0.0))
 
 # ---------------------------------------------------------------- frame
 
@@ -126,6 +210,7 @@ func _lap(k: String) -> void:
 	_t0 = now
 
 func _process(dt: float) -> void:
+	Sculpts.cast_shades()              # the ovens stand from the first frame on
 	_t0 = Time.get_ticks_usec()
 	var tick := world.tick
 	if not paused and not over:
@@ -135,6 +220,7 @@ func _process(dt: float) -> void:
 			acc -= World.DT
 			guard += 1
 			world.step()
+			paper.listen(world)
 			_consume_events()
 			if world.winner >= 0:
 				break
@@ -142,13 +228,15 @@ func _process(dt: float) -> void:
 	var alpha := clampf(acc / World.DT, 0.0, 1.0)
 	_lap("sim")
 	_sync_units(alpha, dt * _flow() if not over else dt)
+	ruins.tick(dt * _flow() if not over else dt)
 	_lap("units")
 	_camera(dt)
 	pointer.refresh(dt)
 	_lap("pointer")
 	_sync_shots(alpha)
 	_sync_zones()
-	_sync_lanterns(dt)
+	_sync_cafes(dt)
+	_answer()
 	_sync_threads()
 	_lap("fx")
 	# Work that does not need every frame waits for one without a match step, which evens out frame times.
@@ -163,7 +251,11 @@ func _process(dt: float) -> void:
 	_sync_aim()
 	aware.sync(dt)
 	scenery.follow(focus, world.heroes)
+	sfx.focus = focus
 	sfx.tick(dt)
+	var sea := maxf(clampf(1.0 - (96.0 - focus.y) / 24.0, 0.0, 1.0), 0.45 * clampf(1.0 - (absf(focus.x - 80.0) - 7.0) / 9.0, 0.0, 1.0))
+	sfx.surround(sea, (1.0 - 0.6 * sea) * lerpf(1.0, 0.35, smoothstep(780.0, 1200.0, world.t)))
+	hud.refresh()
 
 var pan_speed := Vector2.ZERO
 var jolt := Vector2.ZERO       # the camera's kick from a heavy hit, in units of ground
@@ -172,12 +264,14 @@ var intro := 0.0           # counts down while the camera settles at the start o
 
 func _camera(dt: float) -> void:
 	if intro > 0.0:
-		intro = maxf(0.0, intro - dt / 2.6)
+		intro = maxf(0.0, intro - dt / 4.6)
 		if intro == 0.0 and me and me.is_player and world.t < 20.0:
 			hud.shop_open = true      # the camera has settled: time to buy a first item
 	var follow := me != null and (locked or Input.is_key_pressed(KEY_SPACE))
 	var push := Vector2.ZERO
-	if follow and (me.alive or Input.is_key_pressed(KEY_SPACE)):
+	if over:
+		focus = focus.lerp(bow, 1.0 - exp(-dt * 2.6))        # the last oven, and the fireworks over it
+	elif follow and (me.alive or Input.is_key_pressed(KEY_SPACE)):
 		# The hero sits a little above the middle, because the panel at the bottom hides part of the view. Following is exact at a walk
 		# and eases into dashes and jumps.
 		var v: UnitView = views.get(me.id)
@@ -186,7 +280,7 @@ func _camera(dt: float) -> void:
 			focus += v.rig.vel * dt * _flow()
 		focus = focus.lerp(goal, 1.0 - exp(-dt * 15.0))
 		pan_speed = Vector2.ZERO
-	elif not over:
+	else:
 		if get_window().has_focus() and settings.get("edge_pan", true) and not hud.modal():
 			push = _edge(get_viewport().get_mouse_position(), get_viewport().get_visible_rect().size)
 		pointer.pan = push
@@ -283,10 +377,29 @@ func _sync_units(alpha: float, dt: float) -> void:
 				add_child(v)
 				v.setup(u, my_team if me else -1)
 				views[u.id] = v
-			v.stun = u.stunned(world.t)
-			v.sync(alpha, dt, shown(u) and u.pos.distance_squared_to(focus) < reach)
+				v.visible = shown(u)                 # or it would fade out where nobody may know of it
+				if u.kind == Unit.Kind.MINION and world.wave_no > 0 and world.t - (world.next_wave - World.WAVE_EVERY) < 0.25:
+					v.bake(bakery.mouth(u.team, u.lane))
+			v.stun = u.stunned(world.t) and not over
+			v.party = 0 if world.winner < 0 or not over or u.kind == Unit.Kind.MONSTER else (1 if u.team == world.winner else -1)
+			var close := u.pos.distance_squared_to(focus) < reach
+			v.fades = me != null and u.team != my_team and close and not (u.kind in [Unit.Kind.TOWER, Unit.Kind.CORE])
+			v.sync(alpha, dt, shown(u) and close, close)
 			if u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE and v.visible:
-				v.position.y = lerpf(v.position.y, scenery.foot_y(u.pos), minf(1.0, dt * 12.0))
+				var step := scenery.foot_y(u.pos)
+				if u.vel != Vector2.ZERO:                      # a foot goes up before the step, not on it
+					step = maxf(step, scenery.foot_y(u.pos + u.vel * 0.11))
+				if u.kind == Unit.Kind.HERO:
+					var up := homeward.lift(u)
+					var was: float = v.body.position.y
+					v.body.position.y = up.x
+					v.body.rotation.y += up.y
+					if was > 0.0 and up.x <= 0.0 and u.recall_end <= 0.0 and v.rig:
+						v.rig.landed = maxf(v.rig.landed, 1.0)
+						fx.dust(u.pos, 1.3)
+				if u.boat >= 0:                                # on the boards of the water taxi
+					step = taxi.boats[u.boat].position.y + 0.12
+				v.position.y = lerpf(v.position.y, step, minf(1.0, dt * 14.0))
 	for id: int in views.keys():
 		var v: UnitView = views[id]
 		if not v.unit.alive:
@@ -317,10 +430,10 @@ func _sync_shots(alpha: float) -> void:
 		if s.src.kind == Unit.Kind.TOWER and s.homing:
 			h = lerpf(1.0, 4.6, clampf(p.distance_to(s.homing.pos) / 8.0, 0.0, 1.0))
 		n.position = Vector3(p.x, h, p.y)
-		if s.slot >= 0 and s.src.key in ["ondra", "iveth", "quill"]:
+		if s.slot >= 0 and (s.slot == 6 or s.src.key in ["concetta", "fiammetta", "pasquale", "munaciello", "assunta", "sasa"]):
 			var thing := n.get_node_or_null("thing")
 			if thing:
-				thing.rotation = Vector3(0, 0, -world.t * s.speed / maxf(0.4, s.width)) if s.src.key == "ondra" else Vector3(world.t * 9.0, 0, 0)
+				thing.rotation = Vector3(0, 0, -world.t * s.speed / maxf(0.4, s.width)) if s.src.key == "concetta" or s.slot == 6 else Vector3(world.t * 9.0, 0, 0)
 		n.rotation.y = -s.dir.angle()
 		n.visible = me == null or s.team == my_team or fog_at_point(p) > 0.4
 	for id: int in shot_views.keys():
@@ -329,7 +442,8 @@ func _sync_shots(alpha: float) -> void:
 			shot_views.erase(id)
 
 ## What each hero's straight shots look like: a sculpted object inside a streaming glow.
-const SHOT_LOOK := {"ondra": "p_wheel", "kessa": "p_dart", "tamsin": "p_arrow", "fenwick": "p_harpoon", "iveth": "p_shard", "quill": "p_letter"}
+const SHOT_LOOK := {"concetta": "p_cheese", "nunzia": "p_cutter", "carmela": "p_ball", "gaetano": "p_rocket", "fiammetta": "p_shard", "pasquale": "p_writ",
+	"munaciello": "p_keys", "assunta": "p_card", "mimi": "p_note", "sasa": "p_lemon"}
 
 func _make_shot(s: Shot) -> Node3D:
 	var n := Node3D.new()
@@ -338,11 +452,14 @@ func _make_shot(s: Shot) -> Node3D:
 		var w := s.width
 		c = Fx.vivid(Heroes.DB[s.src.key].color.lerp(Heroes.DB[s.src.key].accent, 0.25))
 		var look: String = SHOT_LOOK.get(s.src.key, "")
+		if s.slot == 6:
+			look = "brick"
+			c = Color(0.95, 0.42, 0.22)
 		if look != "":
 			var m := Creatures.spawn(look)
 			m.name = "thing"
-			m.scale = Vector3.ONE * (w if look == "p_wheel" else clampf(w * 1.5, 0.75, 1.9))
-			if look == "p_wheel":
+			m.scale = Vector3.ONE * (w if look == "p_cheese" else (1.25 if look == "brick" else clampf(w * 1.5, 0.75, 1.9)))
+			if look == "p_cheese":
 				m.position.y = w - 1.0
 			n.add_child(m)
 		n.add_child(Fx.bolt_mesh(w * 5.5 + 1.2, w * (1.6 if look != "" else 2.6), c, 0.9 if look != "" else 1.5))
@@ -364,13 +481,14 @@ func _make_shot(s: Shot) -> Node3D:
 		n.add_child(l)
 	elif s.src.kind == Unit.Kind.HERO:
 		var key := s.src.key
-		if key in ["tamsin", "fenwick"]:
-			var m := Creatures.spawn("p_arrow")
-			m.scale = Vector3.ONE * 0.7
+		if key in ["carmela", "gaetano", "mimi"]:
+			var m := Creatures.spawn(SHOT_LOOK[key])
+			m.scale = Vector3.ONE * (0.62 if key == "carmela" else 0.7)
 			n.add_child(m)
 		n.add_child(Fx.bolt_mesh(1.7 if not s.crit else 2.6, 0.55 if not s.crit else 0.9, Fx.vivid(Heroes.DB[key].accent), 1.0 if not s.crit else 2.0))
-	else:
-		n.add_child(Fx.bolt_mesh(1.25, 0.55, Color(1.0, 0.55, 0.16) if s.team == 0 else Color(0.55, 0.32, 1.0), 1.5))
+	else:                                                    # the kitchens throw what they have
+		n.add_child(Creatures.spawn("p_calzone" if s.src.key == "siege" else "p_tomato"))
+		n.add_child(Fx.bolt_mesh(1.1, 0.45, c, 0.8))
 	return n
 
 func _sync_zones() -> void:
@@ -383,12 +501,20 @@ func _sync_zones() -> void:
 			var c: Color = Game.TEAM_COLOR[z.team] if me == null else (Color(0.45, 0.8, 1.0) if friendly else Color(1.0, 0.35, 0.22))
 			if not z.burst:
 				c = Fx.vivid(c.lerp(Heroes.DB[z.src.key].color, 0.45))
-			n = Fx.disc_mesh(z.radius, c, 0.16 if z.burst else 0.30, 0.03, 6.3, 1 if z.burst else 2)
+			n = Fx.disc_mesh(z.radius, c, 0.16 if z.burst else (0.10 if z.src.key == "munaciello" else 0.30), 0.03, 6.3, 1 if z.burst else 2)
 			n.position.y = 0.07
 			if z.burst and z.src.ability(z.slot).has("core"):      # standing inside this ring takes a direct hit
 				n.add_child(Fx.disc_mesh(z.radius * z.src.ability(z.slot).core[0], c, 0.10, 0.05))
 			add_child(n)
 			zone_views[z.id] = n
+			if Showpiece.fits(z):
+				var show := Showpiece.new()
+				show.game = self
+				show.zone = z
+				add_child(show)
+			if z.src.key == "gennaro" and not z.burst:
+				n.material_override.set_shader_parameter("style", 5.0)
+				n.add_child(Fx.embers(z.radius))
 		n.position.x = z.pos.x
 		n.position.z = z.pos.y
 		n.visible = z.team == my_team or fog_at_point(z.pos) > 0.3
@@ -439,10 +565,10 @@ func _sync_threads() -> void:
 		var inside := me.pos.distance_to(near.pos) < World.TOWER_RANGE
 		tower_ring.material_override.set_shader_parameter("color", Color(1.0, 0.22, 0.14, 0.9) if near.target == me else Color(1.0, 0.45, 0.25, 0.55 if inside else 0.28))
 
-func _sync_lanterns(dt: float) -> void:
-	for i in world.lanterns.size():
-		var l := world.lanterns[i]
-		var v: Dictionary = lantern_views[i]
+func _sync_cafes(dt: float) -> void:
+	for i in world.cafes.size():
+		var l := world.cafes[i]
+		var v: Dictionary = cafe_views[i]
 		var c := Color(0.25, 0.25, 0.28)
 		if l.team >= 0:
 			c = Game.TEAM_COLOR[l.team]
@@ -493,14 +619,14 @@ func _sync_fog(dt: float) -> void:
 					fog_static[s.id] = _cells(_stamp(s.pos, s.sight, b))
 				for i: int in fog_static[s.id]:
 					fog_goal[i] = 1.0
-		for i in world.lanterns.size():
-			var l := world.lanterns[i]
+		for i in world.cafes.size():
+			var l := world.cafes[i]
 			if l.team == my_team:
 				var k := -1 - i
 				if not fog_static.has(k):
 					var b := PackedFloat32Array()
 					b.resize(FW * FH)
-					fog_static[k] = _cells(_stamp(l.pos, World.LANTERN_SIGHT, b))
+					fog_static[k] = _cells(_stamp(l.pos, World.CAFE_SIGHT, b))
 				for c: int in fog_static[k]:
 					fog_goal[c] = 1.0
 		for h in world.heroes:
@@ -512,13 +638,7 @@ func _sync_fog(dt: float) -> void:
 				if m.alive and m.pos.distance_to(last) > 4.0:
 					last = m.pos
 					fog_goal = _stamp(m.pos, m.sight, fog_goal)
-		var dark := PackedByteArray()
-		dark.resize(FW * FH * 2)
-		for i in FW * FH:
-			if fog_goal[i] < 0.5:
-				dark[i * 2] = 8
-				dark[i * 2 + 1] = 133
-		fog_map.update(Image.create_from_data(FW, FH, false, Image.FORMAT_LA8, dark))
+		hud.shade(fog_goal)
 	var bytes := PackedByteArray()
 	bytes.resize(FW * FH)
 	var k2 := minf(1.0, dt * 7.0)
@@ -573,6 +693,7 @@ func _consume_events() -> void:
 					views[e.u.id].cast_anim(e.slot, a.get("cast", 0.2))
 					if e.slot == 3:
 						fx.ring(e.u.pos, 2.4, Heroes.DB[e.u.key].color, 0.6)
+						say(e.u, "ult", 0.6)
 			"dmg":
 				if shown(e.v):
 					hud.number(e)
@@ -594,13 +715,26 @@ func _consume_events() -> void:
 			"burst":
 				if _seen(e.pos):
 					fx.burst(e.pos, e.r, Heroes.DB[e.u.key].color)
+					fx.scraps(e.pos, e.u.key, int(6 + e.r * 3.0), 4.5 + e.r * 0.6, e.r * 0.5)
+					if e.slot == 3 and e.u.key == "nunzia" and views.has(e.u.id):
+						views[e.u.id].whirl = UnitView.WHIRL
+					if e.slot == 3 and e.u.key == "rosaria":
+						fx.scraps(e.pos, "coffee", 34, 7.5, 2.2)
+					if e.slot == 3 and e.u.key == "gaetano":
+						for i in 4:
+							fx.firework(e.pos + Vector2.from_angle(i * 1.7) * 1.6, [Color(1, 0.3, 0.2), Color(1, 0.8, 0.3), Color(0.3, 0.8, 1), Color(0.5, 1, 0.5)][i], i * 0.12, 4.5)
 			"cone":
 				if shown(e.u):
 					var a: Dictionary = e.u.ability(e.slot)
 					fx.cone(e.u.pos, e.dir, a.range, a.angle, Heroes.DB[e.u.key].color)
+					fx.scraps(e.u.pos + e.dir * a.range * 0.6, e.u.key, 9, 4.5, 0.8)
 			"impact":
 				if _seen(e.pos):
-					fx.sparks(e.pos, Heroes.DB[e.u.key].color, 10, 4.5)
+					fx.sparks(e.pos, Heroes.DB[e.u.key].color, 6, 4.5)
+					fx.scraps(e.pos, e.u.key, 7)
+					if e.slot == 6:
+						fx.dust(e.pos, 1.2)
+						sfx.at("slam_wall", e.pos, 1.0, 1.15)
 			"dash":
 				if shown(e.u):
 					fx.ring(e.u.pos, 1.2, Heroes.DB[e.u.key].color, 0.3)
@@ -611,6 +745,13 @@ func _consume_events() -> void:
 			"step":
 				if e.u == me:
 					fx.ring(e.u.pos, 0.9, Color(1.0, 0.85, 0.5), 0.25)
+			"smite":
+				if shown(e.v) or _seen(e.v.pos):
+					var gold := Color(1.0, 0.84, 0.36)
+					fx.pillar(e.v.pos, gold, 7.0, 0.45)
+					fx.burst(e.v.pos, 1.5, gold)
+					fx.sparks(e.v.pos, gold, 16, 5.0, 1.2)
+					hud.numbers.append({"pos": e.v.pos, "s": "SMACK!", "c": gold, "t": -0.25, "z": 24, "dx": 0.0})
 			"refract":
 				if _seen(e.pos):
 					fx.ring(e.pos, 2.2, Heroes.DB[e.u.key].accent, 0.4)
@@ -630,30 +771,157 @@ func _consume_events() -> void:
 			"recalled", "respawn":
 				if shown(e.u):
 					fx.pillar(e.u.pos, Game.TEAM_COLOR[e.u.team], 6.0, 0.8)
+				if e.t == "recalled":
+					homeward.arrived(e.u)
 				if e.u == me:
 					focus = me.pos
+				if e.t == "respawn":
+					say(e.u, "back", 0.4)
 			"kill":
 				hud.feed_kill(e)
+				if e.u:
+					say(e.u, "kill", 0.85)
 				if shown(e.v):
 					fx.pillar(e.v.pos, Game.TEAM_COLOR[1 - e.v.team], 5.0, 0.9)
+					neighbours.cheer(e.v.pos)
 			"tower":
-				hud.announce("%s %s destroyed" % [Game.TEAM[e.v.team], e.v.name], Game.TEAM_COLOR[1 - e.v.team])
+				hud.announce("%s: %s has gone cold" % [Game.TEAM[e.v.team], e.v.name], Game.TEAM_COLOR[1 - e.v.team])
 				fx.burst(e.v.pos, 4.0, Game.TEAM_COLOR[e.v.team])
+				for i in 3:
+					fx.firework(e.v.pos + Vector2.from_angle(i * 2.1) * 2.5, Game.TEAM_COLOR[1 - e.v.team] if i != 1 else Color(1.0, 0.85, 0.45), 0.5 + i * 0.35)
+				if e.u and e.u.kind == Unit.Kind.HERO:
+					say(e.u, "oven", 1.0)
+				neighbours.cheer(e.v.pos, 18.0)
 			"spawn":
-				hud.announce("Mother Mire has surfaced" if e.key == "mire" else "The Unlit King walks", Color(0.6, 1.0, 0.7) if e.key == "mire" else Color(0.6, 0.8, 1.0))
+				hud.announce("%s is singing in the harbour" % Game.SIREN if e.key == "siren" else "%s has woken up" % Game.MOUNTAIN, Color(0.6, 1.0, 0.7) if e.key == "siren" else Color(0.6, 0.8, 1.0))
 			"objective":
-				hud.announce("%s claimed %s" % [Game.TEAM[e.team], "Mother Mire" if e.key == "mire" else "the Unlit King"], Game.TEAM_COLOR[e.team])
-			"lantern":
-				if e.team == my_team or _seen(world.lanterns[e.i].pos):
-					fx.ring(world.lanterns[e.i].pos, 4.0, Game.TEAM_COLOR[e.team], 0.8)
+				hud.announce("%s won over %s" % [Game.TEAM[e.team], Game.SIREN if e.key == "siren" else Game.MOUNTAIN], Game.TEAM_COLOR[e.team])
+			"cafe":
+				if e.team == my_team or _seen(world.cafes[e.i].pos):
+					fx.ring(world.cafes[e.i].pos, 4.0, Game.TEAM_COLOR[e.team], 0.8)
+			"lotto_call", "lotto_open", "lotto_gone", "lotto_won":
+				if e.t == "lotto_won":
+					_count("lotto", e.u)
+				lottery.news(e)
+			"order", "order_box", "order_lost", "order_done", "order_gone":
+				if e.t == "order_done":
+					_count("order", e.u)
+				delivery.news(e)
+			"taxi", "taxi_off":
+				taxi.news(e)
+			"coat", "coat_gone", "coat_sold", "brick":
+				coat_man.news(e)
+			"food", "food_lost", "food_in", "baking", "pizza", "pizza_gone":
+				larder.news(e)
+			"basket_down", "basket_taken":
+				if e.t == "basket_taken":
+					_count("basket", e.u)
+				panaro.news(e)
+			"horn":
+				traffic.warn()
+				hud.hints.tell("horn")
+			"tow":
+				if shown(e.u):
+					fx.ring(e.u.pos, 1.4, Heroes.DB[e.u.key].color, 0.4)
+			"bonk":
+				_count("bonk", e.u)
+				if shown(e.u):
+					fx.sparks(e.pos, Color(1.0, 0.86, 0.4), 12, 4.5)
+				say(e.u, "bonk", 0.8)
+				if e.u == me:
+					hud.note("Look both ways!", Color(1.0, 0.86, 0.4), 1.6)
+			"coffee":
+				_count("coffee", e.u)
+				say(e.u, "coffee", 0.35)
+				if shown(e.u):
+					fx.sparks(e.u.pos, Color(0.85, 0.55, 0.28), 8, 2.0, 1.6)
+					fx.ring(e.u.pos, 1.5, Color(0.95, 0.72, 0.42), 0.6)
+			"paid_drunk":
+				_count("paid", e.by)
+				say(e.u, "paid", 0.9)
+				if shown(e.u):
+					fx.ring(e.u.pos, 2.1, Color(1.0, 0.85, 0.35), 0.8)
+				if e.by == me:
+					hud.number({"gold": true, "pos": me.pos, "amount": int(World.PAID_THANKS)})
+					hud.note("%s drank the coffee you paid for" % e.u.name, Color(1.0, 0.85, 0.45), 2.0)
+				elif e.u == me:
+					hud.note("This one was paid for by %s" % e.by.name, Color(1.0, 0.85, 0.45), 2.0)
+			"paid_left":
+				if e.u == me:
+					hud.hints.tell("paid")
 			"say":
 				if e.team == my_team:
 					hud.chat(e.u, e.text)
 			"win":
 				over = true
+				var oven: Vector2 = world.cores[1 - e.team].pos
+				bow = oven
+				var near: Array = world.heroes.filter(func(h: Unit) -> bool: return h.alive and h.team == e.team and h.pos.distance_to(oven) < 14.0)
+				for h: Unit in near:            # the winners belong in the picture as well
+					bow += (h.pos - oven) * 0.55 / near.size()
+				for i in 16:
+					fx.firework(oven + Vector2.from_angle(i * 2.4) * (2.5 + fposmod(i * 1.7, 4.0)), Game.TEAM_COLOR[e.team] if i % 3 else Color(1.0, 0.85, 0.45), 0.3 + i * 0.33, 4.5 + fposmod(i * 0.9, 2.0))
 				hud.show_result(e.team == my_team)
+				_photograph()
 				finished.emit(world)
 	world.events.clear()
+
+## For tomorrow's paper: two seconds into the fireworks, without the writing on the glass. The flash hides the one picture in which it is gone.
+func _photograph() -> void:
+	paper.write(world)
+	if DisplayServer.get_name() == "headless":
+		return
+	await get_tree().create_timer(2.2).timeout
+	hud.visible = false
+	await RenderingServer.frame_post_draw
+	paper.snap(get_viewport().get_texture().get_image())
+	hud.visible = true
+	hud.flash = 1.0
+	sfx.play("click", 0.8)
+
+func _count(what: String, u: Unit) -> void:
+	tally[what][u.id] = int(tally[what].get(u.id, 0)) + 1
+
+var bow := Vector2(80, 50)       # where the camera goes when the match is over
+var bubbles: Dictionary = {}     # unit id -> {s, t: when it was said}
+const HANDY := {"kill": 1, "bonk": 0, "coffee": 1, "back": 2}
+var _answers: Array[Dictionary] = []      # who will answer a gesture, how and when
+var _waved := 0.0                # when the player may use their hands again
+var _said: Dictionary = {}       # unit id -> when they may speak again
+
+## A hero says something over their head, now and then.
+## Says something with the hands. Whoever stands by may answer, half a second or so later.
+func gesture(u: Unit, n: int, answer := true) -> void:
+	bubbles[u.id] = {"s": Lines.HANDS[n], "hand": n, "t": world.t}
+	_said[u.id] = world.t + 6.0
+	if views.has(u.id) and not u.casting():
+		views[u.id].cast_anim(2, 0.3)
+	if u == me:
+		sfx.play("click", 0.8, 0.8)
+	if not answer:
+		return
+	var near := world.heroes.filter(func(h: Unit) -> bool: return h != u and h != me and h.alive and shown(h) and h.pos.distance_to(u.pos) < 13.0)
+	near.sort_custom(func(a: Unit, b: Unit) -> bool: return a.pos.distance_squared_to(u.pos) < b.pos.distance_squared_to(u.pos))
+	for i in mini(2, near.size()):
+		if randf() < 0.75 - 0.35 * i:
+			_answers.append({"u": near[i], "n": Lines.ANSWERS[n][0 if near[i].team == u.team else 1], "at": world.t + randf_range(0.6, 1.3) + 0.5 * i})
+
+func _answer() -> void:
+	for a in _answers:
+		if world.t >= a.at and a.u.alive and shown(a.u):
+			gesture(a.u, a.n, false)
+	_answers = _answers.filter(func(a: Dictionary) -> bool: return world.t < a.at)
+
+func say(u: Unit, about: String, chance: float) -> void:
+	if u == null or u.kind != Unit.Kind.HERO or not shown(u) or world.t < _said.get(u.id, 0.0) or randf() > chance:
+		return
+	if HANDY.has(about) and randf() < 0.3:             # some things are better said without words
+		gesture(u, HANDY[about], false)
+		return
+	var s := Lines.pick(u.key, about)
+	if s != "":
+		bubbles[u.id] = {"s": s, "t": world.t}
+		_said[u.id] = world.t + 14.0
 
 # ---------------------------------------------------------------- input
 
@@ -668,6 +936,9 @@ func _held_mouse() -> void:
 			world.cmd_move(me, ground_at(mp))
 
 func _unhandled_input(e: InputEvent) -> void:
+	if intro > 0.14 and e.is_pressed() and (e is InputEventMouseButton or e is InputEventKey):
+		intro = 0.14                    # seen enough: straight to the match
+		return
 	if e is InputEventMouseButton and e.pressed:
 		_mouse(e)
 	elif e is InputEventKey and not e.echo:
@@ -687,6 +958,9 @@ func _mouse(e: InputEventMouseButton) -> void:
 			if u and world.can_target(me, u):
 				world.cmd_attack(me, u)
 				pointer.click(u.pos, Pointer.FOE, u)
+			elif taxi.under(p) >= 0 and me.boat < 0:
+				world.cmd_board(me, taxi.under(p))
+				pointer.click(world.taxi_at(world.taxis[taxi.under(p)]), Pointer.GO)
 			else:
 				world.cmd_move(me, p)
 				pointer.click(me.goal, Pointer.GO)
@@ -750,18 +1024,21 @@ func _key(e: InputEventKey) -> void:
 		return
 	if e.pressed and e.keycode == KEY_Y:
 		locked = not locked
-		hud.announce("Camera locked" if locked else "Camera free", Color.WHITE, 1.0)
+		hud.note("Camera locked" if locked else "Camera free", Color.WHITE, 1.0)
 	if me == null:
 		if e.pressed and e.keycode == KEY_EQUAL: speed = minf(8.0, speed * 2.0)
 		if e.pressed and e.keycode == KEY_MINUS: speed = maxf(0.5, speed * 0.5)
 		return
 	if over or paused:
 		return
+	if e.pressed and hud.talking and e.keycode >= KEY_1 and e.keycode < KEY_1 + TeamBrain.ORDERS.size():
+		ask(e.keycode - KEY_1)
+		return
 	if KEYS.has(e.keycode):
 		var slot: int = KEYS[e.keycode]
 		if e.pressed and e.ctrl_pressed and slot < 4:
 			if world.rank_up(me, slot):
-				sfx.play("learn")
+				sfx.play("click")
 			return
 		var on_release: bool = settings.get("cast_on_release", false)
 		if e.pressed:
@@ -781,18 +1058,46 @@ func _key(e: InputEventKey) -> void:
 		KEY_S, KEY_H: world.cmd_stop(me)
 		KEY_B: world.cmd_recall(me)
 		KEY_P: hud.toggle_shop()
+		KEY_T: deal()
+		KEY_Z: hud.undo()
+		KEY_ENTER, KEY_KP_ENTER: hud.talking = not hud.talking
+		KEY_1, KEY_2, KEY_3, KEY_4:
+			if me.alive and world.t >= _waved:
+				_waved = world.t + 1.5
+				gesture(me, e.keycode - KEY_1)
 		KEY_G:
 			var p := hud.minimap_point(get_viewport().get_mouse_position())
 			rally(p if p != Vector2.INF else ground_at(get_viewport().get_mouse_position()))
 
+## Buys from the man with the coat, or throws what he sold.
+func deal() -> void:
+	var no := world.coat_no(me)
+	if no == "" and world.coat_buy(me):
+		return
+	if me.brick and no in ["", "far"]:
+		world.throw_brick(me, aim_at(get_viewport().get_mouse_position()))
+	elif no == "gold":
+		hud.note("That costs %d gold" % world.coat_price(me), Color(1, 0.8, 0.6), 1.2)
+	elif no == "room":
+		hud.note("Your bag is full: sell something first", Color(1, 0.8, 0.6), 1.2)
+	elif no == "have":
+		hud.note("You already have one", Color(1, 0.8, 0.6), 1.2)
+
+## An order to the team from the list in the chat.
+func ask(n: int) -> void:
+	hud.talking = false
+	hud.chat(me, TeamBrain.ORDERS[n] + ".")
+	(world.brains[my_team] as TeamBrain).ask(n, me)
+	sfx.play("click")
+
 func rally(p: Vector2) -> void:
 	var b: TeamBrain = world.brains[my_team]
-	b.rally = {"pos": world.map.clamp_walk(p), "until": world.t + 14.0}
+	b.call_to(world.map.clamp_walk(p))
 	fx.ring(p, 3.0, Color(0.5, 0.9, 1.0), 1.2)
 	fx.pillar(p, Color(0.5, 0.9, 1.0), 6.0, 1.2)
 	hud.ping(p)
 	hud.chat(me, "Group on my mark.")
-	sfx.play("ping")
+	sfx.play("cafe", 0.7)
 
 func _cast(slot: int) -> void:
 	var mp := get_viewport().get_mouse_position()
@@ -801,15 +1106,19 @@ func _cast(slot: int) -> void:
 		var u := unit_under(mp, false)
 		if u and u.team == me.team and u.kind == Unit.Kind.HERO:
 			tgt = u
+	elif me.ability(slot).kind == "smite":
+		tgt = unit_under(mp)
+		if world.t >= me.cd[slot] and world.smite_target(me, aim_at(mp), tgt) == null:
+			hud.note("No animal within reach", Color(1, 0.8, 0.6), 0.8)
+			return
 	if world.cmd_cast(me, slot, aim_at(mp), tgt) or not me.alive:
 		return
-	sfx.play("denied")
 	if me.rank(slot) == 0:
-		hud.announce("Not learned yet (Ctrl + key to learn)", Color(1, 0.8, 0.6), 1.0)
+		hud.note("Not learned yet (Ctrl + key to learn)", Color(1, 0.8, 0.6), 1.0)
 	elif world.t < me.cd[slot]:
-		hud.announce("Not ready", Color(1, 0.8, 0.6), 0.6)
+		hud.note("Not ready", Color(1, 0.8, 0.6), 0.6)
 	elif me.mana < me.mana_cost(slot):
-		hud.announce("Not enough mana", Color(0.6, 0.8, 1.0), 0.8)
+		hud.note("Not enough mana", Color(0.6, 0.8, 1.0), 0.8)
 
 func _sync_aim() -> void:
 	var slot := aim_slot if aim_slot >= 0 else hud.hover_slot

@@ -2,7 +2,7 @@ extends SceneTree
 ## Checks view/rig.gd against skeletons without drawing anything.
 ## 1. same body, bones given random resting angles: every joint must end in the same place.
 ## 2. a skeleton described by a JSON file (json=/path): how far each joint turns in every action, against its limits.
-var o := {"json": "", "keys": "brannoc+ondra+osk+kessa+iveth+quill+maren+tamsin+fenwick"}
+var o := {"json": "", "keys": "gennaro+concetta+pulcinella+nunzia+fiammetta+pasquale+rosaria+carmela+gaetano"}
 const ACTS := ["idle", "run", "turn", "attack", "runattack", "cast0", "cast1", "cast2", "cast3", "hurt", "stun", "dash", "die", "won", "lost"]
 
 const BALLS := ["clav_r", "arm_r", "fore_r", "hand_r", "leg_r", "foot_r", "arm_l", "hand_l"]

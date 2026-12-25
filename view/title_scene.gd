@@ -1,5 +1,5 @@
 class_name TitleScene extends Node3D
-## The place behind the title screen: a hilltop shrine at sunset, with the chosen hero standing in it.
+## The place behind the title screen: a terrace over the rooftops at sunset, with the bay, the volcano and the chosen hero.
 var cam: Camera3D
 var hero: Rig
 var key := ""
@@ -7,17 +7,22 @@ var clock := 0.0
 var nudge := Vector2.ZERO
 var marchers: Array[MeshInstance3D] = []
 var flame: OmniLight3D
-var kit: Scenery          # borrowed for its plants and drifting leaves
-var nz := FastNoiseLite.new()
+var stall: Stall
+var at_stall := false
+var swing := 0.0           # 0 on the terrace, 1 in front of the stall
+const STALL := Vector3(14.5, 0, 3.0)
+var kit: Scenery          # borrowed for its drifting leaves
+var fx: Fx                # on the last night of the year: rockets over the rooftops
+var piper: MeshInstance3D
+var next_rocket := 1.0
 
-static func hill(n: FastNoiseLite, x: float, z: float) -> float:
-	var near := n.get_noise_2d(x * 3.0, z * 3.0) * 0.22 * smoothstep(1.6, 5.0, Vector2(x, z).length())
-	var drop := -7.5 * smoothstep(5.0, 24.0, -z) - 2.0 * smoothstep(7.0, 20.0, absf(x))
-	return near + drop + n.get_noise_2d(x + 50.0, z) * 2.2 * smoothstep(5.0, 16.0, -z)
+## The terrace, then the drop to the rooftops, which step down to the bay and rise again at both sides.
+static func hill(x: float, z: float) -> float:
+	if z > -7.6:
+		return 0.0
+	return -4.6 - 0.085 * (-z - 7.6) + 2.6 * smoothstep(9.0, 26.0, absf(x))
 
 func build(quality: int) -> void:
-	nz.seed = 12
-	nz.frequency = 0.05
 	var env := Scenery.light(self, quality)
 	env.volumetric_fog_density = 0.0045
 	env.volumetric_fog_anisotropy = 0.75
@@ -29,17 +34,26 @@ func build(quality: int) -> void:
 	sun.light_color = Color(1.0, 0.62, 0.34)
 	sun.directional_shadow_max_distance = 40.0
 	sun.light_volumetric_fog_energy = 0.9
+	if City.capodanno():
+		((env.sky as Sky).sky_material as ShaderMaterial).set_shader_parameter("night", 1.0)
+		sun.light_energy = 0.55
+		sun.light_color = Color(0.55, 0.62, 1.0)
+		sun.light_volumetric_fog_energy = 0.3
+		env.ambient_light_energy = 0.62
+		fx = Fx.new()
+		add_child(fx)
 	kit = Scenery.new()
 	add_child(kit)
 	kit._air()
 	kit.leaves.position = Vector3(-6, 6, -4)
-	kit.flies.position = Vector3(0, 0.8, -15)
-	kit.flies.amount_ratio = 0.7
-	_ground()
-	_ranges()
-	_plants()
+	kit.leaves.amount_ratio = 0.3
+	kit.flies.position = Vector3(0, 0.8, -22)
+	kit.flies.amount_ratio = 0.25
+	_terrace()
+	_bay()
+	_town()
 	_props()
-	var face := SpotLight3D.new()       # soft light from the shrine so the face is not lost against the sun
+	var face := SpotLight3D.new()       # soft light from the bar so the face is not lost against the sun
 	face.light_color = Color(1.0, 0.86, 0.70)
 	face.light_energy = 7.5
 	face.spot_range = 12.0
@@ -60,131 +74,158 @@ func build(quality: int) -> void:
 	cam.make_current()
 	_aim()
 
-func _ground() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 90
-	for y in n + 1:
-		for x in n + 1:
-			var p := Vector2((x / float(n) - 0.5) * 70.0, 12.0 - y / float(n) * 60.0)
-			st.set_color(Color.WHITE)
-			st.add_vertex(Vector3(p.x, hill(nz, p.x, p.y), p.y))
-	for y in n:
-		for x in n:
-			var i := y * (n + 1) + x
-			for k: int in [i, i + n + 1, i + 1, i + 1, i + n + 1, i + n + 2]:
-				st.add_index(k)
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = Scenery.stone_mat("ridge", 3.4, 0.25, false)
-	mi.material_override.render_priority = 0
-	add_child(mi)
-	var pave := MeshInstance3D.new()       # worn round of paving under the hero
-	var disc := CylinderMesh.new()
+func _terrace() -> void:
+	var floor_ := MeshInstance3D.new()
+	var pl := PlaneMesh.new()
+	pl.size = Vector2(44, 22)
+	floor_.mesh = pl
+	floor_.position = Vector3(0, 0, 3.4)
+	floor_.material_override = Scenery.stone_mat("slab", 3.4, 0.0, false)
+	add_child(floor_)
+	var disc := CylinderMesh.new()       # a round of worn stone under the hero
 	disc.top_radius = 1.95
-	disc.bottom_radius = 2.15
-	disc.height = 0.5
-	disc.radial_segments = 40
+	disc.bottom_radius = 2.10
+	disc.height = 0.10
+	disc.radial_segments = 48
+	var pave := MeshInstance3D.new()
 	pave.mesh = disc
-	pave.position.y = -0.225
-	pave.material_override = Scenery.stone_mat("cobble", 2.6, 0.45, false)
+	pave.position.y = -0.03
+	pave.material_override = Scenery.stone_mat("cobble", 2.6, 0.0, false)
 	add_child(pave)
 
-func _ranges() -> void:
-	var cols := [[Color(0.085, 0.075, 0.13), Color(0.34, 0.27, 0.34)], [Color(0.17, 0.14, 0.23), Color(0.56, 0.42, 0.44)], [Color(0.33, 0.25, 0.34), Color(0.80, 0.60, 0.52)], [Color(0.56, 0.42, 0.44), Color(0.98, 0.78, 0.62)]]
-	for k in 4:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var z := -48.0 - k * 42.0
-		var wide := 90.0 + k * 75.0
-		var rough := FastNoiseLite.new()
-		rough.seed = 71 + k * 5
-		rough.frequency = 0.017 / (1.0 + k * 0.5)
-		rough.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-		rough.fractal_octaves = 5
-		var seg := 220
-		var prev := Vector3.ZERO
-		for i in seg + 1:
-			var x := lerpf(-wide, wide, i / float(seg))
-			var h := -10.0 + (rough.get_noise_1d(x + 640.0 + k * 233.0) * 0.5 + 0.5) * (9.0 + k * 9.0) + k * 3.5
-			var p := Vector3(x, h, z)
-			if i > 0:
-				var u0 := (i - 1) / float(seg)
-				var u1 := i / float(seg)
-				var b0 := Vector3(prev.x, -26, z)
-				var b1 := Vector3(x, -26, z)
-				var t0 := (prev.y + 26.0) / (30.0 + k * 14.0)
-				var t1 := (h + 26.0) / (30.0 + k * 14.0)
-				for v: Array in [[b0, u0, 0.0], [prev, u0, t0], [p, u1, t1], [b0, u0, 0.0], [p, u1, t1], [b1, u1, 0.0]]:
-					st.set_uv(Vector2(v[1], v[2]))
-					st.add_vertex(v[0])
-			prev = p
-		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
-		var sm := Fx.shader_mat("ridge")
-		sm.set_shader_parameter("top", cols[k][0])
-		sm.set_shader_parameter("mist", cols[k][1])
-		mi.material_override = sm
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
+## Coastline, volcano and water. The volcano is one flat silhouette, as it looks from the city at this hour.
+func _bay() -> void:
+	var sea := MeshInstance3D.new()
+	var pl := PlaneMesh.new()
+	pl.size = Vector2(620, 330)
+	sea.mesh = pl
+	sea.position = Vector3(0, -12.0, -205)
+	sea.material_override = Fx.shader_mat("bay")
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sea)
+	var rough := FastNoiseLite.new()
+	rough.seed = 5
+	rough.frequency = 0.035
+	rough.fractal_octaves = 4
+	var volcano := func(x: float) -> float:
+		var cone := 39.0 / (1.0 + pow(absf(x - 16.0) / 31.0, 1.75)) - 7.0 * exp(-pow((x - 16.0) / 4.6, 2.0))
+		var old := 27.0 / (1.0 + pow(absf(x + 22.0) / 24.0, 2.0))
+		return maxf(cone, old) + rough.get_noise_1d(x * 2.0) * 2.2 - 6.5
+	var hills := func(x: float) -> float: return -9.0 + (rough.get_noise_1d(x * 0.6 + 400.0) + 0.55) * 17.0 * smoothstep(40.0, 120.0, absf(x))
+	var dark := 0.22 if City.capodanno() else 1.0
+	_range(volcano, -215.0, 230.0, Color(0.27, 0.19, 0.31) * dark, Color(0.86, 0.50, 0.42).lerp(Color(0.13, 0.10, 0.20), 1.0 - dark), 0.55, City.natale())
+	_range(hills, -150.0, 170.0, Color(0.15, 0.11, 0.20) * dark, Color(0.52, 0.32, 0.36).lerp(Color(0.09, 0.07, 0.15), 1.0 - dark), 1.0)
+	var smoke := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(64, 40)
+	smoke.mesh = q
+	smoke.position = Vector3(-7.0, 41.0, -214.0)
+	var plume := Fx.shader_mat("plume")
+	plume.set_shader_parameter("night", 1.0 if City.capodanno() else 0.0)
+	smoke.material_override = plume
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(smoke)
 
-func _scatter(mesh: Mesh, spots: Array, shadow := false) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = mesh
-	mm.instance_count = spots.size()
-	for i in spots.size():
-		mm.set_instance_transform(i, spots[i][0])
-		mm.set_instance_color(i, spots[i][1])
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = mm
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(n)
+func _range(shape: Callable, z: float, wide: float, top: Color, mist: Color, lights: float, snow := false) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg := 260
+	for i in seg + 1:
+		var u := i / float(seg)
+		var x := lerpf(-wide, wide, u)
+		var h: float = shape.call(x)
+		st.set_uv(Vector2(u, 0.0))
+		st.add_vertex(Vector3(x, -14.0, z))
+		st.set_uv(Vector2(u, clampf((h + 14.0) / 44.0, 0.0, 1.0)))
+		st.add_vertex(Vector3(x, h, z))
+	for i in seg:
+		for k: int in [0, 1, 2, 1, 3, 2]:
+			st.add_index(i * 2 + k)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var sm := Fx.shader_mat("ridge")
+	sm.set_shader_parameter("top", top)
+	sm.set_shader_parameter("mist", mist)
+	sm.set_shader_parameter("lights", lights)
+	sm.set_shader_parameter("snow", 0.85 if snow else 0.0)
+	sm.set_shader_parameter("snow_light", 0.34 if City.capodanno() else 1.0)
+	sm.set_shader_parameter("wide", wide * 2.0)
+	mi.material_override = sm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
-func _at(x: float, z: float, s: float, r: RandomNumberGenerator, sink := 0.04) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, hill(nz, x, z) - sink, z))
-
-func _plants() -> void:
-	var r := RandomNumberGenerator.new()
-	r.seed = 7
-	var leaf := kit.leaf_mat(false, 0.10)
-	var grass := kit.leaf_mat(true, 0.16)
-	for m: ShaderMaterial in [leaf, grass]:
-		m.set_shader_parameter("use_fog", false)
-	var bark := Scenery.stone_mat("bark", 1.6, 0.4, false)
-	var rock := Scenery.stone_mat("rock", 2.2, 0.8, false)
-	var tufts := [[], []]
-	var ferns := []
-	for i in 5200:
-		var x := r.randf_range(-16, 16)
-		var z := r.randf_range(-13, 6.5)
-		var d := Vector2(x, z).length()
-		if d < 2.05 or (d < 3.0 and r.randf() < 0.5):
-			continue
-		tufts[i % 2].append([_at(x, z, r.randf_range(0.7, 1.7), r), Color(0.50, 0.36, 0.11).lerp(Color(0.20, 0.30, 0.09), r.randf()).darkened(r.randf() * 0.3)])
-		if i % 30 == 0:
-			ferns.append([_at(x, z, r.randf_range(0.7, 1.2), r), Color(0.68, 0.34, 0.09).darkened(r.randf() * 0.3)])
-	_scatter(Scenery.tuft_mesh(11, 13, 0.36, 0.022, 0.17, grass), tufts[0])
-	_scatter(Scenery.tuft_mesh(12, 10, 0.27, 0.02, 0.2, grass), tufts[1])
-	_scatter(Scenery.fern_mesh(leaf), ferns, true)
-	var red := Color(0.86, 0.24, 0.05)
-	_scatter(Scenery.tree_mesh(1, 5.2, 2.6, bark, leaf), [[_at(-6.6, -4.4, 1.25, r, 0.1), red], [_at(9.6, -9.5, 1.3, r, 0.1), Color(0.95, 0.46, 0.08)], [_at(-12.5, -9.0, 1.35, r, 0.1), Color(0.90, 0.55, 0.10)]], true)
-	var pines := []
-	for i in 26:
-		var x := r.randf_range(9.0, 27.0) * (1.0 if i % 2 else -1.0)
-		pines.append([_at(x, r.randf_range(-30, -12), r.randf_range(0.9, 1.6), r, 0.1), Color(0.10, 0.17, 0.09)])
-	_scatter(Scenery.pine_mesh(4, 6.5, 1.9, bark, leaf), pines, true)
-	var rocks := []
-	for p: Vector3 in [Vector3(-3.4, -2.2, 0.9), Vector3(3.6, -2.8, 1.1), Vector3(-4.6, 0.6, 0.6), Vector3(4.6, 0.2, 0.7), Vector3(2.6, 2.4, 0.35), Vector3(-2.7, 2.0, 0.4), Vector3(0.6, -4.4, 0.8)]:
-		rocks.append([_at(p.x, p.y, p.z, r, 0.15), Color(1.0, 0.94, 0.88)])
-	_scatter(Scenery.boulder_mesh(21, rock), rocks, true)
+func _town() -> void:
+	var c := City.new()
+	c.rng.seed = 8
+	c.ground = func(p: Vector2) -> float: return hill(p.x, p.y)
+	c.street = func(_p: Vector2) -> float: return 9.0
+	# rooftops, lowest in the middle so the water shows
+	var z := -14.0
+	while z > -62.0:
+		var x := -44.0 + c.rng.randf() * 3.0
+		while x < 44.0:
+			var w := c.rng.randi_range(3, 6)
+			if c.rng.randf() < 0.88:
+				var side := smoothstep(7.0, 20.0, absf(x + w * 0.5))
+				var top := 1.15 + 0.035 * (z + 14.0) + side * 3.0 + c.rng.randf() * 0.7      # just under the horizon, seen from up here
+				c._house(Rect2(x, z, w, c.rng.randi_range(3, 5)), top - hill(x + w * 0.5, z + 2.0) + 0.45)
+			x += w + (0.15 if c.rng.randf() < 0.6 else 1.1)
+		z -= 5.6
+	c._open(Vector2(6.0, -30.0))
+	c._box(Vector2(6.0, -30.0), Vector2(2.6, 2.6), -8.0, 0.3, Color(0.90, 0.72, 0.46), City.WALL, -1, Color.BLACK, 0.0, 0.3)
+	c._dome(Vector2(6.0, -30.0), 2.3, 0.3, Color(0.90, 0.72, 0.46))
+	# the terrace: balustrade, pots, a table for two, washing, bulbs on a wire
+	c._open(Vector2.ZERO)
+	var stone := Color(0.86, 0.80, 0.70)
+	c._box(Vector2(0, -7.2), Vector2(21, 0.17), 0.0, 0.10, stone)
+	c._box(Vector2(0, -7.2), Vector2(21, 0.20), 0.66, 0.76, stone)
+	for i in 105:
+		c._turned(Vector2(-20.8 + i * 0.4, -7.2), 0.10, [[0.0, 0.07], [0.10, 0.06], [0.24, 0.10], [0.42, 0.05], [0.56, 0.08]], 7, stone)
+	for i in 9:
+		var p := Vector2(-20.0 + i * 5.0, -7.2)
+		c._box(p, Vector2(0.26, 0.26), 0.0, 0.92, stone)
+		c._pot(p, 0.92, 0.22)
+	for p: Vector2 in [Vector2(3.4, -2.6), Vector2(4.4, -1.6), Vector2(-4.6, -3.4)]:
+		c._pot(p, 0.0, 0.34, 0.85)
+	for p: Vector2 in [Vector2(2.6, -1.9), Vector2(-3.7, -2.5), Vector2(-1.7, -4.4)]:
+		c._pot(p, 0.0, 0.24)
+	c._table(Vector2(1.75, -3.7), 0.0)
+	c._table(Vector2(4.1, -4.9), 0.0, Color(0.76, 0.10, 0.06))
+	c._line(Vector2(2.6, -5.9), Vector2(8.6, -5.6), 0.0, 1.75, City.CLOTH)
+	var poles := [Vector3(-8.0, 3.5, -4.6), Vector3(-2.6, 3.9, -6.6), Vector3(3.0, 3.7, -6.6), Vector3(8.4, 3.4, -4.8)]
+	var bulbs := [Color(1.0, 0.74, 0.26), Color(1.0, 0.12, 0.06), Color(1.0, 0.92, 0.72), Color(0.08, 0.72, 0.20)] if City.natale() else [Color(1.0, 0.74, 0.40)]
+	for p: Vector3 in poles:
+		c._bar(Vector3(p.x, 0, p.z), p, 0.04, Color(0.22, 0.20, 0.20), City.STEEL)
+	for k in 3:
+		var a: Vector3 = poles[k]
+		var b: Vector3 = poles[k + 1]
+		var was := a
+		for i in range(1, 15):
+			var t := i / 14.0
+			var q := a.lerp(b, t) - Vector3(0, 0.75 * sin(PI * t), 0)
+			c._bar(was, q, 0.008, Color(0.12, 0.11, 0.11))
+			if i < 14:
+				c._turned(Vector2(q.x, q.z), q.y - 0.13, [[0.0, 0.0], [0.04, 0.045], [0.09, 0.04], [0.13, 0.015]], 6, bulbs[i % bulbs.size()], City.GLOW)
+			was = q
+	var sm := c.finish(self)
+	sm.set_shader_parameter("use_fog", false)
+	sm.set_shader_parameter("dusk", 0.75)
+	# the pine from every postcard of this view
+	var bark := Scenery.stone_mat("bark", 1.6, 0.0, false)
+	var leaf := kit.leaf_mat(false, 0.08)
+	leaf.set_shader_parameter("use_fog", false)
+	for t: Array in [[Vector3(-5.6, -0.1, -5.6), 1.0], [Vector3(12.5, -5.0, -13.0), 1.7], [Vector3(-13.0, -5.0, -16.0), 1.6]]:
+		var pine := MeshInstance3D.new()
+		pine.mesh = Scenery.umbrella_mesh(3, 5.6, 2.5, bark, leaf)
+		pine.position = t[0]
+		pine.scale = Vector3.ONE * float(t[1])
+		pine.rotation.y = 1.0
+		add_child(pine)
 
 func _props() -> void:
 	var place := func(k: String, x: float, z: float, yaw: float, s: float) -> MeshInstance3D:
 		var m := Creatures.spawn(k)
-		m.position = Vector3(x, hill(nz, x, z), z)
+		m.position = Vector3(x, 0, z)
 		m.rotation.y = yaw
 		m.scale = Vector3.ONE * s
 		add_child(m)
@@ -198,19 +239,21 @@ func _props() -> void:
 	flame.shadow_enabled = false
 	flame.position = post.position + Vector3(0.1, 2.05, 0.3)
 	add_child(flame)
-	place.call("tower0", 7.4, -8.5, -2.2, 1.0)
-	for t: Array in [[-13.0, -44.0, 0.8], [6.5, -46.0, 0.75], [17.0, -42.0, 0.85]]:      # the other side's lights across the valley
-		var tw: MeshInstance3D = place.call("tower1", t[0], t[1], 0.6, t[2])
-		tw.position.y = maxf(tw.position.y, -8.0)
-		var l := OmniLight3D.new()
-		l.light_color = Game.TEAM_COLOR[1]
-		l.light_energy = 6.0
-		l.omni_range = 12.0
-		l.position = tw.position + Vector3(0, 3.4, 1.0)
-		add_child(l)
+	var vespa: MeshInstance3D = place.call("scooter", 2.75, -0.75, 2.5, 1.12)
+	vespa.set_instance_shader_parameter("pose", Vector4(0, 0, 1, 0))
+	place.call("gatto", 3.0, 0.55, 2.2, 0.55).set_instance_shader_parameter("pose", Vector4(0, 0, 1, 0.4))
+	place.call("gabbiano", -5.0, -7.2, -0.9, 0.55).position.y = 0.95
 	for i in 7:
-		var m: MeshInstance3D = place.call("melee0" if i % 3 != 2 else "ranged0", 0, 0, 0, 1.1)
+		var m: MeshInstance3D = place.call(["melee0b", "ranged0c", "melee1c", "ranged1b"][i % 4], 0, 0, 0, 1.0)
 		marchers.append(m)
+	if City.natale():                  # a dressed tree by the balustrade, and somebody from the hills with bagpipes
+		var tree := MeshInstance3D.new()
+		tree.mesh = Landmarks.mesh("albero")
+		tree.material_override = Landmarks.material().duplicate()
+		tree.position = Vector3(-0.55, 0.12, -5.7)
+		tree.scale = Vector3.ONE * 0.78
+		add_child(tree)
+		piper = place.call("zampognaro", -1.0, -2.7, -0.95, 1.3)
 	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		if m.material_override is ShaderMaterial and (m.material_override as ShaderMaterial).get_shader_parameter("building"):
 			var sm: ShaderMaterial = m.material_override.duplicate()
@@ -224,18 +267,32 @@ func show_hero(k: String) -> void:
 	if hero:
 		hero.queue_free()
 	hero = Rig.make(k, true)
-	hero.scale = Vector3.ONE * (0.92 if k == "hobb" else 1.0)
+	hero.scale = Vector3.ONE * (0.92 if k == "ciuccio" else 1.0)
 	hero.position.y = 0.03
 	add_child(hero)
 	hero.cast(3, 0.35)
 
 func _aim() -> void:
 	var side := Vector3(sin(clock * 0.13) * 0.16 + nudge.x * 0.22, sin(clock * 0.17) * 0.05 - nudge.y * 0.10, 0)
-	cam.position = Vector3(-0.35, 1.62, 7.3) + side
-	cam.look_at(Vector3(-0.62, 1.24, 0) + side * 0.35)
+	var u := swing * swing * (3.0 - 2.0 * swing)
+	cam.position = (Vector3(0.10, 1.50, 6.5) + side).lerp(STALL + Vector3(-0.62, 1.92, 6.0) + side * 0.6, u)
+	cam.look_at((Vector3(0.10, 0.72, 0) + side * 0.35).lerp(STALL + Vector3(-0.62, 1.60, 0) + side * 0.2, u))
+
+func visit(yes: bool, won: Dictionary) -> void:
+	at_stall = yes
+	if yes and stall == null:
+		stall = Stall.new()
+		stall.position = STALL
+		add_child(stall)
+		stall.build(won)
+
+## Where on the screen a figure stands (its feet).
+func figure_at(i: int) -> Vector2:
+	return cam.unproject_position(STALL + stall.spots[i] + Vector3(0, -0.05, 0.34))
 
 func _process(dt: float) -> void:
 	clock += dt
+	swing = move_toward(swing, 1.0 if at_stall else 0.0, dt * 0.9)
 	var vp := get_viewport().get_visible_rect().size
 	nudge = nudge.lerp((get_viewport().get_mouse_position() / vp - Vector2(0.5, 0.5)).clampf(-0.5, 0.5) * 2.0, minf(1.0, dt * 2.0))
 	_aim()
@@ -243,8 +300,17 @@ func _process(dt: float) -> void:
 		hero.rotation.y = -1.12 + sin(clock * 0.31) * 0.20
 		hero.animate(dt)
 	flame.light_energy = 3.0 + 0.4 * sin(clock * 11.0) * sin(clock * 7.3)
-	for i in marchers.size():      # a patrol crossing the slope behind the shrine
+	if piper:
+		piper.set_instance_shader_parameter("pose", Vector4(clock * 5.4, 0.55, 1.0, 0.3))
+	if fx:
+		next_rocket -= dt
+		if next_rocket < 0.0:
+			next_rocket = randf_range(0.35, 1.5)
+			var deep := randf_range(-24.0, -13.0)
+			var far := cam.position.z - deep
+			fx.firework(Vector2(randf_range(-0.20, 0.20) * far - 0.5, deep), Botti.COLORS.pick_random(), 0.0, 1.4 + far * randf_range(0.13, 0.23), -2.5)
+	for i in marchers.size():      # the kitchens going home together, off duty
 		var x := fposmod(clock * 0.55 - i * 1.15 + 9.0, 26.0) - 13.0
-		var z := -5.6 - (i % 2) * 0.7 + sin(x * 0.3) * 0.5
-		marchers[i].position = Vector3(x, hill(nz, x, z), z)
+		var z := -4.5 - (i % 2) * 0.6
+		marchers[i].position = Vector3(x, 0, z)
 		marchers[i].set_instance_shader_parameter("pose", Vector4(clock * 4.6 + i, 0.55, 1.0, i * 0.13))

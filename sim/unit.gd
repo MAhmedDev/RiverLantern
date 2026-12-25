@@ -1,5 +1,5 @@
 class_name Unit extends RefCounted
-## Anything that can be hit: heroes, minions, towers, the Great Lanterns and jungle monsters.
+## Anything that can be hit: heroes, minions, towers, the Great Ovens and the animals of the alleys.
 
 enum Kind {HERO, MINION, TOWER, CORE, MONSTER}
 enum Order {IDLE, MOVE, ATTACK, AMOVE}
@@ -122,6 +122,7 @@ var xp := 0.0
 var gold := 0.0
 var gold_earned := 0.0
 var items: Array[String] = []
+var bag: Array[String] = []        # ingredients on the way to the oven, see World.FOOD
 var ranks: Array[int] = [0, 0, 0, 0]
 var points := 1
 var cd: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -133,8 +134,15 @@ var cs := 0
 var streak := 0
 var dmg_heroes := 0.0
 var respawn_at := 0.0
+var hail := -1                 # which water taxi they are walking to
+var boat := -1                 # which one they sit in
+var ledger: Array = []          # what was bought and sold since coming home: [items before, items after, gold spent]
+var brick := false            # what the man with the coat had in the parcel
+var pizza := false            # carries a hot box to whoever ordered
+var coffee_at := 0.0           # when they may have another
 var hurt_by: Dictionary = {}   # hero id -> time of last damage, for assists
 var last_combat := -99.0
+var fresh_until := -1.0         # rested: quick feet on the way back from home, until then or until the first blow
 var last_hurt := -99.0
 var last_hero_hit := -99.0     # last time this hero damaged an enemy hero
 var is_player := false
@@ -144,6 +152,9 @@ var role := ""
 var hit_count := 0
 var passive_ready := 0.0
 var spellblade := false
+var jinx_until := -9.0        # deals less damage until then
+var tempo := 0                # quick attacks in a row
+var tempo_until := -9.0
 var combo_until: Dictionary = {}
 
 # Minions, monsters and towers
@@ -202,7 +213,7 @@ func ability_damage(slot: int) -> float:
 	var r := rank(slot)
 	if r == 0:
 		return 0.0
-	var scale: float = ad * a.get("ad", 0.0) + ap * a.get("ap", 0.0)
+	var scale: float = ad * a.get("ad", 0.0) + ap * a.get("ap", 0.0) + max_hp * a.get("hp", 0.0)
 	if a.has("dps"):
 		return (Heroes.val(a.dps, r) + scale) * a.dur * 0.6
 	if a.has("dmg"):

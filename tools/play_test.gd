@@ -1,6 +1,7 @@
 extends SceneTree
 ## Drives the real game with synthetic mouse and keyboard events and checks that each control works.
-## xvfb-run -a godot --path . -s tools/play_test.gd -- hero=tamsin seed=3
+## tools/screen.sh godot --path . -s tools/play_test.gd -- hero=carmela seed=3
+const Sim := preload("res://tools/sim_match.gd")
 var main: Node
 var fails := 0
 
@@ -210,6 +211,7 @@ func _hands(g: MatchView, me: Unit, w: World) -> void:
 	foe.hp = foe.max_hp
 
 func _run() -> void:
+	root.disable_3d = not "draw=1" in OS.get_cmdline_user_args()      # these check input and rules; draw=1 brings the picture back
 	while main.match_view == null or main.match_view.hud == null or main.match_view.cam == null:
 		await process_frame
 	await wait(0.5)
@@ -219,13 +221,21 @@ func _run() -> void:
 	var hud := g.hud
 	check("player hero has no bot", me.is_player and w.brains[0].bots.size() == 4)
 	check("shop opens at start", hud.shop_open)
-	# Buy the cheapest suggested part by clicking its tile.
+	# The big button on the first page buys what the build asks for; a right click on the shelf buys anything.
 	var gold := me.gold
-	hud._tab(5)
+	hud._tab(0)
 	await process_frame
 	await process_frame
-	await mouse(Vector2(60 + 120, 70 + 105), 1)
-	check("click buys an item", me.items.size() == 1 and me.gold < gold, str(me.items))
+	var big := hud.buttons.filter(func(b: Dictionary) -> bool: return b.rect.size.is_equal_approx(Vector2(190, 48)))
+	await mouse(big[0].rect.get_center() if not big.is_empty() else Vector2.ZERO, 1)
+	check("the big button buys an item", me.items.size() == 1 and me.gold < gold, str(me.items))
+	hud._tab(1)
+	await process_frame
+	await process_frame
+	gold = me.gold
+	var tile := hud.buttons.filter(func(b: Dictionary) -> bool: return b.get("right", Callable()).is_valid() and b.right.get_bound_arguments() == ["tomato"])
+	await mouse(tile[0].rect.get_center() if not tile.is_empty() else Vector2.ZERO, 2)
+	check("a right click buys from the shelf", me.items.has("tomato") and me.gold < gold, str(me.items))
 	await key(KEY_P)
 	check("P closes shop", not hud.shop_open)
 	await key(KEY_Q, true)
@@ -271,6 +281,41 @@ func _run() -> void:
 	await key(KEY_A)
 	await mouse(g.screen_of(me.pos + Vector2(2, 0)), 1)
 	check("A + click attack-moves", me.order in [Unit.Order.AMOVE, Unit.Order.ATTACK])
+	# The man with the coat: T buys, and throws what he sold
+	var kept := [me.pos, me.gold, me.items.duplicate()]
+	me.items.clear()
+	me.gold = 4000.0
+	w.coat.merge({"spot": 0, "item": "red_horn", "trick": true, "until": w.t + 30.0}, true)
+	me.pos = w.coat_pos()
+	await key(KEY_T)
+	check("T buys from the man with the coat", me.brick and me.gold > 3900.0 and me.gold < 4000.0, "%.0f gold left" % me.gold)
+	await mouse(g.screen_of(me.pos + Vector2(-3, 0)))
+	await key(KEY_T)
+	check("T throws the brick", not me.brick)
+	me.pos = kept[0]
+	me.gold = kept[1]
+	me.items.assign(kept[2])
+	w.recalc(me)
+	await wait(0.2)
+	# Orders to the team: Enter opens the list, a number picks
+	await key(KEY_ENTER)
+	var opened: bool = g.hud.talking
+	await key(KEY_1)
+	check("Enter and 1 ask the team to group", opened and not g.hud.talking and (w.brains[0] as TeamBrain).order.get("type", "") == "follow")
+	# Undo in the shop
+	kept = [me.pos, me.gold, me.items.duplicate()]
+	me.pos = GameMap.FOUNTAIN[me.team]
+	await wait(0.1)
+	me.gold = 3000.0
+	me.items.clear()
+	w.buy(me, "boots")
+	await key(KEY_Z)
+	check("Z takes back a purchase", me.items.is_empty() and me.gold >= 3000.0)
+	me.pos = kept[0]
+	me.gold = kept[1]
+	me.items.assign(kept[2])
+	w.recalc(me)
+	await wait(0.2)
 	# Rally allies
 	await mouse(g.screen_of(me.pos + Vector2(-2, 0)))
 	await key(KEY_G)
@@ -285,6 +330,10 @@ func _run() -> void:
 	check("minimap click moves camera", g.focus.x > 100.0 and not g.locked, str(g.focus))
 	await key(KEY_Y)
 	check("Y locks camera", g.locked)
+	await key(KEY_3)
+	check("3 speaks with the hands", g.bubbles.get(me.id, {}).get("hand", -1) == 2, str(g.bubbles.get(me.id, {})))
+	await key(KEY_1)
+	check("one gesture at a time", g.bubbles.get(me.id, {}).get("hand", -1) == 2)
 	await key(KEY_ESCAPE)
 	var t0 := w.t
 	await wait(0.3)
@@ -304,6 +353,13 @@ func _run() -> void:
 	await key(KEY_S)
 	await key(KEY_B)
 	check("B starts returning home", me.recall_end > 0.0)
+	hud.hints.now = ""
+	g.settings["seen"] = []
+	hud.hints.tell("horn")
+	var told: String = hud.hints.now
+	hud.hints.now = ""
+	hud.hints.tell("horn")
+	check("a hint is told once", told == "horn" and hud.hints.now == "")
 	# End the match and go back to the menu.
 	w.cores[1].hp = 1.0
 	for s in w.structures:
@@ -311,9 +367,25 @@ func _run() -> void:
 			s.alive = false
 	w.damage(me, w.cores[1], 5000.0, "true", {})
 	await wait(0.5)
-	check("destroying the Great Lantern wins", hud.result == 1 and g.over)
+	check("destroying the Great Oven wins", hud.result == 1 and g.over)
+	hud.curtain = 0.0
+	await wait(0.3)
+	var on_paper: Array = hud.buttons.duplicate()
+	check("the paper is out and says who won", on_paper.size() == 2 and "Marinara" in str(g.paper.page.lead))
+	on_paper[0].cb.call()
+	await wait(0.2)
+	check("the scores are behind it", hud.scores and hud.prizes.size() > 0)
 	hud.leave.emit()
 	await wait(0.5)
 	check("returns to menu", main.menu != null and main.match_view == null)
+	var bare := 0
+	for i in 4:                       # easy bots think least often, and used to walk off with all their gold
+		var home: World = Sim.setup(GameMap.new(), 40 + i, ["easy", "normal"])
+		while home.t < 20.0:
+			home.step()
+			home.events.clear()
+		bare += home.heroes.filter(func(h: Unit) -> bool: return h.items.is_empty()).size()
+		home.dispose()
+	check("bots shop before they leave home", bare == 0)
 	print("DONE fails=%d" % fails)
 	quit(1 if fails else 0)

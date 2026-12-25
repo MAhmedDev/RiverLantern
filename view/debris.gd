@@ -139,7 +139,7 @@ func on_event(e: Dictionary) -> void:
 			_collapse(game.world.cores[1 - e.team].pos, 6.5, 100, 1 - e.team)
 		"burst":
 			if _seen(e.pos):
-				var glassy: bool = e.u.key == "iveth"
+				var glassy: bool = e.u.key == "fiammetta"
 				var c: Color = Heroes.DB[e.u.key].color.lightened(0.35) if glassy else Color(0.25, 0.20, 0.14)
 				spray(SHARD if glassy else CLOD, e.pos, 0.2, int(5 + e.r * 3.0), 2.2 + e.r * 0.9, 0.26 if glassy else 0.17, c, Vector2.ZERO, 2.2)
 				_kick(e.pos, e.r + 1.0)
@@ -288,6 +288,6 @@ func _wheels(dt: float) -> void:
 		return
 	trail_at = 0.05
 	for s in game.world.shots:
-		if s.slot >= 0 and s.src.key == "ondra" and _seen(s.pos):
+		if s.slot >= 0 and s.src.key == "concetta" and _seen(s.pos):
 			var side := s.dir.orthogonal() * rng.randf_range(-0.3, 0.3)
 			throw(CLOD, Vector3(s.pos.x + side.x, 0.15, s.pos.y + side.y), Vector3(-s.dir.x * 2.0 + side.x * 5.0, rng.randf_range(2.0, 3.6) * (0.7 + s.width * 0.4), -s.dir.y * 2.0 + side.y * 5.0), 0.10 + s.width * 0.09, Color(0.28, 0.22, 0.15), 1.4)

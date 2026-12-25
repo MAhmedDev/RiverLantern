@@ -121,15 +121,13 @@ def loudness(y, window=.4):
     if window: return -.691 + 10 * np.log10(m.max() + 1e-12)
     m = m[::n // 4]; m = m[m > 1e-7]; m = m[m > m.mean() * .1] if len(m) else np.array([1e-12]); return -.691 + 10 * np.log10(m.mean())
 
-LEVELS = [      # name begins with (or contains, with *): loudness of the file. Longest match counts. Generated clips are set to the same numbers.
-    ("step_", -35), ("mat_", -29), ("minion_", -32), ("minion_cannon", -26), ("minion_die", -31), ("wave", -30), ("atk_", -25), ("hit_", -22), ("hit_crit", -20), ("last_hit", -22),
-    ("cast_", -23), ("burst", -19), ("*_q", -22), ("*_w", -22), ("*_e", -22), ("*_p", -19), ("*_r", -18), ("*_q_fly", -26), ("*_w_fly", -25), ("*_e_fly", -26), ("*_r_fly", -18), ("*_q_hit", -19), ("*_w_hit", -18), ("*_e_hit", -18), ("*_r_hit", -13),
-    ("quill_r_fly", -13), ("tamsin_r_fly", -14), ("tamsin_q_fly", -19), ("ondra_r_hit", -16), ("quill_r_hit", -17), ("tamsin_r_hit", -19), ("brannoc_r_fly", -19), ("blink", -21), ("mend", -22), ("heal", -25), ("shield_break", -23), ("stun", -21), ("root", -22),
-    ("tower_shot", -20), ("tower_hit", -19), ("tower_fall", -13), ("core_hurt", -19), ("core_fall", -12), ("lantern_lit", -20), ("lantern_out", -25), ("recall", -26), ("recall_done", -21), ("respawn", -21), ("level", -17), ("kill", -16), ("kill_ally", -20), ("kill_enemy", -20), ("death", -15),
-    ("danger_", -18), ("danger_near", -20), ("danger_low", -17), ("ping", -21), ("*_atk", -21), ("*_die", -20), ("*_spawn", -15), ("mire_atk", -17), ("king_atk", -16), ("mire_die", -15), ("king_die", -15),
-    ("click", -30), ("shop_", -27), ("buy", -24), ("sell", -25), ("learn", -23), ("denied", -28), ("ready", -23), ("hero_pick", -20), ("match_start", -16), ("amb_", -33)]
-BEDS = {"amb_dusk": -31, "amb_river": -29, "amb_ridge": -31, "amb_marsh": -30, "music_calm": -21, "music_menu": -20, "music_tension": -20, "music_fight": -17, "music_boss": -16, "music_victory": -16, "music_defeat": -19,
-        "stem_calm": -21, "stem_lead": -23, "stem_tension": -23, "stem_fight": -18, "stem_boss": -18}
+LEVELS = [      # name begins with (or contains, with *): loudness of the file. Longest match counts.
+    ("step_", -35), ("mat_", -29), ("minion_", -32), ("minion_cannon", -26), ("minion_die", -30), ("wave", -30), ("atk_", -24), ("hit_", -21), ("hit_crit", -19), ("last_hit", -23),
+    ("cast_", -23), ("burst", -19), ("*_q", -21), ("*_w", -22), ("*_e", -21), ("*_r", -17), ("*_q_fly", -25), ("*_w_fly", -25), ("*_r_fly", -18), ("*_q_hit", -18), ("*_w_hit", -18), ("*_e_hit", -18), ("*_r_hit", -14),
+    ("heal", -25), ("shield_break", -23), ("stun", -22), ("tower_shot", -20), ("tower_hit", -19), ("tower_fall", -13), ("core_hurt", -19), ("core_fall", -12), ("cafe_lit", -21), ("fireworks", -20), ("scooter", -22),
+    ("recall", -26), ("respawn", -21), ("level", -18), ("kill", -16), ("kill_ally", -20), ("kill_enemy", -20), ("death", -15), ("danger_near", -21), ("*_spawn", -16), ("match_start", -17), ("ready", -24), ("buy", -24),
+    ("splash_big", -18), ("slam_wall", -17), ("break_", -20), ("leaves", -25), ("taxi_bell", -23)]
+BEDS = {"amb_street": -32, "amb_sea": -31, "amb_waves": -30, "amb_night": -35, "amb_kitchen": -30, "rain": -28, "music_calm": -21, "music_evening": -22, "music_menu": -20, "music_fight": -17, "music_boss": -17, "music_final": -18, "music_win": -16, "music_lose": -19}
 def level(name):
     """(target LUFS, whether it is the average rather than the loudest moment)"""
     if name in BEDS: return BEDS[name], True
@@ -139,7 +137,7 @@ def level(name):
     return out, False
 def finish(y, name, take=""):
     """Trim, set the loudness, keep peaks under -1 dB"""
-    deep = 30 if name.endswith("_r_hit") or name.split("_")[0] in ("tower", "core", "mire", "king", "death", "stem", "music") else 46      # only the biggest moments may use the lowest notes
+    deep = 30 if name.endswith("_r_hit") or name.split("_")[0] in ("tower", "core", "mountain", "death", "music") else 46      # only the biggest moments may use the lowest notes
     y = hp(y, deep) if y.ndim == 1 else np.stack([hp(c, deep) for c in y]); mono = np.abs(y if y.ndim == 1 else y.max(0)); on = np.nonzero(mono > mono.max() * .004)[0]; goal, avg = level(name)
     y = y[..., max(0, on[0] - 20):on[-1] + 200] if not avg else y
     if not avg: n = min(y.shape[-1] // 3, int(.03 * SR)); y = y * np.r_[np.ones(y.shape[-1] - n), np.linspace(1, 0, n) ** 1.5]

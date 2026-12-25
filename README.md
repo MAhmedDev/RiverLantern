@@ -1,6 +1,16 @@
-# RiverLantern
+# RiverRivals
 
-A single-player, offline 5v5 lane battle for Linux, inspired by the genre League of Legends made famous. The heroes, map, art, sound and rules text are original. Nine bots play with and against you under your rules: same gold, same damage, same fog of war.
+A single-player, offline 5v5 lane battle for Linux, inspired by the genre League of Legends made famous. Two pizzerias share one Naples, and neither thinks there is room. Put out the other side's Great Oven before they put out yours. The heroes, map, art, sound and rules text are original. Fifteen heroes, three for each place in the team, from a pizzaiolo with his oven on his back to a removal man who has not yet found the right address. Nine bots play with and against you under your rules: same gold, same damage, same fog of war.
+
+(The game was called RiverLantern and then Spaccaforno before; the repository still has the first name.)
+
+## Set up
+
+The 3D models are not kept in git. Build them once after cloning, and again whenever a generator changes:
+
+    tools/build_models.sh
+
+This needs [uv](https://docs.astral.sh/uv/) and Python 3. It fetches fixed versions of its packages, builds 130 `.bin` files into `art/`, and checks them. Without the models the game does not work.
 
 ## Play
 
@@ -16,15 +26,39 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 | S | Stop |
 | Q W E R | Abilities |
 | Ctrl + Q W E R | Learn an ability |
-| D / F | Blink / Mend |
-| B / P / Tab | Recall / shop / scoreboard |
+| D / F | Shortcut (a short jump) / Espresso, or the Slipper against animals if you play the alleys |
+| B / P / Tab | Go home / shop / scoreboard |
+| Z | Take back the last thing you bought or sold, until you leave home |
+| T | Buy from the man with the coat, or throw his brick |
 | G, or Alt + left click | Call your team to a place |
+| Enter | Ask your team: group, take the big monster, push, defend, fall back |
+| 1 2 3 4 | Speak with your hands: what do you want, perfect, against bad luck, come here |
 | Space / Y | Centre on your hero / lock or free the camera |
 | Mouse wheel | Zoom |
 | Esc | Pause, settings, leave |
 | F11, or Alt + Enter | Fullscreen |
 
+From 8 December to 6 January the city is dressed for Christmas: comets and garlands, trees hung with small pizzas, and bagpipers on the corners. Add `-- natale=1` to see it on any other day, `-- natale=0` to do without.
+
+On 31 December and 1 January it is dark early and people let off rockets from the roofs. Ten minutes into the match it strikes midnight. Add `-- capodanno=1` to see it on any other day, `-- capodanno=0` to do without, `-- capodanno=60` for midnight at second 60.
+
 Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High is the default.
+
+## What is different here
+
+- **Three lanes, three streets.** The Hundred Steps in the north, Spaccanapoli through the old town, the Seafront in the south. Alleys and piazzas in between, and a harbour channel down the middle.
+- **Coffee bars.** Stand at one for two seconds to open it for your side. It shows you the streets around it and brews up to three cups. Walk up hurt or tired and you drink one: some health and mana, and quick feet for three seconds. One each every 12 seconds. Whoever drinks leaves a paid one behind for 15 gold, as is the custom: the next other person to drink there, friend or rival, gets a better coffee, and the payer gets 35 gold in thanks. A golden ring marks it. Rosaria makes them brew twice as fast.
+- **Scooters.** Every 50 seconds a horn sounds and arrows run along the white dashed lines. Three seconds later scooters cross all three lanes there and leave by the end of the quay. They knock aside anyone in the way, both sides alike, but never finish anyone off. Jump over them with a dash. They give Nunzia a tow.
+- **'O panaro.** Every 70 seconds a grandmother on each half of the city lets a basket down from her balcony. Whoever stands under it first, from either side, gets some health, some mana and 30 gold. After 45 seconds she pulls it up again. A small basket on the map shows where.
+- **The lottery.** Every two and a half minutes, from 3:30, a crier calls a number and one of the three bridges. Hold the ring by the table for 2.5
+  seconds with no rival in it and your side wins what the number means in the dream book: 22 the madman (speed and quick hands), 46 the money
+  (75 gold each), 52 the mother (health and mana for all), 90 the fear (the other side's kitchen hands do little harm for a minute).
+- **Deliveries.** Every two and a half minutes, from 4:45, a man in a rowing boat on the channel orders a pizza. Pass your own Great Oven while he waits and
+  you carry a hot one. The first side to bring it to him gets a tip (110 gold for whoever ran, 30 for the others). Fall on the way and whoever beat you eats it.
+- **Washing lines.** Stand among the sheets and nobody outside them sees you, unless they come very close.
+- **Parthenope** sings in the harbour from minute 5; winning her over makes your side stronger for good. **The Mountain** wakes at minute 13; beat it and your side hits harder for two and a half minutes.
+- **Tomorrow's paper.** When an oven has gone cold, *The Evening Crust* prints a front page about your match: a headline, a photograph, three short stories and how the evening went.
+- **The evening passes.** A match starts in late sun and ends by lamplight. In about half of all matches a summer shower comes through and leaves the streets shining for a while. It is only for the eye.
 
 ## Getting better at it
 
@@ -41,37 +75,49 @@ Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High i
 | `sim/` | The rules. Fixed 30 steps a second, no graphics, repeatable from a seed |
 | `ai/` | The bots: fight prediction, team strategy, individual play. They give the same commands a player can |
 | `data/` | Heroes, items, title and team names (`data/game.gd` is the one place to rename the game, plus `project.godot`) |
-| `view/` | Everything seen and heard |
+| `view/` | Everything seen and heard. `view/city.gd` builds the houses |
 | `art/`, `audio/` | Generated files. Rebuild them with the scripts below |
 | `tools/` | Generators, tests and measurements |
+| `docs/PLAN.md` | What is being worked on, and what was decided |
 | `review/` | The improvement log: scores, pictures and what changed each round |
+
+`ART.md` says what the game should look like and why.
 
 ## Generators (Python, no engine needed)
 
-    UV="uv run --with numpy --with scipy --with scikit-image --with fast-simplification --with pillow python"
-    $UV tools/make_heroes.py [key ...]       # ten heroes: match model and close-up model
-    $UV tools/make_creatures.py [key ...]    # minions, monsters, bosses, towers, lanterns, projectiles
-    $UV tools/preview.py out.png full|face key [key ...]    # look at a sculpt without the engine
+    tools/build_models.sh                          # every model, then the check
+    tools/build_models.sh heroes [key ...]         # fifteen heroes: match model and close-up model
+    tools/build_models.sh creatures [key ...]      # kitchen hands, animals, bosses, ovens, coffee bar, lottery table, scooter, things thrown
+    tools/build_models.sh landmarks [key ...]      # eleven corners of the city, gates, walls, bridges, boss scenery
+    python3 tools/check_models.py                  # only the check: nothing missing, sizes and numbers make sense
 
-Textures: `tools/make_textures.py`.
+The `.bin` files are plain data: a short JSON header, then lists of points, normals, colours and triangles. A new model must also be added to the list in `tools/check_models.py`.
 
-## Sound
+To look at any model without the engine:
 
-Every built-in sound is calculated, not recorded:
+    uv run --no-project --with numpy --with pillow python tools/preview.py out.png full|face key [key ...]
 
-    UV="uv run --with numpy --with scipy python"
-    $UV tools/make_audio.py [name ...]       # effects and ambience (the physics is in tools/sound_lib.py)
-    $UV tools/make_music.py [name ...]       # music, in layers the game fades in and out
+Textures and sound: `tools/make_textures.py`, `tools/build_icons.sh` (items and abilities, modelled and rendered in Blender), `tools/build_ui.sh` (the frames, plates and tiles of the interface, also Blender), `tools/make_icons.py` (the drawings the icons start from, hand signs and stat signs), `tools/make_chalk.py` (drawings and covers on the streets), `tools/make_audio.py`.
 
-To replace a sound, put a file with the same name in `audio/clips/`, for example `osk_r_hit.wav`, or `hit_osk_1.wav`, `hit_osk_2.wav` for several takes. Speech goes in `audio/voice/`, for example `osk_ult_1.wav`. The game works without either folder, and `audio/voice/` is not part of the repository. Then run `$UV tools/pack_clips.py`, which cuts silence and evens out the loudness. The names and rules are at the top of `view/sfx.gd`.
-
-Measuring: `tools/audio_report.py` (loudness, late starts, likeness between heroes, spectrograms), `tools/sound_test.gd` (the rules), `tools/record_sound.gd` (records a match).
+Music, hero sounds and city ambience were generated with OpenAI's Sound tool from our own written descriptions, then cleaned, balanced and cut into takes by `tools/pack_clips.py`. A few small sounds (steps, cloth, cups, the corner musicians) are synthesised. `tools/sound_test.gd` reports what is heard in a stretch of a match.
 
 ## Checking a change
 
+This also needs `xvfb` and `xauth` (on Ubuntu: `sudo apt install xvfb xauth`). Build the models first.
+
+    tools/test.sh [output-dir]
+
+Runs the error check, 39 control tests, five bot matches, a drawing test and a check that the same seed always gives the same match, all at once, in about a minute. It works without a graphics card.
+
+For pictures:
+
+    tools/shot.sh out.png hero=carmela auto=1 skip=240 wait=1 seed=3 quality=1
+
+Without a graphics card (WSL, for example) the game is drawn on the processor, at several seconds per frame, so pictures are 960x540 unless `RES` says otherwise. `tools/look_map.gd` takes many pictures of the map in one run.
+
     tools/review.sh <round-name> <output-dir>
 
-Runs the error check, 33 control tests, staged rule checks, a repeatability check, 8 bot matches and 8 screenshots in about a minute, and adds a row to `review/history.csv`.
+Runs the error check, the control tests, staged rule checks, a repeatability check, 8 bot matches and 8 screenshots, and adds a row to `review/history.csv`. It needs a graphics card.
 
 | Measurement or test | What it tells you |
 |---|---|
@@ -91,4 +137,8 @@ The usage is at the top of each file.
 
     tools/export.sh
 
-Makes `build/RiverLantern-linux.tar.gz`, which runs without Godot. It needs Godot's export templates for the same version.
+Makes `build/RiverRivals-linux.tar.gz`, which runs without Godot. It needs Godot's export templates for the same version.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Music, sounds and some of the pictures were generated from our own descriptions. The headline font is Noto Serif, under the SIL Open Font License (`art/fonts/OFL.txt`). Builds also carry the notices of Godot Engine and its libraries.

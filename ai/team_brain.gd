@@ -31,6 +31,8 @@ var doubt_at := 0.0
 var doubt_size := 0.02
 var rally := {"pos": Vector2.ZERO, "until": -1.0}
 var said: Dictionary = {}
+var order: Dictionary = {}         # what the player asked for: {"type", "until", ...}, see ask()
+var replies: Array[Dictionary] = []
 var missing_since: Dictionary = {}
 
 func _init(world_: World, team_: int, weights: Dictionary = {}) -> void:
@@ -177,6 +179,10 @@ func think() -> void:
 		_strategize()
 	for b in bots:
 		b.think()
+	for r in replies:
+		if world.t >= r.at and r.u.alive:
+			say(r.u, r.text, 0.0)
+	replies = replies.filter(func(r: Dictionary) -> bool: return world.t < r.at)
 
 func _available(b_only := false) -> Array[Unit]:
 	var out: Array[Unit] = []
@@ -193,7 +199,7 @@ func _living_foes() -> Array[Unit]:
 	return out
 
 func laning() -> bool:
-	if world.t > w.group_time:
+	if world.t > w.group_time * (0.5 if world.quick else 1.0):
 		return false
 	return world.towers_down[0] + world.towers_down[1] < 4
 
@@ -216,7 +222,7 @@ func _strategize() -> void:
 		var c := world.camps[idx]
 		if t < camp_eta[idx] or mine.is_empty():
 			continue
-		var king: bool = c.type == "king"
+		var king: bool = c.type == "mountain"
 		var near := 0
 		var foe_near := 0
 		for u in mine:
@@ -241,7 +247,7 @@ func _strategize() -> void:
 			var progress: float = clampf(info.contact / maxf(1.0, info.foe_tower), 0.0, 1.0)
 			var travel := middle.distance_to(rel_point(l, info.contact)) / 3.6
 			var score: float = 0.42 + 0.05 * tier + 0.26 * overall + edge * 1.4 + 0.20 * progress + (1.0 - target.hp_frac()) * 0.18 - travel * 0.004 + w.siege_bias
-			if t < world.king_until[team]:
+			if t < world.mountain_until[team]:
 				score += 0.18
 			# Fallen enemies are only worth chasing the clock for if we can arrive before they return.
 			if dead_foes >= 2 and tier >= 3:
@@ -282,13 +288,95 @@ func _strategize() -> void:
 			o.value += 0.20 * clampf(1.5 - (t - plan.since) / 40.0, 0.0, 1.0)
 		if o.value > best.get("value", best.score):
 			best = o
+	if world.t < order.get("until", -1.0):
+		if order.type == "follow":
+			rally = {"pos": order.who.pos, "until": t + 1.5} if order.who.alive else rally
+		elif order.has("plan") and (order.plan.type != "boss" or world.camps[order.plan.camp].unit != null):
+			best = order.plan.duplicate()
 	if best.key != plan.get("key", "lanes"):
 		best.since = t
-		_announce(best)
+		if not best.has("asked"):
+			_announce(best)
 	else:
 		best.since = plan.since
 	plan = best
 	_assign()
+
+const ORDERS := ["Group with me", "Take Parthenope or the Mountain", "Push this street", "Defend", "Fall back"]
+
+## The player asks the team for something. They answer, and refuse what would only get them killed.
+func ask(n: int, who: Unit) -> void:
+	var t := world.t
+	var near: Array[Bot] = []
+	for b in bots:
+		if b.me.alive:
+			near.append(b)
+	near.sort_custom(func(x: Bot, y: Bot) -> bool: return x.me.pos.distance_squared_to(who.pos) < y.me.pos.distance_squared_to(who.pos))
+	if near.is_empty():
+		return
+	var mine := _available()
+	var odds := 1.0 if _living_foes().is_empty() else (-1.0 if mine.is_empty() else _team_odds(mine, _living_foes()))
+	order = {}
+	rally.until = -1.0
+	var lane := 0
+	for l in 3:
+		if world.map.lane_dist(l, who.pos) < world.map.lane_dist(lane, who.pos):
+			lane = l
+	match n:
+		0:
+			order = {"type": "follow", "who": who, "until": t + 25.0}
+			rally = {"pos": who.pos, "until": t + 2.0}
+			_answer(near, who.pos, "On my way.")
+		1:
+			var idx := -1
+			for i: int in [12, 13]:
+				if world.camps[i].unit != null and (idx < 0 or world.camps[i].pos.distance_to(who.pos) < world.camps[idx].pos.distance_to(who.pos)):
+					idx = i
+			if idx < 0:
+				_reply(near[0], "Neither of them is there yet.")
+			elif odds < -0.45 or mine.size() < 3:
+				_reply(near[0], "Not now, we would lose that.")
+			else:
+				order = {"type": "boss", "until": t + 45.0, "plan": {"type": "boss", "camp": idx, "pos": world.camps[idx].pos, "need": 3, "score": 1.0, "key": "asked", "asked": true}}
+				_answer(near, world.camps[idx].pos, "Yes, to %s." % (Game.MOUNTAIN if world.camps[idx].type == "mountain" else Game.SIREN), 90.0)
+		2:
+			if odds < -0.55:
+				_reply(near[0], "Not now, we would lose that.")
+			else:
+				order = {"type": "siege", "until": t + 40.0, "plan": {"type": "siege", "lane": lane, "pos": world.next_structure(1 - team, lane).pos, "score": 1.0, "key": "asked", "asked": true}}
+				_answer(near, who.pos, "Pushing %s." % GameMap.LANE_NAMES[lane], 90.0)
+		3:
+			order = {"type": "defend", "until": t + 25.0, "plan": {"type": "defend", "lane": lane, "pos": world.next_structure(team, lane).pos, "attackers": 4, "score": 1.0, "key": "asked", "asked": true}}
+			_answer(near, world.next_structure(team, lane).pos, "Coming to defend %s." % GameMap.LANE_NAMES[lane], 90.0)
+		4:
+			var tower := world.next_structure(team, lane)
+			rally = {"pos": world.map.clamp_walk(tower.pos + (GameMap.FOUNTAIN[team] - tower.pos).normalized() * 3.0), "until": t + 12.0}
+			_answer(near, who.pos, "Falling back.")
+
+## Come to this place, for a while.
+func call_to(p: Vector2) -> void:
+	order = {}
+	rally = {"pos": p, "until": world.t + 14.0}
+	var near: Array[Bot] = []
+	for b in bots:
+		if b.me.alive:
+			near.append(b)
+	near.sort_custom(func(x: Bot, y: Bot) -> bool: return x.me.pos.distance_squared_to(p) < y.me.pos.distance_squared_to(p))
+	_answer(near, p, "On my way.")
+
+## The nearest two say yes; those who are hurt say so. If nobody can come, the nearest says that.
+func _answer(near: Array[Bot], p: Vector2, yes: String, far := 60.0) -> void:
+	var n := 0
+	for b in near:
+		if b.me.pos.distance_to(p) > far or n >= 2:
+			continue
+		_reply(b, yes if b.me.hp_frac() > 0.4 else "I am too hurt for that.", 0.5 + 0.6 * n)
+		n += 1
+	if n == 0 and not near.is_empty():
+		_reply(near[0], "I am too far away.")
+
+func _reply(b: Bot, text: String, after := 0.5) -> void:
+	replies.append({"u": b.me, "text": text, "at": world.t + after})
 
 func _plan_valid() -> bool:
 	if plan.type == "boss":
@@ -315,7 +403,7 @@ func _announce(p: Dictionary) -> void:
 			break
 	match p.type:
 		"boss":
-			say(speaker, "Group up, taking %s." % ("the Unlit King" if world.camps[p.camp].type == "king" else "Mother Mire"))
+			say(speaker, "Group up, taking %s." % (Game.MOUNTAIN if world.camps[p.camp].type == "mountain" else Game.SIREN))
 		"siege":
 			say(speaker, "Push %s together." % GameMap.LANE_NAMES[p.lane], 45.0)
 		"defend":
@@ -339,13 +427,13 @@ func _assign() -> void:
 	match plan.type:
 		"boss":
 			for b in free.duplicate():
-				if b.me.hp_frac() > 0.4 and (b.role != "ridge" or world.camps[plan.camp].type == "king" or b.me.pos.distance_to(plan.pos) < 25.0):
+				if b.me.hp_frac() > 0.4 and (b.role != "steps" or world.camps[plan.camp].type == "mountain" or b.me.pos.distance_to(plan.pos) < 25.0):
 					b.set_job({"type": "boss", "camp": plan.camp, "pos": plan.pos, "need": plan.need})
 					free.erase(b)
 		"siege":
 			for b in free.duplicate():
-				# The Ridge laner keeps a side lane busy unless the push can end the game.
-				var split: bool = b.role == "ridge" and plan.lane != 0 and plan.score < 0.95 and world.lane_front_tower(1 - team, 0) != null
+				# The laner on the Steps keeps a side lane busy unless the push can end the game.
+				var split: bool = b.role == "steps" and plan.lane != 0 and plan.score < 0.95 and world.lane_front_tower(1 - team, 0) != null
 				if not split and b.me.hp_frac() > 0.4:
 					b.set_job({"type": "lane", "lane": plan.lane, "push": true, "group": true})
 					free.erase(b)
@@ -359,8 +447,8 @@ func _assign() -> void:
 					sent += 1
 	if laning():
 		for b in free:
-			if b.role == "jungle":
-				b.set_job({"type": "jungle"})
+			if b.role == "alleys":
+				b.set_job({"type": "alleys"})
 			else:
 				b.set_job({"type": "lane", "lane": Heroes.ROLE_LANE[b.role], "push": false})
 		return
@@ -371,8 +459,8 @@ func _assign() -> void:
 			if world.map.lane_dist(l, player.pos) < 6.0:
 				taken[l] = 1
 	for b in free:
-		if b.role == "jungle" and _camp_for(b) >= 0:
-			b.set_job({"type": "jungle"})
+		if b.role == "alleys" and _camp_for(b) >= 0:
+			b.set_job({"type": "alleys"})
 			continue
 		var bl := 0
 		var bs := -INF

@@ -1,12 +1,12 @@
 class_name River extends Node3D
-## The river and everything on it: water, the falls it starts from, lily pads, and the paper lanterns that carry away every light
-## that goes out. A fallen hero sets three lanterns on the water in its side's colour, a fallen tower seven.
+## The harbour channel and everything on it: water, the aqueduct it falls from, and the little boats that go out at night with a lamp
+## to fish. One is launched for every light that goes out: three in its side's colour for a fallen hero, seven for a tower.
 const WATER_Y := -0.16
-const MOST := 120              # lanterns on the water at once; the oldest make room
+const MOST := 120              # boats on the water at once; the oldest make room
 const AMBIENT := 16            # cream ones that are always there
 const PER_HERO := 3
 const PER_TOWER := 7
-const CREAM := Color(1.0, 0.80, 0.52)
+const CREAM := Color(1.0, 0.93, 0.80)
 
 var water: ShaderMaterial
 var float_mats: Array[ShaderMaterial] = []
@@ -28,10 +28,9 @@ func build(quality: int) -> void:
 	water.set_shader_parameter("noise_tex", Scenery.tex("noise"))
 	water.set_shader_parameter("mirror_steps", 20 if quality > 1 else 0)
 	_sheet(Vector2(26, 91), Vector3(80, WATER_Y, 51.5))
-	_sheet(Vector2(64, 26), Vector3(80, WATER_Y, 110))
+	_sheet(Vector2(240, 46), Vector3(80, WATER_Y, 118))
 	_falls()
-	_pads()
-	_lanterns()
+	_boats()
 
 func _sheet(size: Vector2, at: Vector3) -> void:
 	var mi := MeshInstance3D.new()
@@ -89,65 +88,59 @@ func _multi(mesh: Mesh, mat: Material, n: int, box: AABB) -> MultiMesh:
 	add_child(mi)
 	return mm
 
-# ---------------------------------------------------------------- Mother Mire's garden
+# ---------------------------------------------------------------- boats
 
-func _pads() -> void:
+## A lamp-fishing boat with somebody in it. Vertex colour alpha marks the lit lamp; UV.x marks the hull, which the shader paints.
+static func boat_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 18
-	for i in n:       # a round leaf with one notch, its rim turned up a little
-		var a0 := 0.22 + (TAU - 0.44) * i / n
-		var a1 := 0.22 + (TAU - 0.44) * (i + 1) / n
-		for v: Array in [[0.0, 0.0], [a0, 1.0], [a1, 1.0]]:
-			st.set_uv(Vector2(cos(v[0]), sin(v[0])) * float(v[1]))
-			st.set_normal(Vector3(cos(v[0]) * -0.25 * float(v[1]), 1, sin(v[0]) * -0.25 * float(v[1])).normalized())
-			st.add_vertex(Vector3(cos(v[0]) * float(v[1]), 0.035 * float(v[1]), sin(v[0]) * float(v[1])))
-	var spots := []
-	for i in 400:
-		var a := rng.randf() * TAU
-		var d := 3.6 + 4.2 * sqrt(rng.randf())
-		var p := GameMap.MIRE_PIT + Vector2(cos(a), sin(a)) * d
-		var r := rng.randf_range(0.24, 0.62)
-		if absf(p.x - 80.0) < 2.3 and absf(p.y - GameMap.MIRE_PIT.y) > 4.0:      # leave the current open
-			continue
-		if spots.all(func(o: Array) -> bool: return p.distance_to(o[0]) > (r + float(o[1])) * 0.86):
-			spots.append([p, r])
-		if spots.size() >= 58:
-			break
-	var mm := _multi(st.commit(), _float_mat("pad"), spots.size(), AABB(Vector3(70, -1, 60), Vector3(20, 2, 20)))
-	for i in spots.size():
-		var r: float = spots[i][1]
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * r), Vector3(spots[i][0].x, WATER_Y + 0.012 + 0.006 * (i % 4), spots[i][0].y)))
-		mm.set_instance_color(i, Color(0.13, 0.27, 0.09).lerp(Color(0.24, 0.36, 0.10), rng.randf()).darkened(rng.randf() * 0.3))
-		mm.set_instance_custom_data(i, Color(rng.randf(), 1.0 if r > 0.42 and rng.randf() < 0.4 else 0.0, 0, 0))
-
-# ---------------------------------------------------------------- lanterns
-
-## A folded paper lantern on a wooden float. Vertex colour alpha marks the lit paper.
-static func paper_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ring := func(y0: float, r0: float, y1: float, r1: float, c0: Color, c1: Color) -> void:
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, paint := 0.0) -> void:
+		for t: Array in [[a, b, c], [a, c, d]]:
+			var n: Vector3 = (t[2] - t[0]).cross(t[1] - t[0])
+			if n.length_squared() < 1e-12:
+				continue
+			for p: Vector3 in t:
+				st.set_normal(n.normalized())
+				st.set_color(col)
+				st.set_uv(Vector2(paint, 0))
+				st.add_vertex(p)
+	var white := Color(1, 1, 1, 0)
+	var wood := Color(0.62, 0.40, 0.22, 0)
+	var rows := []                                       # at each step along the hull: rim, waist, keel, inner rim, floor
+	const STEPS := 8
+	for i in STEPS + 1:
+		var x := 2.0 * i / STEPS - 1.0
+		var w := 0.20 * (1.0 - pow(absf(x), 2.6)) + 0.004
+		var top := 0.11 + 0.11 * pow(absf(x), 3.0)
+		rows.append([Vector3(x * 0.50, top, w), Vector3(x * 0.485, top - 0.045, w * 0.98), Vector3(x * 0.40, -0.08, w * 0.35), Vector3(x * 0.45, top, w * 0.78), Vector3(x * 0.36, 0.015, w * 0.55)])
+	var other := Vector3(1, 1, -1)
+	for i in STEPS:
+		var a: Array = rows[i]
+		var b: Array = rows[i + 1]
+		for side: Vector3 in [Vector3.ONE, other]:
+			quad.call(a[0] * side, b[0] * side, b[1] * side, a[1] * side, white)
+			quad.call(a[1] * side, b[1] * side, b[2] * side, a[2] * side, white, 1.0)
+			quad.call(a[0] * side, b[0] * side, b[3] * side, a[3] * side, white)
+			quad.call(a[3] * side, b[3] * side, b[4] * side, a[4] * side, wood)
+		quad.call(a[4], b[4], b[4] * other, a[4] * other, wood.darkened(0.3))
+	for x: float in [-0.12, 0.17]:
+		quad.call(Vector3(x - 0.035, 0.085, -0.16), Vector3(x + 0.035, 0.085, -0.16), Vector3(x + 0.035, 0.085, 0.16), Vector3(x - 0.035, 0.085, 0.16), wood.lightened(0.25))
+	var ring := func(c: Vector3, r0: float, y1: float, r1: float, col: Color) -> void:
 		for i in 6:
-			var a0 := TAU * i / 6.0
-			var a1 := TAU * (i + 1) / 6.0
-			var n := Vector3(cos((a0 + a1) * 0.5), (r0 - r1) / maxf(0.05, absf(y1 - y0)), sin((a0 + a1) * 0.5)).normalized()
-			var q := [[Vector3(cos(a0) * r0, y0, sin(a0) * r0), c0], [Vector3(cos(a0) * r1, y1, sin(a0) * r1), c1], [Vector3(cos(a1) * r1, y1, sin(a1) * r1), c1], [Vector3(cos(a1) * r0, y0, sin(a1) * r0), c0]]
-			for k: int in [0, 1, 2, 0, 2, 3]:
-				st.set_normal(n)
-				st.set_color(q[k][1])
-				st.add_vertex(q[k][0])
-	var wood := Color(0.30, 0.20, 0.12, 0.0)
-	ring.call(-0.06, 0.24, 0.03, 0.27, wood, wood)
-	ring.call(0.03, 0.27, 0.045, 0.18, wood, wood)
-	ring.call(0.045, 0.185, 0.24, 0.245, Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.85))
-	ring.call(0.24, 0.245, 0.44, 0.165, Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.55))
-	ring.call(0.44, 0.18, 0.47, 0.165, wood, wood)
-	ring.call(0.46, 0.165, 0.42, 0.0, Color(1, 1, 1, 1.0), Color(1, 1, 1, 1.0))
+			var u := Vector3(cos(TAU * i / 6.0), 0, sin(TAU * i / 6.0))
+			var v := Vector3(cos(TAU * (i + 1) / 6.0), 0, sin(TAU * (i + 1) / 6.0))
+			quad.call(c + u * r0, c + v * r0, c + v * r1 + Vector3(0, y1, 0), c + u * r1 + Vector3(0, y1, 0), col)
+	ring.call(Vector3(-0.32, 0.05, 0), 0.016, 0.39, 0.013, wood.darkened(0.5))
+	ring.call(Vector3(-0.32, 0.40, 0), 0.045, 0.11, 0.075, Color(1, 1, 1, 1))
+	ring.call(Vector3(-0.32, 0.51, 0), 0.095, 0.05, 0.0, wood.darkened(0.5))
+	ring.call(Vector3(0.17, 0.085, 0), 0.075, 0.13, 0.050, white)                # the fisherman: shirt, face, straw hat
+	ring.call(Vector3(0.17, 0.215, 0), 0.040, 0.05, 0.045, Color(0.80, 0.52, 0.36, 0))
+	ring.call(Vector3(0.17, 0.255, 0), 0.100, 0.02, 0.050, Color(0.93, 0.74, 0.36, 0))
+	ring.call(Vector3(0.17, 0.275, 0), 0.050, 0.04, 0.0, Color(0.93, 0.74, 0.36, 0))
 	return st.commit()
 
-func _lanterns() -> void:
-	var paper := paper_mesh()
+func _boats() -> void:
+	var hull := boat_mesh()
 	var lm := _float_mat("lantern")
 	var gm := _float_mat("lantern_glow")
 	gm.render_priority = 2
@@ -155,10 +148,10 @@ func _lanterns() -> void:
 	flat.size = Vector2(1, 1)
 	flat.subdivide_depth = 1
 	var all := AABB(Vector3(70, -1, 0), Vector3(20, 3, 100))
-	boats = _multi(paper, lm, MOST, all)
+	boats = _multi(hull, lm, MOST, all)
 	glows = _multi(flat, gm, MOST, all)
 	var south := AABB(Vector3(50, -1, 92), Vector3(60, 3, 32))
-	lake = _multi(paper, lm, MOST, south)
+	lake = _multi(hull, lm, MOST, south)
 	lake_glows = _multi(flat, gm, MOST, south)
 	for i in MOST:
 		for mm: MultiMesh in [boats, glows, lake, lake_glows]:
@@ -178,7 +171,7 @@ func _launch(i: int, c: Color, y: float) -> void:
 		mm.set_instance_color(i, Color(c.r, c.g, c.b, 1.0))
 		mm.set_instance_custom_data(i, d)
 
-## Lanterns that have reached the Stillwater stay there, so by the end it holds everyone who fell.
+## Boats that have reached the bay stay there, so by the end it is full of lamps.
 func _moor(c: Color) -> void:
 	var i := settled % MOST
 	settled += 1

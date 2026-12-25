@@ -1,13 +1,13 @@
 extends SceneTree
 ## Measures how much each kind of skill is worth: two scripted players with the same hero, level and gold
 ## fight on open ground, and differ only in what they know how to do.
-## godot --headless --path . -s tools/skill_test.gd -- [hero=tamsin,...] [n=8] [level=9] [foe=ondra] [mode=solo|top|total|timing|kite|bots|all]
+## godot --headless --path . -s tools/skill_test.gd -- [hero=carmela,...] [n=8] [level=9] [foe=concetta] [mode=solo|top|total|timing|kite|bots|all]
 ##
 ##   solo    a beginner with one added skill, against a plain beginner
 ##   top     an expert, against an expert who lacks that one skill
 ##   total   an expert against a beginner
 ##   timing  moving between attacks at the right moment, too early and too late, against standing still
-##   kite    a ranged hero against a melee one (foe=ondra) who walks straight in: standing still, stepping, and expert
+##   kite    a ranged hero against a melee one (foe=concetta) who walks straight in: standing still, stepping, and expert
 ##   bots    an expert and a beginner against the bots of every difficulty
 ##
 ## Each pairing is played n times on both sides. "win" is the share won, "lead" the average difference in health
@@ -22,7 +22,7 @@ const REACT := 0.25
 var map := GameMap.new()
 
 func _init() -> void:
-	var o := {"hero": ",".join(Heroes.DB.keys()), "n": "8", "level": "9", "mode": "all", "foe": "ondra"}
+	var o := {"hero": ",".join(Heroes.DB.keys()), "n": "8", "level": "9", "mode": "all", "foe": "concetta"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
@@ -194,7 +194,7 @@ class Hand extends RefCounted:
 			swung = t
 			move_after = t + maxf(0.0, rng.randfn(0.03, 0.02) + maxf(0.0, can.get("off", 0.0)))
 		was_swinging = swinging
-		if can.has("trick") and me.key == "maren" and _hit_coming(0.3):
+		if can.has("trick") and me.key == "rosaria" and _hit_coming(0.3):
 			w.cmd_cast(me, 2, me.pos, me)      # instant, so it fits into anything else
 		if can.has("dodge") and _dodge():
 			return
@@ -235,7 +235,7 @@ class Hand extends RefCounted:
 		stepping = t + rng.randf_range(0.10, 0.22)
 		if me.atk_range < 3.0:
 			# Up close, stay on them: walk where they are going.
-			var gap := 2.3 if me.key == "hobb" and can.has("trick") else 1.4
+			var gap := 2.3 if me.key == "ciuccio" and can.has("trick") else 1.4
 			w.cmd_move(me, foe.pos + foe.vel * 0.25 + (me.pos - foe.pos).normalized() * gap)
 			return
 		var away := (me.pos - foe.pos) / maxf(0.1, d)
@@ -323,17 +323,21 @@ class Hand extends RefCounted:
 			return land < a.get("range", 0.0) * 0.8 if a.kind == "cone" else (land < a.radius * 0.7 if a.kind == "nova" else fits)
 		var patient := t - maxf(me.cd[slot], 1.0) < 0.6       # worth holding for a moment, not for long
 		match me.key:
-			"brannoc":
+			"gennaro", "munaciello":
 				return fits and not (slot == 0 and me.ready(2, t) and d > 2.5)      # save the swing for the charge
-			"hobb":
+			"ciuccio":
 				return fits and (slot != 0 or d > a.range * a.tip[0] - 0.1 or not patient)
-			"iveth":
+			"fiammetta":
 				return fits and not (slot == 0 and me.ready(1, t) and patient)      # crystal first
-			"quill":
+			"pasquale":
 				return fits and (slot != 1 or foe.rooted(t) or me.cd[2] - t > 2.0)     # bind, then thunder
-			"fenwick":
+			"gaetano":
 				return fits and not (slot == 0 and me.ready(1, t) and patient)      # hook first
-			"maren", "osk":
+			"sasa":
+				return fits and not (slot == 2 and me.ready(0, t) and patient)      # squirt first
+			"assunta":
+				return fits and not (slot == 2 and me.ready(1, t) and patient)      # salt on the ground, then the push
+			"rosaria", "pulcinella":
 				if a.kind == "ally" and a.has("shield"):
 					return fits and not a.get("catch", false)
 				if a.has("extend"):

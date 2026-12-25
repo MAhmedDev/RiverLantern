@@ -58,6 +58,7 @@ class Foot:
 	var pitch := 0.0
 	var air := false
 	var free := false             # held in the air by a leap
+	var kicking := false
 	var gait := false
 	var u := 0.0
 	var span := 0.15
@@ -103,6 +104,7 @@ class Chain:
 	var curl := 1.0               # how much each joint continues the bend of the one before
 
 var key := ""
+var like := ""                # whose strikes and carrying poses it uses
 var hold := "heavy"
 var st: Dictionary
 var sk: Skeleton3D
@@ -130,6 +132,10 @@ var turn := 0.0               # turning rate, radians per second
 var look := 0.0               # where the hero looks, radians from straight ahead (+ left)
 var look_up := 0.0            # and up
 var head_yaw := 0.0
+var party := 0:                # after the last oven goes out: 1 celebrates, -1 would rather not talk about it
+	set(v):
+		party = v
+		ending = "won" if v > 0 else ("lost" if v < 0 else ending)
 var ending := ""              # "won" or "lost" once the match is over
 var end_w := 0.0
 var face: Dictionary = {"jaw": 0.0, "brow": 0.0, "sad": 0.0, "lid": 0.0}
@@ -163,6 +169,9 @@ var leg := 0.8                # leg length
 var spin := 0.0
 var off_grip := 0.0
 var glow_light: OmniLight3D
+var ride: MeshInstance3D      # what a rider dashes on
+var ball_roll := 0.0
+var ball_away := 0.0          # seconds until the ball is back at her feet
 # Where the body is on the ground
 var spot := Vector2.ZERO
 var yaw := 0.0
@@ -181,26 +190,31 @@ var cst := PackedFloat32Array()
 var cst_w := 0.0
 
 static func style_of(k: String) -> Dictionary:
-	return RigStyle.STYLE.get(k, RigStyle.STYLE.tamsin)
+	return RigStyle.STYLE.get(k, RigStyle.STYLE.carmela)
 
 static func make(key_: String, fine := false) -> Rig:
 	var r := Rig.new()
 	r.adopt(Sculpts.spawn(key_, fine), key_)
 	r.clock = randf() * 9.0
-	if key_ in ["maren", "brannoc", "quill", "hobb"]:
+	if key_ in ["rosaria", "gennaro", "pasquale"]:
 		r.glow_light = OmniLight3D.new()
-		r.glow_light.light_color = {"maren": Color(1, 0.76, 0.4), "brannoc": Color(1, 0.45, 0.15), "quill": Color(1, 0.9, 0.45), "hobb": Color(0.35, 1, 0.8)}[key_]
+		r.glow_light.light_color = {"rosaria": Color(1, 0.62, 0.28), "gennaro": Color(1, 0.45, 0.15), "pasquale": Color(0.5, 0.58, 1)}[key_]
 		r.glow_light.light_energy = 1.3
 		r.glow_light.omni_range = 4.0
 		r.add_child(r.glow_light)
+	if key_ == "nunzia" and Creatures.exists("scooter"):
+		r.ride = Creatures.spawn("scooter")
+		r.ride.visible = false
+		r.add_child(r.ride)
 	return r
 
 ## Takes over a skeleton: reads every resting position, direction and length it needs.
 func adopt(s: Skeleton3D, key_: String) -> void:
 	key = key_
+	like = RigStyle.LIKE.get(key_, key_)
 	st = style_of(key_)
 	hold = st.hold
-	strikes = RigStyle.STRIKES.get(key, RigStyle.STRIKES.get(RigStyle.BORROW.get(hold, ""), []))
+	strikes = RigStyle.STRIKES.get(like, [])
 	sk = s
 	add_child(sk)
 	for m in sk.find_children("*", "MeshInstance3D", true, false):
@@ -429,9 +443,9 @@ func cast(slot: int, length: float, kind := "line") -> void:
 	cast_len = maxf(0.10, length)
 	cast_slot = slot
 	cast_kind = kind
-	if key == "ondra" and kind == "line":
+	if key == "concetta" and kind == "line":
 		cast_kind = "bowl"
-	if key == "osk" and kind == "nova":
+	if key == "pulcinella" and kind == "nova":
 		cast_kind = "toll"
 	if not RigStyle.CASTS.has(cast_kind):
 		cast_kind = "line"
@@ -504,6 +518,7 @@ func animate(dt: float) -> void:
 	want.clear()
 	turned.clear()
 	turned["root"] = Quaternion.IDENTITY
+	end_w = lerpf(end_w, 1.0 if ending != "" and dead_t < 0.0 else 0.0, 1.0 - exp(-dt * 5.0))
 	_curves()
 	_weight(dt)
 	if hold == "beast":
@@ -517,8 +532,14 @@ func animate(dt: float) -> void:
 	_skirts(dt)
 	_face_and_eyes(dt)
 	_cloth(dt)
+	if hold == "kick":
+		_ball(dt)
+	if ride:
+		ride.visible = dashing and dead_t < 0.0
+		ride.position = Vector3(0.05, 0.0, 0.0)
+		ride.rotation = Vector3(deg_to_rad(clampf(-turn * 3.0, -20.0, 20.0)), 0, 0.10 * sin(dash_u * PI))
 	if glow_light:
-		glow_light.position = _at("prop" if key in ["maren", "quill"] else "chest") + Vector3(0.35, 0.3, 0)
+		glow_light.position = _at("prop" if key in ["rosaria", "pasquale"] else "chest") + Vector3(0.35, 0.3, 0)
 		glow_light.light_energy = (1.15 + 0.2 * sin(clock * 9.0) * sin(clock * 5.3) + 1.6 * cst_w) * (1.0 - _ease(0.3, 1.2, dead_t))
 	if mat:
 		mat.set_shader_parameter("flash", Color(1.0, 0.34, 0.22, flinch))
@@ -576,7 +597,6 @@ func _curves() -> void:
 		var set_: Array = strikes
 		atk_w = _ease(0.0, swing_wind * 0.45, swing_t) * (1.0 - _ease(swing_wind + swing_rest * 0.30 / quick, swing_wind + swing_rest / quick, swing_t))
 		_through(set_[swing_n % set_.size()], swing_t, swing_wind, atk)
-	end_w = lerpf(end_w, 1.0 if ending != "" else 0.0, 0.06)
 	if cast_t < cast_len + 0.5 and hold != "aim" and hold != "beast":
 		cst_w = _ease(0.0, cast_len * 0.4, cast_t) * (1.0 - _ease(cast_len + 0.14 / quick, cast_len + 0.48 / quick, cast_t))
 		_through(RigStyle.CASTS[cast_kind], cast_t, cast_len, cst)
@@ -671,7 +691,7 @@ func _feet(dt: float) -> void:
 	var toe := deg_to_rad(float(st.toe)) * lerpf(1.0, 0.35, run)
 	var narrow := lerpf(1.0, 0.62 if hold != "beast" else 0.9, run)
 	var step_in := _ch(STEP)
-	var lead := -1.0 if key != "kessa" or swing_n % 2 == 0 else 1.0
+	var lead := -1.0 if like != "nunzia" or swing_n % 2 == 0 else 1.0
 	var flying := 0
 	for f in feet:
 		if f.air:
@@ -682,6 +702,21 @@ func _feet(dt: float) -> void:
 		if step_in > 0.03 and moving < 0.5 and f.side == lead and hold != "beast":
 			home.x += step_in
 		f.since += dt
+		var kick_at := _kick_foot() if hold == "kick" and f.side > 0.0 and not leaping else Vector3.ZERO
+		if kick_at != Vector3.ZERO:                          # the striking leg: drawn back, through the ball, and up
+			var h := _to_local(f.at)
+			var k := 1.0 - exp(-dt * 60.0)
+			f.at = _to_world(h.lerp(Vector2(kick_at.x, f.home.y * (1.0 - 0.8 * clampf(kick_at.x, 0.0, 1.0))), k))
+			f.y = lerpf(f.y, kick_at.y, k)
+			f.pitch = lerpf(f.pitch, kick_at.z, k)
+			f.yaw = lerp_angle(f.yaw, yaw, k)
+			f.air = true
+			f.gait = false
+			f.kicking = true
+			continue
+		if f.kicking:
+			f.kicking = false
+			_lift(f, false, 0.15)
 		if leaping or (dead_t >= 0.0 and f.free):
 			var t := _leap_foot(f)
 			var here := _to_local(f.at)
@@ -766,8 +801,48 @@ func _leap_foot(f: Foot) -> Vector3:
 	var tuck := sin(dash_u * PI)
 	match String(st.dash):
 		"pounce": return Vector3(0.36 if f.side < 0.0 else -0.56, 0.12 + (0.86 if f.side < 0.0 else 0.66) * tuck, f.home.y)
+		"ride": return Vector3(0.24, 0.20, f.home.y * 0.8)
 		"hop": return Vector3(0.26 if f.side < 0.0 else 0.04, 0.06 + (0.62 if f.side < 0.0 else 0.50) * tuck, f.home.y * 1.1)
 	return Vector3(-0.10 if f.side < 0.0 else -0.24, 0.03, f.home.y * 0.8)
+
+## The shot in progress: seconds since it began and seconds until the ball is struck. Both zero when there is none.
+func _shot() -> Vector2:
+	if dead_t >= 0.0 or stunned:
+		return Vector2.ZERO
+	if cast_t < cast_len + 0.26 and cast_kind in ["line", "blast", "cone", "bowl", "nova", "zone"]:
+		return Vector2(cast_t, cast_len)
+	return Vector2(swing_t, swing_wind) if swing_t < swing_wind + 0.26 else Vector2.ZERO
+
+## Striking foot in body space: x forward, y height, z pitch.
+func _kick_foot() -> Vector3:
+	var s := _shot()
+	if s == Vector2.ZERO:
+		return Vector3.ZERO
+	var draw := _ease(0.0, s.y * 0.62, s.x)
+	var hit := pow(clampf((s.x / s.y - 0.62) / 0.38, 0.0, 1.0), 1.6)
+	var on := _ease(s.y, s.y + 0.13, s.x)
+	var out := _ease(s.y + 0.15, s.y + 0.26, s.x)
+	var x := lerpf(lerpf(-0.12, -0.52, draw), 0.36, hit) + 0.26 * on - 0.40 * out
+	var y := lerpf(lerpf(0.02, 0.34, draw), 0.05, hit) + 0.58 * on - 0.46 * out
+	return Vector3(x, y, lerpf(lerpf(0.0, -70.0, draw), -34.0, hit) + 60.0 * on)
+
+## Carmela's ball: rolls ahead of her at a run, goes when she strikes it, and is flicked back up a moment later.
+func _ball(dt: float) -> void:
+	var s := _shot()
+	if s != Vector2.ZERO and s.x >= s.y:
+		ball_away = 0.42
+	elif dead_t < 0.0:
+		ball_away = maxf(0.0, ball_away - dt)
+	var back := 1.0 - _ease(0.0, 0.20, ball_away)
+	var ahead := (0.16 + 0.20 * absf(sin(phase * PI))) * run * moving
+	var hold_up := _hop() * 1.2
+	if channeling:                                            # keepy-uppy while she waits
+		hold_up = absf(sin(clock * 5.0)) * 0.75
+	var drop := _ease(0.0, 1.0, dead_t) if dead_t >= 0.0 else 0.0
+	_put("float", rest.float + Vector3(ahead + drop * 0.7, hold_up + (1.0 - back) * 0.9, drop * 0.3))
+	sk.set_bone_pose_scale(id.float, Vector3.ONE * maxf(0.001, back))
+	ball_roll = fposmod(ball_roll - speed / size * dt / 0.15, TAU)
+	_turn("float", Quaternion(Vector3(0, 0, 1), ball_roll))
 
 func _hop() -> float:
 	if not dashing:
@@ -850,7 +925,7 @@ func _skirts(dt: float) -> void:
 	var most := maxf(0.0, maxf(feet[0].thigh, feet[1].thigh) - hips - 10.0)
 	var least := minf(0.0, minf(feet[0].thigh, feet[1].thigh) - hips + 6.0)
 	var blow := maxf(-46.0, _spring("s2", -minf(speed, 9.0) * 5.0, dt, 60.0, 6.0)) + sin(clock * 9.0) * 2.5 * moving
-	var push: float = {"iveth": 0.16, "maren": 0.52}.get(key, 0.80)                  # long robes hang from the knee, not the thigh
+	var push: float = {"fiammetta": 0.16, "rosaria": 0.52, "munaciello": 0.70, "sasa": 0.70}.get(key, 0.80)                  # long robes hang from the knee, not the thigh
 	var f := maxf(most * push, _spring("s1", -speed * 1.5, dt, 70.0, 7.0))
 	var b := minf(least * push + 4.0, blow)
 	if dead_t >= 0.0:
@@ -882,17 +957,18 @@ func _person(dt: float) -> void:
 	var hop := _hop()
 	var com := Vector2(clampf(springs.com_x.x, -0.16, 0.16), clampf(springs.com_z.x, -0.16, 0.16))
 	var hips_at: Vector3 = rest.hips + Vector3(com.x + _ch(PX) * still, bob - _spring("drop", crouch, dt, 420.0, 38.0) + hop, side + com.y)
-	if key == "iveth":
+	if key == "fiammetta":
 		hips_at.y += (0.05 + sin(clock * 1.9) * 0.03) * (1.0 if dead_t < 0.0 else 0.0)
 	var pitch := lean
 	var dash_style: String = st.dash if dashing else ""
 	match dash_style:
 		"charge": pitch += 24.0
 		"pounce": pitch += lerpf(10.0, 34.0, dash_u)
+		"ride": pitch = 14.0
 		"glide": pitch += 20.0
 		"hop": pitch -= 16.0 * sin(dash_u * PI)
 	if dash_style != "":
-		hips_at.y -= 0.08 if dash_style == "charge" else 0.0
+		hips_at.y -= {"charge": 0.08, "ride": 0.12}.get(dash_style, 0.0)
 	_add("hips", hip_roll + bank * 0.5, hip_yaw, -pitch * 0.42)
 	# The spine counters the hips, so the shoulders swing against the legs
 	var chest_yaw := -hip_yaw * 1.9
@@ -927,7 +1003,7 @@ func _person(dt: float) -> void:
 		_add("spine", sin(clock * 2.6) * 5.0, 0, -8.0)
 		_add("chest", sin(clock * 2.6 - 0.5) * 7.0, 0, -15.0)
 		_add("head", sin(clock * 2.6 - 1.1) * 14.0, cos(clock * 2.6) * 12.0, -20.0)
-	if key == "ondra" and cast_kind == "nova" and cst_w > 0.0 or (key == "kessa" and cast_kind == "nova" and cst_w > 0.0):
+	if key == "concetta" and cast_kind == "nova" and cst_w > 0.0 or (like == "nunzia" and cast_kind == "nova" and cst_w > 0.0):
 		spin = 360.0 * _ease(cast_len * 0.45, cast_len + 0.22, cast_t)
 	else:
 		spin = 0.0
@@ -939,7 +1015,7 @@ func _person(dt: float) -> void:
 
 ## Things that hover round the hero lag behind and spin faster when magic is worked.
 func _floats(dt: float) -> void:
-	if not id.has("float"):
+	if not id.has("float") or key not in ["fiammetta", "pasquale", "assunta"]:
 		return
 	var fall_u := _ease(0.0, 0.8, dead_t)
 	_turn("float", _euler(0, fposmod(clock * 34.0 + _spring("orb", cst_w * 150.0, dt, 30.0, 6.0), 360.0), sin(clock) * 4.0 + clampf(-speed * 2.5, -14.0, 0.0)))
@@ -1098,11 +1174,23 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 			re = lerpf(60.0, 26.0, go)
 			l = Vector3(lerpf(8.0, -14.0, go), 0, lerpf(20.0, -14.0, go) - breathe * 2.0)
 			le = lerpf(64.0, 20.0, go)
+		"free":                                          # loose arms, out for balance
+			r.x = lerpf(20.0, -6.0, go)
+			l.x = lerpf(20.0, -6.0, go)
+		"strum":                                         # the hands are put on the strings later, in _play
+			r = Vector3(16.0, 0, 34.0)
+			l = Vector3(16.0, 0, 34.0)
+			re = 70.0
+			le = 70.0
+			var hit := _recoil()
+			_add("spine", 0, 0, hit * 9.0)
+			_add("chest", 0, sin(clock * 3.1) * 4.0 * (1.0 - go), hit * 7.0)
+			_add("head", sin(clock * 3.1) * 5.0 * (1.0 - go), 0, hit * 8.0)
 		"gun":
 			# Shouldered while firing, held low across the body while running
 			var low := 1.0 - _aiming()
 			var kick := _recoil()
-			var big := 1.6 if key == "fenwick" else 1.0
+			var big := 1.6
 			r = Vector3(26.0, 0, lerpf(46.0, 12.0 - swing * 0.30, low) - kick * 24.0 * big)
 			re = lerpf(72.0, 66.0, low) + kick * 26.0 * big
 			l = Vector3(lerpf(32.0, 20.0, low), 0, lerpf(66.0, 34.0 - swing * 0.30, low) - kick * 12.0)
@@ -1126,6 +1214,11 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 				l = Vector3(lerpf(-40.0, 20.0, cut), 0, lerpf(120.0, 58.0, cut))
 				re = lerpf(80.0, 10.0, cut)
 				le = lerpf(80.0, 10.0, cut)
+			"ride":                                         # hands on the bars
+				r = Vector3(12.0, 0, 52.0)
+				l = Vector3(12.0, 0, 52.0)
+				re = 22.0
+				le = 22.0
 			"glide":
 				r = Vector3(-26.0, 0, -34.0)
 				l = Vector3(-26.0, 0, -34.0)
@@ -1294,7 +1387,7 @@ func _weapon(dt: float) -> void:
 		"trail": e = Vector3(0, 0, lerpf(-8.0, 60.0, go) + sway)
 		"gun":
 			var low := 1.0 - _aiming()
-			e = Vector3(0, lerpf(0.0, 24.0 + sin(phase * TAU) * 7.0 * go, low), lerpf(0.0, -20.0 + sway, low) + _recoil() * (13.0 if key != "fenwick" else 24.0) + (34.0 * cst_lob() if key == "fenwick" else 0.0))
+			e = Vector3(0, lerpf(0.0, 24.0 + sin(phase * TAU) * 7.0 * go, low), lerpf(0.0, -20.0 + sway, low) + _recoil() * 24.0 + 34.0 * cst_lob())
 	if hold != "aim":
 		if dashing and String(st.dash) == "charge":
 			e = Vector3(0, -6.0, 150.0)
@@ -1307,18 +1400,21 @@ func _weapon(dt: float) -> void:
 	var held := hold_q * hold_fix
 	_hand(arms[0], held, haft, 1.0 if own_axes else 0.0)
 	_face("prop", held)
-	_second_hand(dt, held)
+	if key == "mimi":
+		_play(dt)
+	else:
+		_second_hand(dt, held)
 
 ## A lobbed shot is fired with the barrel up.
 func cst_lob() -> float:
 	return _ease(0.0, cast_len * 0.6, cast_t) * (1.0 - _ease(cast_len + 0.1, cast_len + 0.5, cast_t)) if cast_kind == "blast" and dead_t < 0.0 else 0.0
 
 ## Two-handed weapons: solves the left arm so its hand really holds the stock or haft. `off_grip` fades it in and out.
-const OFF_GRIP := {"tamsin": Vector3(0.30, 0.02, -0.02), "fenwick": Vector3(0.34, -0.02, -0.03), "brannoc": Vector3(0.26, 0.08, -0.03), "ondra": Vector3(0.22, 0.07, -0.03)}
+const OFF_GRIP := {"gaetano": Vector3(0.34, -0.02, -0.03), "gennaro": Vector3(0.26, 0.08, -0.03), "concetta": Vector3(0.22, 0.07, -0.03)}
 
 func _second_hand(dt: float, held: Quaternion) -> void:
 	var a := arms[1]
-	var two := id.has("grip") or OFF_GRIP.has(key)
+	var two := id.has("grip") or OFF_GRIP.has(like)
 	var goal := 1.0 if two else 0.0
 	if hold == "heavy" and two:
 		goal = 1.0 if atk_w > 0.05 and swing_t < swing_wind + 0.24 else 0.0
@@ -1328,23 +1424,50 @@ func _second_hand(dt: float, held: Quaternion) -> void:
 		goal = 0.0
 	off_grip = lerpf(off_grip, goal, 1.0 - exp(-dt * 22.0))
 	if off_grip > 0.02:
-		var chest := _whole("chest")
 		var palm: float = rest.hand_l.distance_to(rest.prop_l) if id.has("prop_l") else 0.28 * a.l2      # from the wrist to the middle of the palm
-		var at := _at("grip") if id.has("grip") else _at("prop") + _whole("prop") * (OFF_GRIP[key] as Vector3)
-		var d := chest.inverse() * (at - _at("arm_l"))
-		var l2 := a.l2 + palm
-		var dist := clampf(d.length(), absf(a.l1 - l2) + 0.02, (a.l1 + l2) * 0.995)
-		var dir := d.normalized()
-		var pole := Vector3(-0.25, -1.0, -0.55)                              # elbow hangs down and out
-		pole = (pole - dir * pole.dot(dir)).normalized()
-		var bend := acos(clampf((a.l1 * a.l1 + dist * dist - l2 * l2) / (2.0 * a.l1 * dist), -1.0, 1.0))
-		var elbow := (dir * cos(bend) + pole * sin(bend)) * a.l1
-		a.up = a.up.slerp(elbow / a.l1, off_grip).normalized()
-		a.lo = a.lo.slerp((dir * dist - elbow).normalized(), off_grip).normalized()
-		_elbow(a, Quaternion.IDENTITY)
-		_arm(a, chest)
+		_bring(a, _at("grip") if id.has("grip") else _at("prop") + _whole("prop") * (OFF_GRIP[like] as Vector3), off_grip, palm)
 	if own_axes:
 		_hand(a, held, haft, off_grip)
+
+## Bends one arm so that its palm is at `at`. The elbow goes toward `pole`: down and out, unless told otherwise.
+func _bring(a: Arm, at: Vector3, weight: float, palm: float, pole := Vector3(-0.25, -1.0, -0.55)) -> void:
+	var chest := _whole("chest")
+	var d := chest.inverse() * (at - _at("arm_" + a.q))
+	var l2 := a.l2 + palm
+	var dist := clampf(d.length(), absf(a.l1 - l2) + 0.02, (a.l1 + l2) * 0.995)
+	var dir := d.normalized()
+	pole = (pole - dir * pole.dot(dir)).normalized()
+	var bend := acos(clampf((a.l1 * a.l1 + dist * dist - l2 * l2) / (2.0 * a.l1 * dist), -1.0, 1.0))
+	var elbow := (dir * cos(bend) + pole * sin(bend)) * a.l1
+	a.up = a.up.slerp(elbow / a.l1, weight).normalized()
+	a.lo = a.lo.slerp((dir * dist - elbow).normalized(), weight).normalized()
+	_elbow(a, Quaternion.IDENTITY)
+	_arm(a, chest)
+
+const ASIDE := Vector3(0.0, 0.0, 0.30)
+
+## The mandolin hangs on Mimi's chest, not in a hand: neck out to the left, one hand on the frets, the other across the strings.
+func _play(dt: float) -> void:
+	off_grip = lerpf(off_grip, 0.0 if dead_t >= 0.0 or stunned else 1.0, 1.0 - exp(-dt * 14.0))
+	var loose := sk.get_bone_pose_rotation(id.prop)
+	# In the sculpt it lies beside the hand (ASIDE), so that the hand is all there. Let go of, it hangs from the fist.
+	var home: Vector3 = sk.get_bone_rest(id.prop).origin + loose * (Vector3(0.0, 0.10, 0.0) - ASIDE)
+	if off_grip < 0.02:
+		sk.set_bone_pose_position(id.prop, home)
+		return
+	var neck := Vector3(0.22, 0.42, -1.0).normalized()
+	var front := Vector3(1.0, 0.22, 0.0)
+	front = (front - neck * front.dot(neck)).normalized()
+	var held := sk.get_bone_global_pose(id.chest) * Transform3D(Basis(neck, front, neck.cross(front)), Vector3(0.085, -0.17, 0.05))
+	# Idling he picks; for a shot he lifts his hand high and strikes right across
+	var load_ := _aiming() * (1.0 - _ease(swing_wind * 0.70, swing_wind, swing_t) * (1.0 - _ease(cast_len * 0.7, cast_len, cast_t)))
+	var strum := lerpf(sin(clock * 15.0) * 0.030, -0.15, load_) + _recoil() * 0.12
+	_bring(arms[0], held * Vector3(0.03, 0.215 + load_ * 0.05, strum - 0.01), off_grip, 0.28 * arms[0].l2, Vector3(0.05, 0.10, 1.0))
+	_bring(arms[1], held * Vector3(0.42 + 0.05 * sin(clock * 3.7), 0.12, 0.03), off_grip, 0.28 * arms[1].l2)
+	var want_at := sk.get_bone_global_pose(id.hand_r).affine_inverse() * held * Transform3D(Basis.IDENTITY, -ASIDE)
+	sk.set_bone_pose_position(id.prop, home.lerp(want_at.origin, off_grip))
+	sk.set_bone_pose_rotation(id.prop, loose.slerp(want_at.basis.get_rotation_quaternion(), off_grip))
+	turned.erase("prop")
 
 # ---------------------------------------------------------------- face
 
@@ -1382,7 +1505,7 @@ func _face_and_eyes(dt: float) -> void:
 		_turn("lid_" + q, _euler(0, 0, -clampf(shut - up_look * 0.6, -6.0, 48.0)))
 		_turn("brow_" + q, _euler(side * clampf(face.sad, -10.0, 10.0), 0, clampf(face.brow, -7.0, 9.0)))
 
-# ---------------------------------------------------------------- Hobb, on four legs
+# ---------------------------------------------------------------- Ciuccio, on four legs
 
 func _beast(dt: float) -> void:
 	var p := phase * TAU

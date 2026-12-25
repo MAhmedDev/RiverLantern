@@ -11,16 +11,89 @@ const XP_RANGE := 15.0
 const FOUNTAIN_R := 7.0
 const TOWER_RANGE := 7.8
 const RECALL_TIME := 7.0
-const LANTERN_TIME := 2.0
-const LANTERN_BURN := 110.0
-const LANTERN_SIGHT := 11.0
-const MIRE_FIRST := 300.0
-const MIRE_RESPAWN := 270.0
-const KING_FIRST := 780.0
-const KING_RESPAWN := 330.0
-const KING_BUFF := 150.0
+const FRESH := 0.75             # how much faster a hero walks back into the city from home,
+const FRESH_FOR := 16.0         # for how long, unless somebody hurts them or they hurt somebody
+const CAFE_TIME := 2.0
+const CAFE_BODY := 0.85
+const CAFE_BURN := 110.0
+const CAFE_SIGHT := 11.0
+const CAFE_CUPS := 3            # what an open bar keeps ready
+const CAFE_BREW := 20.0         # seconds per cup
+const PAID_PRICE := 15.0        # a coffee left for a stranger: what it costs, what the thanks are worth, how much better it is
+const PAID_THANKS := 35.0
+const PAID_BETTER := 1.6
+const COFFEE_WAIT := 12.0       # nobody should drink them faster than this
+const TRAFFIC_FIRST := 90.0
+const TRAFFIC_EVERY := 50.0
+const TRAFFIC_WARN := 3.0       # the horn comes this long before the scooters
+const SCOOTER_PACE := 12.5
+const SCOOTER_R := 0.75
+const LOTTO_FIRST := 210.0
+const LOTTO_EVERY := 150.0
+const LOTTO_WARN := 12.0        # the crier is heard this long before the table is up
+const LOTTO_STAYS := 45.0
+const LOTTO_TIME := 2.5         # how long to stand there, with no rival near
+const LOTTO_TABLE := Vector2(0, -2.1)      # where the table stands, from the middle of the ring
+const LOTTO_BODY := 0.75
+const LOTTO_R := 2.6
+const LOTTO_SPOTS := [Vector2(80, 12), Vector2(80, 50), Vector2(80, 88)]
+const LOTTO_NUMBERS := [22, 46, 52, 90]     # as in the dream book: the madman, the money, the mother, the fear
+const LOTTO_GOLD := 75.0
+const LOTTO_MAD := 30.0
+const LOTTO_FEAR := 60.0
+## Balconies a basket comes down from: the middle of the foot of a house front in the west, and one like it in the east.
+const BASKET_HOUSES := [[Vector2(72.5, 81.89), Vector2(88, 81.9)], [Vector2(55.5, 29.9), Vector2(104.5, 29.88)], [Vector2(49, 80.82), Vector2(110.5, 80.91)], [Vector2(68, 27.93), Vector2(90.5, 28.93)]]
+const BASKET_FIRST := 75.0
+const BASKET_EVERY := 70.0
+const BASKET_STAYS := 45.0
+const BASKET_R := 1.9
+const BASKET_GOLD := 30.0
+## The man with the coat: every few minutes in one of the alleys, one thing cheaper than in the shop, and gone when it is sold.
+const COAT_SPOTS := [Vector2(72, 33.5), Vector2(72, 67.5), Vector2(45, 36), Vector2(45, 61.5)]      # on the west half; the east half mirrors them
+const COAT_FIRST := 165.0
+const COAT_EVERY := 160.0
+const COAT_STAYS := 50.0
+const COAT_R := 2.6
+const COAT_OFF := 0.30
+const COAT_TRICK := 0.25         # how often the parcel holds a brick
+const COAT_FEE := 60.0           # and what he keeps of the money then
+const ORDER_FIRST := 285.0       # halfway between two draws of the lottery
+const ORDER_EVERY := 150.0
+const ORDER_STAYS := 75.0        # as long as a hungry man can wait
+const ORDER_R := 2.8
+const ORDER_SPOTS := [Vector2(80, 23.5), Vector2(80, 76.5)]     # a rowing boat on the channel, as far from one kitchen as from the other
+const KITCHEN_R := 11.0          # this close to your own Great Oven there is always a box ready
+const ORDER_TIP := 110.0
+const ORDER_SHARE := 30.0
+const TAXI_FIRST := 45.0         # the water taxis: one from the middle bridge to the top lane, one to the bottom lane
+const TAXI_PACE := 10.0          # three times as fast as walking
+const TAXI_R := 1.6              # how near the boat to stand
+const TAXI_BOARD := 0.6          # and for how long, without being hurt
+const TAXI_CALM := 1.0           # not within this long of a wound
+const TAXI_REST := 3.0           # the boatman gets his breath back
+const TAXI_BACK := 12.0          # with nobody aboard he goes back to the middle after this long
+const SIREN_FIRST := 300.0
+const SIREN_RESPAWN := 270.0
+const MOUNTAIN_FIRST := 780.0
+const MOUNTAIN_RESPAWN := 330.0
+const MOUNTAIN_BUFF := 150.0
 const CAMP_FIRST := 35.0
 const CAMP_RESPAWN := 95.0
+const GUEST := 0.55             # those who do not work the alleys get this much of what an animal is worth
+const TOUGHER := 0.11           # an animal comes back this much stronger every time it has been beaten
+const RICHER := 0.04            # and is worth this much more
+const TOUGHEST := 10
+## What each animal has stolen. Three of them make a pizza in the team's own oven; what is on it decides what it does.
+const FOOD := {"gatto": "mozzarella", "gabbiano": "anchovies", "granchio": "clams"}
+const BAG := 3
+const FOOD_LIES := 25.0          # a dropped ingredient is good for this long
+const FOOD_R := 1.4
+const PIZZA_TIME := 100.0
+const BAKING := 5.0             # from the third ingredient until it is on the table
+const SLICE := {"mozzarella": 0.05, "anchovies": 0.05, "clams": 0.02}       # per ingredient on the pizza: health, damage, pace
+const SLICE_HASTE := 6.0         # and what clams do for the wait between abilities
+const TASTE := 0.5               # what one in the bag gives the one who carries it, compared with one on the pizza
+const BOUNTY := {"gatto": 92.0, "gabbiano": 80.0, "granchio": 86.0}
 ## Timing rules, the same for the player and the bots.
 const EARLY := 0.30            # a key pressed this much too early still counts
 const SWING_GRACE := 0.07      # an order this close to the end of a wind-up lets the blow land first
@@ -29,7 +102,7 @@ const STEP_WINDOW := 0.20      # a move ordered this soon after a swing lands is
 const STEP_SPEED := 0.35
 const STEP_TIME := 0.60
 const CATCH := 0.40            # a shield that soaks a hero's hit this soon after it appears was timed perfectly
-const TOWER_NAMES := ["outer tower", "inner tower", "gate tower", "lantern tower"]
+const TOWER_NAMES := ["corner oven", "piazza oven", "gate oven", "kitchen oven"]
 
 var map: GameMap
 var rng := RandomNumberGenerator.new()
@@ -49,9 +122,23 @@ var lane_minions: Array = [[[], []], [[], []], [[], []]]   # [lane][team]
 var next_wave := FIRST_WAVE
 var wave_no := 0
 var camps: Array[Dictionary] = []
-var lanterns: Array[Dictionary] = []
-var mire_stacks := [0, 0]
-var king_until := [-1.0, -1.0]
+var cafes: Array[Dictionary] = []
+var table: Unit                  # the lottery table while it is up, one of the bars below
+var bars: Array[Unit] = []       # the same as bodies: nobody owns, sees or hits them, people only walk round them
+var scooters: Array[Dictionary] = []      # {id, side, s: how far along, pos, dir, hit: ids already bumped}
+var traffic_at := TRAFFIC_FIRST
+var horned := false
+var lotto := {"at": LOTTO_FIRST, "lane": -1, "n": 0, "open": false, "by": -1, "progress": 0.0}   # lane and n are known once the crier calls
+var baskets := {"at": BASKET_FIRST, "pair": -1, "left": [false, false], "until": 0.0}     # one on each half; left: still hanging there
+var coat := {"at": COAT_FIRST, "spot": -1, "east": false, "until": 0.0, "item": "", "trick": false, "met": false}      # spot: -1 while he is not there; trick is not known to anybody
+var order := {"at": ORDER_FIRST, "spot": -1, "until": 0.0}     # spot is known while somebody waits for a pizza
+var taxis: Array = []             # {"line", "s": metres from the middle, "end": 0 middle, 1 lane, -1 under way, "to", "rider", "ready", "board", "caller"}
+var mad_until := [-1.0, -1.0]      # by team: quick hands and feet
+var fear_until := [-1.0, -1.0]     # by team: its kitchen hands are too frightened to hit properly
+var siren_stacks := [0, 0]
+var food: Array[Dictionary] = []                  # lying in the street: {kind, pos, until}
+var kitchens := [{"in": [], "on": [], "until": -1.0, "done": -1.0}, {"in": [], "on": [], "until": -1.0, "done": -1.0}]      # by the oven, on the pizza, eaten up at, out of the oven at
+var mountain_until := [-1.0, -1.0]
 var team_kills := [0, 0]
 var towers_down := [0, 0]      # towers lost by each team
 var gate_open := [[false, false, false], [false, false, false]]
@@ -68,11 +155,34 @@ func _init(seed_value: int = 1, shared_map: GameMap = null) -> void:
 	for i in 6:
 		for side in 2:
 			var p: Vector2 = GameMap.CAMPS_WEST[i]
-			camps.append({"pos": p if side == 0 else GameMap.mirror(p), "type": ["boar", "toad", "shell"][i % 3], "at": CAMP_FIRST, "side": side, "unit": null, "idx": i})
-	camps.append({"pos": GameMap.MIRE_PIT, "type": "mire", "at": MIRE_FIRST, "side": 2, "unit": null, "idx": 6})
-	camps.append({"pos": GameMap.KING_PIT, "type": "king", "at": KING_FIRST, "side": 2, "unit": null, "idx": 7})
-	for p: Vector2 in GameMap.LANTERNS:
-		lanterns.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1})
+			camps.append({"pos": p if side == 0 else GameMap.mirror(p), "type": ["gatto", "gabbiano", "granchio"][i % 3], "at": CAMP_FIRST, "side": side, "unit": null, "idx": i, "beaten": 0})
+	camps.append({"pos": GameMap.SIREN_PIT, "type": "siren", "at": SIREN_FIRST, "side": 2, "unit": null, "idx": 6, "beaten": 0})
+	camps.append({"pos": GameMap.MOUNTAIN_PIT, "type": "mountain", "at": MOUNTAIN_FIRST, "side": 2, "unit": null, "idx": 7, "beaten": 0})
+	for p: Vector2 in GameMap.CAFES:
+		cafes.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1, "cups": 0, "brewed": 0.0, "paid": -1})
+		bars.append(_body(p, CAFE_BODY))
+	for line in 2:
+		taxis.append({"line": line, "s": 0.0, "end": 0, "to": 0, "rider": null, "ready": TAXI_FIRST, "board": 0.0, "since": 0.0})
+
+## A short match: money and experience come faster, heroes are back sooner, the ovens are weaker and everything turns up earlier.
+## Call it before the first step.
+const QUICK_GAIN := 1.6
+var quick := false
+var gain := 1.0
+
+func hurry() -> void:
+	quick = true
+	gain = QUICK_GAIN
+	for s in structures:
+		s.max_hp = roundf(s.max_hp * 0.62)
+		s.hp = s.max_hp
+	for c in camps:
+		if c.type in ["siren", "mountain"]:
+			c.at *= 0.55
+	lotto.at = 120.0
+	order.at = 172.0
+	baskets.at = 45.0
+	coat.at = 100.0
 
 func dispose() -> void:
 	for l: Array in [heroes, minions, structures, monsters]:
@@ -93,6 +203,15 @@ func emit(e: Dictionary) -> void:
 		events.append(e)
 
 # ---------------------------------------------------------------- setup
+
+## Something to walk round that is nobody's: as firm as an oven, but never seen, aimed at or hit.
+func _body(p: Vector2, r: float) -> Unit:
+	var b := Unit.new()
+	b.kind = Unit.Kind.TOWER
+	b.team = 2
+	b.pos = p
+	b.radius = r
+	return b
 
 func _new_unit(kind: int, team: int, pos: Vector2) -> Unit:
 	var u := Unit.new()
@@ -134,7 +253,7 @@ func _build_structures() -> void:
 		core.radius = 2.0
 		core.key = "core"
 		core.sight = 12
-		core.name = "Great Lantern"
+		core.name = Game.CORE
 		structures.append(core)
 		cores[team] = core
 	_refresh_danger()
@@ -175,7 +294,7 @@ func add_hero(key: String, team: int, player := false) -> Unit:
 	u.role = d.role
 	u.atk_range = d.range
 	u.is_player = player
-	u.gold = 500
+	u.gold = 550
 	u.radius = 0.55
 	u.sight = 12.5
 	u.items = []
@@ -209,19 +328,23 @@ func recalc(u: Unit) -> void:
 				st[k] += item.stats[k]
 		if item.has("unique") and not u.uniques.has(item.unique):
 			u.uniques.append(item.unique)
-	var stacks: int = mire_stacks[u.team]
-	var power := 1.0 + 0.05 * stacks + (0.15 if t < king_until[u.team] else 0.0)
-	u.max_hp = (d.hp[0] + d.hp[1] * l + st.hp) * (1.0 + 0.03 * stacks)
+	var stacks: int = siren_stacks[u.team]
+	var power := 1.0 + 0.05 * stacks + (0.15 if t < mountain_until[u.team] else 0.0)
+	var bite := {}
+	for k: String in SLICE:
+		bite[k] = u.bag.count(k) * TASTE + (kitchens[u.team].on.count(k) if t < kitchens[u.team].until else 0)
+	power += SLICE.anchovies * bite.anchovies
+	u.max_hp = (d.hp[0] + d.hp[1] * l + st.hp) * (1.0 + 0.03 * stacks + SLICE.mozzarella * bite.mozzarella)
 	u.max_mana = d.mana[0] + d.mana[1] * l + st.mana
 	u.ad = (d.ad[0] + d.ad[1] * l + st.ad) * power
 	u.ap = st.ap * power * (1.2 if u.has_unique("amp") else 1.0)
 	u.armor = d.armor[0] + d.armor[1] * l + st.armor
 	u.mr = d.mr[0] + d.mr[1] * l + st.mr
 	u.aspd = minf(2.5, d.aspd[0] * (1.0 + d.aspd[1] * l + st.aspd))
-	u.ms = d.ms + st.ms + best_boots
+	u.ms = (d.ms + st.ms + best_boots) * (1.0 + SLICE.clams * bite.clams)
 	u.crit = minf(1.0, st.crit)
 	u.lifesteal = st.ls
-	u.haste = st.haste
+	u.haste = st.haste + SLICE_HASTE * bite.clams
 	u.apen = st.apen
 	u.mpen = st.mpen
 	u.hreg = d.hreg * (1.0 + 0.09 * l) + st.hreg
@@ -310,6 +433,7 @@ func can_act(u: Unit) -> bool:
 func cmd_move(u: Unit, p: Vector2, avoid := false) -> void:
 	if not u.alive:
 		return
+	u.hail = -1
 	u.recall_end = -1.0
 	u.order = Unit.Order.MOVE
 	u.order_at = t
@@ -324,6 +448,7 @@ func cmd_attack(u: Unit, v: Unit) -> void:
 		return
 	if u.order == Unit.Order.ATTACK and u.target == v:
 		return
+	u.hail = -1
 	u.recall_end = -1.0
 	if u.windup_target != v and not _swing_lands(u):
 		_cancel_windup(u)
@@ -332,9 +457,16 @@ func cmd_attack(u: Unit, v: Unit) -> void:
 	u.target = v
 	u.repath_at = 0.0
 
+## Walk to a water taxi and get in. If it is at the other end, the boatman comes over.
+func cmd_board(u: Unit, line: int) -> void:
+	var c := map.taxi_ways[line]
+	cmd_move(u, map.taxi_stop(line, 0 if u.pos.distance_to(c.sample_baked(0.0)) < u.pos.distance_to(c.sample_baked(c.get_baked_length())) else 1))
+	u.hail = line
+
 func cmd_attack_move(u: Unit, p: Vector2) -> void:
 	if not u.alive:
 		return
+	u.hail = -1
 	u.recall_end = -1.0
 	u.order = Unit.Order.AMOVE
 	u.order_at = t
@@ -342,6 +474,9 @@ func cmd_attack_move(u: Unit, p: Vector2) -> void:
 	_path_to(u, p, false)
 
 func cmd_stop(u: Unit) -> void:
+	u.hail = -1
+	if u.boat >= 0:
+		_leave_taxi(taxis[u.boat], true)      # over the side
 	u.recall_end = -1.0
 	u.next_slot = -1
 	u.order = Unit.Order.IDLE
@@ -350,7 +485,7 @@ func cmd_stop(u: Unit) -> void:
 	_cancel_windup(u)
 
 func cmd_recall(u: Unit) -> void:
-	if not can_act(u) or u.recall_end > 0.0:
+	if not can_act(u) or u.recall_end > 0.0 or u.boat >= 0:
 		return
 	cmd_stop(u)
 	u.recall_end = t + RECALL_TIME
@@ -367,11 +502,31 @@ func can_shop(u: Unit) -> bool:
 	return not u.alive or in_fountain(u)
 
 func buy(u: Unit, id: String) -> bool:
+	var before := u.items.duplicate()
 	var price := Items.price(id, u.items)
-	if not can_shop(u) or u.gold < price:
+	if not can_shop(u) or not _take(u, id, price):
+		return false
+	u.ledger.append([before, u.items.duplicate(), price])
+	return true
+
+## Takes back the last thing bought or sold, for the full price, until the hero leaves home.
+func undo(u: Unit) -> bool:
+	if not can_undo(u):
+		return false
+	var last: Array = u.ledger.pop_back()
+	u.items.assign(last[0])
+	u.gold += last[2]
+	recalc(u)
+	return true
+
+func can_undo(u: Unit) -> bool:
+	return can_shop(u) and not u.ledger.is_empty() and u.items == u.ledger[-1][1] and u.gold + u.ledger[-1][2] >= 0.0
+
+func _take(u: Unit, id: String, price: float) -> bool:
+	if u.gold < price:
 		return false
 	var kept := u.items.duplicate()
-	for c: String in Items.DB[id].get("from", []):
+	for c: String in Items.uses(id, u.items):
 		kept.erase(c)
 	if kept.size() >= 6:
 		return false
@@ -385,8 +540,11 @@ func buy(u: Unit, id: String) -> bool:
 func sell(u: Unit, index: int) -> bool:
 	if not can_shop(u) or index < 0 or index >= u.items.size():
 		return false
-	u.gold += floorf(Items.DB[u.items[index]].cost * 0.7)
+	var before := u.items.duplicate()
+	var pay := floorf(Items.DB[u.items[index]].cost * 0.7)
+	u.gold += pay
 	u.items.remove_at(index)
+	u.ledger.append([before, u.items.duplicate(), -pay])
 	recalc(u)
 	return true
 
@@ -439,7 +597,7 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 	var a := u.ability(slot)
 	var kind: String = a.kind
 	var ct: float = a.get("cast", 0.0)
-	var breaks: bool = ct > 0.0 or a.has("reset") or not kind in ["buff", "ally", "mend"]   # instant blessings do not interrupt a swing
+	var breaks: bool = ct > 0.0 or a.has("reset") or not kind in ["buff", "ally", "mend", "smite"]   # instant blessings do not interrupt a swing
 	if not _can_start(u, a) or (breaks and _swing_lands(u)):
 		return false
 	if (kind == "dash" or kind == "blink") and u.rooted(t):
@@ -447,6 +605,11 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 	if kind == "ally":
 		if tgt == null or not tgt.alive or tgt.team != u.team or tgt.pos.distance_to(u.pos) > a.range + 0.5:
 			tgt = _pick_ally(u, aim, a.range)
+	if kind == "smite":
+		tgt = smite_target(u, aim, tgt)
+		if tgt == null:
+			return false
+		aim = tgt.pos
 	u.recall_end = -1.0
 	if breaks:
 		_cancel_windup(u)
@@ -475,6 +638,21 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 		u.cast_target = tgt
 	return true
 
+## Whom the slipper would hit: the one pointed at, or else the biggest near the pointer. Never a hero, never an oven.
+func smite_target(u: Unit, aim: Vector2, want: Unit = null) -> Unit:
+	var a: Dictionary = Heroes.SLIPPER
+	var best: Unit = null
+	var bs := 0.0
+	for l: Array in [monsters, minions]:
+		for v: Unit in l:
+			if not v.alive or v.team == u.team or v.pos.distance_to(u.pos) > a.range + v.radius or not sees(u.team, v):
+				continue
+			var s := v.max_hp / (1.0 + v.pos.distance_to(aim)) if v != want else INF
+			if s > bs:
+				bs = s
+				best = v
+	return best
+
 func _pick_ally(u: Unit, aim: Vector2, r: float) -> Unit:
 	var best := u
 	var bd := 2.5
@@ -497,18 +675,23 @@ func step() -> void:
 		_spawn_wave()
 		next_wave += WAVE_EVERY
 	_update_camps()
-	for team in 2:
-		if king_until[team] > 0.0 and t >= king_until[team]:      # his strength leaves with him, not at the next level or purchase
-			king_until[team] = -1.0
-			for h in heroes:
-				if h.team == team:
-					recalc(h)
 	if tick % 6 == 0:
 		_update_vision(0)
 	elif tick % 6 == 3:
 		_update_vision(1)
 	if tick % 3 == 0:
-		_update_lanterns(DT * 3.0)
+		_update_cafes(DT * 3.0)
+		_update_lotto(DT * 3.0)
+		_update_order()
+		_update_baskets()
+		_update_food()
+		_update_coat()
+	for team in 2:
+		if mountain_until[team] > 0.0 and t >= mountain_until[team]:      # the strength it lent goes away again
+			mountain_until[team] = -1.0
+			for h in heroes:
+				if h.team == team:
+					recalc(h)
 	for b: Object in brains:
 		b.think()
 	for h in heroes:
@@ -524,6 +707,8 @@ func step() -> void:
 			_update_structure(s)
 	_update_shots()
 	_update_zones()
+	_update_traffic()
+	_update_taxis()
 	if not shoved.is_empty():
 		_step_shoves()
 	_separate()
@@ -566,7 +751,20 @@ func _status(u: Unit) -> void:
 		u.shield = sh
 	else:
 		u.shield = 0.0
+	if t < u.tempo_until:
+		asp += 0.04 * u.tempo
+	if u.kind == Unit.Kind.HERO:
+		if not u.ledger.is_empty() and not can_shop(u):
+			u.ledger.clear()
+		if t > 60.0 and in_fountain(u):
+			u.fresh_until = t + FRESH_FOR
+		elif u.last_combat > u.fresh_until - FRESH_FOR:
+			u.fresh_until = -1.0
+		if t < u.fresh_until:
+			haste = maxf(haste, FRESH)
 	u.ms_now = u.ms * (1.0 + haste) * (1.0 - slow)
+	if u.kind == Unit.Kind.HERO and map.wading(u.pos):
+		u.ms_now *= GameMap.WADE
 	u.aspd_now = minf(2.5, u.aspd * (1.0 + asp))
 	u.dmg_rate *= 0.965
 	if tick % 15 == 0:
@@ -577,7 +775,7 @@ func _status(u: Unit) -> void:
 
 func _update_hero(u: Unit) -> void:
 	if t > 30.0:
-		_gain_gold(u, 2.1 * DT)
+		_gain_gold(u, 2.4 * DT)
 	if not u.alive:
 		if t >= u.respawn_at:
 			_respawn(u)
@@ -625,6 +823,8 @@ func _update_hero(u: Unit) -> void:
 			u.goal = u.pos
 			emit({"t": "recalled", "u": u})
 		return
+	if u.boat >= 0:
+		return                             # sitting down; the arms are free for abilities
 	_combat_step(u)
 
 ## Shared attack/move logic for heroes.
@@ -707,7 +907,7 @@ func _path_to(u: Unit, p: Vector2, avoid: bool) -> void:
 ## A path whose corners and end keep clear of towers. A click on a tower means the foot of it.
 func _route(u: Unit, p: Vector2, avoid := false) -> PackedVector2Array:
 	var path := map.find_path(u.team, u.pos, p, avoid)
-	for s in structures:
+	for s: Unit in structures + bars:
 		if not s.alive or s == u.target:
 			continue
 		var need := s.radius + u.radius + 0.1
@@ -734,6 +934,8 @@ func _step_path(u: Unit) -> bool:
 		var way := _around(u, d, l) if t >= u.squeeze_until else d
 		if way == d:
 			u.pos += d * step
+			if map.room(u.pos) < 0.1:      # nudged off the path earlier, and now cutting a corner: slide round it
+				u.pos = u.pos.move_toward(map.settle(u.pos), step)
 			u.jam = 0.0
 			u.way = Vector2.ZERO
 		else:
@@ -791,7 +993,7 @@ func _release_attack(u: Unit) -> void:
 		if u.order == Unit.Order.MOVE:      # ordered in the last instant of the wind-up
 			_quickstep(u)
 	var crit := u.crit > 0.0 and v.kind != Unit.Kind.TOWER and v.kind != Unit.Kind.CORE and rng.randf() < u.crit
-	var dmg := u.ad * ((2.15 if u.has_unique("critdmg") else 1.75) if crit else 1.0)
+	var dmg := u.ad * ((2.05 if u.has_unique("critdmg") else 1.75) if crit else 1.0)
 	var extra := 0.0
 	var i := u.effects.size() - 1
 	while i >= 0:
@@ -826,12 +1028,18 @@ func _attack_hit(u: Unit, v: Unit, dmg: float, crit: bool, extra: float) -> void
 			"third_hit":
 				u.hit_count += 1
 				if u.hit_count % 3 == 0 and v.kind != Unit.Kind.TOWER and v.kind != Unit.Kind.CORE:
-					dmg += minf(v.max_hp * 0.05, 200.0)
+					dmg += minf(v.max_hp * 0.04, 200.0)
+			"pickpocket":
+				if v.kind == Unit.Kind.HERO:
+					_gain_gold(u, 6.0)
+			"tempo":
+				u.tempo = mini(5, u.tempo + 1) if t < u.tempo_until else 1
+				u.tempo_until = t + 3.0
 			"longshot":
 				dmg *= 1.0 + 0.15 * clampf(u.pos.distance_to(v.pos) / 6.0, 0.0, 1.0)
 			"burn":
 				if v.kind == Unit.Kind.HERO:
-					add_effect(v, Unit.Fx.DOT, 3.0, (18.0 + 0.15 * u.ad) / 3.0, u)
+					add_effect(v, Unit.Fx.DOT, 3.0, (22.0 + 0.18 * u.ad) / 3.0, u)
 			"spellblade":
 				if u.spellblade:
 					u.spellblade = false
@@ -852,7 +1060,7 @@ func _attack_hit(u: Unit, v: Unit, dmg: float, crit: bool, extra: float) -> void
 
 func _ability_power(u: Unit, slot: int, field: String) -> float:
 	var a := u.ability(slot)
-	return Heroes.val(a[field], u.rank(slot)) + u.ad * a.get("ad", 0.0) + u.ap * a.get("ap", 0.0)
+	return Heroes.val(a[field], u.rank(slot)) + u.ad * a.get("ad", 0.0) + u.ap * a.get("ap", 0.0) + (u.max_hp * a.get("hp", 0.0) if field == "dmg" or field == "dps" else 0.0)
 
 func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 	var a := u.ability(slot)
@@ -876,6 +1084,9 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 				s.slot = slot
 				s.pierce = a.get("pierce", false)
 				s.damage = _ability_power(u, slot, "dmg")
+				if a.has("from_dash") and u.cast_dash:
+					s.damage *= a.from_dash
+					s.word = "Running throw"
 				s.born = t
 				if i > 0:
 					s.hit = shots[shots.size() - 1].hit   # fans share a hit list: one hit per target
@@ -932,7 +1143,7 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			if a.has("heal"):
 				heal(u, u, Heroes.val(a.heal, rk), false)
 		"ally":
-			var ally := tgt if tgt and tgt.alive else u
+			var ally := tgt if tgt and tgt.alive and not tgt.kind in [Unit.Kind.TOWER, Unit.Kind.CORE] else u      # an oven cannot be shielded
 			var mult := 1.2 if u.has_unique("healpower") else 1.0
 			if a.has("heal"):
 				heal(u, ally, _ability_power(u, slot, "heal") * mult, false)
@@ -942,6 +1153,8 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 					ally.effects.back().catch_slot = slot
 			if u.passive() == "kindle":
 				add_effect(ally, Unit.Fx.HASTE, 2.0, 0.15, u)
+			elif u.passive() == "refresh":
+				_shake_off(ally)
 			_credit_help(u, ally)
 			emit({"t": "ally", "u": u, "v": ally, "slot": slot})
 		"zone":
@@ -957,6 +1170,11 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			if u.order != Unit.Order.ATTACK:
 				u.order = Unit.Order.IDLE
 			emit({"t": "blink", "u": u, "from": from, "to": u.pos})
+		"smite":
+			if tgt and tgt.alive:
+				emit({"t": "smite", "u": u, "v": tgt})
+				heal(u, u, u.max_hp * 0.10, false)
+				damage(u, tgt, Heroes.slipper(u.level), "true", {"slot": slot, "smite": true})
 		"mend":
 			var low: Unit = null
 			for h in allies_of(u.team, u.pos, a.range):
@@ -1032,7 +1250,15 @@ func _burst(u: Unit, slot: int, p: Vector2, r: float) -> void:
 		for h in allies_of(u.team, p, r):
 			heal(u, h, (Heroes.val(a.ally_heal, u.rank(slot)) + 0.4 * u.ap) * mult, false)
 			add_effect(h, Unit.Fx.HASTE, 2.0, 0.15, u)
+			if u.passive() == "refresh":
+				_shake_off(h)
 			_credit_help(u, h)
+
+## Ends every slow on a hero.
+func _shake_off(v: Unit) -> void:
+	for e in v.effects:
+		if e.kind == Unit.Fx.SLOW:
+			e.until = t
 
 func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float) -> void:
 	var a := u.ability(slot)
@@ -1042,6 +1268,8 @@ func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float) -> void:
 			u.combo_until.erase(v.id)
 		else:
 			u.combo_until[v.id] = t + 4.0
+	if v.kind == Unit.Kind.HERO and u.passive() == "jinx":
+		v.jinx_until = t + 3.0
 	if v.kind == Unit.Kind.MINION:
 		dmg *= 0.85
 	if dmg > 0.0:
@@ -1062,8 +1290,10 @@ func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float) -> void:
 func add_effect(v: Unit, kind: int, dur: float, amount: float, src: Unit) -> void:
 	if v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE:
 		return
-	if v.kind == Unit.Kind.MONSTER and (v.key == "mire" or v.key == "king") and kind in [Unit.Fx.STUN, Unit.Fx.ROOT, Unit.Fx.SLOW]:
+	if v.kind == Unit.Kind.MONSTER and (v.key == "siren" or v.key == "mountain") and kind in [Unit.Fx.STUN, Unit.Fx.ROOT, Unit.Fx.SLOW]:
 		return
+	if v.kind == Unit.Kind.HERO and kind in [Unit.Fx.STUN, Unit.Fx.ROOT, Unit.Fx.SLOW] and v.passive() == "sturdy":
+		dur *= 0.65
 	match kind:
 		Unit.Fx.STUN:
 			v.stun_until = maxf(v.stun_until, t + dur)
@@ -1104,11 +1334,13 @@ func _throw(u: Unit, a: Dictionary, v: Unit) -> void:
 		far *= 1.0 - 0.5 * clampf(gap / float(a.radius), 0.0, 1.0)
 	elif a.kind == "dash":
 		out = (u.dash_dir.orthogonal() * (1.0 if u.dash_dir.orthogonal().dot(o) >= 0.0 else -1.0) + u.dash_dir * 0.5).normalized()
+	if v.kind == Unit.Kind.HERO and v.passive() == "sturdy":
+		far *= 0.5
 	shove(v, out * far, a.push[1])
 
 ## Throws a unit by `way` over `dur` seconds: fast at first, then easing off. Walls stop it. It cannot walk meanwhile.
 func shove(v: Unit, way: Vector2, dur := 0.3) -> void:
-	if not v.alive or v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE or v.key in ["mire", "king"]:
+	if not v.alive or v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE or v.key in ["siren", "mountain"]:
 		return
 	if v.dash_left > 0.0:
 		v.dash_left = 0.0
@@ -1269,6 +1501,8 @@ func _update_shots() -> void:
 
 func _shot_hit(s: Shot, v: Unit) -> void:
 	s.hit.append(v.id)
+	if s.word != "":
+		_trick(s.src, v, s.word)
 	_ability_hit(s.src, s.slot, v, s.damage)
 	emit({"t": "impact", "pos": v.pos, "u": s.src, "slot": s.slot})
 
@@ -1319,7 +1553,7 @@ func mitigation(src: Unit, dst: Unit, type: String) -> float:
 	var r := dst.armor if type == "phys" else dst.mr
 	if dst.kind == Unit.Kind.HERO:
 		for h in heroes:
-			if h.alive and h.team == dst.team and h.key == "osk" and h.pos.distance_to(dst.pos) < 7.0:
+			if h.alive and h.team == dst.team and h.key == "pulcinella" and h.pos.distance_to(dst.pos) < 7.0:
 				r += 12.0
 				break
 	if src != null:
@@ -1333,13 +1567,17 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 	var structure := dst.kind == Unit.Kind.TOWER or dst.kind == Unit.Kind.CORE
 	if src != null:
 		if src.kind == Unit.Kind.HERO:
+			if t < src.jinx_until:
+				amount *= 0.88
 			if src.passive() == "execute" and dst.hp_frac() < 0.45:
 				amount *= 1.14
-			if dst.kind == Unit.Kind.MONSTER and src.role == "jungle":
+			if dst.kind == Unit.Kind.MONSTER and src.role == "alleys" and not info.has("smite"):
 				amount *= 1.35
 			if structure and not _minions_near(src.team, dst.pos, TOWER_RANGE + 1.0):
 				amount *= 0.35
 		elif src.kind == Unit.Kind.MINION:
+			if t < fear_until[src.team]:
+				amount *= 0.55
 			if dst.kind == Unit.Kind.HERO:
 				amount *= 0.65
 			elif dst.kind == Unit.Kind.MINION:
@@ -1380,13 +1618,13 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 				_call_for_help(src, dst)
 			if dst.passive() == "laststand" and t >= dst.passive_ready and dst.hp < dst.max_hp * 0.35 and dst.hp > 0.0:
 				dst.passive_ready = t + 70.0
-				add_effect(dst, Unit.Fx.SHIELD, 4.0, dst.max_hp * 0.18, dst)
+				add_effect(dst, Unit.Fx.SHIELD, 4.0, dst.max_hp * 0.22, dst)
 		elif dst.kind == Unit.Kind.MONSTER:
 			if dst.target == null or not dst.target.alive:
 				dst.target = src
 			if src.kind == Unit.Kind.HERO:
 				src.last_combat = t
-				if src.role == "jungle" and not info.has("dot"):
+				if src.role == "alleys" and not info.has("dot"):
 					heal(src, src, amount * 0.09, true)
 		if src.kind == Unit.Kind.HERO:
 			src.reveal_until = maxf(src.reveal_until, t + 0.8)
@@ -1431,13 +1669,14 @@ func heal(src: Unit, dst: Unit, amount: float, quiet: bool) -> void:
 		emit({"t": "heal", "v": dst, "u": src, "amount": dst.hp - before})
 
 func _gain_gold(u: Unit, g: float) -> void:
+	g *= gain
 	u.gold += g
 	u.gold_earned += g
 
 func gain_xp(u: Unit, x: float) -> void:
 	if u.level >= MAX_LEVEL:
 		return
-	u.xp += x
+	u.xp += x * gain
 	while u.level < MAX_LEVEL and u.xp >= xp_needed(u.level):
 		u.xp -= xp_needed(u.level)
 		u.level += 1
@@ -1474,7 +1713,7 @@ func _kill(killer: Unit, v: Unit) -> void:
 			if killer and killer.kind == Unit.Kind.HERO:
 				killer.cs += 1
 				_gain_gold(killer, v.bounty)
-				emit({"t": "gold", "u": killer, "amount": v.bounty, "pos": v.pos})
+				emit({"t": "gold", "u": killer, "amount": v.bounty * gain, "pos": v.pos})
 			emit({"t": "die", "v": v})
 		Unit.Kind.MONSTER:
 			by_id.erase(v.id)
@@ -1497,9 +1736,158 @@ func _kill(killer: Unit, v: Unit) -> void:
 			winner = 1 - v.team
 			emit({"t": "win", "team": winner})
 
+func coat_pos() -> Vector2:
+	var p: Vector2 = COAT_SPOTS[maxi(0, coat.spot)]
+	return GameMap.mirror(p) if coat.east else p
+
+func coat_price(u: Unit) -> int:
+	return ceili(Items.price(coat.item, u.items) * (1.0 - COAT_OFF))
+
+## Why this hero cannot buy from him now, or "" if they can.
+func coat_no(u: Unit) -> String:
+	if coat.spot < 0 or not u.alive or u.pos.distance_to(coat_pos()) > COAT_R + 0.4:
+		return "far"
+	if u.items.has(coat.item):
+		return "have"
+	if u.gold < coat_price(u):
+		return "gold"
+	if u.items.size() - Items.uses(coat.item, u.items).size() >= 6:
+		return "room"
+	return ""
+
+func coat_buy(u: Unit) -> bool:
+	if coat_no(u) != "":
+		return false
+	var id: String = coat.item
+	if coat.trick:
+		u.gold -= COAT_FEE
+		u.brick = true
+	else:
+		_take(u, id, coat_price(u))
+	emit({"t": "coat_sold", "u": u, "item": id, "trick": coat.trick, "pos": coat_pos()})
+	_coat_off()
+	return true
+
+func throw_brick(u: Unit, aim: Vector2) -> bool:
+	if not u.brick or not can_act(u):
+		return false
+	u.brick = false
+	u.recall_end = -1.0
+	_cancel_windup(u)
+	if aim.distance_to(u.pos) > 0.05:
+		u.facing = (aim - u.pos).normalized()
+	_fire(u, 6, aim, null)
+	emit({"t": "brick", "u": u})
+	return true
+
+func _coat_off() -> void:
+	coat.spot = -1
+	coat.east = not coat.east                 # the other half next time
+	coat.at += COAT_EVERY * (0.7 if quick else 1.0)
+
+func _update_coat() -> void:
+	if coat.spot >= 0:
+		if t >= coat.until:
+			emit({"t": "coat_gone", "pos": coat_pos()})
+			_coat_off()
+		return
+	if t < coat.at:
+		return
+	var id := _bargain()
+	if id == "":
+		coat.at = t + 15.0                    # nobody could pay for anything yet
+		return
+	if not coat.met:                          # which half he starts in
+		coat.met = true
+		coat.east = rng.randf() < 0.5
+	coat.spot = rng.randi_range(0, COAT_SPOTS.size() - 1)
+	coat.until = t + COAT_STAYS
+	coat.item = id
+	coat.trick = rng.randf() < COAT_TRICK
+	emit({"t": "coat", "item": id, "pos": coat_pos()})
+
+## Something worth walking for: wanted by heroes who can pay for it about now, best of all on both sides. One of the three most wanted.
+func _bargain() -> String:
+	var count := {}
+	for id: String in Items.DB:
+		if Items.DB[id].cost < 600 or id.begins_with("boots") or Items.DB[id].has("starter"):
+			continue
+		var n := [0, 0]
+		for h in heroes:
+			if h.team < 2 and Items.wants(h, id, Items.build_of(h)) and h.gold + 100.0 >= Items.price(id, h.items) * (1.0 - COAT_OFF):
+				n[h.team] += 1
+		if n[0] + n[1] > 0:
+			count[id] = n[0] + n[1] + 3 * mini(n[0], n[1]) + rng.randf()
+	if count.is_empty():
+		return ""
+	var ids: Array = count.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return count[a] > count[b])
+	return ids[rng.randi_range(0, mini(3, ids.size()) - 1)]
+
+## Puts an ingredient into somebody's bag; false if it is full.
+func _pocket(u: Unit, kind: String, from: Vector2) -> bool:
+	if not u.alive or u.bag.size() >= BAG:
+		return false
+	u.bag.append(kind)
+	recalc(u)
+	emit({"t": "food", "u": u, "kind": kind, "pos": from})
+	return true
+
+func _update_food() -> void:
+	for f in food.duplicate():
+		var first: Unit = null
+		var d := FOOD_R
+		for h in heroes:
+			var far := h.pos.distance_to(f.pos)
+			if h.alive and h.bag.size() < BAG and far < d:
+				d = far
+				first = h
+		if first:
+			food.erase(f)
+			_pocket(first, f.kind, f.pos)
+		elif t >= f.until:
+			food.erase(f)
+	for team in 2:
+		var k: Dictionary = kitchens[team]
+		for h in heroes:
+			if h.team != team or not h.alive or h.bag.is_empty():
+				continue
+			if h.pos.distance_to(GameMap.CORE[team]) > 6.0 and h.pos.distance_to(GameMap.FOUNTAIN[team]) > 5.0:
+				continue
+			var gave := 0
+			while not h.bag.is_empty() and k.in.size() < BAG:
+				k.in.append(h.bag.pop_front())
+				gave += 1
+			if gave > 0:
+				recalc(h)
+				emit({"t": "food_in", "u": h, "n": gave, "team": team})
+		var over: bool = k.until > 0.0 and t >= k.until
+		if over:
+			k.until = -1.0
+			k.on = []
+		if k.done < 0.0 and k.until < 0.0 and k.in.size() >= BAG and cores[team].alive:
+			k.done = t + BAKING
+			emit({"t": "baking", "team": team})
+		var baked: bool = k.done > 0.0 and t >= k.done
+		if baked:
+			k.on = k.in
+			k.in = []
+			k.done = -1.0
+			k.until = t + PIZZA_TIME
+		if over or baked:
+			for h in heroes:
+				if h.team == team:
+					recalc(h)
+			emit({"t": "pizza" if baked else "pizza_gone", "team": team, "on": k.on})
+
 func _hero_down(killer: Unit, v: Unit) -> void:
+	for i in v.bag.size():             # whoever comes by may have it
+		food.append({"kind": v.bag[i], "pos": map.clamp_walk(v.pos + Vector2.from_angle(i * TAU / 3.0 + 0.5) * 1.0), "until": t + FOOD_LIES})
+	if not v.bag.is_empty():
+		emit({"t": "food_lost", "u": v, "n": v.bag.size()})
+	v.bag.clear()
 	v.deaths += 1
-	v.respawn_at = t + 6.0 + v.level * 1.9 + maxf(0.0, (t - 900.0) / 60.0)
+	v.respawn_at = t + (6.0 + v.level * 1.9 + maxf(0.0, (t - 900.0) / 60.0)) * (0.7 if quick else 1.0)
 	v.path.clear()
 	v.order = Unit.Order.IDLE
 	var scorer: Unit = killer if killer and killer.kind == Unit.Kind.HERO else null
@@ -1530,40 +1918,49 @@ func _hero_down(killer: Unit, v: Unit) -> void:
 		for h in helpers:
 			h.assists += 1
 			_gain_gold(h, 160.0 / helpers.size() + 40.0)
-		emit({"t": "gold", "u": scorer, "amount": worth, "pos": v.pos})
+		emit({"t": "gold", "u": scorer, "amount": worth * gain, "pos": v.pos})
 	_share_xp(enemy, v.pos, 110.0 + 42.0 * v.level, 18.0)
+	if v.pizza:                                        # it would be a sin to let it go cold
+		v.pizza = false
+		if scorer and scorer.alive:
+			heal(scorer, scorer, scorer.max_hp * 0.12, false)
+		emit({"t": "order_lost", "u": v, "by": scorer})
 	emit({"t": "kill", "u": scorer, "v": v, "assists": helpers, "by": killer, "shutdown": v.streak >= 3})
 	v.streak = 0
 
 func _monster_down(killer: Unit, v: Unit) -> void:
 	var c := camps[v.camp]
 	c.unit = null
+	c.beaten += 1
 	var team := killer.team if killer and killer.team < 2 else -1
-	if v.key == "mire":
-		c.at = t + MIRE_RESPAWN
-	elif v.key == "king":
-		c.at = t + KING_RESPAWN
+	if v.key == "siren":
+		c.at = t + SIREN_RESPAWN * (0.6 if quick else 1.0)
+	elif v.key == "mountain":
+		c.at = t + MOUNTAIN_RESPAWN * (0.6 if quick else 1.0)
 	else:
 		c.at = t + CAMP_RESPAWN
 	if team < 0:
 		return
-	if v.key == "mire" or v.key == "king":
-		if v.key == "mire":
-			mire_stacks[team] += 1
+	if v.key == "siren" or v.key == "mountain":
+		if v.key == "siren":
+			siren_stacks[team] += 1
 		else:
-			king_until[team] = t + KING_BUFF
+			mountain_until[team] = t + MOUNTAIN_BUFF
 		for h in heroes:
 			if h.team == team:
-				_gain_gold(h, 100.0 if v.key == "mire" else 250.0)
-				gain_xp(h, 120.0 if v.key == "mire" else 300.0)
+				_gain_gold(h, 100.0 if v.key == "siren" else 250.0)
+				gain_xp(h, 120.0 if v.key == "siren" else 300.0)
 				recalc(h)
 		emit({"t": "objective", "key": v.key, "team": team, "u": killer})
 	else:
 		if killer.kind == Unit.Kind.HERO:
+			var pay := v.bounty * (1.0 if killer.role == "alleys" else GUEST)
 			killer.cs += 3
-			_gain_gold(killer, v.bounty)
-			emit({"t": "gold", "u": killer, "amount": v.bounty, "pos": v.pos})
-		_share_xp(team, v.pos, v.xp_value)
+			_gain_gold(killer, pay)
+			emit({"t": "gold", "u": killer, "amount": pay * gain, "pos": v.pos})
+			if not _pocket(killer, FOOD[v.key], v.pos):
+				food.append({"kind": FOOD[v.key], "pos": v.pos, "until": t + FOOD_LIES})
+		_share_xp(team, v.pos, v.xp_value * (1.0 if killer.role == "alleys" else GUEST))
 
 func _respawn(u: Unit) -> void:
 	u.alive = true
@@ -1588,7 +1985,7 @@ func _spawn_wave() -> void:
 			if wave_no % 3 == 0 or t > 1200.0:
 				types.insert(3, "siege")
 			var strong: bool = gate_open[1 - team][lane]
-			var king: bool = t < king_until[team]
+			var king: bool = t < mountain_until[team]
 			var wave := Unit.Wave.new()
 			for i in types.size():
 				var ty: String = types[i]
@@ -1611,7 +2008,7 @@ func _spawn_wave() -> void:
 				m.ad = {"melee": 12.0 + 0.9 * age, "ranged": 22.0 + 1.6 * age, "siege": 38.0 + 2.2 * age}[ty]
 				m.atk_range = {"melee": 1.3, "ranged": 5.2, "siege": 5.8}[ty]
 				m.aspd = {"melee": 1.0, "ranged": 0.67, "siege": 0.8}[ty]
-				m.bounty = {"melee": 21.0, "ranged": 15.0, "siege": 58.0}[ty] + age * 0.35
+				m.bounty = {"melee": 23.0, "ranged": 17.0, "siege": 62.0}[ty] + age * 0.35
 				m.xp_value = {"melee": 62.0, "ranged": 32.0, "siege": 92.0}[ty]
 				m.radius = 0.6 if ty == "siege" else 0.4
 				m.sight = 9.5
@@ -1664,7 +2061,7 @@ func _update_minion(m: Unit) -> void:
 		m.goal = ahead + (ahead - map.lane_point(m.lane, s)).normalized().orthogonal() * m.file
 		m.pace = m.wave.dress((s if m.team == 0 else map.lane_len[m.lane] - s) + m.row - m.ms * t)
 	var dir := m.goal - m.pos
-	if dir.length_squared() > 1.0:         # shorter only in front of the enemy Great Lantern
+	if dir.length_squared() > 1.0:         # shorter only in front of the enemy Great Oven
 		_minion_walk(m, dir.normalized(), m.pace)
 
 const FILE := 1.15         # a wave marches three abreast, this far apart, melee in front and ranged behind
@@ -1727,9 +2124,11 @@ func _notice(u: Unit) -> void:
 	u.touch.clear()
 	var at := u.pos
 	var hero := u.kind == Unit.Kind.HERO
-	var lists: Array = [heroes, monsters, structures, minions] if hero else [heroes, lane_minions[u.lane][0], lane_minions[u.lane][1]]
+	var lists: Array = [heroes, monsters, structures, bars, minions] if hero else [heroes, lane_minions[u.lane][0], lane_minions[u.lane][1]]
 	if not hero and (u.target != null or absf(at.x - GameMap.CENTER_X) > 55.0):
 		lists.append(structures)      # on the march, only the ones in the base stand near the road
+	if not hero and table != null and absf(at.x - GameMap.CENTER_X) < 6.0:
+		lists.append(bars)
 	for l: Array in lists:
 		for v: Unit in l:
 			var p := v.pos
@@ -1814,7 +2213,7 @@ func _in_way(u: Unit, dir: Vector2, reach: float) -> Unit:
 ## walk, a hero who is attacking or casting stands firm, and one between attacks only slips sideways.
 func _separate() -> void:
 	for h in heroes:
-		if not h.alive:
+		if not h.alive or h.boat >= 0:
 			continue
 		if (tick + h.id) % 8 == 0:
 			_notice(h)
@@ -1895,41 +2294,51 @@ func _update_camps() -> void:
 			m.camp = i
 			m.home = m.pos
 			match m.key:
-				"mire":
-					m.name = "Mother Mire"
+				"siren":
+					m.name = Game.SIREN
 					m.max_hp = 3600 + 210 * age
 					m.ad = 95 + 5 * age
 					m.radius = 1.6
 					m.armor = 25
 					m.mr = 25
 					m.atk_range = 2.6
-				"king":
-					m.name = "The Unlit King"
+				"mountain":
+					m.name = Game.MOUNTAIN
 					m.max_hp = 5600 + 210 * age
 					m.ad = 190 + 7 * age
 					m.radius = 1.9
 					m.armor = 60
 					m.mr = 50
 					m.atk_range = 3.0
-				"boar":
-					m.max_hp = 1050 + 70 * age
-					m.ad = 58 + 3.2 * age
-					m.bounty = 92 + age
+				"gatto":
+					m.max_hp = 1050 + 35 * age
+					m.ad = 58 + 1.6 * age
+					m.bounty = BOUNTY.gatto + age
 					m.xp_value = 235 + 7 * age
 					m.radius = 0.9
-				"toad":
-					m.max_hp = 900 + 60 * age
-					m.ad = 50 + 2.8 * age
-					m.bounty = 80 + age
+				"gabbiano":
+					m.max_hp = 900 + 30 * age
+					m.ad = 50 + 1.4 * age
+					m.bounty = BOUNTY.gabbiano + age
 					m.xp_value = 205 + 7 * age
 					m.radius = 0.8
-				"shell":
-					m.max_hp = 1150 + 75 * age
-					m.ad = 42 + 2.5 * age
+				"granchio":
+					m.max_hp = 1150 + 37 * age
+					m.ad = 42 + 1.25 * age
 					m.armor = 30
-					m.bounty = 86 + age
+					m.bounty = BOUNTY.granchio + age
 					m.xp_value = 220 + 7 * age
 					m.radius = 0.9
+			var times := mini(c.beaten, TOUGHEST)
+			m.level = 1 + times
+			if c.side != 2:
+				m.max_hp *= 1.0 + TOUGHER * times
+				m.ad *= 1.0 + TOUGHER * times
+				m.bounty *= 1.0 + RICHER * times
+				m.xp_value *= 1.0 + RICHER * times
+			else:                                    # the bosses have their own growth; each defeat adds a little
+				m.max_hp *= 1.0 + 0.08 * times
+				m.ad *= 1.0 + 0.05 * times
 			m.hp = m.max_hp
 			m.aspd = 0.65
 			m.aspd_now = 0.65
@@ -1938,7 +2347,7 @@ func _update_camps() -> void:
 			m.vis_mask = 0
 			c.unit = m
 			monsters.append(m)
-			if m.key == "mire" or m.key == "king":
+			if m.key == "siren" or m.key == "mountain":
 				emit({"t": "spawn", "key": m.key})
 
 func _update_monster(m: Unit) -> void:
@@ -1949,7 +2358,7 @@ func _update_monster(m: Unit) -> void:
 	if m.windup_target != null:
 		if t >= m.windup_end:
 			_release_attack(m)
-			if m.key == "king":
+			if m.key == "mountain":
 				for h in heroes:
 					if h.alive and h.pos.distance_to(m.pos) < 5.0:
 						damage(m, h, m.ad * 0.25, "magic", {})
@@ -2015,12 +2424,98 @@ func _update_structure(s: Unit) -> void:
 
 # ---------------------------------------------------------------- vision
 
-func _update_lanterns(dt: float) -> void:
-	for i in lanterns.size():
-		var l := lanterns[i]
+## Scooters take the short cut across all three lanes. They stop for nobody; anyone in the way is sent spinning.
+func _update_traffic() -> void:
+	if t >= traffic_at - TRAFFIC_WARN and not horned:
+		horned = true
+		emit({"t": "horn"})
+	if t >= traffic_at:
+		traffic_at += TRAFFIC_EVERY
+		horned = false
+		for side in 2:
+			for i in 3:
+				scooters.append({"id": next_id, "side": side, "s": -7.0 * i, "pos": map.shortcuts[side].sample_baked(0.0), "dir": Vector2.DOWN, "hit": []})
+				next_id += 1
+	if scooters.is_empty():
+		return
+	for sc in scooters:
+		sc.s += SCOOTER_PACE * DT
+		if sc.s < 0.0:
+			continue
+		var p := map.shortcuts[sc.side].sample_baked(sc.s)
+		if sc.s > 0.5:
+			sc.dir = (p - sc.pos).normalized()
+		sc.pos = p
+		for u in heroes:
+			_bump(sc, u)
+		for u in minions:
+			_bump(sc, u)
+	scooters = scooters.filter(func(sc: Dictionary) -> bool: return sc.s < map.shortcuts[sc.side].get_baked_length())
+
+func _bump(sc: Dictionary, u: Unit) -> void:
+	if not u.alive or u.dash_left > 0.0:
+		return
+	var o: Vector2 = u.pos - sc.pos
+	var r := SCOOTER_R + u.radius
+	if o.length_squared() > r * r or sc.hit.has(u.id):
+		return
+	sc.hit.append(u.id)
+	if u.key == "nunzia":                 # one of their own: they give her a tow
+		add_effect(u, Unit.Fx.HASTE, 2.5, 0.3, u)
+		emit({"t": "tow", "u": u})
+		return
+	var side: Vector2 = sc.dir.orthogonal()
+	if side.dot(o) < 0.0:
+		side = -side
+	var hurt := 30.0 + u.max_hp * (0.04 if u.kind == Unit.Kind.HERO else 0.15)
+	damage(null, u, minf(hurt, u.hp - 1.0), "true", {})      # it never finishes anyone off
+	shove(u, side * 1.9 + sc.dir * 0.8, 0.35)
+	emit({"t": "bonk", "u": u, "pos": sc.pos})
+
+func _brew(l: Dictionary, dt: float) -> void:
+	if l.team < 0:
+		l.cups = 0
+		return
+	var fast := false
+	for h in heroes:
+		if not h.alive or h.team != l.team:
+			continue
+		var d := h.pos.distance_to(l.pos)
+		fast = fast or h.passive() == "kindle" and d < 6.0
+		if d < 2.4 and l.cups > 0 and t >= h.coffee_at and (h.hp < h.max_hp * 0.75 or h.mana < h.max_mana * 0.4):
+			l.cups -= 1
+			h.coffee_at = t + COFFEE_WAIT
+			var good := 1.0
+			if l.paid >= 0 and l.paid != h.id:             # somebody has paid for this one, no matter for which side
+				good = PAID_BETTER
+				for o in heroes:
+					if o.id == l.paid:
+						_gain_gold(o, PAID_THANKS)
+						emit({"t": "paid_drunk", "u": h, "by": o, "pos": l.pos})
+				l.paid = -1
+			heal(h, h, (40.0 + h.max_hp * 0.08) * good, false)
+			h.mana = minf(h.max_mana, h.mana + h.max_mana * 0.10 * good)
+			add_effect(h, Unit.Fx.HASTE, 3.0, 0.2, h)
+			emit({"t": "coffee", "u": h, "pos": l.pos})
+			if l.paid < 0 and h.gold >= PAID_PRICE:        # and leaves one for whoever comes next
+				h.gold -= PAID_PRICE
+				l.paid = h.id
+				emit({"t": "paid_left", "u": h, "pos": l.pos})
+	if l.cups < CAFE_CUPS:
+		l.brewed += dt * (2.0 if fast else 1.0)
+		if l.brewed >= CAFE_BREW:
+			l.brewed = 0.0
+			l.cups += 1
+	else:
+		l.brewed = 0.0
+
+func _update_cafes(dt: float) -> void:
+	for i in cafes.size():
+		var l := cafes[i]
 		if l.team >= 0 and t >= l.until:
 			l.team = -1
-			emit({"t": "lantern_out", "i": i})
+			emit({"t": "cafe_out", "i": i})
+		_brew(l, dt)
 		var near := [null, null]
 		for h in heroes:
 			if h.alive and h.pos.distance_to(l.pos) < 2.4:
@@ -2030,20 +2525,258 @@ func _update_lanterns(dt: float) -> void:
 			who = 0
 		elif near[1] and not near[0]:
 			who = 1
-		if who >= 0 and (l.team != who or l.until - t < LANTERN_BURN * 0.5):
+		if who >= 0 and (l.team != who or l.until - t < CAFE_BURN * 0.5):
 			if l.by != who:
 				l.by = who
 				l.progress = 0.0
 			l.progress += dt
-			if l.progress >= LANTERN_TIME:
+			if l.progress >= CAFE_TIME:
+				if l.team != who:
+					l.cups = 1
+					l.brewed = 0.0
 				l.team = who
-				l.until = t + LANTERN_BURN
+				l.until = t + CAFE_BURN
 				l.progress = 0.0
 				_gain_gold(near[who], 20.0)
 				gain_xp(near[who], 25.0)
-				emit({"t": "lantern", "i": i, "team": who, "u": near[who]})
+				emit({"t": "cafe", "i": i, "team": who, "u": near[who]})
 		else:
 			l.progress = maxf(0.0, float(l.progress) - dt)
+
+## The neighbourhood lottery: a crier calls a number and a place, and the side that holds the table wins what the number means.
+func _update_lotto(dt: float) -> void:
+	if lotto.lane < 0:
+		if t >= lotto.at - LOTTO_WARN:
+			lotto.lane = rng.randi_range(0, 2)
+			lotto.n = LOTTO_NUMBERS[rng.randi_range(0, LOTTO_NUMBERS.size() - 1)]
+			lotto.by = -1
+			lotto.progress = 0.0
+			emit({"t": "lotto_call", "n": lotto.n, "lane": lotto.lane})
+		return
+	if not lotto.open:
+		if t >= lotto.at:
+			lotto.open = true
+			table = _body(LOTTO_SPOTS[lotto.lane] + LOTTO_TABLE, LOTTO_BODY)
+			bars.append(table)
+			emit({"t": "lotto_open", "n": lotto.n, "lane": lotto.lane})
+		return
+	var near := [null, null]
+	for h in heroes:
+		if h.alive and h.pos.distance_to(LOTTO_SPOTS[lotto.lane]) < LOTTO_R:
+			near[h.team] = h
+	if near[0] and near[1]:
+		return                                     # nobody gives way, nothing is drawn
+	var who := 0 if near[0] else (1 if near[1] else -1)
+	if who < 0:
+		lotto.progress = maxf(0.0, float(lotto.progress) - dt)
+	else:
+		if lotto.by != who:
+			lotto.by = who
+			lotto.progress = 0.0
+		lotto.progress += dt
+		if lotto.progress >= LOTTO_TIME:
+			_lotto_prize(who, lotto.n)
+			emit({"t": "lotto_won", "n": lotto.n, "lane": lotto.lane, "team": who, "u": near[who]})
+			_lotto_over()
+			return
+	if t >= lotto.at + LOTTO_STAYS and lotto.progress <= 0.0:
+		emit({"t": "lotto_gone", "n": lotto.n, "lane": lotto.lane})
+		_lotto_over()
+
+func _lotto_over() -> void:
+	if table != null:
+		table.alive = false
+		bars.erase(table)
+		table = null
+	lotto.lane = -1
+	lotto.open = false
+	lotto.at += LOTTO_EVERY * (0.7 if quick else 1.0)
+
+func _lotto_prize(team: int, n: int) -> void:
+	match n:
+		46:
+			for h in heroes:
+				if h.team == team:
+					_gain_gold(h, LOTTO_GOLD)
+					emit({"t": "gold", "u": h, "amount": LOTTO_GOLD * gain, "pos": h.pos})
+		52:
+			for h in heroes:
+				if h.team == team and h.alive:
+					heal(h, h, h.max_hp * 0.30, false)
+					h.mana = minf(h.max_mana, h.mana + h.max_mana * 0.30)
+		22:
+			mad_until[team] = t + LOTTO_MAD
+			for h in heroes:
+				if h.team == team and h.alive:
+					add_effect(h, Unit.Fx.HASTE, LOTTO_MAD, 0.12, h)
+					add_effect(h, Unit.Fx.ASPD, LOTTO_MAD, 0.20, h)
+		90:
+			fear_until[1 - team] = t + LOTTO_FEAR
+
+## Somebody on the channel wants a pizza. Whoever passes their own kitchen meanwhile carries a hot one; the first at the boat gets the tip.
+static func basket_spot(pair: int, side: int) -> Vector2:
+	return BASKET_HOUSES[pair][side] + Vector2(0, 1.45)
+
+## Something warm in a basket on a rope, one on each half of the city. Whoever comes first takes it, from either side.
+func _update_baskets() -> void:
+	if baskets.pair < 0:
+		if t >= baskets.at:
+			baskets.pair = rng.randi_range(0, BASKET_HOUSES.size() - 1)
+			baskets.left = [true, true]
+			baskets.until = t + BASKET_STAYS
+			emit({"t": "basket_down", "pair": baskets.pair})
+		return
+	for side in 2:
+		if not baskets.left[side]:
+			continue
+		var first: Unit = null
+		var d := BASKET_R
+		for h in heroes:
+			var far := h.pos.distance_to(basket_spot(baskets.pair, side))
+			if h.alive and far < d:
+				d = far
+				first = h
+		if first:
+			baskets.left[side] = false
+			heal(first, first, 50.0 + first.max_hp * 0.10, false)
+			first.mana = minf(first.max_mana, first.mana + first.max_mana * 0.12)
+			_gain_gold(first, BASKET_GOLD)
+			emit({"t": "basket_taken", "pair": baskets.pair, "side": side, "u": first})
+	if t >= baskets.until or not baskets.left[0] and not baskets.left[1]:
+		baskets.pair = -1
+		baskets.at += BASKET_EVERY * (0.7 if quick else 1.0)
+
+## Where the boat is now.
+func taxi_at(x: Dictionary) -> Vector2:
+	return map.taxi_ways[x.line].sample_baked(x.s)
+
+## Which water taxi would get someone there sooner than their own feet, or -1.
+func taxi_for(u: Unit, p: Vector2) -> int:
+	var walk := (u.pos.distance_to(p) * 1.15 + map.wet_way(u.pos, p) * (1.0 / GameMap.WADE - 1.0)) / maxf(1.0, u.ms)
+	for x: Dictionary in taxis:
+		if x.end < 0 or t < x.ready - 1.0 or x.rider != null:
+			continue
+		var c := map.taxi_ways[x.line]
+		var far := c.get_baked_length()
+		var here := u.pos.distance_to(map.taxi_stop(x.line, x.end))
+		var there := map.taxi_stop(x.line, 1 - x.end).distance_to(p)
+		if here < 16.0 and there < 30.0 and (here + there) * 1.1 / maxf(1.0, u.ms) + far / TAXI_PACE + TAXI_BOARD + 3.0 < walk:
+			return x.line
+	return -1
+
+func _update_taxis() -> void:
+	for x: Dictionary in taxis:
+		var far := map.taxi_ways[x.line].get_baked_length()
+		var u: Unit = x.rider
+		if u != null and (not u.alive or u.stunned(t) or u.push_until > t or u.dash_left > 0.0 or u.pos.distance_to(taxi_at(x)) > 0.6):
+			_leave_taxi(x, true)
+			u = null
+		if x.end < 0:
+			var goal := far if x.to == 1 else 0.0
+			var left := absf(goal - x.s)
+			var from_shore := minf(minf(x.s, far - x.s), left)
+			x.s = move_toward(x.s, goal, TAXI_PACE * clampf(0.35 + from_shore * 0.35, 0.35, 1.0) * DT)
+			if u != null:
+				u.pos = taxi_at(x)
+			if is_equal_approx(x.s, goal):
+				x.end = x.to
+				x.ready = t + TAXI_REST
+				x.since = t
+				if u != null:
+					_leave_taxi(x, false)
+			continue
+		if t < x.ready:
+			continue
+		var first: Unit = null
+		var called := false
+		for h in heroes:
+			if h.hail != x.line or not h.alive:
+				continue
+			if h.pos.distance_to(map.taxi_stop(x.line, x.end)) < TAXI_R:
+				if (first == null or h == x.get("next")) and can_act(h) and t - h.last_hurt > TAXI_CALM and h.push_until < t:
+					first = h
+			elif h.pos.distance_to(map.taxi_stop(x.line, 1 - x.end)) < TAXI_R + 4.0:
+				called = true
+		if first != null:
+			x.board = x.board + DT if x.get("next") == first else 0.0
+			x["next"] = first
+			if x.board >= TAXI_BOARD:
+				x.rider = first
+				x.board = 0.0
+				first.boat = x.line
+				first.hail = -1
+				first.path.clear()
+				first.order = Unit.Order.IDLE
+				first.order_at = t
+				first.target = null
+				_cancel_windup(first)
+				first.pos = taxi_at(x)
+				_send_taxi(x)
+			continue
+		x.board = 0.0
+		x["next"] = null
+		if called or x.end == 1 and t - x.since > TAXI_BACK:
+			_send_taxi(x)
+
+func _send_taxi(x: Dictionary) -> void:
+	x.to = 1 - x.end
+	x.end = -1
+	emit({"t": "taxi", "line": x.line, "u": x.rider, "to": x.to, "pos": taxi_at(x)})
+
+## Out of the boat: onto the steps at the end of the ride, or into the water on the way.
+func _leave_taxi(x: Dictionary, wet: bool) -> void:
+	var u: Unit = x.rider
+	x.rider = null
+	if u == null:
+		return
+	u.boat = -1
+	if not u.alive:
+		return
+	if wet:
+		if u.dash_left <= 0.0:
+			u.pos = map.settle(u.pos)
+	else:
+		u.pos = map.settle(map.taxi_stop(x.line, x.end))
+		if u.order in [Unit.Order.MOVE, Unit.Order.AMOVE] and u.goal.distance_to(u.pos) > 0.5:
+			_path_to(u, u.goal, false)       # an order given on board is carried out on land
+	emit({"t": "taxi_off", "u": u, "wet": wet, "pos": u.pos, "line": x.line})
+
+func _update_order() -> void:
+	if order.spot < 0:
+		if t >= order.at:
+			order.spot = rng.randi_range(0, ORDER_SPOTS.size() - 1)
+			order.until = t + ORDER_STAYS
+			emit({"t": "order", "spot": order.spot})
+		return
+	var first: Unit = null
+	var bd := ORDER_R
+	for h in heroes:
+		if not h.alive:
+			continue
+		if not h.pizza and h.pos.distance_to(GameMap.CORE[h.team]) < KITCHEN_R:
+			h.pizza = true
+			emit({"t": "order_box", "u": h, "spot": order.spot})
+		elif h.pizza:
+			var d := h.pos.distance_to(ORDER_SPOTS[order.spot])
+			if d < bd:
+				bd = d
+				first = h
+	if first:
+		for h in heroes:
+			if h.team == first.team:
+				var tip := ORDER_TIP if h == first else ORDER_SHARE
+				_gain_gold(h, tip)
+				emit({"t": "gold", "u": h, "amount": tip * gain, "pos": h.pos})
+		gain_xp(first, 60.0)
+		emit({"t": "order_done", "u": first, "team": first.team, "spot": order.spot})
+	elif t >= order.until:
+		emit({"t": "order_gone", "spot": order.spot})
+	else:
+		return
+	order.spot = -1
+	order.at += ORDER_EVERY * (0.7 if quick else 1.0)
+	for h in heroes:
+		h.pizza = false
 
 func _update_vision(team: int) -> void:
 	var bit := 1 << team
@@ -2091,7 +2824,7 @@ func point_visible(team: int, p: Vector2, eyes: Array[Unit]) -> bool:
 		if d < 4.0 or map.clear_line(e.pos, p):
 			return true
 	if patch == 0:
-		for l in lanterns:
-			if l.team == team and p.distance_to(l.pos) < LANTERN_SIGHT and map.clear_line(l.pos, p):
+		for l in cafes:
+			if l.team == team and p.distance_to(l.pos) < CAFE_SIGHT and map.clear_line(l.pos, p):
 				return true
 	return false

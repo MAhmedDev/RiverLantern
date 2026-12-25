@@ -9,10 +9,10 @@ func ok(what: String, good: bool, extra := "") -> void:
 	bad += 0 if good else 1
 
 ## A world with ten heroes and nobody at the controls.
-func world() -> World:
+func world(first := "") -> World:
 	var w := World.new(7)
 	for role: String in Heroes.ROLES:
-		var two := Heroes.for_role(role)
+		var two := Heroes.pair(role, w.rng, [first])
 		for team in 2:
 			w.add_hero(two[team], team)
 	w.next_wave = INF
@@ -20,10 +20,297 @@ func world() -> World:
 
 func _init() -> void:
 	_tower()
-	_king()
+	_mountain()
 	_area()
-	_dash()
+	_steps()
+	_taxi()
+	_wade()
+	_hunt()
+	_cook()
+	_bargain()
+	_undo()
+	_pavement()
+	_rested()
+	_orders()
+	for n in 3:                                      # the first, second and third hero of every place
+		_dash(n)
 	quit(bad)
+
+## What was bought or sold by mistake can be taken back in full, until the hero leaves home.
+func _undo() -> void:
+	var w := world()
+	var u := w.heroes[0]
+	w.step()
+	u.gold = 3000.0
+	u.items.assign(["boots"])
+	var cheap: String = Items.DB.keys().filter(func(k: String) -> bool: return not Items.DB[k].has("from") and Items.DB[k].cost < 900 and k != "boots" and not Items.DB[k].has("starter"))[0]
+	w.buy(u, cheap)
+	var less := u.gold
+	w.sell(u, 0)
+	ok("undo gives a sale back", w.undo(u) and u.items == ["boots", cheap] and is_equal_approx(u.gold, less))
+	ok("undo gives a purchase back in full", w.undo(u) and u.items == ["boots"] and is_equal_approx(u.gold, 3000.0) and not w.undo(u))
+	w.buy(u, cheap)
+	u.pos = GameMap.FOUNTAIN[u.team] + (GameMap.CORE[0] - GameMap.FOUNTAIN[0]).normalized() * 20.0 * (1.0 if u.team == 0 else -1.0)
+	w.step()
+	u.pos = GameMap.FOUNTAIN[u.team]
+	w.step()
+	ok("no undo after leaving home", not w.undo(u) and u.items.has(cheap))
+
+## The pavement is for walking on, the same on both halves, and never leads through a block into another street.
+func _pavement() -> void:
+	var m := GameMap.new()
+	var open := 0
+	var odd := 0
+	for y in GameMap.H:
+		for x in GameMap.W:
+			var i := y * GameMap.W + x
+			open += int(m.walk[i] == 1 and m.street[i] == 0)
+			odd += int(m.walk[i] != m.walk[y * GameMap.W + GameMap.W - 1 - x])
+	ok("one can walk on the pavement, alike on both halves", open > 900 and odd == 0, "%d m2, %d uneven" % [open, odd])
+
+## Whoever comes from home walks faster, until the first blow.
+func _rested() -> void:
+	var w := world()
+	var u := w.heroes[0]
+	var foe: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team != u.team)[0]
+	w.t = 100.0
+	w.step()
+	u.pos = GameMap.CORE[u.team]
+	w.step()
+	var quick := u.ms_now
+	w.damage(foe, u, 10.0, "phys", {})
+	w.step()
+	ok("quick feet from home, until the first blow", quick > u.ms * 1.7 and u.ms_now < u.ms * 1.05, "%.2f then %.2f" % [quick, u.ms_now])
+
+## The team does what the player asks, answers, and says no when it would only lose.
+func _orders() -> void:
+	var w := Match.setup(GameMap.new(), 5, ["hard", "hard"])
+	while w.t < 200.0:
+		w.step()
+	var b: TeamBrain = w.brains[0]
+	var me: Unit = b.bots[2].me
+	b.bots.remove_at(2)                              # that one is played by us
+	var said := []
+	b.ask(0, me)
+	for i in 75:
+		w.step()
+		for e in w.events:
+			if e.t == "say" and e.team == 0:
+				said.append(e.text)
+		w.events.clear()
+	ok("group with me: they come and say so", b.bots.any(func(x: Bot) -> bool: return x.job.type == "rally") and not said.is_empty(), str(said))
+	var down := 0
+	for h in w.heroes:                               # three of theirs are out of it: now is the time
+		if h.team == 1 and down < 3:
+			h.alive = false
+			h.respawn_at = w.t + 60.0
+			down += 1
+	b.ask(2, me)
+	for i in 45:
+		w.step()
+	ok("push: the team plan is the one asked for", b.plan.get("asked", false) and b.plan.type == "siege" and b.bots.any(func(x: Bot) -> bool: return x.job.get("push", false)), str(b.plan.type))
+	for h in w.heroes:
+		if h.team == 0:
+			h.hp = h.max_hp * 0.1
+	b.ask(1, me)
+	ok("no big monster when it is not there or cannot be won", b.order.is_empty() and not b.replies.is_empty(), b.replies[0].text)
+
+## The slipper is for those who work the alleys, hits animals and never heroes, and an animal comes back stronger and pays guests less.
+func _hunt() -> void:
+	var w := world()
+	var pro: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.role == "alleys" and h.team == 0)[0]
+	var guest: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.role == "carry" and h.team == 0)[0]
+	var foe: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == 1)[0]
+	ok("only the alleys get the slipper", pro.ability(5).kind == "smite" and guest.ability(5).kind == "mend")
+	while w.t < World.CAMP_FIRST + 2.0:
+		w.step()
+	var first: Array[float] = []
+	var got := {}
+	for n in 3:
+		var c := w.camps[0]
+		while c.unit == null:
+			w.step()
+		var m: Unit = c.unit
+		first.append(m.max_hp)
+		var who: Unit = [pro, guest, pro][n]
+		for h in w.heroes:
+			h.pos = GameMap.FOUNTAIN[h.team]
+		who.pos = m.pos + Vector2(2, 0)
+		foe.pos = m.pos + Vector2(2.5, 0.5)
+		for i in 15:                              # long enough to be seen
+			w.step()
+		var gold := who.gold
+		var xp := who.xp
+		var level := who.level
+		if n == 0:
+			var before := foe.hp
+			who.cd[5] = 0.0
+			var hp := m.hp
+			ok("the slipper takes the animal, not the hero beside it", w.cast(who, 5, foe.pos) and foe.hp == before and absf(hp - m.hp - Heroes.slipper(who.level)) < 1.0, "%.0f off" % (hp - m.hp))
+			who.cd[5] = 0.0
+			w.monsters.map(func(o: Unit) -> void: if o != m: o.alive = false)
+			ok("the slipper needs something to hit", not w.cast(guest, 5, m.pos) or guest.ability(5).kind == "mend")
+		w.damage(who, m, 99999.0, "true", {})
+		got[n] = [who.gold - gold, who.xp - xp if who.level == level else -1.0, m.bounty]
+	ok("an animal comes back stronger each time", first[1] > first[0] * 1.08 and first[2] > first[1] * 1.05, "%.0f, %.0f, %.0f" % first)
+	ok("those who work the alleys are paid more", absf(got[0][0] / got[0][2] - 1.0) < 0.02 and absf(got[1][0] / got[1][2] - World.GUEST) < 0.02, "%.0f and %.0f gold" % [got[0][0], got[1][0]])
+	w.dispose()
+
+## An animal's ingredient goes into the bag, helps a little, falls with its carrier, and three by the oven help everybody for a while.
+func _cook() -> void:
+	var w := world()
+	var u: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == 0)[0]
+	var mate: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == 0)[1]
+	var foe: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == 1)[0]
+	while w.camps[0].unit == null:
+		w.step()
+	var m: Unit = w.camps[0].unit
+	u.pos = m.pos + Vector2(2, 0)
+	w.damage(u, m, 99999.0, "true", {})
+	ok("a beaten animal gives its ingredient", u.bag.size() == 1 and u.bag[0] == World.FOOD[m.key], str(u.bag))
+	u.bag.assign(["mozzarella", "anchovies", "clams"])
+	w.recalc(u)
+	var carrying := u.max_hp
+	u.pos = w.map.clamp_walk(Vector2(60, 40))
+	foe.pos = GameMap.FOUNTAIN[1]
+	for h in w.heroes:
+		if h != u:
+			h.pos = GameMap.FOUNTAIN[h.team]
+	w._kill(null, u)
+	ok("who falls drops the ingredients", u.bag.is_empty() and w.food.size() == 3, "%d lying there" % w.food.size())
+	w.recalc(u)
+	ok("carrying mozzarella gives health", carrying > u.max_hp * 1.02, "%.0f to %.0f" % [u.max_hp, carrying])
+	foe.pos = w.food[0].pos
+	w._update_food()
+	ok("a rival can pick them up", not foe.bag.is_empty() and w.food.size() < 3)
+	w.food.clear()
+	foe.bag.clear()
+	var plain := [mate.max_hp, mate.haste]
+	w.recalc(mate)
+	mate.bag.assign(["mozzarella", "anchovies", "clams"])
+	mate.pos = GameMap.CORE[0] + Vector2(-4.5, 0)
+	w._update_food()
+	w.t += World.BAKING + 0.1
+	w._update_food()
+	var fed := [mate.max_hp, mate.haste]
+	ok("three by the oven feed the whole team", mate.bag.is_empty() and w.kitchens[0].in.is_empty() and w.kitchens[0].until > w.t and fed[0] > plain[0] * 1.045 and fed[1] >= plain[1] + World.SLICE_HASTE - 0.1, "health %.0f to %.0f" % [plain[0], fed[0]])
+	w.t = w.kitchens[0].until + 0.1
+	w._update_food()
+	ok("and then it is eaten up", absf(mate.max_hp - plain[0]) < 0.5, "%.0f, before %.0f" % [mate.max_hp, plain[0]])
+	w.dispose()
+
+## The man with the coat sells one thing under the price to whoever comes first, now and then it is a brick, and a brick stuns.
+func _bargain() -> void:
+	var w := world()
+	var u: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == 0)[0]
+	var foe: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == 1)[0]
+	var halves := []
+	for h in w.heroes:
+		h.gold = 5000.0
+	for n in 2:
+		w.t = w.coat.at + 0.1
+		w._update_coat()
+		halves.append(w.coat_pos().x < GameMap.W * 0.5)
+		if n == 0:
+			var id: String = w.coat.item
+			var cost := w.coat_price(u)
+			w.coat.trick = false
+			ok("he is out of reach from home", not w.coat_buy(u) and u.items.is_empty())
+			u.pos = w.coat_pos()
+			ok("he sells for less than the shop", w.coat_buy(u) and u.items.has(id) and absf(5000.0 - u.gold - cost) < 0.5 and cost < Items.DB[id].cost * 0.71, "%s for %d, not %d" % [id, cost, Items.DB[id].cost])
+			ok("whoever comes first", w.coat.spot < 0 and not w.coat_buy(u))
+	ok("one time on each half", halves[0] != halves[1])
+	u.pos = w.coat_pos()
+	u.items.clear()
+	u.gold = 5000.0
+	w.coat.trick = true
+	ok("a brick costs only his fee", w.coat_buy(u) and u.brick and u.items.is_empty() and absf(5000.0 - World.COAT_FEE - u.gold) < 0.5)
+	u.pos = w.map.clamp_walk(Vector2(80, 50))
+	foe.pos = u.pos + Vector2(4, 0)
+	foe.prev = foe.pos
+	var hp := foe.hp
+	ok("one throw", w.throw_brick(u, foe.pos) and not w.throw_brick(u, foe.pos))
+	for i in 12:
+		w._update_shots()
+	ok("a brick hurts and stuns", foe.hp < hp and foe.stunned(w.t), "%.0f off" % (hp - foe.hp))
+	w.dispose()
+
+## From the water beside each bridge a hero climbs straight onto it, wherever they stand.
+func _steps() -> void:
+	var w := world()
+	var h := w.heroes[0]
+	h.max_hp = 1e6
+	var worst := 0.0
+	for y: float in [50.0, 88.0, 12.0]:
+		for from: Vector2 in [Vector2(77, 6), Vector2(80, 6), Vector2(83, 6), Vector2(77, -6), Vector2(80, -6), Vector2(83, -6)]:
+			for to: Vector2 in [Vector2(76, 0), Vector2(80, 0), Vector2(84, 0)]:
+				h.hp = h.max_hp
+				h.pos = w.map.settle(Vector2(from.x, y + from.y))
+				var a := h.pos
+				w.cmd_move(h, Vector2(to.x, y + to.y))
+				var went := 0.0
+				for i in 300:
+					var b := h.pos
+					w.step()
+					went += b.distance_to(h.pos)
+					if h.pos.distance_to(h.goal) < 0.3:
+						break
+				worst = maxf(worst, went / a.distance_to(h.goal))
+	ok("out of the water straight onto a bridge", worst < 1.35, "longest way %.2f of the shortest" % worst)
+
+## Water slows a hero by a quarter, a bridge does not, and a way round it is taken when it is quicker.
+func _wade() -> void:
+	var w := world()
+	var h := w.heroes[0]
+	var took: Array[float] = []
+	for y: float in [50.0, 63.0]:
+		h.pos = w.map.settle(Vector2(78, y))
+		w.cmd_move(h, Vector2(81.5, y))
+		w.step()
+		var a := h.pos
+		for i in 15:
+			w.step()
+		took.append(a.distance_to(h.pos))
+	ok("wading is slower than walking", absf(took[1] / took[0] - GameMap.WADE) < 0.03, "%.2f of the usual speed" % (took[1] / took[0]))
+	var worst := 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 300:
+		var a := w.map.settle(Vector2(rng.randf_range(62, 98), rng.randf_range(8, 92)))
+		var b := w.map.settle(Vector2(rng.randf_range(62, 98), rng.randf_range(8, 92)))
+		var way := w.map.find_path(0, a, b)
+		if w.map.walk_line(a, b):
+			worst = maxf(worst, w.map.toil(a, way) - w.map.toil(a, PackedVector2Array([b])))
+	ok("never a slower way than straight ahead", worst < 0.6, "worst %.2f" % worst)
+
+func _taxi() -> void:
+	for line in 2:
+		var w := world()
+		var h := w.heroes[line]
+		while w.t < World.TAXI_FIRST:
+			w.step()
+		h.pos = w.map.settle(Vector2(80, 50))
+		w.cmd_board(h, line)
+		var t0 := w.t
+		var left := -1.0
+		while w.t < t0 + 20.0 and not (left > 0.0 and h.boat < 0):
+			w.step()
+			if h.boat >= 0 and left < 0.0:
+				left = w.t
+		ok("water taxi to the %s lane" % ["top", "bottom"][line], left > 0.0 and absf(h.pos.y - [12.0, 88.0][line]) < 7.0, "aboard after %.1f s, there after %.1f s, at %s" % [left - t0, w.t - t0, h.pos])
+		# the boat goes home by itself; a knock throws the passenger into the water
+		while w.taxis[line].end != 0:
+			w.step()
+		h.pos = w.map.settle(Vector2(80, 50))
+		w.cmd_board(h, line)
+		while h.boat < 0 and w.t < t0 + 90.0:
+			w.step()
+		for i in 45:
+			w.step()
+		w.shove(h, Vector2(1.5, 0))
+		for i in 15:
+			w.step()
+		ok("a knock ends the ride", h.boat < 0 and w.taxis[line].rider == null and w.map.walkable(h.pos), str(h.pos))
 
 func _tower() -> void:
 	var w := world()
@@ -45,16 +332,16 @@ func _tower() -> void:
 	ok("tower: first shot on a hero has no bonus", hits.size() > 0 and absf(hits[0] / plain - 1.0) < 0.02, "shots as multiples of the basic damage: %s" % str(got))
 	w.dispose()
 
-func _king() -> void:
+func _mountain() -> void:
 	var w := world()
 	var h := w.heroes[0]
 	var before := h.ad
-	w.king_until[h.team] = w.t + 2.0
+	w.mountain_until[h.team] = w.t + 2.0
 	w.recalc(h)
 	var during := h.ad
 	for i in 120:
 		w.step()
-	ok("King's strength ends on time", during > before and is_equal_approx(h.ad, before), "attack %.1f before, %.1f during, %.1f two seconds after it should end" % [before, during, h.ad])
+	ok("The Mountain's strength ends on time", during > before and is_equal_approx(h.ad, before), "attack %.1f before, %.1f during, %.1f two seconds after it should end" % [before, during, h.ad])
 	w.dispose()
 
 func _area() -> void:
@@ -63,7 +350,7 @@ func _area() -> void:
 			var a := Heroes.ability(key, slot)
 			if a.kind != "zone":
 				continue
-			var w := world()
+			var w := world(key)
 			var u: Unit = w.heroes.filter(func(x: Unit) -> bool: return x.key == key)[0]
 			var v: Unit = w.heroes.filter(func(x: Unit) -> bool: return x.team != u.team)[0]
 			u.ranks[slot] = 1
@@ -88,11 +375,14 @@ func _area() -> void:
 			ok("%s's area deals its damage per second for its whole time" % key, absf(sum / want - 1.0) < 0.05, "%.0f of %.0f" % [sum, want])
 			w.dispose()
 
-func _dash() -> void:
+func _dash(n: int) -> void:
 	# A hero stunned halfway through a dash across a wall must not be left standing inside it.
 	var stuck := 0
 	var tried := 0
-	var w := world()
+	var w := World.new(7)
+	for role: String in Heroes.ROLES:
+		w.add_hero(Heroes.for_role(role)[n], 0)
+	w.next_wave = INF
 	for h in w.heroes:
 		for slot in 4:
 			var a := h.ability(slot)

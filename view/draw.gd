@@ -4,40 +4,72 @@ const INK := Color(0.07, 0.07, 0.11, 0.92)
 const PAPER := Color(0.93, 0.88, 0.77)
 const BRASS := Color(0.80, 0.60, 0.30)
 const DIM := Color(0.62, 0.60, 0.58)
+const ABILITIES := preload("res://art/abilities.png")
+const ITEMS := preload("res://art/items.png")
+## Wood, tiles and brass, modelled by tools/build_ui.sh. name -> [picture, empty rim around it, width of its border], in pixels of the screen; the pictures are twice as fine.
+const SKINS := {
+	"panel": [preload("res://art/ui/panel.png"), 10, 30], "tip": [preload("res://art/ui/tip.png"), 10, 14], "off": [preload("res://art/ui/button_off.png"), 4, 13], "hot": [preload("res://art/ui/button_hot.png"), 4, 13],
+	"on": [preload("res://art/ui/button_on.png"), 4, 13], "tube": [preload("res://art/ui/tube.png"), 2, 8], "slot": [preload("res://art/ui/slot.png"), 4, 0], "empty": [preload("res://art/ui/empty.png"), 4, 0], "medal": [preload("res://art/ui/medal.png"), 10, 0],
+	"ring": [preload("res://art/ui/ring.png"), 4, 0], "dock": [preload("res://art/ui/dock.png"), 10, 0], "top": [preload("res://art/ui/top.png"), 10, 0], "map": [preload("res://art/ui/map.png"), 10, 0], "arch": [preload("res://art/ui/arch.png"), 10, 0], "arch_on": [preload("res://art/ui/arch_on.png"), 10, 0]}
+const AWNING := preload("res://art/ui/awning.png")
 var font: Font
-var serif: SystemFont
+var serif: Font = preload("res://art/fonts/NotoSerif-Bold.ttf")
 var buttons: Array[Dictionary] = []
 var panels: Array[Rect2] = []
 var tip: Dictionary = {}
+static var spying := false           # tools/look_text.gd notes where every text lands
+static var finger := Vector2.INF     # and this stands in for the mouse there
+var frames: Array[Rect2] = []
+static var noted: Array[Array] = []   # [who draws, rectangle, text, panel it starts in]
 
 func _init() -> void:
 	font = ThemeDB.fallback_font
-	serif = SystemFont.new()
-	serif.font_names = PackedStringArray(["Noto Serif", "DejaVu Serif", "Liberation Serif", "serif"])
-	serif.font_weight = 700
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 func begin() -> void:
+	if spying:
+		var me := self
+		noted.assign(noted.filter(func(t: Array) -> bool: return t[0] != me))
+		frames.clear()
 	buttons.clear()
 	panels.clear()
 	tip = {}
 
 func mouse() -> Vector2:
-	return get_viewport().get_mouse_position()
+	return get_viewport().get_mouse_position() if finger == Vector2.INF else finger
 
 func txt(p: Vector2, s: String, size_ := 14, c := PAPER, align := 0, f: Font = null, outline := 3) -> void:
 	var fo := f if f else font
-	var w := fo.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
-	p.x -= w * 0.5 * align
+	if align != 0:
+		p.x -= fo.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x * 0.5 * align
+	if spying and s.strip_edges() != "":
+		_note(Rect2(p - Vector2(0, size_ * 0.72), Vector2(fo.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x, size_ * 0.74)), s)
 	if outline > 0:
 		draw_string_outline(fo, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, outline, Color(0, 0, 0, c.a * 0.85))
 	draw_string(fo, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, c)
 
+## One line made small enough for its place, but never smaller than 10.
+func txt_fit(p: Vector2, s: String, width: float, size_ := 14, c := PAPER, f: Font = null) -> void:
+	while size_ > 10 and (f if f else font).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > width:
+		size_ -= 1
+	txt(p, s, size_, c, 0, f)
+
 func wrap_text(p: Vector2, s: String, width: float, size_ := 13, c := PAPER) -> float:
+	if spying and s != "":
+		var all := font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, width, size_)
+		_note(Rect2(p - Vector2(0, size_ * 0.72), all - Vector2(0, size_ * 0.5)), s)
 	draw_multiline_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, width, size_, -1, c)
 	return font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, width, size_).y
+
+func _note(r: Rect2, s: String) -> void:
+	var inside := Rect2()
+	for q in frames:
+		if q.has_point(r.position + Vector2(1, r.size.y * 0.5)):
+			inside = q
+	noted.append([self, r, s, inside])
 
 ## Draws an icon function's result as a picture made once: stamp(r, "ability_icon", [ability, colour, true]).
 ## Use it for anything built from circles, arcs or polygons, which are slow to redraw (see Stamps).
@@ -61,23 +93,105 @@ func dot(p: Vector2, r: float, c: Color) -> void:
 		_disc = ImageTexture.create_from_image(img)
 	draw_texture_rect(_disc, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, c)
 
-func panel(r: Rect2, c := INK, border := BRASS, block := true) -> void:
-	draw_rect(r, c)
-	draw_rect(r, Color(border.r, border.g, border.b, 0.75), false, 1.5)
-	for k: Vector2 in [r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y)]:
-		draw_line(k - Vector2(2.5, 2.5), k + Vector2(2.5, 2.5), border, 7.07)      # a small diamond
+static var _boxes: Dictionary = {}
+
+## One of the modelled parts, filling r. Parts with a border keep it as wide as it is and stretch only the middle; fine makes the border narrower.
+func skin(n: String, r: Rect2, tint := Color.WHITE, fine := 1.0) -> void:
+	var k: Array = SKINS[n]
+	if k[2] == 0:
+		var art: Vector2 = k[0].get_size() * 0.5 - Vector2.ONE * k[1] * 2.0
+		var rim: Vector2 = r.size / art * float(k[1])
+		draw_texture_rect(k[0], Rect2(r.position - rim, r.size + rim * 2.0), false, tint)
+		return
+	if not _boxes.has(n):
+		var b := StyleBoxTexture.new()
+		b.texture = k[0]
+		b.set_texture_margin_all((k[1] + k[2]) * 2.0)
+		b.set_expand_margin_all(k[1] * 2.0)
+		_boxes[n] = b
+	var box: StyleBoxTexture = _boxes[n]
+	if box.modulate_color != tint:
+		box = box.duplicate()
+		box.modulate_color = tint
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 0.5 * fine)
+	draw_style_box(box, Rect2(r.position * 2.0 / fine, r.size * 2.0 / fine))
+	draw_set_transform(Vector2.ZERO)
+
+## A plain box with round corners.
+func slab(r: Rect2, c: Color, line := Color.TRANSPARENT, wide := 0.0, round_ := 7.0) -> void:
+	var key := [c, line, wide, round_]
+	if not _boxes.has(key):
+		var b := StyleBoxFlat.new()
+		b.bg_color = c
+		b.border_color = line
+		b.set_border_width_all(ceili(wide))
+		b.set_corner_radius_all(int(round_))
+		_boxes[key] = b
+		if _boxes.size() > 600:
+			_boxes.clear()
+			_boxes[key] = b
+	draw_style_box(_boxes[key], r)
+
+## A striped awning along the top of a panel.
+func awning(r: Rect2) -> void:
+	var n := roundi(r.size.x / 52.0)
+	var w := r.size.x / n
+	for i in n:
+		draw_texture_rect(AWNING, Rect2(r.position.x + i * w, r.position.y - 15.0, w, 46.0), false)
+
+func panel(r: Rect2, c := INK, _border := BRASS, block := true) -> void:
+	if spying:
+		frames.append(r)
+	if spying and c.a > 0.6:                 # hides what was written there before
+		var me := self
+		noted.assign(noted.filter(func(t: Array) -> bool: return t[0] != me or not r.grow(2).encloses(t[1])))
+	skin("panel" if minf(r.size.x, r.size.y) > 170.0 else "tip", r, Color(1, 1, 1, clampf(c.a * 1.25, 0.0, 1.0)))
 	if block:
 		panels.append(r)
 
+## A small box inside a panel.
+func card(r: Rect2) -> void:
+	if spying:
+		frames.append(r)
+	slab(r, Color(0.16, 0.12, 0.10), Color(BRASS, 0.6), 1.0)
+
+static var _hoop: ImageTexture
+
+## A round picture with a coloured ring.
+func round_face(p: Vector2, r: float, pic: Texture2D, back: Color, ring: Color, tint := Color.WHITE, wide := 0.12) -> void:
+	if _hoop == null:
+		var img := Image.create_empty(96, 96, false, Image.FORMAT_RGBA8)
+		for y in 96:
+			for x in 96:
+				var d := Vector2(x - 47.5, y - 47.5).length()
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(47.5 - d, 0.0, 1.0) * clampf(d - 40.0, 0.0, 1.0)))
+		img.generate_mipmaps()
+		_hoop = ImageTexture.create_from_image(img)
+	dot(p, r, back)
+	if pic:
+		var pts := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		for i in 28:
+			var d := Vector2.from_angle(i * TAU / 28.0)
+			pts.append(p + d * (r - 0.5))
+			uvs.append(Vector2(0.5, 0.42) + d * Vector2(0.40, 0.40 * pic.get_width() / pic.get_height()))
+		draw_polygon(pts, PackedColorArray([tint]), uvs, pic)
+	if ring.a > 0.0:
+		var q := r + r * wide * 0.5
+		draw_texture_rect(_hoop, Rect2(p - Vector2(q, q), Vector2(q, q) * 2.0), false, ring)
+
 func bar(r: Rect2, f: float, c: Color, back := Color(0.05, 0.05, 0.08, 0.85)) -> void:
+	var w := r.size.x * clampf(f, 0, 1)
 	draw_rect(r, back)
-	draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(f, 0, 1), r.size.y)), c)
-	draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(f, 0, 1), r.size.y * 0.4)), Color(1, 1, 1, 0.14))
+	draw_rect(Rect2(r.position, Vector2(w, r.size.y)), c)
+	draw_rect(Rect2(r.position, Vector2(w, r.size.y * 0.45)), Color(1, 1, 1, 0.20))
+	draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.78), Vector2(w, r.size.y * 0.22)), Color(0, 0, 0, 0.16))
 
 func button(r: Rect2, label: String, cb: Callable, on := false, size_ := 15, enabled := true) -> void:
-	var hot := r.has_point(mouse()) and enabled
-	draw_rect(r, Color(0.45, 0.32, 0.14, 0.95) if on else (Color(0.26, 0.21, 0.17, 0.95) if hot else Color(0.13, 0.12, 0.15, 0.95)))
-	draw_rect(r, BRASS if hot or on else Color(0.4, 0.34, 0.26), false, 1.5)
+	var under := r.has_point(mouse()) and enabled
+	if spying:
+		frames.append(r)
+	skin("on" if on else ("hot" if under else "off"), r, Color(1.18, 1.12, 1.05) if on and under else (Color.WHITE if enabled else Color(0.7, 0.7, 0.72)), clampf(r.size.y / 34.0, 0.6, 1.5))
 	txt(r.get_center() + Vector2(0, size_ * 0.36), label, size_, PAPER if enabled else DIM, 1)
 	if enabled:
 		buttons.append({"rect": r, "cb": cb})
@@ -112,96 +226,83 @@ func draw_tip() -> void:
 	var p: Vector2 = tip.pos
 	p.x = clampf(p.x - w * 0.5, 6, size.x - w - 6)
 	p.y = p.y - h - 8 if p.y > size.y * 0.4 else p.y + 24
-	panel(Rect2(p, Vector2(w, h)), Color(0.06, 0.06, 0.1, 0.97), BRASS, false)
+	if spying:
+		frames.append(Rect2(p, Vector2(w, h)))
+		var me := self
+		noted.assign(noted.filter(func(t: Array) -> bool: return t[0] != me or not Rect2(p, Vector2(w, h)).grow(2).encloses(t[1])))
+	skin("tip", Rect2(p, Vector2(w, h)))
 	txt(p + Vector2(12, 22), tip.title, 16, tip.get("color", BRASS))
 	if tip.has("right"):
 		txt(p + Vector2(w - 12, 22), tip.right, 13, DIM, 2)
 	wrap_text(p + Vector2(12, 42), tip.body, w - 24)
 
-## Ability and item icons: a tinted tile with a symbol for what the thing does.
-func ability_icon(r: Rect2, a: Dictionary, c: Color, lit := true) -> void:
-	var base := c.darkened(0.55) if lit else Color(0.16, 0.16, 0.18)
-	draw_rect(r, base)
-	draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), Color(1, 1, 1, 0.05))
-	var k := c.lightened(0.45) if lit else Color(0.4, 0.4, 0.42)
-	var m := r.get_center()
-	var s := r.size.x * 0.34
-	match a.kind:
-		"line":
-			var n: int = 3 if a.get("count", 1) > 1 else 1
-			for i in n:
-				var d := Vector2(1, -1).normalized().rotated((i - (n - 1) * 0.5) * 0.45)
-				draw_line(m - d * s, m + d * s, k, 3.5)
-				draw_colored_polygon(PackedVector2Array([m + d * s * 1.25, m + d * s * 0.6 + d.orthogonal() * s * 0.38, m + d * s * 0.6 - d.orthogonal() * s * 0.38]), k)
-		"blast":
-			draw_arc(m, s, 0, TAU, 28, k, 2.5)
-			for i in 8:
-				var d := Vector2.from_angle(i * TAU / 8)
-				draw_line(m + d * s * 0.25, m + d * s * (0.8 if i % 2 else 0.55), k, 2.5)
-		"nova":
-			for q: float in [0.35, 0.68, 1.0]:
-				draw_arc(m, s * q, 0, TAU, 28, k, 2.5)
-		"cone":
-			draw_colored_polygon(PackedVector2Array([m + Vector2(-s, s * 0.8), m + Vector2(s * 0.3, -s), m + Vector2(s, -s * 0.2)]), k)
-		"dash", "blink":
-			for i in 3:
-				var q := m + Vector2((i - 1) * s * 0.6, 0)
-				draw_polyline(PackedVector2Array([q + Vector2(-s * 0.3, -s * 0.7), q + Vector2(s * 0.3, 0), q + Vector2(-s * 0.3, s * 0.7)]), Color(k.r, k.g, k.b, 0.4 + i * 0.3), 3.5)
-		"buff":
-			draw_colored_polygon(PackedVector2Array([m + Vector2(0, -s), m + Vector2(s * 0.85, -s * 0.1), m + Vector2(s * 0.35, -s * 0.1), m + Vector2(s * 0.35, s), m + Vector2(-s * 0.35, s), m + Vector2(-s * 0.35, -s * 0.1), m + Vector2(-s * 0.85, -s * 0.1)]), k)
-		"ally", "mend":
-			if a.has("shield"):
-				draw_colored_polygon(PackedVector2Array([m + Vector2(-s * 0.8, -s * 0.8), m + Vector2(s * 0.8, -s * 0.8), m + Vector2(s * 0.7, s * 0.2), m + Vector2(0, s), m + Vector2(-s * 0.7, s * 0.2)]), k)
-			else:
-				draw_rect(Rect2(m - Vector2(s * 0.25, s * 0.85), Vector2(s * 0.5, s * 1.7)), k)
-				draw_rect(Rect2(m - Vector2(s * 0.85, s * 0.25), Vector2(s * 1.7, s * 0.5)), k)
-		"zone":
-			for i in 5:
-				var d := Vector2.from_angle(-PI / 2 + i * TAU / 5)
-				draw_circle(m + d * s * 0.7, s * 0.28, k)
-			draw_circle(m, s * 0.32, k)
+## Pictures from the two sheets rendered by tools/build_icons.sh, eight to a row.
+func _picture(r: Rect2, sheet: Texture2D, n: int, lit: bool) -> void:
+	@warning_ignore("integer_division")
+	draw_texture_rect_region(sheet, r, Rect2(n % 8 * 192 + 3, n / 8 * 192 + 3, 186, 186), Color.WHITE if lit else Color(0.60, 0.60, 0.66))
+
+## The brass edge round a picture.
+func edge(r: Rect2, c := Color.WHITE) -> void:
+	skin("slot", r.grow(r.size.x * 0.055), c)
+
+func ability_icon(r: Rect2, hero: String, slot: int, _c: Color, lit := true) -> void:
+	if slot == 5 and Heroes.DB[hero].role == "alleys":
+		slot = 6                       # the slipper comes after the espresso
+	_picture(r, ABILITIES, Heroes.DB.size() * 4 + slot - 4 if slot > 3 else Heroes.DB.keys().find(hero) * 4 + slot, lit)
+
+const SIGNS := preload("res://art/signs.png")
+## stat -> [place on the sheet, colour, how its number is written]
+const SIGN := {"ad": [0, Color(1.0, 0.56, 0.34), "%d"], "ap": [1, Color(0.80, 0.62, 1.0), "%d"], "aspd": [2, Color(1.0, 0.86, 0.36), "%d%%"], "crit": [3, Color(1.0, 0.44, 0.38), "%d%%"], "armor": [4, Color(0.95, 0.80, 0.50), "%d"], "mr": [5, Color(0.42, 0.90, 0.94), "%d"],
+	"hp": [6, Color(0.46, 0.92, 0.48), "%d"], "mana": [7, Color(0.44, 0.68, 1.0), "%d"], "ms": [8, Color(0.92, 0.92, 0.96), "%d%%"], "haste": [9, Color(0.72, 0.84, 1.0), "%d"], "ls": [10, Color(1.0, 0.48, 0.56), "%d%%"], "apen": [11, Color(1.0, 0.66, 0.40), "%d%%"], "mpen": [11, Color(0.80, 0.62, 1.0), "%d%%"]}
+
+func sign_(r: Rect2, stat: String, tint := Color.TRANSPARENT) -> void:
+	var n: int = SIGN[stat][0]
+	@warning_ignore("integer_division")
+	draw_texture_rect_region(SIGNS, r, Rect2(n % 8 * 96, n / 8 * 96, 96, 96), SIGN[stat][1] if tint.a == 0.0 else tint)
+
+## What an item gives, as signs and numbers in one line; returns where the line ends.
+func stat_line(p: Vector2, id: String, room: float, z := 13) -> float:
+	var x := p.x
+	var st: Dictionary = Items.DB[id].stats
+	for k: String in SIGN:
+		if not st.has(k):
+			continue
+		var v: float = st[k]
+		var s: String = SIGN[k][2] % roundi(v / 3.4 * 100.0 if k == "ms" else (v * 100.0 if v < 1.0 else v))
+		var w := z + 5.0 + font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
+		if x + w > p.x + room:
+			break
+		sign_(Rect2(x, p.y - z * 0.92, z + 2, z + 2), k)
+		txt(Vector2(x + z + 5, p.y), s, z, PAPER, 0, null, 2)
+		x += w + 9.0
+	return x
+
+## A wooden lottery tile with its number.
+func tile(p: Vector2, r: float, n: int) -> void:
+	draw_circle(p, r + 1.5, Color(0.16, 0.08, 0.05, 0.9))
+	draw_circle(p, r, Color(0.93, 0.74, 0.40))
+	draw_circle(p, r * 0.82, Color(0.99, 0.95, 0.84))
+	var fs := int(r * 1.15)
+	txt(p + Vector2(0, fs * 0.36), str(n), fs, Color(0.72, 0.08, 0.06), 1, serif, 0)
+
+## A whole pizza seen from above.
+func pizza(p: Vector2, r: float) -> void:
+	draw_circle(p, r + 1.5, Color(0.16, 0.08, 0.05, 0.9))
+	draw_circle(p, r, Color(0.90, 0.62, 0.30))
+	draw_circle(p, r * 0.80, Color(0.84, 0.17, 0.08))
+	for i in 5:
+		var q := Vector2.from_angle(i * 1.257 + 0.3)
+		draw_circle(p + q * r * 0.45, r * 0.19, Color(0.99, 0.95, 0.84))
+		draw_circle(p + q.rotated(0.63) * r * 0.55, r * 0.11, Color(0.16, 0.50, 0.16))
 
 func item_icon(r: Rect2, id: String, lit := true) -> void:
-	var st: Dictionary = Items.DB[id].stats
-	var top := ""
-	for k: String in ["ap", "ad", "mr", "armor", "hp", "aspd", "mana", "ms"]:
-		if st.has(k) and (top == "" or (k == "ms" and id.begins_with("boots"))):
-			top = k
-	if id.begins_with("boots"):
-		top = "ms"
-	var c: Color = {"ap": Color(0.62, 0.42, 0.95), "ad": Color(0.92, 0.45, 0.28), "mr": Color(0.36, 0.72, 0.80), "armor": Color(0.82, 0.70, 0.36), "hp": Color(0.40, 0.76, 0.38), "aspd": Color(0.95, 0.82, 0.40), "mana": Color(0.35, 0.55, 0.98), "ms": Color(0.72, 0.55, 0.40)}[top]
-	if not lit:
-		c = c.lerp(Color(0.3, 0.3, 0.32), 0.75)
-	draw_rect(r, c.darkened(0.62))
-	var m := r.get_center()
-	var s := r.size.x * 0.32
-	var k := c.lightened(0.25)
-	match top:
-		"ad":
-			draw_line(m + Vector2(-s, s), m + Vector2(s, -s), k, 4.5)
-			draw_line(m + Vector2(-s * 0.9, 0), m + Vector2(0, s * 0.9), k, 3.0)
-		"ap":
-			draw_colored_polygon(PackedVector2Array([m + Vector2(0, -s * 1.1), m + Vector2(s * 0.75, 0), m + Vector2(0, s * 1.1), m + Vector2(-s * 0.75, 0)]), k)
-		"armor", "mr":
-			draw_colored_polygon(PackedVector2Array([m + Vector2(-s * 0.8, -s * 0.8), m + Vector2(s * 0.8, -s * 0.8), m + Vector2(s * 0.7, s * 0.2), m + Vector2(0, s), m + Vector2(-s * 0.7, s * 0.2)]), k)
-		"hp":
-			draw_circle(m + Vector2(-s * 0.4, -s * 0.25), s * 0.5, k)
-			draw_circle(m + Vector2(s * 0.4, -s * 0.25), s * 0.5, k)
-			draw_colored_polygon(PackedVector2Array([m + Vector2(-s * 0.85, 0), m + Vector2(s * 0.85, 0), m + Vector2(0, s)]), k)
-		"aspd":
-			draw_polyline(PackedVector2Array([m + Vector2(s * 0.3, -s), m + Vector2(-s * 0.4, s * 0.1), m + Vector2(s * 0.35, 0), m + Vector2(-s * 0.3, s)]), k, 3.5)
-		"mana":
-			draw_circle(m, s * 0.8, k)
-			draw_circle(m + Vector2(-s * 0.25, -s * 0.25), s * 0.22, Color.WHITE)
-		"ms":
-			draw_colored_polygon(PackedVector2Array([m + Vector2(-s * 0.5, -s), m + Vector2(s * 0.1, -s), m + Vector2(s * 0.1, s * 0.2), m + Vector2(s, s * 0.45), m + Vector2(s, s), m + Vector2(-s * 0.5, s)]), k)
-	if not Items.DB[id].has("from") and not id.begins_with("boots"):
-		draw_circle(r.end - Vector2(6, 6), 2.5, Color(1, 1, 1, 0.5))
-	draw_rect(r, Color(0, 0, 0, 0.6), false, 1.0)
+	_picture(r, ITEMS, Items.DB.keys().find(id), lit)
 
 static func ability_text(hero: String, slot: int, u: Unit = null) -> String:
 	var a := Heroes.ability(hero, slot)
 	var s: String = a.desc
+	if a.kind == "smite":
+		s += "\n%d damage, 40 more with every level." % int(Heroes.slipper(u.level if u else 1))
 	var rk := maxi(1, u.rank(slot) if u else 1)
 	var bits: Array[String] = []
 	for f: String in ["dmg", "dps", "heal", "shield", "ally_heal", "empower"]:
@@ -211,7 +312,15 @@ static func ability_text(hero: String, slot: int, u: Unit = null) -> String:
 			if f != "ally_heal":
 				if a.get("ad", 0.0) > 0.0: scale += " + %d%% attack" % roundi(a.ad * 100)
 				if a.get("ap", 0.0) > 0.0: scale += " + %d%% ability power" % roundi(a.ap * 100)
-			bits.append("%s: %d%s" % [label, roundi(Heroes.val(a[f], rk)), scale])
+				if a.get("hp", 0.0) > 0.0 and f in ["dmg", "dps"]: scale += " + %s%% of your health" % str(snappedf(a.hp * 100, 0.1)).trim_suffix(".0")
+			var base := Heroes.val(a[f], rk)
+			var now := base
+			if u and scale != "":
+				now += u.ad * a.get("ad", 0.0) + u.ap * a.get("ap", 0.0) + (u.max_hp * a.get("hp", 0.0) if f in ["dmg", "dps"] else 0.0)
+				if f == "empower":
+					now = base + u.ad * a.get("empower_ad", 0.0)
+					scale = " + %d%% attack" % roundi(a.get("empower_ad", 0.0) * 100)
+			bits.append("%s: %d%s" % [label, roundi(now), "  (%d%s)" % [roundi(base), scale] if roundi(now) != roundi(base) else scale])
 	if a.has("slow"): bits.append("Slow: %d%% for %.1fs" % [roundi(a.slow[0] * 100), a.slow[1]])
 	if a.has("stun"): bits.append("Stun: %.1fs" % a.stun)
 	if a.has("root"): bits.append("Root: %.1fs" % a.root)
