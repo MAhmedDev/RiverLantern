@@ -84,3 +84,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   10 to 15 minutes in seven bot matches, against 18 to 29 for a full one. `short=1` in the game's test options, `quick=1` in `sim_match.gd` and `soak.gd`.
 - Step 4, the streets closer up: shop fronts painted as open counters, panelled doors or daubed shutters with a name board above (`city.gdshader`), market stalls
   with poles, a cloth and sloping crates, and `view/paving.gd`: chalk drawings, manhole covers and gutters in one mesh, from `tools/make_chalk.py`.
+- Step 4, models: Mimì plays the mandolin (`Rig._play`: it hangs on the chest, both hands are put on it, a shot is one hard strum) instead of aiming it, and
+  has a right hand again: a hand buried in a prop vanishes in the sculpt, so the mandolin is sculpted beside it. Carmela's shorts are slimmer.

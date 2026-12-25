@@ -349,7 +349,10 @@ func animate(dt: float) -> void:
 		var at := sk.get_bone_global_pose(id["prop" if key in ["rosaria", "pasquale"] else "chest"]).origin
 		glow_light.position = at + Vector3(0.35, 0.3, 0)
 		glow_light.light_energy = (1.15 + 0.2 * sin(clock * 9.0) * sin(clock * 5.3) + 1.6 * cst_w) * (1.0 - _ease(0.3, 1.2, dead_t))
-	_second_hand(dt)
+	if key == "mimi":
+		_play(dt)
+	else:
+		_second_hand(dt)
 	mat.set_shader_parameter("flash", Color(1.0, 0.28, 0.2, flinch * 0.42))
 	last_vel = vel
 
@@ -874,7 +877,16 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 	var twr := 0.0
 	var twl := 0.0
 	var go := run * moving
-	match like:
+	match key if key == "mimi" else like:
+		"mimi":                                             # the hands are put on the strings later, in _play
+			r = Vector3(16.0, 0, 34.0)
+			l = Vector3(16.0, 0, 34.0)
+			re = 70.0
+			le = 70.0
+			var hit := _recoil()
+			_add("spine", 0, 0, hit * 9.0)
+			_add("chest", 0, sin(clock * 3.1) * 4.0 * (1.0 - go), hit * 7.0)
+			_add("head", sin(clock * 3.1) * 5.0 * (1.0 - go), 0, hit * 8.0)
 		"gennaro", "concetta":                              # hammer over the shoulder on the move
 			r = Vector3(lerpf(18.0, 30.0, go), 0, lerpf(22.0, 34.0, go) - swing * 0.18)
 			re = lerpf(74.0, 118.0, go)
@@ -1049,25 +1061,52 @@ func _second_hand(dt: float) -> void:
 	off_grip = lerpf(off_grip, goal, 1.0 - exp(-dt * 22.0))
 	if off_grip < 0.02:
 		return
-	var g_prop := sk.get_bone_global_pose(id.prop)
-	var hold_at: Vector3 = g_prop * (OFF_GRIP[like] as Vector3)
-	var g_arm := sk.get_bone_global_pose(id.arm_l)
-	var up_rest: Vector3 = rest.fore_l - rest.arm_l
-	var lo_rest: Vector3 = (rest.hand_l - rest.fore_l) * 1.28          # to the middle of the palm
+	_reach("l", sk.get_bone_global_pose(id.prop) * (OFF_GRIP[like] as Vector3), off_grip)
+
+## Bends one arm so that its palm is at `hold_at`. The elbow goes toward `pole`: down and out, unless told otherwise.
+func _reach(q: String, hold_at: Vector3, weight: float, pole := Vector3(-0.25, -1.0, -0.55)) -> void:
+	var arm: String = "arm_" + q
+	var fore: String = "fore_" + q
+	var g_arm := sk.get_bone_global_pose(id[arm])
+	var up_rest: Vector3 = rest[fore] - rest[arm]
+	var lo_rest: Vector3 = (rest["hand_" + q] - rest[fore]) * 1.28          # to the middle of the palm
 	var l1 := up_rest.length()
 	var l2 := lo_rest.length()
 	var d := hold_at - g_arm.origin
 	var dist := clampf(d.length(), absf(l1 - l2) + 0.02, (l1 + l2) * 0.995)
 	var dir := d.normalized()
-	var pole := Vector3(-0.25, -1.0, -0.55)                              # elbow hangs down and out
 	pole = (pole - dir * pole.dot(dir)).normalized()
 	var a := acos(clampf((l1 * l1 + dist * dist - l2 * l2) / (2.0 * l1 * dist), -1.0, 1.0))
 	var elbow := g_arm.origin + (dir * cos(a) + pole * sin(a)) * l1
 	var q_up := Quaternion(up_rest.normalized(), (elbow - g_arm.origin).normalized())
 	var q_lo := Quaternion(lo_rest.normalized(), (g_arm.origin + dir * dist - elbow).normalized())
 	var q_par := sk.get_bone_global_pose(id.chest).basis.get_rotation_quaternion()
-	sk.set_bone_pose_rotation(id.arm_l, (now["arm_l"] as Quaternion).slerp(q_par.inverse() * q_up, off_grip))
-	sk.set_bone_pose_rotation(id.fore_l, (now["fore_l"] as Quaternion).slerp(q_up.inverse() * q_lo, off_grip))
+	sk.set_bone_pose_rotation(id[arm], (now[arm] as Quaternion).slerp(q_par.inverse() * q_up, weight))
+	sk.set_bone_pose_rotation(id[fore], (now[fore] as Quaternion).slerp(q_up.inverse() * q_lo, weight))
+
+const ASIDE := Vector3(0.0, 0.0, 0.30)
+
+## The mandolin hangs on Mimi's chest, not in a hand: neck out to the left, one hand on the frets, the other across the strings.
+func _play(dt: float) -> void:
+	off_grip = lerpf(off_grip, 0.0 if dead_t >= 0.0 or stunned else 1.0, 1.0 - exp(-dt * 14.0))
+	var home: Vector3 = sk.get_bone_rest(id.prop).origin
+	# In the sculpt it lies beside the hand (ASIDE), so that the hand is all there. Let go of, it hangs from the fist.
+	home += (now["prop"] as Quaternion) * (Vector3(0.0, 0.10, 0.0) - ASIDE)
+	if off_grip < 0.02:
+		sk.set_bone_pose_position(id.prop, home)
+		return
+	var neck := Vector3(0.22, 0.42, -1.0).normalized()
+	var face := Vector3(1.0, 0.22, 0.0)
+	face = (face - neck * face.dot(neck)).normalized()
+	var held := sk.get_bone_global_pose(id.chest) * Transform3D(Basis(neck, face, neck.cross(face)), Vector3(0.085, -0.17, 0.05))
+	# Idling he picks; for a shot he lifts his hand high and strikes right across
+	var load_ := _aiming() * (1.0 - _ease(swing_wind * 0.70, swing_wind, swing_t) * (1.0 - _ease(cast_len * 0.7, cast_len, cast_t)))
+	var strum := lerpf(sin(clock * 15.0) * 0.030, -0.15, load_) + _recoil() * 0.12
+	_reach("r", held * Vector3(0.03, 0.215 + load_ * 0.05, strum - 0.01), off_grip, Vector3(0.05, 0.10, 1.0))
+	_reach("l", held * Vector3(0.42 + 0.05 * sin(clock * 3.7), 0.12, 0.03), off_grip)
+	var want_at := sk.get_bone_global_pose(id.hand_r).affine_inverse() * held * Transform3D(Basis.IDENTITY, -ASIDE)
+	sk.set_bone_pose_position(id.prop, home.lerp(want_at.origin, off_grip))
+	sk.set_bone_pose_rotation(id.prop, (now["prop"] as Quaternion).slerp(want_at.basis.get_rotation_quaternion(), off_grip))
 
 # ---------------------------------------------------------------- Ciuccio, on four legs
 
