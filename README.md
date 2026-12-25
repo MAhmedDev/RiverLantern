@@ -12,6 +12,7 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 |---|---|
 | Right click | Move, or attack what you click |
 | A, then left click | Attack-move |
+| X | Attack-move straight to the pointer |
 | S | Stop |
 | Q W E R | Abilities |
 | Ctrl + Q W E R | Learn an ability |
@@ -24,6 +25,14 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 | F11, or Alt + Enter | Fullscreen |
 
 Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High is the default.
+
+## Getting better at it
+
+- **Attack, then step.** Hold still until your weapon bar turns white and full, then move. Moving before that loses the attack. Moving within 0.2 s after it gives a short burst of speed.
+- **Press early.** A key pressed up to 0.3 s before it can work is remembered. Orders given during a cast or a dash start when it ends.
+- **Cast on the move.** An ability started during a dash winds up while you travel. Blink works in the middle of a cast and carries it along.
+- **Watch the ground and the lamps.** Stuns, roots and ultimates mark the ground before they come out. The four lamps under an enemy's health bar go dark when you have seen that ability used.
+- **Learn your hero's combination.** Point at your portrait to read it.
 
 ## How it is put together
 
@@ -50,7 +59,7 @@ Textures and sound: `tools/make_textures.py`, `tools/make_audio.py`.
 
     tools/review.sh <round-name> <output-dir>
 
-Runs the error check, 21 control tests, staged rule checks, a repeatability check, 8 bot matches and 8 screenshots in about a minute, and adds a row to `review/history.csv`.
+Runs the error check, 33 control tests, staged rule checks, a repeatability check, 8 bot matches and 8 screenshots in about a minute, and adds a row to `review/history.csv`.
 
 | Measurement or test | What it tells you |
 |---|---|
@@ -59,6 +68,9 @@ Runs the error check, 21 control tests, staged rule checks, a repeatability chec
 | `tools/load_time.gd` | Launch to title screen, and Play to match |
 | `tools/soak.gd` | Match after match: impossible states, script errors, memory growth |
 | `tools/motion_test.gd` | Evenness of motion at any frame rate |
+| `tools/reaction_table.gd` | How long every ability leaves to dodge it, and which break the fairness rules |
+| `tools/skill_test.gd` | What each kind of skill is worth, in mirrored duels between scripted players |
+| `tools/hands_report.gd` | How well bots aim, step and combine at each difficulty |
 | `tools/settings_test.gd` | Display settings: applied, saved and read back |
 
 The usage is at the top of each file.

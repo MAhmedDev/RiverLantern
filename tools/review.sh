@@ -8,7 +8,7 @@ godot --headless --path . --import > "$OUT/import.log" 2>&1
 shot() { # name, then game options
   local n=$1; shift
   timeout 100 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --resolution 1600x900 --audio-driver Dummy -- shot="$OUT/$n.png" "$@" > "$OUT/$n.log" 2>&1; }
-play() { timeout 90 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --resolution 1600x900 --audio-driver Dummy -s tools/play_test.gd -- hero=tamsin seed=3 enemy=normal > "$OUT/controls.log" 2>&1; }
+play() { timeout 170 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --resolution 1600x900 --audio-driver Dummy -s tools/play_test.gd -- hero=tamsin seed=3 enemy=normal > "$OUT/controls.log" 2>&1; }
 match() { timeout 200 godot --headless --path . -s tools/sim_match.gd -- seed=$2 dawn=$3 dusk=$4 max=45 > "$OUT/match_$1_$2.log" 2>&1; }
 rules() { for t in rules_test asset_check "same_match -- n=1 minutes=5"; do set -- $t; timeout 100 godot --headless --path . -s "tools/$1.gd" "${@:2}"; done > "$OUT/rules.log" 2>&1; }
 export -f shot play match rules; export OUT

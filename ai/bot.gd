@@ -4,11 +4,14 @@ class_name Bot extends RefCounted
 ## Between decisions it handles fast reactions: dodging, kiting and spacing.
 
 ## No level gives bots extra stats, gold or vision. Only reactions, precision and judgement change.
+## react: seconds before something new is acted on. tech: how often the hero's own combination is used when it fits.
+## late: average delay before each attack while kiting; only bots below 0.2 step between attacks at all.
+## slip: how often a swing at a hero is broken off by moving too early, the classic beginner's mistake.
 const LEVELS := {
-	"easy":   {"react": 0.60, "aim": 1.30, "farm": 0.45, "think": 0.32, "dodge": 0.10, "noise": 0.35, "gank": 0.12},
-	"normal": {"react": 0.38, "aim": 0.70, "farm": 0.72, "think": 0.22, "dodge": 0.40, "noise": 0.18, "gank": 0.05},
-	"hard":   {"react": 0.26, "aim": 0.32, "farm": 0.90, "think": 0.14, "dodge": 0.70, "noise": 0.08, "gank": 0.0},
-	"master": {"react": 0.20, "aim": 0.10, "farm": 0.98, "think": 0.10, "dodge": 0.90, "noise": 0.03, "gank": 0.0},
+	"easy":   {"slip": 0.35, "tech": 0.0, "late": 0.30, "react": 0.60, "aim": 1.30, "farm": 0.45, "think": 0.32, "dodge": 0.10, "noise": 0.35, "gank": 0.12},
+	"normal": {"slip": 0.10, "tech": 0.35, "late": 0.14, "react": 0.38, "aim": 0.70, "farm": 0.72, "think": 0.22, "dodge": 0.40, "noise": 0.18, "gank": 0.05},
+	"hard":   {"slip": 0.02, "tech": 0.75, "late": 0.06, "react": 0.26, "aim": 0.32, "farm": 0.90, "think": 0.14, "dodge": 0.70, "noise": 0.08, "gank": 0.0},
+	"master": {"slip": 0.0, "tech": 0.95, "late": 0.03, "react": 0.20, "aim": 0.10, "farm": 0.98, "think": 0.10, "dodge": 0.90, "noise": 0.03, "gank": 0.0},
 }
 const SKILL_ORDER := {
 	"brannoc": [0, 1, 2], "ondra": [0, 1, 2], "kessa": [0, 2, 1], "hobb": [0, 1, 2], "iveth": [0, 1, 2],
@@ -38,6 +41,9 @@ var move_goal := Vector2(-99, -99)
 var move_at := -9.0
 var rng := RandomNumberGenerator.new()
 var strafe := 1.0
+var tech := 0.0
+var shoot_at := 0.0            # when the next attack will really be pressed; nobody is exactly on time
+var dash_seen := -1.0          # the dash for which the follow-up has already been decided
 var why := ""                  # reason for the latest attack order, for the farming report
 
 func _init(brain_: TeamBrain, u: Unit, difficulty: String) -> void:
@@ -48,6 +54,7 @@ func _init(brain_: TeamBrain, u: Unit, difficulty: String) -> void:
 	style = Heroes.DB[u.key].style
 	level_name = difficulty
 	skill = LEVELS[difficulty]
+	tech = brain.w.get("tech", skill.tech)
 	rng.seed = world.rng.randi() + u.id * 7919
 	next_think = rng.randf() * 0.3
 	job = {"type": "jungle"} if role == "jungle" else {"type": "lane", "lane": Heroes.ROLE_LANE[role], "push": false}
@@ -83,8 +90,11 @@ func think() -> void:
 		return
 	if world.tick % 3 == me.id % 3:
 		_check_shots_out()
-		if _dodge():
+		if _catch_hit() or _dodge():
 			return
+	if me.dash_left > 0.0:
+		_during_dash()
+		return
 	if t < dodge_until:
 		return
 	if t < next_think:
@@ -101,6 +111,8 @@ func think() -> void:
 	_perceive()
 	_support_allies()
 	if me.windup_target != null:
+		if mode == "fight" and me.windup_target.kind == Unit.Kind.HERO and rng.randf() < skill.slip:
+			_go(me.pos + _home_dir().rotated(rng.randf_range(-1.0, 1.0)) * 1.5, false)
 		return
 	_decide()
 	match mode:
@@ -318,7 +330,13 @@ func _fight() -> void:
 			if me.pos.distance_to(ahead) > 6.0:
 				_go(ahead)
 				return
+		if _since_swing() <= World.STEP_WINDOW and d > 1.5 and _sharp() and target.vel.dot(target.pos - me.pos) > 0.0:
+			_go(target.pos + target.vel * 0.3, false)      # stay on someone who is backing away
+			return
 		world.cmd_attack(me, target)
+
+func _since_swing() -> float:
+	return world.t - me.swung_at
 
 func _team_center() -> Vector2:
 	var c := Vector2.ZERO
@@ -331,8 +349,15 @@ func _kite(target: Unit, d: float) -> void:
 	var t := world.t
 	var reach := world.attack_reach(me, target)
 	if t >= me.atk_ready - 0.03 and d <= reach + 0.2:
-		world.cmd_attack(me, target)
-		return
+		if shoot_at < me.atk_ready:
+			shoot_at = me.atk_ready + rng.randf() * 2.0 * skill.late
+		if t >= shoot_at - 0.03:
+			world.cmd_attack(me, target)
+			return
+	elif skill.late >= 0.2 and d <= reach:
+		return      # beginners stand where they are
+	elif _since_swing() <= World.STEP_WINDOW and not _sharp():
+		return      # too slow for the quickstep this time
 	var danger := Vector2.ZERO
 	for f in foes:
 		var fd := f.pos.distance_to(me.pos)
@@ -364,11 +389,14 @@ func _use_abilities(target: Unit, d: float) -> bool:
 	var kill := _kill_chance(target)
 	# Ultimates wait for a fight worth having.
 	var big := kill > 0.35 or (foes.size() >= 2 and friends.size() >= 2 and margin > -0.5)
-	for slot: int in [3, 2, 0, 1]:
+	var sharp := _sharp()
+	for slot: int in ([3, 2, 1, 0] if sharp and me.key in ["iveth", "fenwick"] else [3, 2, 0, 1]):
 		if not me.ready(slot, t):
 			continue
 		var a := me.ability(slot)
 		if slot == 3 and not big:
+			continue
+		if sharp and not _worth_now(slot, a, target, d):
 			continue
 		if slot == 3 and target.hp < me.ability_damage(0) * 0.8 and foes.size() == 1:
 			continue
@@ -388,6 +416,8 @@ func _use_abilities(target: Unit, d: float) -> bool:
 					for h in friends:
 						if h.hp_frac() < 0.5 and h.pos.distance_to(me.pos) < a.radius:
 							hurt += 1
+				if a.has("extend") and sharp and n > 0 and not _any_stunned(a.radius) and me.cd[0] - t < 2.0 and me.ranks[0] > 0:
+					continue      # the stun is coming; ring again on top of it
 				if n >= (2 if slot == 3 and kill < 0.6 and foes.size() > 1 else 1) or hurt >= 2:
 					return world.cast(me, slot, target.pos)
 			"cone":
@@ -405,12 +435,98 @@ func _use_abilities(target: Unit, d: float) -> bool:
 					world.cast(me, slot, me.pos)
 			"dash":
 				if squishy():
+					if a.has("reset") and sharp and _just_swung() and d < world.attack_reach(me, target) + 1.0 and (margin > 0.0 or kill > 0.5):
+						return world.cast(me, slot, _hop_spot(target, a.range))
 					if kill > 0.75 and margin > 0.25 and d > world.attack_reach(me, target) and _enemy_tower_at(target.pos) == null:
 						return world.cast(me, slot, me.pos + (target.pos - me.pos).normalized() * minf(a.range, d - me.atk_range * 0.8))
 				elif d < a.range * 0.95 and d > 1.6 and (margin > -0.05 or kill > 0.5):
 					var tw := _enemy_tower_at(target.pos)
 					if tw == null or kill > 0.6 or _tower_covered(tw):
-						return world.cast(me, slot, _predict(target, d / a.speed))
+						return world.cast(me, slot, _predict(target, a.get("cast", 0.0) + d / a.speed))
+	return false
+
+# ---------------------------------------------------------------- combinations
+
+## Whether this bot plays the finer points right now. Rolled per half second, so that weaker bots do it unevenly.
+func _sharp() -> bool:
+	return fposmod(sin(floorf(world.t * 2.0) * 12.9898 + me.id * 78.233) * 43758.5453, 1.0) < tech
+
+func _just_swung() -> bool:
+	return me.windup_target == null and me.atk_ready - world.t > 0.45 / me.aspd_now
+
+func _any_stunned(r: float) -> bool:
+	for f in foes:
+		if f.stunned(world.t) and f.pos.distance_to(me.pos) < r:
+			return true
+	return false
+
+## Holds abilities back for the moment they are worth most.
+func _worth_now(slot: int, a: Dictionary, target: Unit, d: float) -> bool:
+	var t := world.t
+	if a.has("reset") and a.kind != "dash" and d <= world.attack_reach(me, target) + 0.3:
+		return _just_swung()                              # attack, ability, attack
+	if a.has("from_dash") and me.ranks[2] > 0 and me.ready(2, t) and d > 2.8 and d < 6.0:
+		return false                                      # save the swing for the charge
+	if a.has("tip") and d < a.range * a.tip[0] and t - me.cd[slot] < 0.6 and not target.stunned(t):
+		return false
+	if me.key == "quill" and slot == 1 and not target.rooted(t) and me.ranks[2] > 0 and me.cd[2] - t < 1.0:
+		return false                                      # bind first, then thunder
+	return true
+
+## A sideways hop that keeps the target in reach and other enemies at a distance.
+func _hop_spot(target: Unit, r: float) -> Vector2:
+	var side := (target.pos - me.pos).normalized().orthogonal() * strafe
+	var away := Vector2.ZERO
+	for f in foes:
+		if f.pos.distance_to(me.pos) < 4.5:
+			away += (me.pos - f.pos).normalized()
+	var p := me.pos + (side + away * 0.8).normalized() * r
+	return p if world.map.walkable(p) else me.pos - (side - away * 0.8).normalized() * r
+
+## Starts the next ability while still travelling, when it will reach someone on arrival.
+func _during_dash() -> void:
+	if dash_seen == me.dash_at or me.casting() or world.t - me.dash_at < 0.05:
+		return
+	dash_seen = me.dash_at
+	if rng.randf() > tech:
+		return
+	foes = world.enemies_of(me.team, me.pos, 14.0)
+	if mode != "fight" or foes.is_empty():
+		return
+	var land := me.pos + me.dash_dir * me.dash_left
+	var kill := 0.0
+	for slot: int in [3, 0]:
+		if not me.ready(slot, world.t):
+			continue
+		var a := me.ability(slot)
+		var r: float = a.radius * 0.75 if a.kind == "nova" else (a.range * 0.85 if a.kind == "cone" else 0.0)
+		for f in foes:
+			if f.pos.distance_to(land) < r:
+				kill = maxf(kill, _kill_chance(f))
+				if slot != 3 or kill > 0.35:
+					world.cmd_cast(me, slot, f.pos)
+					return
+
+## Raises a shield just before a hit lands on an ally in range, if there was time to see it coming.
+func _catch_hit() -> bool:
+	if me.stunned(world.t):
+		return false
+	for slot in 4:
+		var a := me.ability(slot)
+		if not a.get("catch", false) or not me.ready(slot, world.t) or not _sharp():
+			continue
+		for s in world.shots:
+			if s.team == me.team or s.src.kind != Unit.Kind.HERO or not world.sees(me.team, s.src):
+				continue
+			var seen_for := world.t - s.born + (s.src.windup() if s.homing else float(s.src.ability(s.slot).cast))
+			if seen_for < skill.react:
+				continue
+			for h in world.allies_of(me.team, me.pos, a.range):
+				var v := h.pos - s.pos
+				var gap := v.length() / s.speed
+				var aimed: bool = s.homing == h or (s.homing == null and absf(v.dot(s.dir.orthogonal())) < s.width + h.radius and v.dot(s.dir) > 0.0)
+				if aimed and gap < 0.3 and (s.homing == null or h.hp_frac() < 0.6):
+					return world.cast(me, slot, h.pos, h)
 	return false
 
 # ---------------------------------------------------------------- aiming
@@ -434,6 +550,8 @@ func _hit_chance(f: Unit, delay: float, size: float) -> float:
 		delay = maxf(0.0, delay - held)
 	if f.casting():
 		delay *= 0.75
+	if f.windup_target != null:
+		delay = maxf(0.0, delay - 0.6 * maxf(0.0, f.windup_end - t))      # rooted by its own swing
 	var wiggle := maxf(0.0, delay - 0.28) * f.ms_now * 0.85
 	return clampf(size / maxf(size, wiggle + 0.25), 0.0, 1.0)
 
@@ -507,9 +625,11 @@ func _check_shots_out() -> void:
 # ---------------------------------------------------------------- reactions
 
 func _dodge() -> bool:
+	var t := world.t
+	if _dodge_charge():
+		return true
 	if world.shots.is_empty() and world.zones.is_empty():
 		return false
-	var t := world.t
 	if me.casting() or me.stunned(t) or me.rooted(t) or me.dash_left > 0.0:
 		return false
 	for s in world.shots:
@@ -532,6 +652,8 @@ func _dodge() -> bool:
 		if not world.map.walkable(me.pos + dir * (need + 0.3)):
 			dir = -dir
 			need = s.width + me.radius + 0.2 + absf(off)
+		if _swing_first(need, time, s.damage):
+			continue
 		if need / me.ms_now <= time + 0.06:
 			_sidestep(dir * (need + 0.4), need / me.ms_now)
 			return true
@@ -551,12 +673,57 @@ func _dodge() -> bool:
 		var time := z.at - t
 		if not z.burst and mode == "fight" and margin > 0.3:
 			continue
+		if z.burst and _swing_first(need, time, world._ability_power(z.src, z.slot, "dmg") if z.src.ability(z.slot).has("dmg") else 0.0):
+			continue
 		if not z.burst or need / me.ms_now <= time + 0.1:
 			_sidestep(out * (need + 0.3), minf(0.5, need / me.ms_now))
 			return true
 		if z.src.ability(z.slot).has("stun") or z.src.ability(z.slot).has("root") or z.slot == 3:
 			if _dash_toward(me.pos + out * 5.0):
 				return true
+	return false
+
+## A wind-up is only broken off for something that hurts more than the attack would.
+func _swing_first(need: float, time: float, cost: float) -> bool:
+	if me.windup_target == null:
+		return false
+	var left := me.windup_end - world.t
+	return left + need / me.ms_now < time or left < 0.08 or cost < me.ad * 1.2
+
+## Charges are announced by a wind-up. Whoever stands in the way has that long to leave it.
+func _dodge_charge() -> bool:
+	var t := world.t
+	if me.casting() or me.stunned(t) or me.rooted(t) or me.dash_left > 0.0:
+		return false
+	for f in foes:
+		var slot := f.cast_slot if f.casting() else (f.dash_slot if f.dash_left > 0.0 else -1)
+		if slot < 0 or not f.alive:
+			continue
+		var a := f.ability(slot)
+		if a.kind != "dash" or not a.has("stun") or not world.sees(me.team, f):
+			continue
+		var wait := maxf(0.0, f.cast_end - t) if f.casting() else 0.0
+		var known: float = a.cast - wait if f.casting() else a.cast + t - f.dash_at
+		if known < skill.react or not _notices(int(f.cast_end * 30.0) + f.id):
+			continue
+		var dir := f.dash_dir if f.dash_left > 0.0 else (f.cast_aim - f.pos).normalized()
+		var v := me.pos - f.pos
+		var along := v.dot(dir)
+		var off := v.dot(dir.orthogonal())
+		var need: float = a.width + me.radius + 0.2 - absf(off)
+		if need <= 0.0 or along < -0.2 or along > a.range + 0.8:
+			continue
+		var out := dir.orthogonal() * (1.0 if off >= 0.0 else -1.0)
+		if not world.map.walkable(me.pos + out * (need + 0.3)):
+			continue
+		var time: float = wait + along / a.speed
+		if _swing_first(need, time, 9999.0):
+			continue
+		if need / me.ms_now <= time + 0.06:
+			_sidestep(out * (need + 0.3), need / me.ms_now)
+			return true
+		if _dash_toward(me.pos + out * 4.0):
+			return true
 	return false
 
 ## A given projectile is either noticed or not; the roll stays fixed for its lifetime.
@@ -753,7 +920,7 @@ func _stand_point(lane: int, info: Dictionary, group: bool) -> Vector2:
 func _my_hit(m: Unit) -> float:
 	var d := me.ad
 	if me.spellblade:
-		d += (20.0 + 0.35 * me.ap)
+		d += Heroes.duly_noted(me.level, me.ap)
 	for e in me.effects:
 		if e.kind == Unit.Fx.EMPOWER:
 			d += e.amount
@@ -772,7 +939,7 @@ func _farm(lane: int, push: bool) -> bool:
 		for h in friends:
 			if h.role == "carry" and h.pos.distance_to(me.pos) < 13.0:
 				carry_here = true
-	var windup := minf(0.32, 0.24 / me.aspd_now)
+	var windup := me.windup()
 	var best: Unit = null
 	var bv := -INF
 	var soon: Unit = null

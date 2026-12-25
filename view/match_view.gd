@@ -13,6 +13,7 @@ var fx: Fx
 var debris: Debris
 var scenery: Scenery
 var hud: Hud
+var aware: Awareness
 var pointer: Pointer
 var cam: Camera3D
 var focus := Vector2(20, 50)
@@ -96,6 +97,9 @@ func _ready() -> void:
 	bars.game = self
 	bars.panels_hud = hud
 	layer.add_child(bars)
+	aware = Awareness.new(self)
+	aware.bars = bars
+	layer.add_child(aware)
 	layer.add_child(hud)
 	sfx.play("horn", 0.7)
 
@@ -157,6 +161,7 @@ func _process(dt: float) -> void:
 		lap["hud"] = 0
 	_lap("fog")
 	_sync_aim()
+	aware.sync(dt)
 	scenery.follow(focus, world.heroes)
 	sfx.focus = focus
 
@@ -380,6 +385,8 @@ func _sync_zones() -> void:
 				c = Fx.vivid(c.lerp(Heroes.DB[z.src.key].color, 0.45))
 			n = Fx.disc_mesh(z.radius, c, 0.16 if z.burst else 0.30, 0.03, 6.3, 1 if z.burst else 2)
 			n.position.y = 0.07
+			if z.burst and z.src.ability(z.slot).has("core"):      # standing inside this ring takes a direct hit
+				n.add_child(Fx.disc_mesh(z.radius * z.src.ability(z.slot).core[0], c, 0.10, 0.05))
 			add_child(n)
 			zone_views[z.id] = n
 		n.position.x = z.pos.x
@@ -609,6 +616,16 @@ func _consume_events() -> void:
 				if shown(e.u):
 					sfx.at("dash", e.u.pos, 0.8)
 					fx.ring(e.u.pos, 1.2, Heroes.DB[e.u.key].color, 0.3)
+			"trick":
+				if shown(e.v) and (me == null or e.u == me or e.v == me):
+					fx.ring(e.v.pos, 1.8, Color(1.0, 0.82, 0.35), 0.35)
+					hud.numbers.append({"pos": e.v.pos, "s": e.word, "c": Color(1.0, 0.86, 0.45), "t": -0.15, "z": 17, "dx": 0.0})
+			"step":
+				if e.u == me:
+					fx.ring(e.u.pos, 0.9, Color(1.0, 0.85, 0.5), 0.25)
+			"refract":
+				if _seen(e.pos):
+					fx.ring(e.pos, 2.2, Heroes.DB[e.u.key].accent, 0.4)
 			"blink":
 				if _seen(e.from) or _seen(e.to):
 					fx.pillar(e.from, Color(1.0, 0.95, 0.6), 2.6, 0.4)
@@ -717,12 +734,37 @@ func _mouse(e: InputEventMouseButton) -> void:
 
 func _attack_move(mp: Vector2) -> void:
 	var u := unit_under(mp)
+	var p := ground_at(mp)
+	if u == null:
+		u = _nearest_in_reach(p)
 	if u and world.can_target(me, u):
 		world.cmd_attack(me, u)
 		pointer.click(u.pos, Pointer.FOE, u)
 	else:
-		world.cmd_attack_move(me, ground_at(mp))
+		world.cmd_attack_move(me, p)
 		pointer.click(me.goal, Pointer.WILD)
+
+## An attack-move onto open ground goes for the enemy closest to the pointer that the weapon already reaches.
+func _nearest_in_reach(p: Vector2) -> Unit:
+	var best: Unit = null
+	var bd := 4.0
+	for l: Array in [world.heroes, world.monsters, world.minions]:
+		for u: Unit in l:
+			if u.alive and u.team != my_team and shown(u) and u.pos.distance_to(me.pos) <= world.attack_reach(me, u):
+				var d := u.pos.distance_to(p) - (1.0 if u.kind == Unit.Kind.HERO else 0.0)
+				if d < bd:
+					bd = d
+					best = u
+	return best
+
+## The ground the player means. Pointing at a body counts as pointing at its feet, but the distance to
+## the side is kept, so leading a moving target by a little stays possible.
+func aim_at(mp: Vector2) -> Vector2:
+	var u := unit_under(mp)
+	if u == null or u.kind == Unit.Kind.TOWER:
+		return ground_at(mp)
+	var foot := screen_of(u.pos)
+	return ground_at(mp - (Geometry2D.get_closest_point_to_segment(mp, foot, screen_of(u.pos, 1.9 if u.kind == Unit.Kind.HERO else 0.9)) - foot))
 
 const KEYS := {KEY_Q: 0, KEY_W: 1, KEY_E: 2, KEY_R: 3, KEY_D: 4, KEY_F: 5}
 
@@ -766,6 +808,7 @@ func _key(e: InputEventKey) -> void:
 		return
 	match e.keycode:
 		KEY_A: attack_cursor = true
+		KEY_X: _attack_move(get_viewport().get_mouse_position())
 		KEY_S, KEY_H: world.cmd_stop(me)
 		KEY_B: world.cmd_recall(me)
 		KEY_P: hud.toggle_shop()
@@ -784,29 +827,19 @@ func rally(p: Vector2) -> void:
 
 func _cast(slot: int) -> void:
 	var mp := get_viewport().get_mouse_position()
-	var aim := ground_at(mp)
 	var tgt: Unit = null
 	if me.ability(slot).kind == "ally":
 		var u := unit_under(mp, false)
 		if u and u.team == me.team and u.kind == Unit.Kind.HERO:
 			tgt = u
-	else:
-		var u := unit_under(mp)
-		if u and u.kind != Unit.Kind.TOWER:
-			aim = u.pos
-	var before := me.order
-	var goal := me.goal
-	if world.cast(me, slot, aim, tgt):
-		# Keep walking afterwards if we were on the move.
-		if before == Unit.Order.MOVE and me.ability(slot).kind in ["buff", "ally", "nova", "zone", "mend"]:
-			world.cmd_move(me, goal)
-	elif me.alive:
-		if me.rank(slot) == 0:
-			hud.announce("Not learned yet (Ctrl + key to learn)", Color(1, 0.8, 0.6), 1.0)
-		elif world.t < me.cd[slot]:
-			hud.announce("Not ready", Color(1, 0.8, 0.6), 0.6)
-		elif me.mana < me.mana_cost(slot):
-			hud.announce("Not enough mana", Color(0.6, 0.8, 1.0), 0.8)
+	if world.cmd_cast(me, slot, aim_at(mp), tgt) or not me.alive:
+		return
+	if me.rank(slot) == 0:
+		hud.announce("Not learned yet (Ctrl + key to learn)", Color(1, 0.8, 0.6), 1.0)
+	elif world.t < me.cd[slot]:
+		hud.announce("Not ready", Color(1, 0.8, 0.6), 0.6)
+	elif me.mana < me.mana_cost(slot):
+		hud.announce("Not enough mana", Color(0.6, 0.8, 1.0), 0.8)
 
 func _sync_aim() -> void:
 	var slot := aim_slot if aim_slot >= 0 else hud.hover_slot

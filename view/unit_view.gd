@@ -113,7 +113,7 @@ func skins() -> Array[MeshInstance3D]:
 
 func attack_anim() -> void:
 	swing = 0.0
-	var wind := minf(0.32, 0.24 / maxf(0.1, unit.aspd_now))
+	var wind := unit.windup()
 	if world and unit.windup_end > world.t:
 		wind = unit.windup_end - world.t
 	strike_time = maxf(0.05, wind)
