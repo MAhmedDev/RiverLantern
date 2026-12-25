@@ -18,7 +18,14 @@ const STYLE := {
 	"carmela": {"hold": "kick", "stride": 2.80, "duty": 0.38, "bounce": 0.036, "sway": 0.016, "lean": 22.0, "twist": 12.0, "lift": 0.34, "wide": 1.25, "toe": 14.0, "front": 0.17, "back": -0.14, "crouch": 0.02, "fall": "back", "dash": "hop"},
 	"gaetano": {"hold": "aim", "stride": 2.25, "duty": 0.47, "bounce": 0.046, "sway": 0.050, "lean": 11.0, "twist": 9.0, "lift": 0.24, "wide": 1.25, "toe": 26.0, "front": 0.11, "back": -0.12, "crouch": 0.05, "fall": "front", "dash": "charge"},
 	"ciuccio": {"hold": "beast", "stride": 2.55, "duty": 0.46, "bounce": 0.035, "sway": 0.0, "lean": 0.0, "twist": 0.0, "lift": 0.24, "wide": 1.0, "toe": 0.0, "front": 0.0, "back": 0.0, "crouch": 0.0, "fall": "side", "dash": "gallop"},
+	"totonno": {"hold": "heavy", "stride": 2.30, "duty": 0.50, "bounce": 0.055, "sway": 0.065, "lean": 14.0, "twist": 9.0, "lift": 0.26, "wide": 1.25, "toe": 20.0, "front": 0.14, "back": -0.14, "crouch": 0.05, "fall": "front", "dash": "charge"},
+	"munaciello": {"hold": "knives", "stride": 2.70, "duty": 0.36, "bounce": 0.060, "sway": 0.030, "lean": 26.0, "twist": 16.0, "lift": 0.34, "wide": 1.35, "toe": 24.0, "front": 0.12, "back": -0.12, "crouch": 0.05, "fall": "sink", "dash": "pounce"},
+	"assunta": {"hold": "staff", "stride": 1.75, "duty": 0.52, "bounce": 0.022, "sway": 0.045, "lean": 8.0, "twist": 12.0, "lift": 0.14, "wide": 1.05, "toe": 12.0, "front": 0.08, "back": -0.08, "crouch": 0.02, "fall": "kneel", "dash": "glide"},
+	"mimi": {"hold": "aim", "stride": 2.55, "duty": 0.42, "bounce": 0.050, "sway": 0.022, "lean": 12.0, "twist": 14.0, "lift": 0.30, "wide": 1.15, "toe": 20.0, "front": 0.14, "back": -0.12, "crouch": 0.02, "fall": "back", "dash": "hop"},
+	"sasa": {"hold": "staff", "stride": 2.15, "duty": 0.46, "bounce": 0.048, "sway": 0.040, "lean": 9.0, "twist": 10.0, "lift": 0.24, "wide": 1.10, "toe": 18.0, "front": 0.10, "back": -0.10, "crouch": 0.03, "fall": "sit", "dash": "glide"},
 }
+## Heroes who carry their things the way another one does.
+const LIKE := {"totonno": "concetta", "munaciello": "nunzia", "assunta": "pasquale", "mimi": "gaetano", "sasa": "rosaria"}
 
 ## One pose of the upper body. Arms: x closes the arm to the body, z swings it forward, e bends the elbow (r right, l left).
 ## pz, py: weapon pitch and heading. tw: torso turn (+ right shoulder forward). fold: torso bend. side: torso tilt.
@@ -100,6 +107,7 @@ class Foot:
 	var b2 := Basis()
 
 var key := ""
+var like := ""                # whose strikes and carrying poses it uses
 var hold := "heavy"
 var st: Dictionary
 var sk: Skeleton3D
@@ -161,6 +169,7 @@ var cst_w := 0.0
 static func make(key_: String, fine := false) -> Rig:
 	var r := Rig.new()
 	r.key = key_
+	r.like = LIKE.get(key_, key_)
 	r.st = STYLE[key_]
 	r.hold = r.st.hold
 	r.sk = Sculpts.spawn(key_, fine)
@@ -368,8 +377,8 @@ func _curves() -> void:
 	if dead_t >= 0.0 or stunned:
 		return
 	var quick := 1.0 + 0.7 * moving                      # drop the follow-through sooner when walking off
-	if swing_t < swing_wind + swing_rest and STRIKES.has(key):
-		var set_: Array = STRIKES[key]
+	if swing_t < swing_wind + swing_rest and STRIKES.has(like):
+		var set_: Array = STRIKES[like]
 		atk_w = _ease(0.0, swing_wind * 0.45, swing_t) * (1.0 - _ease(swing_wind + swing_rest * 0.30 / quick, swing_wind + swing_rest / quick, swing_t))
 		_through(set_[swing_n % set_.size()], swing_t, swing_wind, atk)
 	if cast_t < cast_len + 0.5 and hold != "aim" and hold != "beast":
@@ -464,7 +473,7 @@ func _feet(dt: float) -> void:
 	var toe := deg_to_rad(float(st.toe)) * lerpf(1.0, 0.35, run)
 	var narrow := lerpf(1.0, 0.62 if hold != "beast" else 0.9, run)
 	var step_in := _ch(STEP)
-	var lead := -1.0 if key != "nunzia" or swing_n % 2 == 0 else 1.0
+	var lead := -1.0 if like != "nunzia" or swing_n % 2 == 0 else 1.0
 	var flying := 0
 	for f in feet:
 		if f.air:
@@ -695,7 +704,7 @@ func _skirts(dt: float) -> void:
 	var most := maxf(0.0, maxf(feet[0].thigh, feet[1].thigh) - hips - 10.0)
 	var least := minf(0.0, minf(feet[0].thigh, feet[1].thigh) - hips + 6.0)
 	var blow := maxf(-46.0, _spring("s2", -minf(speed, 9.0) * 5.0, dt, 60.0, 6.0)) + sin(clock * 9.0) * 2.5 * moving
-	var push: float = {"fiammetta": 0.16, "rosaria": 0.52}.get(key, 0.80)                  # long robes hang from the knee, not the thigh
+	var push: float = {"fiammetta": 0.16, "rosaria": 0.52, "assunta": 0.22, "munaciello": 0.42, "sasa": 0.70}.get(key, 0.80)                  # long robes hang from the knee, not the thigh
 	var f := maxf(most * push, _spring("s1", -speed * 1.5, dt, 70.0, 7.0))
 	var b := minf(least * push + 4.0, blow)
 	if dead_t >= 0.0:
@@ -769,7 +778,7 @@ func _person(dt: float) -> void:
 		_add("spine", sin(clock * 2.6) * 5.0, 0, -8.0)
 		_add("chest", sin(clock * 2.6 - 0.5) * 7.0, 0, -15.0)
 		_add("head", sin(clock * 2.6 - 1.1) * 14.0, cos(clock * 2.6) * 12.0, -20.0)
-	if key == "concetta" and cast_kind == "nova" and cst_w > 0.0 or (key == "nunzia" and cast_kind == "nova" and cst_w > 0.0):
+	if key == "concetta" and cast_kind == "nova" and cst_w > 0.0 or (like == "nunzia" and cast_kind == "nova" and cst_w > 0.0):
 		spin = 360.0 * _ease(cast_len * 0.45, cast_len + 0.22, cast_t)
 	else:
 		spin = 0.0
@@ -793,7 +802,7 @@ func _cloth(dt: float, bank: float, lean: float, tw: float, dash_style: String) 
 	_add("cape2", kick + fan * 0.7, 0, clampf(_spring("c2", drag * 0.35, dt, 55.0, 6.0) + flut - fall * 0.4, -44.0, 14.0) * (1.0 - flat))
 	_add("cape3", kick + fan * 0.9, 0, clampf(_spring("c3", drag * 0.30, dt, 40.0, 5.0) + sin(clock * 9.0 - 1.2) * 5.0 * moving - fall * 0.5, -44.0, 18.0) * (1.0 - flat))
 	_add("hair", bank * 0.8, _spring("h2", -tw * 0.3, dt, 70.0, 6.0), clampf(_spring("h1", -speed * 6.5, dt, 60.0, 5.5) + flut * 0.7 + sin(phase * TAU * 2.0) * 6.0 * run * moving, -44.0, 16.0))
-	if key in ["fiammetta", "pasquale"]:
+	if key in ["fiammetta", "pasquale", "assunta"]:
 		var fall_u := _ease(0.0, 0.8, dead_t)
 		_add("float", 0, fposmod(clock * 34.0 + _spring("orb", cst_w * 150.0, dt, 30.0, 6.0), 360.0), sin(clock) * 4.0 + clampf(-speed * 2.5, -14.0, 0.0))
 		now["float"] = Basis.from_euler((want["float"] as Vector3) * (PI / 180.0)).get_rotation_quaternion()
@@ -865,7 +874,7 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 	var twr := 0.0
 	var twl := 0.0
 	var go := run * moving
-	match key:
+	match like:
 		"gennaro", "concetta":                              # hammer over the shoulder on the move
 			r = Vector3(lerpf(18.0, 30.0, go), 0, lerpf(22.0, 34.0, go) - swing * 0.18)
 			re = lerpf(74.0, 118.0, go)
@@ -999,7 +1008,7 @@ func _prop(dt: float) -> void:
 	var step := sin(phase * TAU * 2.0) * 4.0 * moving
 	var sway := sin(clock * 1.6) * 2.0 + step
 	var e := Vector3.ZERO
-	match key:
+	match like:
 		"gennaro", "concetta": e = Vector3(0, lerpf(-12.0, -6.0, go), lerpf(58.0, 142.0, go) + sway)
 		"pulcinella": e = Vector3(0, -14.0, lerpf(40.0, -24.0, go) + sway * 1.5 - cos(phase * TAU) * 22.0 * go)
 		"nunzia": e = Vector3(0, 0, lerpf(14.0, -150.0, go) + sway)
@@ -1028,7 +1037,7 @@ func cst_lob() -> float:
 const OFF_GRIP := {"gaetano": Vector3(0.34, -0.02, -0.03), "gennaro": Vector3(0.26, 0.08, -0.03), "concetta": Vector3(0.22, 0.07, -0.03)}
 
 func _second_hand(dt: float) -> void:
-	if not OFF_GRIP.has(key):
+	if not OFF_GRIP.has(like):
 		return
 	var goal := 1.0
 	if hold == "heavy":
@@ -1041,7 +1050,7 @@ func _second_hand(dt: float) -> void:
 	if off_grip < 0.02:
 		return
 	var g_prop := sk.get_bone_global_pose(id.prop)
-	var hold_at: Vector3 = g_prop * (OFF_GRIP[key] as Vector3)
+	var hold_at: Vector3 = g_prop * (OFF_GRIP[like] as Vector3)
 	var g_arm := sk.get_bone_global_pose(id.arm_l)
 	var up_rest: Vector3 = rest.fore_l - rest.arm_l
 	var lo_rest: Vector3 = (rest.hand_l - rest.fore_l) * 1.28          # to the middle of the palm

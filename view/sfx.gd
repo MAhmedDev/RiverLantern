@@ -9,7 +9,7 @@ var last: Dictionary = {}
 var beds: Dictionary = {}       # name -> [player, how loud now, how loud it should be]: the sea and the street, which never stop
 
 func _ready() -> void:
-	for f: String in ["hit", "hit_big", "shoot", "tower_shot", "cast_magic", "cast_phys", "dash", "burst", "ult", "heal", "gold", "level", "kill", "death", "tower_fall", "cafe", "kick", "splat", "scooter", "miao", "squawk", "flutter", "bell", "rattle", "jackpot", "shatter", "drum", "boss", "recall", "click", "buy", "horn", "win", "lose"]:
+	for f: String in ["hit", "hit_big", "shoot", "tower_shot", "cast_magic", "cast_phys", "dash", "burst", "ult", "heal", "gold", "level", "kill", "death", "tower_fall", "cafe", "kick", "splat", "scooter", "miao", "squawk", "flutter", "bell", "rattle", "jackpot", "shatter", "drum", "piano", "boss", "recall", "click", "buy", "horn", "win", "lose"]:
 		streams[f] = load("res://audio/%s.wav" % f)
 	for i in 20:
 		var p := AudioStreamPlayer.new()

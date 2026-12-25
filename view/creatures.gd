@@ -9,7 +9,7 @@ const LOOK := {
 	"siren": {"bob": 0.05, "leg_swing": 0.0, "grain": 0.6}, "mountain": {"bob": 0.10, "leg_swing": 0.45, "grain": 0.55},
 	"tower": {"building": 1.0, "moss": 0.12, "grain": 0.75}, "core": {"building": 1.0, "moss": 0.08, "grain": 0.7}, "post": {"building": 1.0}, "lotto": {"building": 1.0},
 	"sweeper": {"building": 1.0, "leg_swing": 0.1, "bob": 0.01}, "player": {"building": 1.0, "hip": 0.26}, "musician": {"building": 1.0, "leg_swing": 0.15, "bob": 0.03}, "supporter": {"building": 1.0, "leg_swing": 0.2}, "scooter": {}, "chandelier": {}, "drum": {}, "hoof": {},
-	"p_cheese": {}, "p_ball": {}, "p_tomato": {}, "p_calzone": {}, "p_cutter": {}, "p_rocket": {}, "p_shard": {}, "p_writ": {}}
+	"p_cheese": {}, "p_ball": {}, "p_tomato": {}, "p_calzone": {}, "p_cutter": {}, "p_rocket": {}, "p_shard": {}, "p_writ": {}, "p_keys": {}, "p_card": {}, "p_note": {}, "p_lemon": {}, "piano": {}, "horn": {}, "haunt": {}, "pot": {}}
 
 static func exists(key: String) -> bool:
 	return FileAccess.file_exists("res://art/creatures/%s.bin" % key)

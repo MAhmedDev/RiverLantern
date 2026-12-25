@@ -1,6 +1,6 @@
 # RiverLantern: Spaccaforno
 
-A single-player, offline 5v5 lane battle for Linux, inspired by the genre League of Legends made famous. Two pizzerias share one Naples, and neither thinks there is room. Put out the other side's Great Oven before they put out yours. The heroes, map, art, sound and rules text are original. Nine bots play with and against you under your rules: same gold, same damage, same fog of war.
+A single-player, offline 5v5 lane battle for Linux, inspired by the genre League of Legends made famous. Two pizzerias share one Naples, and neither thinks there is room. Put out the other side's Great Oven before they put out yours. The heroes, map, art, sound and rules text are original. Fifteen heroes, three for each place in the team, from a pizzaiolo with his oven on his back to a removal man who has not yet found the right address. Nine bots play with and against you under your rules: same gold, same damage, same fog of war.
 
 (RiverLantern is the project's name; Spaccaforno, "oven splitter", is the game's.)
 
@@ -64,7 +64,7 @@ Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High i
 ## Generators (Python, no engine needed)
 
     tools/build_models.sh                          # every model, then the check
-    tools/build_models.sh heroes [key ...]         # ten heroes: match model and close-up model
+    tools/build_models.sh heroes [key ...]         # fifteen heroes: match model and close-up model
     tools/build_models.sh creatures [key ...]      # kitchen hands, animals, bosses, ovens, coffee bar, lottery table, scooter, things thrown
     tools/build_models.sh landmarks [key ...]      # eleven corners of the city, gates, walls, bridges, boss scenery
     python3 tools/check_models.py                  # only the check: nothing missing, sizes and numbers make sense

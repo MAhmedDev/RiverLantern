@@ -82,7 +82,7 @@ func _make_portraits() -> void:
 		var at := Vector3(0, 1.62, 0)
 		m.force_update_transform()
 		at = m.transform * (m.sk.get_bone_global_pose(m.id.head).origin + Vector3(0.03, 0.05, 0))
-		c.fov = {"ciuccio": 21.0, "gennaro": 16.0, "pulcinella": 14.0}.get(key, 12.5)
+		c.fov = {"ciuccio": 21.0, "gennaro": 16.0, "pulcinella": 14.0, "munaciello": 15.0}.get(key, 12.5)
 		c.position = at + Vector3(0, 0.35, 3.4)
 		c.look_at(at)
 		var l := DirectionalLight3D.new()
@@ -121,9 +121,7 @@ func start(watch := false) -> void:
 		world.brains.append(TeamBrain.new(world, team, _weights()))
 	var me: Unit = null
 	for role: String in Heroes.ROLES:
-		var two := Heroes.for_role(role)
-		if world.rng.randf() < 0.5:
-			two.reverse()
+		var two := Heroes.pair(role, world.rng, [settings.hero] if not watch else Array(str(opts.get("roster", "")).split(",")))
 		if not watch and two.has(settings.hero) and two[side] != settings.hero:
 			two.reverse()
 		for team in 2:

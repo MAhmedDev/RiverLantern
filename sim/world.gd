@@ -529,6 +529,8 @@ func _status(u: Unit) -> void:
 		u.shield = sh
 	else:
 		u.shield = 0.0
+	if t < u.tempo_until:
+		asp += 0.04 * u.tempo
 	u.ms_now = u.ms * (1.0 + haste) * (1.0 - slow)
 	u.aspd_now = minf(2.5, u.aspd * (1.0 + asp))
 	u.dmg_rate *= 0.965
@@ -768,6 +770,12 @@ func _attack_hit(u: Unit, v: Unit, dmg: float, crit: bool, extra: float) -> void
 				u.hit_count += 1
 				if u.hit_count % 3 == 0 and v.kind != Unit.Kind.TOWER and v.kind != Unit.Kind.CORE:
 					dmg += minf(v.max_hp * 0.04, 200.0)
+			"pickpocket":
+				if v.kind == Unit.Kind.HERO:
+					_gain_gold(u, 6.0)
+			"tempo":
+				u.tempo = mini(5, u.tempo + 1) if t < u.tempo_until else 1
+				u.tempo_until = t + 3.0
 			"longshot":
 				dmg *= 1.0 + 0.15 * clampf(u.pos.distance_to(v.pos) / 6.0, 0.0, 1.0)
 			"burn":
@@ -868,6 +876,8 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 				add_effect(ally, Unit.Fx.SHIELD, a.dur, (_ability_power(u, slot, "shield") + u.max_hp * a.get("shield_hp", 0.0)) * mult, u)
 			if u.passive() == "kindle":
 				add_effect(ally, Unit.Fx.HASTE, 2.0, 0.15, u)
+			elif u.passive() == "refresh":
+				_shake_off(ally)
 			_credit_help(u, ally)
 			emit({"t": "ally", "u": u, "v": ally, "slot": slot})
 		"zone":
@@ -937,7 +947,15 @@ func _burst(u: Unit, slot: int, p: Vector2, r: float) -> void:
 		for h in allies_of(u.team, p, r):
 			heal(u, h, (Heroes.val(a.ally_heal, u.rank(slot)) + 0.4 * u.ap) * mult, false)
 			add_effect(h, Unit.Fx.HASTE, 2.0, 0.15, u)
+			if u.passive() == "refresh":
+				_shake_off(h)
 			_credit_help(u, h)
+
+## Ends every slow on a hero.
+func _shake_off(v: Unit) -> void:
+	for e in v.effects:
+		if e.kind == Unit.Fx.SLOW:
+			e.until = t
 
 func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float) -> void:
 	var a := u.ability(slot)
@@ -947,6 +965,8 @@ func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float) -> void:
 			u.combo_until.erase(v.id)
 		else:
 			u.combo_until[v.id] = t + 4.0
+	if v.kind == Unit.Kind.HERO and u.passive() == "jinx":
+		v.jinx_until = t + 3.0
 	if v.kind == Unit.Kind.MINION:
 		dmg *= 0.85
 	if dmg > 0.0:
@@ -969,6 +989,8 @@ func add_effect(v: Unit, kind: int, dur: float, amount: float, src: Unit) -> voi
 		return
 	if v.kind == Unit.Kind.MONSTER and (v.key == "siren" or v.key == "mountain") and kind in [Unit.Fx.STUN, Unit.Fx.ROOT, Unit.Fx.SLOW]:
 		return
+	if v.kind == Unit.Kind.HERO and kind in [Unit.Fx.STUN, Unit.Fx.ROOT, Unit.Fx.SLOW] and v.passive() == "sturdy":
+		dur *= 0.65
 	match kind:
 		Unit.Fx.STUN:
 			v.stun_until = maxf(v.stun_until, t + dur)
@@ -1008,6 +1030,8 @@ func _throw(u: Unit, a: Dictionary, v: Unit) -> void:
 		far *= 1.0 - 0.5 * clampf(gap / float(a.radius), 0.0, 1.0)
 	elif a.kind == "dash":
 		out = (u.dash_dir.orthogonal() * (1.0 if u.dash_dir.orthogonal().dot(o) >= 0.0 else -1.0) + u.dash_dir * 0.5).normalized()
+	if v.kind == Unit.Kind.HERO and v.passive() == "sturdy":
+		far *= 0.5
 	shove(v, out * far, a.push[1])
 
 ## Throws a unit by `way` over `dur` seconds: fast at first, then easing off. Walls stop it. It cannot walk meanwhile.
@@ -1194,6 +1218,8 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 	var structure := dst.kind == Unit.Kind.TOWER or dst.kind == Unit.Kind.CORE
 	if src != null:
 		if src.kind == Unit.Kind.HERO:
+			if t < src.jinx_until:
+				amount *= 0.90
 			if src.passive() == "execute" and dst.hp_frac() < 0.45:
 				amount *= 1.14
 			if dst.kind == Unit.Kind.MONSTER and src.role == "alleys":

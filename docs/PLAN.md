@@ -73,3 +73,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   scooter), which thins out at night. They follow the sound volume, not the music's. Checked by level and loop only: nobody has listened to them yet.
 - Step 4, the fourth abilities are staged (`view/showpiece.gd`): a chandelier, a rocket and one enormous hoof come down, a bass drum is struck,
   Nunzia spins on the scooter, Gennaro's floor burns. Each prop lands exactly when its warning circle is full. No camera shake, on purpose.
+- Step 4, five new heroes, one for each place in the team, so a match draws two of three (`Heroes.pair`): Totonno the removal man (his piano falls),
+  the Munaciello (Naples' house spirit: picks pockets, throws the kitchen about), Zia Assunta (cards, salt and a very big red horn), Mimi (mandolin,
+  flowerpots) and Sasa (lemonade). Each has its own passive in `sim/world.gd`: sturdy, pickpocket, jinx, tempo, refresh. `roster=a,b` picks who plays in tests.
+- Balance after round 3 of 72 matches: Ciuccio and Fiammetta slightly up, Nunzia and Pasquale slightly down.

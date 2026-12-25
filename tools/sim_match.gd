@@ -22,9 +22,7 @@ static func setup(map: GameMap, seed_value: int, levels: Array, weights := [{}, 
 	for team in 2:
 		world.brains.append(TeamBrain.new(world, team, weights[team]))
 	for role: String in Heroes.ROLES:
-		var two := Heroes.for_role(role)
-		if world.rng.randf() < 0.5:
-			two.reverse()
+		var two := Heroes.pair(role, world.rng)
 		for team in 2:
 			var u := world.add_hero(two[team], team)
 			world.brains[team].add_bot(u, levels[team])

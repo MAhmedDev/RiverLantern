@@ -120,6 +120,9 @@ var role := ""
 var hit_count := 0
 var passive_ready := 0.0
 var spellblade := false
+var jinx_until := -9.0        # deals less damage until then
+var tempo := 0                # quick attacks in a row
+var tempo_until := -9.0
 var combo_until: Dictionary = {}
 
 # Minions, monsters and towers

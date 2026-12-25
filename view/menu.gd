@@ -57,14 +57,14 @@ func _draw() -> void:
 		var x := 60.0 + i * 128.0
 		txt(Vector2(x + 58, 158), role.capitalize(), 15, BRASS.lightened(0.25), 1)
 		var two := Heroes.for_role(role)
-		for j in 2:
+		for j in two.size():
 			var key: String = two[j]
-			var r := Rect2(x, 170 + j * 160, 116, 148)
+			var r := Rect2(x, 168 + j * 109, 116, 104)
 			var on: bool = s.hero == key
 			draw_rect(r, Heroes.DB[key].color.darkened(0.62 if on else 0.78))
 			if main.portraits.has(key):
-				draw_texture_rect(main.portraits[key], Rect2(r.position + Vector2(3, 4), Vector2(110, 110)), false)
-			txt(r.position + Vector2(58, 134), Heroes.DB[key].name, 15, PAPER, 1)
+				draw_texture_rect(main.portraits[key], Rect2(r.position + Vector2(17, 3), Vector2(82, 82)), false)
+			txt(r.position + Vector2(58, 98), Heroes.DB[key].name, 14, PAPER, 1)
 			draw_rect(r, Color(1, 0.85, 0.5) if on else (BRASS if r.has_point(mouse()) else Color(0.3, 0.28, 0.28)), false, 3.0 if on else 1.5)
 			hot(r, _pick.bind(key))
 	# Selected hero

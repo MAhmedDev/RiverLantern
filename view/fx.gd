@@ -160,6 +160,7 @@ const SCRAPS := {
 	"glass": ["shard", [Color(0.86, 0.96, 1.0), Color(0.70, 0.88, 1.0), Color(1.0, 1.0, 1.0)]],
 	"gold": ["bean", [Color(1.0, 0.80, 0.30), Color(0.92, 0.64, 0.20)]],
 	"stone": ["shard", [Color(0.50, 0.46, 0.43), Color(0.38, 0.35, 0.34), Color(0.62, 0.57, 0.52)]],
+	"clay": ["shard", [Color(0.80, 0.38, 0.20), Color(0.62, 0.28, 0.14), Color(0.28, 0.60, 0.20)]],
 	"coffee": ["drop", [Color(0.36, 0.19, 0.09), Color(0.52, 0.31, 0.16), Color(0.93, 0.85, 0.72)]],
 	"sea": ["drop", [Color(0.80, 0.94, 1.0), Color(0.52, 0.80, 0.96), Color(0.97, 1.0, 1.0)]],
 	"gennaro": ["leaf", [Color(0.30, 0.62, 0.20), Color(0.96, 0.94, 0.88), Color(0.96, 0.94, 0.88)]],
@@ -171,6 +172,11 @@ const SCRAPS := {
 	"carmela": ["paper", [Color(0.20, 0.62, 0.30), Color(1.0, 0.84, 0.20), Color(0.97, 0.96, 0.92)]],
 	"gaetano": ["paper", [Color(0.92, 0.20, 0.16), Color(1.0, 0.80, 0.20), Color(0.20, 0.55, 0.90), Color(0.30, 0.75, 0.40)]],
 	"rosaria": ["bean", [Color(0.42, 0.22, 0.11), Color(0.30, 0.15, 0.07), Color(0.96, 0.92, 0.84)]],
+	"totonno": ["shard", [Color(0.44, 0.18, 0.09), Color(0.97, 0.95, 0.88), Color(0.62, 0.30, 0.14)]],
+	"munaciello": ["bean", [Color(1.0, 0.82, 0.32), Color(0.86, 0.62, 0.22), Color(0.80, 0.82, 0.88)]],
+	"assunta": ["paper", [Color(0.96, 0.93, 0.84), Color(0.88, 0.14, 0.12), Color(0.62, 0.22, 0.56)]],
+	"mimi": ["note", [Color(0.16, 0.14, 0.24), Color(0.86, 0.12, 0.16), Color(1.0, 0.92, 0.70)]],
+	"sasa": ["lemon", [Color(1.0, 0.88, 0.20), Color(1.0, 0.95, 0.50), Color(0.80, 0.94, 1.0)]],
 	"pulcinella": ["tube", [Color(1.0, 0.84, 0.46), Color(0.98, 0.76, 0.36)]]}
 static var _scrap_mats: Dictionary = {}
 
@@ -203,6 +209,8 @@ static func _scrap_mat(shape: String) -> StandardMaterial3D:
 					if r < 0.66 or (absf(y) < 0.16 and absf(x) < 0.86): c = Color.WHITE.darkened(0.18 * clampf(-y + 0.2, 0.0, 1.0))
 				"paper":
 					if absf(x) < 0.52 and absf(y) < 0.74: c = Color.WHITE.darkened(0.28 if fposmod(y * 5.0, 1.0) < 0.28 and absf(x) < 0.38 else 0.0)
+				"note":
+					if Vector2((x + 0.22) * 0.8, y + 0.48).length() < 0.27 or (absf(x - 0.08) < 0.07 and y > -0.5 and y < 0.8) or (x > 0.05 and x < 0.55 and absf(y - 0.8 + x * 0.7) < 0.14): c = Color.WHITE
 				"bean":
 					if x * x / 0.62 + y * y / 0.30 < 1.0: c = Color.WHITE.darkened(0.45 if absf(y - 0.10 * sin(x * 4.0)) < 0.07 else 0.0)
 				"tube":

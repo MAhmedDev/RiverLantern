@@ -306,7 +306,7 @@ func _sync_shots(alpha: float) -> void:
 		if s.src.kind == Unit.Kind.TOWER and s.homing:
 			h = lerpf(1.0, 4.6, clampf(p.distance_to(s.homing.pos) / 8.0, 0.0, 1.0))
 		n.position = Vector3(p.x, h, p.y)
-		if s.slot >= 0 and s.src.key in ["concetta", "fiammetta", "pasquale"]:
+		if s.slot >= 0 and s.src.key in ["concetta", "fiammetta", "pasquale", "munaciello", "assunta", "sasa"]:
 			var thing := n.get_node_or_null("thing")
 			if thing:
 				thing.rotation = Vector3(0, 0, -world.t * s.speed / maxf(0.4, s.width)) if s.src.key == "concetta" else Vector3(world.t * 9.0, 0, 0)
@@ -318,7 +318,8 @@ func _sync_shots(alpha: float) -> void:
 			shot_views.erase(id)
 
 ## What each hero's straight shots look like: a sculpted object inside a streaming glow.
-const SHOT_LOOK := {"concetta": "p_cheese", "nunzia": "p_cutter", "carmela": "p_ball", "gaetano": "p_rocket", "fiammetta": "p_shard", "pasquale": "p_writ"}
+const SHOT_LOOK := {"concetta": "p_cheese", "nunzia": "p_cutter", "carmela": "p_ball", "gaetano": "p_rocket", "fiammetta": "p_shard", "pasquale": "p_writ",
+	"munaciello": "p_keys", "assunta": "p_card", "mimi": "p_note", "sasa": "p_lemon"}
 
 func _make_shot(s: Shot) -> Node3D:
 	var n := Node3D.new()
@@ -349,8 +350,8 @@ func _make_shot(s: Shot) -> Node3D:
 		n.add_child(l)
 	elif s.src.kind == Unit.Kind.HERO:
 		var key := s.src.key
-		if key in ["carmela", "gaetano"]:
-			var m := Creatures.spawn("p_ball" if key == "carmela" else "p_rocket")
+		if key in ["carmela", "gaetano", "mimi"]:
+			var m := Creatures.spawn(SHOT_LOOK[key])
 			m.scale = Vector3.ONE * (0.62 if key == "carmela" else 0.7)
 			n.add_child(m)
 		n.add_child(Fx.bolt_mesh(1.7 if not s.crit else 2.6, 0.55 if not s.crit else 0.9, Fx.vivid(Heroes.DB[key].accent), 1.0 if not s.crit else 2.0))
@@ -369,7 +370,7 @@ func _sync_zones() -> void:
 			var c: Color = Game.TEAM_COLOR[z.team] if me == null else (Color(0.45, 0.8, 1.0) if friendly else Color(1.0, 0.35, 0.22))
 			if not z.burst:
 				c = Fx.vivid(c.lerp(Heroes.DB[z.src.key].color, 0.45))
-			n = Fx.disc_mesh(z.radius, c, 0.16 if z.burst else 0.30, 0.03, 6.3, 1 if z.burst else 2)
+			n = Fx.disc_mesh(z.radius, c, 0.16 if z.burst else (0.10 if z.src.key == "munaciello" else 0.30), 0.03, 6.3, 1 if z.burst else 2)
 			n.position.y = 0.07
 			add_child(n)
 			zone_views[z.id] = n

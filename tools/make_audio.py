@@ -109,6 +109,8 @@ save("jackpot", mix(*[p for i, n in enumerate("A4 C#5 E5 A5 E5 A5".split()) for 
 save("drum", mix((0, sweep(105, 46, 1.1, .32)), (0, noise(.10, .02, .02, .3) * .5), (.02, tone(62, 1.0, .004, .35) * .5)), .95)      # once is enough
 save("shatter", mix((0, noise(.5, .06, .3, 1.0)), *[(rng.uniform(0, .5), bell(rng.uniform(1900, 5200), .5, rng.uniform(.03, .12)) * rng.uniform(.1, .4)) for i in range(34)], (0, sweep(170, 60, .3, .08) * .8)), .6)
 
+save("piano", mix((0, noise(.25, .002, .06, .5)), (0, sweep(120, 42, .6, .16)), *[(rng.uniform(0, .10), bell(f, 1.6, .55) * rng.uniform(.18, .34)) for f in (65, 98, 131, 139, 185, 208, 262, 294, 370, 415, 554, 622)], *[(rng.uniform(.1, .7), bell(rng.uniform(500, 2200), .7, .2) * .12) for i in range(12)]), .9)      # every key at once
+
 # Two quiet beds that never stop: the sea by the quay, and the street. Low rate, and the end is laid over the beginning so that they loop.
 def loop(y, over): n = len(y) - over; k = np.linspace(0, 1, over); z = y[:n].copy(); z[:over] = z[:over] * np.sqrt(k) + y[n:] * np.sqrt(1 - k); return z
 def slow(d, every, lo, hi): n = int(d / every) + 3; return np.interp(np.arange(int(SR * d)) / SR, np.arange(n) * every, rng.uniform(lo, hi, n))      # something that wanders
