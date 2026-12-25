@@ -62,7 +62,7 @@ void fragment() {
 		ao = 0.72 + 0.28 * smoothstep(0.0, 1.0, u.y); vec3 t = texture(rock_n, vec2(wp.x + wp.z, wp.y) / 3.0).xyz * 2.0 - 1.0; add = t * 0.10;
 	} else if (kind == 1) {   // pantiles: rounded rows running down the slope
 		float r = u.x / 0.17; float x = fract(r) * 2.0 - 1.0; float course = u.y / 0.24 + 0.08 * hash(vec2(floor(r), f.y)); float id = hash(vec2(floor(r), floor(course))); float round_ = sqrt(max(0.0, 1.0 - x * x)); float px = fwidth(r);
-		float soft = smoothstep(0.9, 0.35, px); c *= (0.72 + 0.50 * id * soft + 0.2 * (1.0 - soft)) * mix(0.80, 0.42 + 0.66 * round_, soft); c *= 1.0 - 0.35 * smoothstep(0.86, 1.0, fract(course)) * soft; c = mix(c, vec3(0.44, 0.42, 0.24) * 0.7, smoothstep(0.56, 0.74, nz.g) * 0.45); add = vec3(x * 0.55 * soft, 0.0, 0.0);
+		float soft = smoothstep(0.9, 0.35, px); c *= (0.72 + 0.50 * id * soft + 0.2 * (1.0 - soft)) * mix(0.80, 0.42 + 0.66 * round_, soft); c *= 1.0 - 0.35 * smoothstep(0.86, 1.0, fract(course)) * soft; c = mix(c, vec3(0.44, 0.42, 0.24) * 0.62, smoothstep(0.52, 0.64, textureLod(noise_tex, wp.xz / 9.0, 3.5).g + (id - 0.5) * 0.14 * soft) * 0.38); add = vec3(x * 0.55 * soft, 0.0, 0.0);
 	} else if (kind == 2) {   // roof terrace
 		vec2 g = u / 0.34; vec2 q = abs(fract(g) - 0.5); float px = max(fwidth(g.x), fwidth(g.y)); float joint = smoothstep(0.5 - 0.05 - px, 0.5, max(q.x, q.y)) * smoothstep(0.7, 0.2, px); c *= (0.80 + 0.26 * hash(floor(g) + f.y)) * (0.68 + 0.55 * nz.r); c = mix(c, c * 0.55, joint); vec2 edge = min(u, vec2(f.z, f.w) - u); ao = 0.55 + 0.45 * smoothstep(0.0, 0.7, min(edge.x, edge.y));
 	} else if (kind == 3) { c *= 0.84 + 0.28 * fine.r;

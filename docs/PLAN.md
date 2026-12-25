@@ -116,3 +116,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 4, clothes that lie on the body: new `Sculpt.sheet` in `tools/sculpt_lib.py` moves the body's own surface out a little and cuts it to an outline. Used for the
   bibs and straps of Gennaro, Totonno and Sasà and Rosaria's shirt front, which were lumps before. Gennaro has slimmer rolled sleeves (`arms(upper=False)` leaves out
   an arm nobody sees), Carmela a fitted football shirt, Pulcinella a belt clear of the smock. Sailor's stripes run square to the sleeve instead of in rings at the shoulder.
+- Step 4, bushes with leaves: every potted lemon tree and pot plant has a dark heart and small pointed leaves (`_bush` in `view/city.gd`; a generator of their own, so
+  the streets stay as they were); window boxes get nine leaves each. Lichen on the roofs is read blurred and stains whole tiles, no more diagonal scratches.
+- Step 3 again, loading: `_quad` and `_turned` in `view/city.gd` write to the mesh in one go. Same meshes (compared number by number, differences below 0.000002),
+  the city builds in 1.7 s instead of 3.4 s, a match starts in about 2.7 s instead of 4.4 s (measured with other work running).

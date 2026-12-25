@@ -24,6 +24,11 @@ var scn: Scenery
 var ground: Callable                   # height of the ground at a place
 var street: Callable                   # how far a place is from the nearest street
 var rng := RandomNumberGenerator.new()
+var leaf_rng := RandomNumberGenerator.new()      # apart from rng, so that leaves never move a house
+
+func _init() -> void:
+	leaf_rng.seed = 7
+
 var bufs := {}
 var buf: Buf
 var home := Vector2.ZERO
@@ -137,15 +142,13 @@ func _open(p: Vector2) -> void:
 func _quad(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, col: Color, kind: int, rnd := 0.0, w := 1.0, h := 1.0, sway := 0.0) -> void:
 	var k := buf.v.size()
 	var nrm := (p1 - p0).cross(p3 - p0).normalized()
-	for q: Array in [[p0, Vector2(0, 0), 0.0], [p1, Vector2(w, 0), 0.0], [p2, Vector2(w, h), 1.0], [p3, Vector2(0, h), 1.0]]:
-		buf.v.append(q[0])
-		buf.n.append(nrm)
-		buf.c.append(col)
-		buf.uv.append(q[1])
-		buf.a.append_array(PackedFloat32Array([kind, rnd, w, h]))
-		buf.b.append_array(PackedFloat32Array([home.x, home.y, sway * (1.0 - q[2]), 0.0]))
-	for t: int in [0, 2, 1, 0, 3, 2]:
-		buf.i.append(k + t)
+	buf.v.append_array(PackedVector3Array([p0, p1, p2, p3]))
+	buf.n.append_array(PackedVector3Array([nrm, nrm, nrm, nrm]))
+	buf.c.append_array(PackedColorArray([col, col, col, col]))
+	buf.uv.append_array(PackedVector2Array([Vector2.ZERO, Vector2(w, 0.0), Vector2(w, h), Vector2(0.0, h)]))
+	buf.a.append_array(PackedFloat32Array([kind, rnd, w, h, kind, rnd, w, h, kind, rnd, w, h, kind, rnd, w, h]))
+	buf.b.append_array(PackedFloat32Array([home.x, home.y, sway, 0.0, home.x, home.y, sway, 0.0, home.x, home.y, 0.0, 0.0, home.x, home.y, 0.0, 0.0]))
+	buf.i.append_array(PackedInt32Array([k, k + 2, k + 1, k, k + 3, k + 2]))
 
 ## An upright box from y0 to y1, turned by `yaw`. The top may be another kind than the sides.
 func _box(c: Vector2, half: Vector2, y0: float, y1: float, col: Color, side := PLAIN, top := -1, topcol := Color.BLACK, yaw := 0.0, rnd := 0.0) -> void:
@@ -162,19 +165,30 @@ func _box(c: Vector2, half: Vector2, y0: float, y1: float, col: Color, side := P
 
 ## Something round: rows of [height, radius].
 func _turned(c: Vector2, y: float, rows: Array, seg: int, col: Color, kind := PLAIN, rnd := 0.0, squash := 1.0) -> void:
+	var round_ := PackedVector2Array()
+	for s in seg + 1:
+		round_.append(Vector2.from_angle(TAU * s / seg))
 	for r in rows.size() - 1:
+		var y0: float = y + rows[r][0]
+		var y1: float = y + rows[r + 1][0]
+		var r0: float = rows[r][1]
+		var r1: float = rows[r + 1][1]
+		var slope := clampf((r0 - r1) / maxf(0.02, absf(y1 - y0)), -4.0, 4.0)
 		for s in seg:
-			var a0 := TAU * s / seg
-			var a1 := TAU * (s + 1) / seg
-			var lo: Array = rows[r]
-			var hi: Array = rows[r + 1]
-			var f := func(a: float, e: Array) -> Vector3: return Vector3(c.x + cos(a) * e[1], y + e[0], c.y + sin(a) * e[1] * squash)
+			var a := round_[s]
+			var b := round_[s + 1]
 			var k := buf.v.size()
-			_quad(f.call(a1, lo), f.call(a0, lo), f.call(a0, hi), f.call(a1, hi), col, kind, rnd, 1.0, 1.0)
-			var slope: float = (lo[1] - hi[1]) / maxf(0.02, absf(hi[0] - lo[0]))
-			for q: Array in [[0, a1], [1, a0], [2, a0], [3, a1]]:      # smooth all the way round
-				buf.n[k + q[0]] = Vector3(cos(q[1]), clampf(slope, -4.0, 4.0), sin(q[1])).normalized()
-				buf.uv[k + q[0]] = Vector2(q[1] / TAU * seg, float(r) + (0.0 if q[0] < 2 else 1.0))
+			_quad(Vector3(c.x + b.x * r0, y0, c.y + b.y * r0 * squash), Vector3(c.x + a.x * r0, y0, c.y + a.y * r0 * squash), Vector3(c.x + a.x * r1, y1, c.y + a.y * r1 * squash), Vector3(c.x + b.x * r1, y1, c.y + b.y * r1 * squash), col, kind, rnd, 1.0, 1.0)
+			var na := Vector3(a.x, slope, a.y).normalized()                  # smooth all the way round
+			var nb := Vector3(b.x, slope, b.y).normalized()
+			buf.n[k] = nb
+			buf.n[k + 1] = na
+			buf.n[k + 2] = na
+			buf.n[k + 3] = nb
+			buf.uv[k] = Vector2(s + 1, r)
+			buf.uv[k + 1] = Vector2(s, r)
+			buf.uv[k + 2] = Vector2(s, r + 1)
+			buf.uv[k + 3] = Vector2(s + 1, r + 1)
 
 func _bar(a: Vector3, b: Vector3, t: float, col: Color, kind := PLAIN) -> void:
 	var d := (b - a).normalized()
@@ -303,7 +317,31 @@ func _terrace(c: Vector2, half: Vector2, y: float, col: Color, spare: float) -> 
 			_bush(c + Vector2((k % 3 - 1) * e.x * 0.8, (floorf(k / 3.0) - 1.0) * e.y * 0.8), y + 0.98, 0.40, 0.35, Color(0.26, 0.46, 0.14).lerp(Color(0.44, 0.12, 0.34), rng.randf() * 0.5))
 
 func _bush(p: Vector2, y: float, r: float, flat_: float, col: Color) -> void:
-	_turned(p, y, [[-r * flat_, r * 0.45], [-r * flat_ * 0.3, r * 0.95], [r * flat_ * 0.35, r * 0.92], [r * flat_ * 0.9, r * 0.45], [r * flat_ * 1.05, 0.0]], 7, col, LEAF, rng.randf())
+	var small := r < 0.24          # the flowers in a window box: a few leaves are enough
+	var k := 0.95 if small else 0.86          # a dark heart, and leaves all over it
+	_turned(p, y, [[-r * flat_ * k, r * 0.45 * k], [-r * flat_ * 0.3, r * 0.95 * k], [r * flat_ * 0.35, r * 0.92 * k], [r * flat_ * 0.9 * k, r * 0.45 * k], [r * flat_ * 1.05 * k, 0.0]], 5 if small else 7, col.darkened(0.12 if small else 0.45), LEAF, rng.randf())
+	var many := 9 if small else int(14.0 + 130.0 * r)
+	var kinds := PackedFloat32Array([LEAF, 0.0, 1.0, 1.0, LEAF, 0.0, 1.0, 1.0, LEAF, 0.0, 1.0, 1.0, LEAF, 0.0, 1.0, 1.0])
+	var homes := PackedFloat32Array([home.x, home.y, 0.0, 0.0, home.x, home.y, 0.0, 0.0, home.x, home.y, 0.0, 0.0, home.x, home.y, 0.0, 0.0])
+	var long := 0.07 + 0.22 * r
+	for i in many:
+		var h := 1.0 - 1.7 * (i + 0.5) / many
+		var a := i * 2.39996 + leaf_rng.randf() * 0.7
+		var n := Vector3(cos(a) * sqrt(1.0 - h * h), h, sin(a) * sqrt(1.0 - h * h))
+		var at := Vector3(p.x, y, p.y) + Vector3(n.x * r, n.y * r * flat_, n.z * r) * leaf_rng.randf_range(0.80, 0.98)
+		var tip := (Vector3(leaf_rng.randf_range(-1, 1), leaf_rng.randf_range(-0.9, 0.5), leaf_rng.randf_range(-1, 1)).cross(n) + n * 0.55 + Vector3(0, 0.25, 0)).normalized() * long * leaf_rng.randf_range(0.7, 1.15)
+		var side := tip.cross(n).normalized() * long * 0.27
+		var mid := at + tip * 0.45
+		var b := buf.v.size()
+		var nrm := (n + tip.normalized() * 0.25).normalized()
+		var tint := col.lightened(leaf_rng.randf() * 0.16).darkened(0.09 * (1.0 - h))
+		buf.v.append_array(PackedVector3Array([mid - side, at, mid + side, at + tip]))
+		buf.n.append_array(PackedVector3Array([nrm, nrm, nrm, nrm]))
+		buf.c.append_array(PackedColorArray([tint, tint, tint, tint]))
+		buf.uv.append_array(PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]))
+		buf.a.append_array(kinds)
+		buf.b.append_array(homes)
+		buf.i.append_array(PackedInt32Array([b, b + 2, b + 1, b, b + 3, b + 2]))
 
 func _pot(p: Vector2, y: float, r: float, tall := 0.0) -> void:
 	_turned(p, y, [[0.0, r * 0.62], [r * 1.3, r], [r * 1.5, r], [r * 1.5, 0.0]], 8, Color(0.70, 0.36, 0.22))
@@ -313,7 +351,7 @@ func _pot(p: Vector2, y: float, r: float, tall := 0.0) -> void:
 		_bush(p, y + r + tall + 0.22, 0.42, 0.85, leaf)
 		for k in 7:
 			var a := rng.randf() * TAU
-			_turned(p + Vector2(cos(a), sin(a)) * 0.38, y + r + tall + rng.randf_range(0.05, 0.45), [[-0.06, 0.0], [0.0, 0.055], [0.07, 0.0]], 5, Color(1.0, 0.82, 0.10))
+			_turned(p + Vector2(cos(a), sin(a)) * 0.43, y + r + tall + rng.randf_range(0.05, 0.45), [[-0.06, 0.0], [0.0, 0.055], [0.07, 0.0]], 5, Color(1.0, 0.82, 0.10))
 	else:
 		_bush(p, y + r * 2.0, r * 1.25, 0.8, leaf)
 		if rng.randf() < 0.5:
