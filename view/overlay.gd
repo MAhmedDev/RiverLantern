@@ -43,6 +43,7 @@ func _dens() -> void:
 			if d.times > 0:                            # how often it has been beaten: it comes back stronger
 				dot(p + Vector2(15, -13), 10.0, Dens.HUE[c.type].darkened(0.55))
 				txt(p + Vector2(15, -8), str(d.times + 1), 13, PAPER, 1)
+			_food(p + Vector2(-46, 31), 12.0, World.FOOD[c.type])
 			slab(Rect2(p + Vector2(-33, 21), Vector2(66, 19)), Color(0.03, 0.06, 0.15, 0.88), Dens.HUE[c.type].darkened(0.2), 1.0, 9.0)
 			txt(p + Vector2(0, 35), "%d gold" % game.dens.worth(d), 13, Color(1.0, 0.88, 0.5), 1)
 		elif wait < World.CAMP_RESPAWN:
@@ -52,6 +53,9 @@ func _dens() -> void:
 
 func hud_face(p: Vector2, r: float, kind: String, gray := false) -> void:
 	round_face(p, r, hud.portraits.get(kind), Dens.HUE[kind].darkened(0.62), Dens.HUE[kind].lightened(0.15) if not gray else Color(0.45, 0.45, 0.5), Color(0.5, 0.5, 0.55) if gray else Color.WHITE)
+
+func _food(p: Vector2, r: float, kind: String) -> void:
+	round_face(p, r, hud.portraits.get(kind), Color(0.10, 0.17, 0.33), Larder.HUE[kind])
 
 var lift: Dictionary = {}      # how far each hero's bar is raised to clear the ones in front
 
@@ -141,6 +145,8 @@ func _bars() -> void:
 			elif u.recall_end > 0.0: note = "returning"
 			if note != "":
 				txt(r2.position + Vector2(w2 * 0.5, -19), note, 12, Color(1, 0.9, 0.4), 1)
+			for i in u.bag.size():                             # what they carry: worth fighting for
+				_food(Vector2(r2.end.x + 12.0 + i * 17.0, r2.position.y + 6.0), 9.0, u.bag[i])
 			_bubble(u, r2.position + Vector2(w2 * 0.5, -20 if note == "" else -34))
 
 ## What a hero has just said, in a small paper bubble over the bar.

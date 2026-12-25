@@ -35,6 +35,7 @@ var foes: Array[Unit] = []
 var friends: Array[Unit] = []
 var margin_at := 0.0
 var noise := 0.0
+var crumbs := Vector2.ZERO    # where an ingredient lies that we are after
 var larder := Vector2.ZERO    # under which balcony something is waiting for us
 var cup := -1                  # the bar we are off to for a coffee
 var gank: Dictionary = {}
@@ -128,6 +129,7 @@ func think() -> void:
 		"coffee": _go(world.cafes[cup].pos)
 		"lotto": _do_lotto()
 		"basket": _go(larder)
+		"food": _go(crumbs)
 		"order": _go(World.ORDER_SPOTS[world.order.spot])
 		_: _do_job()
 
@@ -238,6 +240,8 @@ func _decide() -> void:
 			need = maxf(need, 0.5)
 		elif me.gold > w.recall_gold * 1.6:
 			need = maxf(need, 0.49)
+		if me.bag.size() > 0 and world.kitchens[me.team].in.size() + me.bag.size() >= World.BAG:      # what is in the bag would finish a pizza
+			need = maxf(need, 0.50 if role == "alleys" else 0.40) + 0.04
 		if near < 15.0:
 			need *= 0.4
 		if (job.type == "boss" or job.get("group", false)) and hpf > 0.5:
@@ -266,6 +270,10 @@ func _decide() -> void:
 	var bite := _basket_worth()
 	if bite > 0.0:
 		scores["basket"] = bite
+	# --- something good lying in the street
+	var snack := _food_worth()
+	if snack > 0.0:
+		scores["food"] = snack
 	# --- the lottery
 	var luck := _lotto_worth()
 	if luck > 0.0:
@@ -1367,6 +1375,18 @@ func _basket_worth() -> float:
 			worth = w
 			larder = p
 	return worth
+
+## How much picking up the nearest dropped ingredient is worth now; 0 for not at all. Only what lies close enough to be seen.
+func _food_worth() -> float:
+	if world.food.is_empty() or me.bag.size() >= World.BAG or not foes.is_empty() or me.hp_frac() < 0.35 or _emergency():
+		return 0.0
+	var best := 9.0
+	for f in world.food:
+		var d := me.pos.distance_to(f.pos)
+		if d < best and brain.threat(f.pos, 2.0) <= friends.size() + 0.3:
+			best = d
+			crumbs = f.pos
+	return 0.60 - 0.012 * best if best < 9.0 else 0.0
 
 ## How much going to the lottery table is worth now; 0 for not at all.
 func _lotto_worth() -> float:

@@ -72,6 +72,16 @@ const GUEST := 0.55             # those who do not work the alleys get this much
 const TOUGHER := 0.11           # an animal comes back this much stronger every time it has been beaten
 const RICHER := 0.04            # and is worth this much more
 const TOUGHEST := 10
+## What each animal has stolen. Three of them make a pizza in the team's own oven; what is on it decides what it does.
+const FOOD := {"gatto": "mozzarella", "gabbiano": "anchovies", "granchio": "clams"}
+const BAG := 3
+const FOOD_LIES := 25.0          # a dropped ingredient is good for this long
+const FOOD_R := 1.4
+const PIZZA_TIME := 100.0
+const BAKING := 5.0             # from the third ingredient until it is on the table
+const SLICE := {"mozzarella": 0.05, "anchovies": 0.05, "clams": 0.02}       # per ingredient on the pizza: health, damage, pace
+const SLICE_HASTE := 6.0         # and what clams do for the wait between abilities
+const TASTE := 0.5               # what one in the bag gives the one who carries it, compared with one on the pizza
 const BOUNTY := {"gatto": 92.0, "gabbiano": 80.0, "granchio": 86.0}
 ## Timing rules, the same for the player and the bots.
 const EARLY := 0.30            # a key pressed this much too early still counts
@@ -114,6 +124,8 @@ var taxis: Array = []             # {"line", "s": metres from the middle, "end":
 var mad_until := [-1.0, -1.0]      # by team: quick hands and feet
 var fear_until := [-1.0, -1.0]     # by team: its kitchen hands are too frightened to hit properly
 var siren_stacks := [0, 0]
+var food: Array[Dictionary] = []                  # lying in the street: {kind, pos, until}
+var kitchens := [{"in": [], "on": [], "until": -1.0, "done": -1.0}, {"in": [], "on": [], "until": -1.0, "done": -1.0}]      # by the oven, on the pizza, eaten up at, out of the oven at
 var mountain_until := [-1.0, -1.0]
 var team_kills := [0, 0]
 var towers_down := [0, 0]      # towers lost by each team
@@ -305,17 +317,21 @@ func recalc(u: Unit) -> void:
 			u.uniques.append(item.unique)
 	var stacks: int = siren_stacks[u.team]
 	var power := 1.0 + 0.05 * stacks + (0.15 if t < mountain_until[u.team] else 0.0)
-	u.max_hp = (d.hp[0] + d.hp[1] * l + st.hp) * (1.0 + 0.03 * stacks)
+	var bite := {}
+	for k: String in SLICE:
+		bite[k] = u.bag.count(k) * TASTE + (kitchens[u.team].on.count(k) if t < kitchens[u.team].until else 0)
+	power += SLICE.anchovies * bite.anchovies
+	u.max_hp = (d.hp[0] + d.hp[1] * l + st.hp) * (1.0 + 0.03 * stacks + SLICE.mozzarella * bite.mozzarella)
 	u.max_mana = d.mana[0] + d.mana[1] * l + st.mana
 	u.ad = (d.ad[0] + d.ad[1] * l + st.ad) * power
 	u.ap = st.ap * power * (1.2 if u.has_unique("amp") else 1.0)
 	u.armor = d.armor[0] + d.armor[1] * l + st.armor
 	u.mr = d.mr[0] + d.mr[1] * l + st.mr
 	u.aspd = minf(2.5, d.aspd[0] * (1.0 + d.aspd[1] * l + st.aspd))
-	u.ms = d.ms + st.ms + best_boots
+	u.ms = (d.ms + st.ms + best_boots) * (1.0 + SLICE.clams * bite.clams)
 	u.crit = minf(1.0, st.crit)
 	u.lifesteal = st.ls
-	u.haste = st.haste
+	u.haste = st.haste + SLICE_HASTE * bite.clams
 	u.apen = st.apen
 	u.mpen = st.mpen
 	u.hreg = d.hreg * (1.0 + 0.09 * l) + st.hreg
@@ -632,6 +648,7 @@ func step() -> void:
 		_update_lotto(DT * 3.0)
 		_update_order()
 		_update_baskets()
+		_update_food()
 	for team in 2:
 		if mountain_until[team] > 0.0 and t >= mountain_until[team]:      # the strength it lent goes away again
 			mountain_until[team] = -1.0
@@ -1080,7 +1097,7 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			if a.has("heal"):
 				heal(u, u, Heroes.val(a.heal, rk), false)
 		"ally":
-			var ally := tgt if tgt and tgt.alive else u
+			var ally := tgt if tgt and tgt.alive and not tgt.kind in [Unit.Kind.TOWER, Unit.Kind.CORE] else u      # an oven cannot be shielded
 			var mult := 1.2 if u.has_unique("healpower") else 1.0
 			if a.has("heal"):
 				heal(u, ally, _ability_power(u, slot, "heal") * mult, false)
@@ -1673,7 +1690,68 @@ func _kill(killer: Unit, v: Unit) -> void:
 			winner = 1 - v.team
 			emit({"t": "win", "team": winner})
 
+## Puts an ingredient into somebody's bag; false if it is full.
+func _pocket(u: Unit, kind: String, from: Vector2) -> bool:
+	if not u.alive or u.bag.size() >= BAG:
+		return false
+	u.bag.append(kind)
+	recalc(u)
+	emit({"t": "food", "u": u, "kind": kind, "pos": from})
+	return true
+
+func _update_food() -> void:
+	for f in food.duplicate():
+		var first: Unit = null
+		var d := FOOD_R
+		for h in heroes:
+			var far := h.pos.distance_to(f.pos)
+			if h.alive and h.bag.size() < BAG and far < d:
+				d = far
+				first = h
+		if first:
+			food.erase(f)
+			_pocket(first, f.kind, f.pos)
+		elif t >= f.until:
+			food.erase(f)
+	for team in 2:
+		var k: Dictionary = kitchens[team]
+		for h in heroes:
+			if h.team != team or not h.alive or h.bag.is_empty():
+				continue
+			if h.pos.distance_to(GameMap.CORE[team]) > 6.0 and h.pos.distance_to(GameMap.FOUNTAIN[team]) > 5.0:
+				continue
+			var gave := 0
+			while not h.bag.is_empty() and k.in.size() < BAG:
+				k.in.append(h.bag.pop_front())
+				gave += 1
+			if gave > 0:
+				recalc(h)
+				emit({"t": "food_in", "u": h, "n": gave, "team": team})
+		var over: bool = k.until > 0.0 and t >= k.until
+		if over:
+			k.until = -1.0
+			k.on = []
+		if k.done < 0.0 and k.until < 0.0 and k.in.size() >= BAG and cores[team].alive:
+			k.done = t + BAKING
+			emit({"t": "baking", "team": team})
+		var baked: bool = k.done > 0.0 and t >= k.done
+		if baked:
+			k.on = k.in
+			k.in = []
+			k.done = -1.0
+			k.until = t + PIZZA_TIME
+		if over or baked:
+			for h in heroes:
+				if h.team == team:
+					recalc(h)
+			emit({"t": "pizza" if baked else "pizza_gone", "team": team, "on": k.on})
+
 func _hero_down(killer: Unit, v: Unit) -> void:
+	for i in v.bag.size():             # whoever comes by may have it
+		food.append({"kind": v.bag[i], "pos": map.clamp_walk(v.pos + Vector2.from_angle(i * TAU / 3.0 + 0.5) * 1.0), "until": t + FOOD_LIES})
+	if not v.bag.is_empty():
+		emit({"t": "food_lost", "u": v, "n": v.bag.size()})
+	v.bag.clear()
 	v.deaths += 1
 	v.respawn_at = t + (6.0 + v.level * 1.9 + maxf(0.0, (t - 900.0) / 60.0)) * (0.7 if quick else 1.0)
 	v.path.clear()
@@ -1746,6 +1824,8 @@ func _monster_down(killer: Unit, v: Unit) -> void:
 			killer.cs += 3
 			_gain_gold(killer, pay)
 			emit({"t": "gold", "u": killer, "amount": pay * gain, "pos": v.pos})
+			if not _pocket(killer, FOOD[v.key], v.pos):
+				food.append({"kind": FOOD[v.key], "pos": v.pos, "until": t + FOOD_LIES})
 		_share_xp(team, v.pos, v.xp_value * (1.0 if killer.role == "alleys" else GUEST))
 
 func _respawn(u: Unit) -> void:

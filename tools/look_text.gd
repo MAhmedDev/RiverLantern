@@ -66,6 +66,8 @@ func _initialize() -> void:
 		v.world.recalc(u)
 		for team in 2:                                    # everything a team can have at once
 			v.world.siren_stacks[team] = 4
+			v.world.kitchens[team].on = ["clams", "mozzarella", "anchovies"]
+			v.world.kitchens[team].until = v.world.t + 90.0
 			v.world.towers_down[team] = 9
 			v.world.team_kills[team] = 48
 			v.world.mountain_until[team] = v.world.t + 120.0

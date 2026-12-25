@@ -122,6 +122,7 @@ var xp := 0.0
 var gold := 0.0
 var gold_earned := 0.0
 var items: Array[String] = []
+var bag: Array[String] = []        # ingredients on the way to the oven, see World.FOOD
 var ranks: Array[int] = [0, 0, 0, 0]
 var points := 1
 var cd: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]

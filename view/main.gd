@@ -154,7 +154,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _make_portraits() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	for key: String in Heroes.DB.keys() + Dens.KINDS:
+	for key: String in Heroes.DB.keys() + Dens.KINDS + World.FOOD.values():
 		var vp := SubViewport.new()
 		vp.size = Vector2i(360, 360)
 		vp.msaa_3d = Viewport.MSAA_4X
@@ -165,7 +165,13 @@ func _make_portraits() -> void:
 		var c := Camera3D.new()
 		vp.add_child(c)
 		var at := Vector3(0, 1.62, 0)
-		if key in Dens.KINDS:
+		if key in World.FOOD.values():
+			var b := Creatures.spawn("p_" + key)
+			b.rotation_degrees = Vector3(38, {"mozzarella": 20.0, "anchovies": 28.0, "clams": 12.0}[key], 0)
+			vp.add_child(b)
+			at = Vector3(0.03, 0.02, 0.04)
+			c.fov = {"mozzarella": 16.5, "anchovies": 18.0, "clams": 21.0}[key]
+		elif key in Dens.KINDS:
 			var b := Creatures.spawn(key)
 			b.rotation_degrees.y = -62
 			vp.add_child(b)
@@ -350,6 +356,19 @@ func _seek(w: World, what: String) -> Vector2:
 			for m in w.monsters:
 				if m.alive and m.camp < 12 and m.level > 2 and m.hp_frac() < 0.55 and m.target and m.target.role == "alleys" and m.target.team == match_view.my_team:
 					return m.pos
+		elif what == "food":         # until=food: one of ours has a bag worth stealing
+			for h in w.heroes:
+				if h.alive and h.team == match_view.my_team and h.bag.size() >= 2:
+					return h.pos
+		elif what == "drop":         # until=drop: one of theirs falls here and now with two in the bag
+			for h in w.heroes:
+				if h.alive and h.team != match_view.my_team and h.bag.size() >= 2:
+					match_view.me.pos = w.map.clamp_walk(h.pos + Vector2(-4, 1.5))
+					w.damage(match_view.me, h, 99999.0, "true", {})
+					return h.pos
+		elif what == "oven":         # until=oven: a pizza is about to go into our Great Oven
+			if w.kitchens[match_view.my_team].done > 0.0:
+				return w.cores[match_view.my_team].pos
 		elif what == "tower":
 			for s in w.structures:
 				if s.alive and s.kind == Unit.Kind.TOWER and s.target and s.target.kind == Unit.Kind.HERO and s.target.hp_frac() > 0.5:

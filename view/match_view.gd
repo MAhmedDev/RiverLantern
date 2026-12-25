@@ -35,6 +35,7 @@ var tally := {"coffee": {}, "basket": {}, "paid": {}, "bonk": {}, "lotto": {}, "
 var neighbours: Neighbours
 var bakery: Bakery
 var dens: Dens
+var larder: Larder
 var ruins: Ruins
 var traffic: Traffic
 var fog_now := PackedFloat32Array()
@@ -121,6 +122,9 @@ func _ready() -> void:
 	dens = Dens.new()
 	dens.game = self
 	add_child(dens)
+	larder = Larder.new()
+	larder.game = self
+	add_child(larder)
 	var pigeons := Pigeons.new()
 	pigeons.game = self
 	add_child(pigeons)
@@ -754,6 +758,8 @@ func _consume_events() -> void:
 				delivery.news(e)
 			"taxi", "taxi_off":
 				taxi.news(e)
+			"food", "food_lost", "food_in", "baking", "pizza", "pizza_gone":
+				larder.news(e)
 			"basket_down", "basket_taken":
 				if e.t == "basket_taken":
 					_count("basket", e.u)

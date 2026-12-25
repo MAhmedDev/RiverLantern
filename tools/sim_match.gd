@@ -3,14 +3,14 @@ extends SceneTree
 ## godot --headless --path . -s tools/sim_match.gd -- [seed=1] [n=1] [dawn=hard] [dusk=hard] [max=45] [verbose=1]
 
 func _init() -> void:
-	var o := {"seed": "1", "n": "1", "dawn": "hard", "dusk": "hard", "max": "45", "verbose": "0", "w0": "", "w1": "", "quick": "0"}
+	var o := {"seed": "1", "n": "1", "dawn": "hard", "dusk": "hard", "max": "45", "verbose": "0", "w0": "", "w1": "", "quick": "0", "food": "1"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			o[kv[0]] = kv[1]
 	var map := GameMap.new()
 	for i in int(o.n):
-		var r := play(map, int(o.seed) + i, [o.dawn, o.dusk], float(o.max) * 60.0, int(o.verbose), [_w(o.w0), _w(o.w1)], o.quick == "1")
+		var r := play(map, int(o.seed) + i, [o.dawn, o.dusk], float(o.max) * 60.0, int(o.verbose), [_w(o.w0), _w(o.w1)], o.quick == "1", o.food == "1")
 		print("RESULT ", JSON.stringify(r))
 	quit()
 
@@ -28,7 +28,7 @@ static func setup(map: GameMap, seed_value: int, levels: Array, weights := [{}, 
 			world.brains[team].add_bot(u, levels[team])
 	return world
 
-static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, verbose: int, weights := [{}, {}], quick := false) -> Dictionary:
+static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, verbose: int, weights := [{}, {}], quick := false, food := true) -> Dictionary:
 	var world := setup(map, seed_value, levels, weights)
 	if quick:
 		world.hurry()
@@ -37,9 +37,15 @@ static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, ver
 	var by_hero := {}
 	var log_at := 60.0
 	var casts := 0
-	var stat := {"siren": [0, 0], "mountain": [0, 0], "cafe": [0, 0], "tower_deaths": 0, "recalls": 0, "coffee": 0, "bonk": 0, "lotto": [0, 0], "numbers": {}, "lotto_gone": 0, "order": [0, 0], "order_box": 0, "order_lost": 0, "order_gone": 0}
+	var stat := {"siren": [0, 0], "mountain": [0, 0], "cafe": [0, 0], "tower_deaths": 0, "recalls": 0, "coffee": 0, "bonk": 0, "lotto": [0, 0], "numbers": {}, "lotto_gone": 0, "order": [0, 0], "order_box": 0, "order_lost": 0, "order_gone": 0, "food": {}, "food_lost": 0, "pizza": [0, 0]}
 	while world.winner < 0 and world.t < max_t:
 		world.step()
+		if not food:                       # food=0: to compare with matches without ingredients
+			world.food.clear()
+			for h in world.heroes:
+				if not h.bag.is_empty():
+					h.bag.clear()
+					world.recalc(h)
 		for e in world.events:
 			match e.t:
 				"cast": casts += 1
@@ -52,6 +58,9 @@ static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, ver
 					stat.lotto[e.team] += 1
 					stat.numbers[str(e.n)] = int(stat.numbers.get(str(e.n), 0)) + 1
 				"recalled": stat.recalls += 1
+				"food": stat.food[e.u.role] = int(stat.food.get(e.u.role, 0)) + 1
+				"food_lost": stat.food_lost += e.n
+				"pizza": stat.pizza[e.team] += 1
 				"coffee": stat.coffee += 1
 				"bonk": stat.bonk += 1 if e.u.kind == Unit.Kind.HERO else 0
 				"kill":

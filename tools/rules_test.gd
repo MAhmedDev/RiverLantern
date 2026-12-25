@@ -26,6 +26,7 @@ func _init() -> void:
 	_taxi()
 	_wade()
 	_hunt()
+	_cook()
 	for n in 3:                                      # the first, second and third hero of every place
 		_dash(n)
 	quit(bad)
@@ -69,6 +70,49 @@ func _hunt() -> void:
 		got[n] = [who.gold - gold, who.xp - xp if who.level == level else -1.0, m.bounty]
 	ok("an animal comes back stronger each time", first[1] > first[0] * 1.08 and first[2] > first[1] * 1.05, "%.0f, %.0f, %.0f" % first)
 	ok("those who work the alleys are paid more", absf(got[0][0] / got[0][2] - 1.0) < 0.02 and absf(got[1][0] / got[1][2] - World.GUEST) < 0.02, "%.0f and %.0f gold" % [got[0][0], got[1][0]])
+	w.dispose()
+
+## An animal's ingredient goes into the bag, helps a little, falls with its carrier, and three by the oven help everybody for a while.
+func _cook() -> void:
+	var w := world()
+	var u: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == 0)[0]
+	var mate: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == 0)[1]
+	var foe: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == 1)[0]
+	while w.camps[0].unit == null:
+		w.step()
+	var m: Unit = w.camps[0].unit
+	u.pos = m.pos + Vector2(2, 0)
+	w.damage(u, m, 99999.0, "true", {})
+	ok("a beaten animal gives its ingredient", u.bag.size() == 1 and u.bag[0] == World.FOOD[m.key], str(u.bag))
+	u.bag.assign(["mozzarella", "anchovies", "clams"])
+	w.recalc(u)
+	var carrying := u.max_hp
+	u.pos = w.map.clamp_walk(Vector2(60, 40))
+	foe.pos = GameMap.FOUNTAIN[1]
+	for h in w.heroes:
+		if h != u:
+			h.pos = GameMap.FOUNTAIN[h.team]
+	w._kill(null, u)
+	ok("who falls drops the ingredients", u.bag.is_empty() and w.food.size() == 3, "%d lying there" % w.food.size())
+	w.recalc(u)
+	ok("carrying mozzarella gives health", carrying > u.max_hp * 1.02, "%.0f to %.0f" % [u.max_hp, carrying])
+	foe.pos = w.food[0].pos
+	w._update_food()
+	ok("a rival can pick them up", not foe.bag.is_empty() and w.food.size() < 3)
+	w.food.clear()
+	foe.bag.clear()
+	var plain := [mate.max_hp, mate.haste]
+	w.recalc(mate)
+	mate.bag.assign(["mozzarella", "anchovies", "clams"])
+	mate.pos = GameMap.CORE[0] + Vector2(-4.5, 0)
+	w._update_food()
+	w.t += World.BAKING + 0.1
+	w._update_food()
+	var fed := [mate.max_hp, mate.haste]
+	ok("three by the oven feed the whole team", mate.bag.is_empty() and w.kitchens[0].in.is_empty() and w.kitchens[0].until > w.t and fed[0] > plain[0] * 1.045 and fed[1] >= plain[1] + World.SLICE_HASTE - 0.1, "health %.0f to %.0f" % [plain[0], fed[0]])
+	w.t = w.kitchens[0].until + 0.1
+	w._update_food()
+	ok("and then it is eaten up", absf(mate.max_hp - plain[0]) < 0.5, "%.0f, before %.0f" % [mate.max_hp, plain[0]])
 	w.dispose()
 
 ## From the water beside each bridge a hero climbs straight onto it, wherever they stand.

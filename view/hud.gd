@@ -315,6 +315,7 @@ func _top() -> void:
 		txt(Vector2(x, 28), s, 11, Color(0.75, 1.0, 0.86), 0 if team == 0 else 2)
 		s = ""                                             # what runs out: under the panel, from the middle outwards
 		if w.t < w.mountain_until[team]: s = "Lava %ds  " % int(w.mountain_until[team] - w.t)
+		if w.t < w.kitchens[team].until: s += "Pizza %ds  " % int(w.kitchens[team].until - w.t)
 		if w.t < w.mad_until[team]: s += "Quick hands %ds  " % int(w.mad_until[team] - w.t)
 		if w.t < w.fear_until[team]: s += "Hands afraid %ds" % int(w.fear_until[team] - w.t)
 		txt(Vector2(c - 48 if team == 0 else c + 48, 54), s.strip_edges(), 12, Color(1.0, 0.86, 0.45), 2 if team == 0 else 0)
@@ -489,6 +490,43 @@ func _dock() -> void:
 	button(Rect2(r.position + Vector2(758, 42), Vector2(50, 36)), "B", func() -> void: w.cmd_recall(u), u.recall_end > 0.0)
 	if not shop_open:
 		_next_up(Rect2(whole.position + Vector2(640, -37), Vector2(200, 34)), u)
+		_basket(Rect2(whole.position + Vector2(640, -76), Vector2(200, 36)), u)
+
+func food_face(p: Vector2, r: float, kind: String) -> void:
+	round_face(p, r, portraits.get(kind), Color(0.10, 0.17, 0.33), Larder.HUE[kind])
+
+## What the player carries, and how far the team's pizza is.
+func _basket(at: Rect2, u: Unit) -> void:
+	var k: Dictionary = game.world.kitchens[u.team]
+	var eating: bool = k.until > game.world.t
+	panels.append(at)
+	slab(at, Color(0.05, 0.14, 0.32, 0.95), GOLD if eating else Color(BRASS, 0.7), 1.5 if eating else 1.0, 6.0)
+	var y := at.get_center().y
+	for i in World.BAG:
+		var p := Vector2(at.position.x + 20 + i * 27, y)
+		if i < u.bag.size():
+			food_face(p, 12.5, u.bag[i])
+		else:
+			dot(p, 11.0, Color(0.30, 0.40, 0.60, 0.55))
+			dot(p, 9.5, Color(0.04, 0.09, 0.22))
+	draw_line(Vector2(at.position.x + 95, at.position.y + 7), Vector2(at.position.x + 95, at.end.y - 7), Color(BRASS, 0.5), 1.0)
+	var o := Vector2(at.position.x + 116, y)
+	pizza(o, 12.0)
+	if eating:
+		draw_arc(o, 14.5, -PI * 0.5, -PI * 0.5 + TAU * (k.until - game.world.t) / World.PIZZA_TIME, 32, GOLD, 3.0, true)
+		txt(Vector2(at.position.x + 138, y + 5), "%d s" % ceili(k.until - game.world.t), 14, GOLD)
+	else:
+		for i in World.BAG:
+			var p := Vector2(at.position.x + 143 + i * 20, y)
+			if i < k.in.size():
+				food_face(p, 9.0, k.in[i])
+			else:
+				dot(p, 8.0, Color(0.30, 0.40, 0.60, 0.55))
+				dot(p, 6.8, Color(0.04, 0.09, 0.22))
+	if at.has_point(mouse()):
+		var has_ := "Nothing in your bag." if u.bag.is_empty() else "You carry: " + Larder.told(u.bag, World.TASTE) + "."
+		var team_ := ("The pizza gives everybody " + Larder.told(k.on) + ".") if eating else "%d of %d by the oven." % [k.in.size(), World.BAG]
+		tip = {"title": "Ingredients", "body": has_ + "\n" + team_ + "\n\nThe animals in the alleys have them. Three brought to your Great Oven make a pizza for the whole team. If you fall, you drop yours.", "pos": Vector2(at.get_center().x, at.position.y - 4)}
 
 func _rank(i: int) -> void:
 	if game.world.rank_up(game.me, i):
@@ -540,6 +578,9 @@ func _minimap() -> void:
 			draw_circle(p, 4.6, Color(0, 0, 0, 0.7))
 			draw_circle(p, 3.6, Color(0.86, 0.60, 0.28))
 			draw_circle(p, 1.9, Color(1.0, 0.95, 0.85))
+	for f in w.food:
+		if game._seen(f.pos):
+			food_face(map_rect.position + f.pos * k, 6.5, f.kind)
 	for x: Dictionary in w.taxis:
 		var p: Vector2 = map_rect.position + w.taxi_at(x) * k
 		draw_rect(Rect2(p - Vector2(4.0, 2.6), Vector2(8.0, 5.2)), Color(0, 0, 0, 0.75))

@@ -680,6 +680,28 @@ def taxi(_=0):
     return s, dict(voxel=.0098, faces=14000)
 def p_lemon(_=0):
     s = Creature({}, floor=-9); y, w, l = s.mat((.98, .80, .12), LEATHER, rough=.3, glow=.45), s.mat((1.0, .96, .72), LEATHER, rough=.2, glow=.6), s.mat((.20, .54, .16), CLOTH); s.ball(V(0, 0, 0), V(.24, .20, .20), y, "root"); s.limb(V(.17, 0, 0), V(.32, 0, 0), .085, .030, y, "root", .06); s.limb(V(-.17, 0, 0), V(-.28, 0, 0), .070, .026, y, "root", .06); s.ball(V(-.30, .07, 0), V(.11, .012, .050), l, "root", .002, rot(Z, -30)); return s, dict(voxel=.012, faces=1200)
+def p_mozzarella(_=0):
+    """A knot of it tied with string, a small one beside it, and two leaves of basil."""
+    s = Creature({}, floor=-9); w, g, r = s.mat((.90, .87, .78), LEATHER, rough=.16), s.mat((.10, .42, .10), CLOTH), s.mat((.60, .34, .12), CLOTH)
+    s.ball(V(-.05, -.02, 0), V(.33, .26, .32), w, "root"); s.ball(V(-.05, .29, 0), V(.15, .11, .15), w, "root", .03); s.ring(V(-.05, .225, 0), .125, .030, r, "root"); s.ball(V(.33, -.10, .22), V(.18, .15, .17), w, "root", .01)
+    for a, n in ((20, .15), (75, .12)):
+        d = V(np.cos(np.radians(a)), 0, np.sin(np.radians(a))); s.ball(V(-.05, .17, 0) + d * .25, V(n, .022, n * .58), g, "root", .004, rot(Y, -a) @ rot(Z, -38))
+    return s, dict(voxel=.0105, faces=3000)
+def p_anchovies(_=0):
+    """Three, side by side, looking surprised."""
+    s = Creature({}, floor=-9); b, u, k = s.mat((.20, .40, .66), METAL, rough=.22, glow=.12), s.mat((.86, .90, .94), METAL, rough=.18, glow=.15), s.mat((.03, .03, .05), LEATHER, rough=.1)
+    for i, (z, q) in enumerate(((-.21, 9), (0, -4), (.21, 6))):
+        R = rot(Y, q); P = lambda x, y, zz: R @ V(x, y, zz) + V(0, .05 * (i % 2), z); s.ball(P(0, 0, 0), V(.40, .105, .088), u, "root", .01, R); s.ball(P(-.01, .040, 0), V(.385, .085, .080), b, "root", .01, R); [s.limb(P(-.36, 0, 0), P(-.54, .02, .11 * a), .036, .016, b, "root", .02, flat=(1, .5, 1)) for a in (1, -1)]; [s.ball(P(.29, .055, .058 * a), .026, k, "root", .002) for a in (1, -1)]; s.limb(P(.02, .11, 0), P(-.09, .17, 0), .030, .012, b, "root", .01)
+    return s, dict(voxel=.0105, faces=3000)
+def p_clams(_=0):
+    """One wide open, hinge in the middle, and a small one shut."""
+    s = Creature({}, floor=-9); a, b, m, o = s.mat((.42, .33, .30), LEATHER, rough=.32), s.mat((.17, .12, .13), LEATHER, rough=.35), s.mat((.80, .76, .80), LEATHER, rough=.14), s.mat((.96, .62, .40), LEATHER, rough=.22)
+    for e in (1, -1):
+        R = rot(Z, e * 20); c = V(-.08 + e * .29, .02, -.06); s.ball(c, V(.29, .115, .31), a, "root", 0, R); [s.ring(c + R @ V(0, y, 0), q, .014, b, "root", R=R) for y, q in ((-.05, .262), (.0, .298))]
+        s.ball(c + R @ V(0, .060, 0), V(.235, .070, .255), m, "root", 0, R); s.ball(c + R @ V(0, .115, .01), V(.095, .060, .185), o, "root", .01, R @ rot(Y, 18)); s.ball(c + R @ V(.07, .12, -.09), V(.07, .05, .07), o, "root", .03, R)
+    s.limb(V(-.08, -.05, -.22), V(-.08, -.05, .10), .045, .045, b, "root", .01)
+    R = rot(Y, 25); s.ball(V(.24, -.05, .44), V(.21, .115, .17), a, "root", 0, R); [s.ball(V(.24, -.05, .44) + R @ V(-.05 * i, .012 * i, 0), V(.212 - .045 * i, .117 - .006 * i, .172 - .032 * i), (b, a)[i % 2], "root", 0, R) for i in (1, 2, 3)]
+    return s, dict(voxel=.0095, faces=4200)
 def piano(_=0):
     """Still not delivered. Origin under its feet."""
     s = Creature(dict(hips=(0, 9, 0), hair=(0, 9, 0)), floor=-.02); w, d, iv, bk, gd, rp = s.mat((.44, .17, .08), WOOD, rough=.2), s.mat((.26, .10, .05), WOOD, rough=.2), s.mat((.98, .96, .90), LEATHER, rough=.15, glow=.1), s.mat((.07, .06, .08), LEATHER, rough=.15), s.mat((.95, .72, .28), METAL, rough=.2), s.mat((.80, .66, .42), CLOTH)
@@ -706,7 +728,7 @@ def pot(_=0):
     r = np.random.default_rng(3); [s.ball(V(.26 * np.cos(a) * q, .55 + .22 * (1 - q) + .06 * np.sin(5 * a), .26 * np.sin(a) * q), V(.13, .05, .10), (l, l2)[i % 2], "root", .01, rot(Y, np.degrees(-a)) @ rot(Z, 24 * r.uniform(-1, 1.4))) for i, (a, q) in enumerate((x, q) for q, n in ((1.05, 9), (.55, 6), (.1, 2)) for x in np.linspace(0, 6.28, n + 1)[:-1])]; return s, dict(voxel=.013, faces=2200)
 
 ALL = {f"{f.__name__}{t}": (f, t) for f in (melee, ranged, siege, tower, core, baker) for t in (0, 1)}
-ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, signora, panaro, player, musician, zampognaro, supporter, strillone, taxi, tourist, chandelier, drum, hoof, scooter, riders_couple, riders_boxes, riders_family, riders_nonna, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ, p_keys, p_card, p_note, p_lemon, p_box, customer, piano, horn, haunt, pot)})
+ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, signora, panaro, player, musician, zampognaro, supporter, strillone, taxi, tourist, chandelier, drum, hoof, scooter, riders_couple, riders_boxes, riders_family, riders_nonna, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ, p_keys, p_card, p_note, p_lemon, p_mozzarella, p_anchovies, p_clams, p_box, customer, piano, horn, haunt, pot)})
 ALL.update({f"{f.__name__}{t}{x}": (lambda t, f=f, who=who: f(t, who), t) for f, x, who in ((melee, "b", "zia"), (melee, "c", "nonno"), (ranged, "b", "ninnella"), (ranged, "c", "spilungone")) for t in (0, 1)})
 PAINTS = {"": (.05, .62, .58), "_r": (.80, .06, .05), "_y": (.97, .70, .16)}
 def parked(paint): s, o = scooter(paint=paint, lit=False); return s, dict(voxel=.0135, faces=1500)       # the same one, seen from further away and never close
