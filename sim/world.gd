@@ -39,6 +39,13 @@ const LOTTO_NUMBERS := [22, 46, 52, 90]     # as in the dream book: the madman, 
 const LOTTO_GOLD := 75.0
 const LOTTO_MAD := 30.0
 const LOTTO_FEAR := 60.0
+## Balconies a basket comes down from: the middle of the foot of a house front in the west, and one like it in the east.
+const BASKET_HOUSES := [[Vector2(72.5, 81.89), Vector2(88, 81.9)], [Vector2(55.5, 29.9), Vector2(104.5, 29.88)], [Vector2(49, 80.82), Vector2(110.5, 80.91)], [Vector2(68, 27.93), Vector2(90.5, 28.93)]]
+const BASKET_FIRST := 75.0
+const BASKET_EVERY := 70.0
+const BASKET_STAYS := 45.0
+const BASKET_R := 1.9
+const BASKET_GOLD := 30.0
 const ORDER_FIRST := 285.0       # halfway between two draws of the lottery
 const ORDER_EVERY := 150.0
 const ORDER_STAYS := 75.0        # as long as a hungry man can wait
@@ -81,6 +88,7 @@ var scooters: Array[Dictionary] = []      # {id, side, s: how far along, pos, di
 var traffic_at := TRAFFIC_FIRST
 var horned := false
 var lotto := {"at": LOTTO_FIRST, "lane": -1, "n": 0, "open": false, "by": -1, "progress": 0.0}   # lane and n are known once the crier calls
+var baskets := {"at": BASKET_FIRST, "pair": -1, "left": [false, false], "until": 0.0}     # one on each half; left: still hanging there
 var order := {"at": ORDER_FIRST, "spot": -1, "until": 0.0}     # spot is known while somebody waits for a pizza
 var mad_until := [-1.0, -1.0]      # by team: quick hands and feet
 var fear_until := [-1.0, -1.0]     # by team: its kitchen hands are too frightened to hit properly
@@ -126,6 +134,7 @@ func hurry() -> void:
 			c.at *= 0.55
 	lotto.at = 120.0
 	order.at = 172.0
+	baskets.at = 45.0
 
 func dispose() -> void:
 	for l: Array in [heroes, minions, structures, monsters]:
@@ -511,6 +520,7 @@ func step() -> void:
 		_update_cafes(DT * 3.0)
 		_update_lotto(DT * 3.0)
 		_update_order()
+		_update_baskets()
 	for team in 2:
 		if mountain_until[team] > 0.0 and t >= mountain_until[team]:      # the strength it lent goes away again
 			mountain_until[team] = -1.0
@@ -2093,6 +2103,38 @@ func _lotto_prize(team: int, n: int) -> void:
 			fear_until[1 - team] = t + LOTTO_FEAR
 
 ## Somebody on the channel wants a pizza. Whoever passes their own kitchen meanwhile carries a hot one; the first at the boat gets the tip.
+static func basket_spot(pair: int, side: int) -> Vector2:
+	return BASKET_HOUSES[pair][side] + Vector2(0, 1.45)
+
+## Something warm in a basket on a rope, one on each half of the city. Whoever comes first takes it, from either side.
+func _update_baskets() -> void:
+	if baskets.pair < 0:
+		if t >= baskets.at:
+			baskets.pair = rng.randi_range(0, BASKET_HOUSES.size() - 1)
+			baskets.left = [true, true]
+			baskets.until = t + BASKET_STAYS
+			emit({"t": "basket_down", "pair": baskets.pair})
+		return
+	for side in 2:
+		if not baskets.left[side]:
+			continue
+		var first: Unit = null
+		var d := BASKET_R
+		for h in heroes:
+			var far := h.pos.distance_to(basket_spot(baskets.pair, side))
+			if h.alive and far < d:
+				d = far
+				first = h
+		if first:
+			baskets.left[side] = false
+			heal(first, first, 50.0 + first.max_hp * 0.10, false)
+			first.mana = minf(first.max_mana, first.mana + first.max_mana * 0.12)
+			_gain_gold(first, BASKET_GOLD)
+			emit({"t": "basket_taken", "pair": baskets.pair, "side": side, "u": first})
+	if t >= baskets.until or not baskets.left[0] and not baskets.left[1]:
+		baskets.pair = -1
+		baskets.at += BASKET_EVERY * (0.7 if quick else 1.0)
+
 func _update_order() -> void:
 	if order.spot < 0:
 		if t >= order.at:

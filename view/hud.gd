@@ -497,6 +497,12 @@ func _minimap() -> void:
 			draw_circle(p, 5.0 if boss else 2.0, Color(0.55, 1.0, 0.7) if c.type == "siren" else (Color(0.6, 0.8, 1.0) if c.type == "mountain" else Color(0.85, 0.75, 0.4)))
 	if w.lotto.lane >= 0:
 		tile(map_rect.position + World.LOTTO_SPOTS[w.lotto.lane] * k, 9.0 + 1.5 * sin(w.t * 6.0) * float(not w.lotto.open), w.lotto.n)
+	for side in 2:
+		if w.baskets.pair >= 0 and w.baskets.left[side]:
+			var p: Vector2 = map_rect.position + World.basket_spot(w.baskets.pair, side) * k
+			draw_circle(p, 4.6, Color(0, 0, 0, 0.7))
+			draw_circle(p, 3.6, Color(0.86, 0.60, 0.28))
+			draw_circle(p, 1.9, Color(1.0, 0.95, 0.85))
 	if w.order.spot >= 0:
 		pizza(map_rect.position + World.ORDER_SPOTS[w.order.spot] * k, 7.5 + sin(w.t * 5.0))
 	for c in w.camps:      # when each boss is due
@@ -590,7 +596,7 @@ func _prizes() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var t := game.tally
 	var kinds := [["Lives by the dream book", "drew %d lottery numbers", "lotto", 2], ["Employee of the month", "delivered %d pizzas", "order", 2], ["Never looks both ways", "met %d scooters", "bonk", 2],
-		["Will not sleep tonight", "drank %d coffees", "coffee", 4], ["A friend to strangers", "%d paid coffees drunk", "paid", 2], ["Helps everybody", "%d assists", "assists", 5], ["The talk of the street", "%d damage dealt", "dmg_heroes", 1],
+		["Will not sleep tonight", "drank %d coffees", "coffee", 4], ["Somebody's favourite grandchild", "emptied %d baskets", "basket", 3], ["A friend to strangers", "%d paid coffees drunk", "paid", 2], ["Helps everybody", "%d assists", "assists", 5], ["The talk of the street", "%d damage dealt", "dmg_heroes", 1],
 		["Always first at the table", "%d kitchen hands", "cs", 1], ["Best on the night", "%d kills", "kills", 1]]
 	for k: Array in kinds:
 		var best: Unit = null

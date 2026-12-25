@@ -12,6 +12,7 @@ func _draw() -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	_cups()
+	_balconies()
 	_lotto()
 	_order()
 	_bars()
@@ -149,6 +150,16 @@ func _draw_number(p: Vector2, l: Dictionary) -> void:
 	tile(p, 20.0, l.n)
 	if l.progress > 0.0 and hud.game._seen(World.LOTTO_SPOTS[l.lane]):
 		draw_arc(p, 25.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(l.progress / World.LOTTO_TIME, 0.0, 1.0), 32, Game.TEAM_COLOR[l.by], 5.0, true)
+
+## What the grandmothers call down from their balconies.
+func _balconies() -> void:
+	for h in hud.game.panaro.homes:
+		var age: float = hud.game.world.t - h.since
+		if age > 5.0 or age < 0.0:
+			continue
+		var p := hud.game.screen_of(h.foot, h.floor + h.high + 1.5)
+		if Rect2(Vector2.ZERO, hud.size).has_point(p):
+			txt(p, h.words, 14, Color(1.0, 0.92, 0.74, clampf((5.0 - age) * 2.0, 0.0, 1.0)), 1)
 
 ## A golden saucer: the next one is paid for.
 func _saucer(p: Vector2) -> void:

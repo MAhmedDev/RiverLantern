@@ -44,6 +44,7 @@ var lido: Array[Vector2] = []           # parasols on the seafront
 var festoons: Array[Vector2] = []
 var tables: Array[Vector2] = []        # cafe tables, for people to sit at
 var corners: Array[Vector2] = []       # empty bits of pavement by a street, for people to stand on
+var fronts: Array = []                 # [middle of the foot of a house front, half its width, ground there, height of the roof]
 var trees: Array = []                  # [place, kind]: planted by Scenery
 
 func build(s: Scenery) -> void:
@@ -230,6 +231,7 @@ func _house(r: Rect2, low: float) -> void:
 		_detail(false)
 	_detail(true)
 	_front(c, half, g, n, h, rnd, col)
+	fronts.append([Vector2(c.x, c.y + half.y), half.x, g, h])
 	_detail(false)
 
 ## Pantiles on two slopes, ridge along the longer side.

@@ -25,8 +25,9 @@ var zone_views: Dictionary = {}
 var cafe_views: Array = []
 var lottery: Lottery
 var delivery: Delivery
+var panaro: Panaro
 var weather: Weather
-var tally := {"coffee": {}, "paid": {}, "bonk": {}, "lotto": {}, "order": {}}      # hero id -> how often, for the prizes at the end
+var tally := {"coffee": {}, "basket": {}, "paid": {}, "bonk": {}, "lotto": {}, "order": {}}      # hero id -> how often, for the prizes at the end
 var neighbours: Neighbours
 var ruins: Ruins
 var traffic: Traffic
@@ -89,6 +90,9 @@ func _ready() -> void:
 	delivery = Delivery.new()
 	delivery.game = self
 	add_child(delivery)
+	panaro = Panaro.new()
+	panaro.game = self
+	add_child(panaro)
 	weather = Weather.new()
 	weather.game = self
 	add_child(weather)
@@ -290,7 +294,10 @@ func _sync_units(alpha: float, dt: float) -> void:
 			v.party = 0 if world.winner < 0 or not over or u.kind == Unit.Kind.MONSTER else (1 if u.team == world.winner else -1)
 			v.sync(alpha, dt, shown(u))
 			if u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE and v.visible:
-				v.position.y = lerpf(v.position.y, scenery.foot_y(u.pos), minf(1.0, dt * 12.0))
+				var step := scenery.foot_y(u.pos)
+				if u.vel != Vector2.ZERO:                      # a foot goes up before the step, not on it
+					step = maxf(step, scenery.foot_y(u.pos + u.vel * 0.11))
+				v.position.y = lerpf(v.position.y, step, minf(1.0, dt * 14.0))
 	for id: int in views.keys():
 		var v: UnitView = views[id]
 		if not v.unit.alive:
@@ -679,6 +686,10 @@ func _consume_events() -> void:
 				if e.t == "order_done":
 					_count("order", e.u)
 				delivery.news(e)
+			"basket_down", "basket_taken":
+				if e.t == "basket_taken":
+					_count("basket", e.u)
+				panaro.news(e)
 			"horn":
 				traffic.warn()
 				hud.hints.tell("horn")

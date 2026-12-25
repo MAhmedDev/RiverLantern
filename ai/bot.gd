@@ -32,6 +32,7 @@ var foes: Array[Unit] = []
 var friends: Array[Unit] = []
 var margin_at := 0.0
 var noise := 0.0
+var larder := Vector2.ZERO    # under which balcony something is waiting for us
 var cup := -1                  # the bar we are off to for a coffee
 var gank: Dictionary = {}
 var next_gank_check := 0.0
@@ -113,6 +114,7 @@ func think() -> void:
 		"cafe": _do_cafe()
 		"coffee": _go(world.cafes[cup].pos)
 		"lotto": _do_lotto()
+		"basket": _go(larder)
 		"order": _go(World.ORDER_SPOTS[world.order.spot])
 		_: _do_job()
 
@@ -247,6 +249,10 @@ func _decide() -> void:
 	cup = _coffee_near()
 	if cup >= 0:
 		scores["coffee"] = 0.50 + 0.25 * maxf(0.75 - hpf, 0.0) - 0.012 * me.pos.distance_to(world.cafes[cup].pos)
+	# --- a basket on a rope
+	var bite := _basket_worth()
+	if bite > 0.0:
+		scores["basket"] = bite
 	# --- the lottery
 	var luck := _lotto_worth()
 	if luck > 0.0:
@@ -1147,6 +1153,26 @@ func _coffee_near() -> int:
 			bd = d
 			best = i
 	return best
+
+## How much fetching the nearest basket is worth now; 0 for not at all.
+func _basket_worth() -> float:
+	var b := world.baskets
+	if b.pair < 0 or not foes.is_empty() or _emergency() or job.type == "boss" or job.get("group", false):
+		return 0.0
+	var worth := 0.0
+	for side in 2:
+		var p := World.basket_spot(b.pair, side)
+		var d := me.pos.distance_to(p)
+		if not b.left[side] or d > (22.0 if role in ["support", "alleys"] else 14.0) or world.t + d / maxf(1.0, me.ms_now) > b.until or brain.threat(p, 2.0) > friends.size() + 0.3:
+			continue
+		var w := 0.53 + 0.22 * (1.0 - me.hp_frac()) - 0.008 * d
+		for o in brain.bots:                       # one is enough
+			if o != self and o.mode == "basket" and o.larder == p and o.me.pos.distance_to(p) < d:
+				w = 0.0
+		if w > worth:
+			worth = w
+			larder = p
+	return worth
 
 ## How much going to the lottery table is worth now; 0 for not at all.
 func _lotto_worth() -> float:

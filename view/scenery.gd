@@ -460,9 +460,12 @@ func _plant() -> void:
 		if p.y < -3.0 and rng.randf() < 0.5:
 			k = "pine"
 		var key := "%s|%d|%d" % [k, floori(p.x / CHUNK), floori(p.y / CHUNK)]
+		var tree := [Transform3D(_spin(rng.randf_range(0.8, 1.15)), Vector3(p.x, height_at(p) - 0.05, p.y)), (tints[k] as Color).lightened(rng.randf() * 0.08).darkened(rng.randf() * 0.22)]
+		if World.BASKET_HOUSES.any(func(two: Array) -> bool: return two.any(func(p: Vector2) -> bool: return absf(p.x - t[0].x) < 2.3 and t[0].y > p.y - 0.5 and t[0].y < p.y + 3.5)):
+			continue                                   # nothing may hide the basket; after the dice, so that the other trees stay
 		if not bins.has(key):
 			bins[key] = [k, []]
-		bins[key][1].append([Transform3D(_spin(rng.randf_range(0.8, 1.15)), Vector3(p.x, height_at(p) - 0.05, p.y)), (tints[k] as Color).lightened(rng.randf() * 0.08).darkened(rng.randf() * 0.22)])
+		bins[key][1].append(tree)
 	for key: String in bins:
 		var k: String = bins[key][0]
 		var items: Array = bins[key][1]

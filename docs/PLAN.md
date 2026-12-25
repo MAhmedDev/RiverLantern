@@ -142,3 +142,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   1.4 after, within the usual spread. `tools/soak.gd` now reports heroes inside a bar or an oven.
 - Things in the way: `tools/look_props.gd` lists scenery that stands where heroes walk. Clean apart from what is meant (washing, bridge walls). Feet now go up and over the bridge walls instead of through them; the
   lottery table stood in the wall and people stood in the table: moved onto the bridge (`World.LOTTO_TABLE`) and solid while it is up, for kitchen hands too.
+- Feet look a little ahead, so they are up before the bridge wall instead of in it (at most 0.03 deep, measured while walking).
+- Balance with the paid coffee, bars not yet solid (seeds 1001-1072): sides 38 to 34; heroes 34% (Sasà) to 62% (Pasquale). Second batch with solid bars and table: seeds 1101-1172. Judge both together.
+- 'O panaro (`World.baskets`, `view/panaro.gd`, models `signora` and `panaro`): four pairs of balconies that lie alike on both halves; first to come takes the basket. Over 12 bot matches about 13 were taken in each,
+  81 in the west and 76 in the east, a quarter by a rival. No trees are planted in front of these houses. If the city's plan changes, `BASKET_HOUSES` must be found anew (`City.fronts`).
