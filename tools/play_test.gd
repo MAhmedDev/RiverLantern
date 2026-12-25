@@ -1,6 +1,7 @@
 extends SceneTree
 ## Drives the real game with synthetic mouse and keyboard events and checks that each control works.
 ## tools/screen.sh godot --path . -s tools/play_test.gd -- hero=carmela seed=3
+const Sim := preload("res://tools/sim_match.gd")
 var main: Node
 var fails := 0
 
@@ -171,5 +172,14 @@ func _run() -> void:
 	hud.leave.emit()
 	await wait(0.5)
 	check("returns to menu", main.menu != null and main.match_view == null)
+	var bare := 0
+	for i in 4:                       # easy bots think least often, and used to walk off with all their gold
+		var home: World = Sim.setup(GameMap.new(), 40 + i, ["easy", "normal"])
+		while home.t < 20.0:
+			home.step()
+			home.events.clear()
+		bare += home.heroes.filter(func(h: Unit) -> bool: return h.items.is_empty()).size()
+		home.dispose()
+	check("bots shop before they leave home", bare == 0)
 	print("DONE fails=%d" % fails)
 	quit(1 if fails else 0)

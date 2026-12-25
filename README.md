@@ -10,7 +10,7 @@ The 3D models are not kept in git. Build them once after cloning, and again when
 
     tools/build_models.sh
 
-This needs [uv](https://docs.astral.sh/uv/) and Python 3. It fetches fixed versions of its packages, builds 120 `.bin` files into `art/`, and checks them. Without the models the game does not work.
+This needs [uv](https://docs.astral.sh/uv/) and Python 3. It fetches fixed versions of its packages, builds 122 `.bin` files into `art/`, and checks them. Without the models the game does not work.
 
 ## Play
 

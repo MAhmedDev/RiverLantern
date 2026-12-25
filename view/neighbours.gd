@@ -17,13 +17,13 @@ func _ready() -> void:
 		if i % 2 == 0 and _in_town(p):
 			for side: float in [-1.0, 1.0]:
 				_add("player", p + Vector2(0.62 * side, 0), PI if side > 0.0 else 0.0)
-	var stands := ["sweeper", "supporter", "zampognaro" if City.natale() else "musician", "supporter"]      # the bagpipers come down from the hills for Christmas
+	var stands := ["sweeper", "strillone", "zampognaro" if City.natale() else "musician", "tourist", "supporter"]      # the bagpipers come down from the hills for Christmas
 	var n := 0
 	for p: Vector2 in city.corners:
 		if n >= STANDING:
 			break
 		if _in_town(p) and folk.all(func(f: Dictionary) -> bool: return f.at.distance_squared_to(p) > 30.0):
-			_add(stands[n % 4], p, _to_street(p))
+			_add(stands[n % stands.size()], p, _to_street(p))
 			n += 1
 	_umbrellas()
 	for g in city.games:
@@ -181,10 +181,17 @@ func _process(_dt: float) -> void:
 						tune = "zampogna" if f.kind == "zampognaro" else "organetto"
 				else:                                    # out of breath
 					pose.y = 0.06
+			"strillone":                                 # waves the paper about, louder when there is news
+				pose.x = t * (11.0 if t - f.cheer < 6.0 else 4.6)
+				pose.y = 0.8 if t - f.cheer < 6.0 else 0.45
+			"tourist":                                   # one more photograph of the same thing
+				var shot := fposmod(t * 0.16 + s * 5.0, 1.0)
+				pose.z = 0.11 * smoothstep(0.0, 0.06, shot) * smoothstep(0.34, 0.28, shot)
+				pose.z = pose.z if pose.z > 0.001 else 1.0
 			"player":                                    # a card goes down now and then
 				pose.z = clampf(fposmod(t * 0.9 + s * 11.0, 7.0), 0.3, 1.0)
 		var since: float = t - f.cheer
-		if since > 0.0 and since < 2.6:
+		if since > 0.0 and since < 2.6 and f.kind != "strillone":
 			pose.z = 0.22 + 0.10 * sin(since * 13.0 + s * 5.0) if since < 2.2 else 1.0
 			pose.x = since * 12.0
 			pose.y = 0.35

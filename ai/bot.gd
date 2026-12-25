@@ -80,7 +80,8 @@ func think() -> void:
 	if me.points > 0:
 		_level_up()
 	if not me.alive:
-		_shop()
+		if world.tick % 5 == 0:          # asked at every step here, unlike below
+			_shop()
 		mode = "job"
 		gank = {}
 		return
@@ -1315,7 +1316,7 @@ func _has_big_boots() -> bool:
 	return false
 
 func _shop() -> void:
-	if not world.can_shop(me) or world.tick % 5 != 0:
+	if not world.can_shop(me):
 		return
 	for guard in 8:
 		var want := _next_item()
