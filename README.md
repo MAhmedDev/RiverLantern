@@ -10,7 +10,7 @@ The 3D models are not kept in git. Build them once after cloning, and again when
 
     tools/build_models.sh
 
-This needs [uv](https://docs.astral.sh/uv/) and Python 3. It fetches fixed versions of its packages, builds 122 `.bin` files into `art/`, and checks them. Without the models the game does not work.
+This needs [uv](https://docs.astral.sh/uv/) and Python 3. It fetches fixed versions of its packages, builds 130 `.bin` files into `art/`, and checks them. Without the models the game does not work.
 
 ## Play
 
@@ -22,12 +22,11 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 |---|---|
 | Right click | Move, or attack what you click |
 | A, then left click | Attack-move |
-| X | Attack-move at the pointer |
 | X | Attack-move straight to the pointer |
 | S | Stop |
 | Q W E R | Abilities |
 | Ctrl + Q W E R | Learn an ability |
-| D / F | Blink / Mend |
+| D / F | Shortcut (a short jump) / Espresso, or the Slipper against animals if you play the alleys |
 | B / P / Tab | Recall / shop / scoreboard |
 | T | Buy from the man with the coat, or throw his brick |
 | G, or Alt + left click | Call your team to a place |
