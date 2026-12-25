@@ -146,6 +146,7 @@ func _lap(k: String) -> void:
 	_t0 = now
 
 func _process(dt: float) -> void:
+	Sculpts.cast_shades()              # the ovens stand from the first frame on
 	_t0 = Time.get_ticks_usec()
 	if not paused and not over:
 		acc += minf(dt, 0.1) * speed

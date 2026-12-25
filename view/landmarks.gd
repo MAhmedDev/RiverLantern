@@ -63,6 +63,8 @@ func put(key: String, p: Vector2, y: float, yaw: float, size := Vector3.ONE) -> 
 	mi.scale = size
 	if key.begins_with("wall") or key == "kerb":
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		Sculpts.shade(mi)
 	add_child(mi)
 	return mi
 

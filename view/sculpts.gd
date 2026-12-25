@@ -49,9 +49,63 @@ static func data(key: String) -> Dictionary:
 	arr[Mesh.ARRAY_WEIGHTS] = floats.call(4)
 	arr[Mesh.ARRAY_INDEX] = f.get_buffer(int(head.tris) * 12).to_int32_array()
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	var format := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {} if key.ends_with("_hi") else lods(arr, format), format)
 	_cache[key] = {"mesh": m, "bones": head.bones, "ink": head.get("ink", [])}
 	return _cache[key]
+
+## Simpler versions of a mesh, which the engine takes, in the picture and in the shadows, where the difference is smaller than a pixel.
+## Heroes halve at the usual zoom. Towers, landmarks and kitchen hands gain nothing: their first step is already off by 3 to 10 cm.
+static func lods(arr: Array, format: int) -> Dictionary:
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, null, "", format)
+	im.generate_lods(25.0, 60.0, [])
+	var out := {}
+	for i in mini(4, im.get_surface_lod_count(0)):
+		out[im.get_surface_lod_size(0, i)] = im.get_surface_lod_indices(0, i)
+	return out
+
+static var _shades: Dictionary = {}               # mesh -> its stand-in
+static var _waiting: Array[MeshInstance3D] = []
+
+## For things that stand still: the shadow is cast by a plain stand-in with a quarter of the triangles. A shadow does not show bricks.
+## The stand-ins are made by cast_shades(), all together.
+static func shade(mi: MeshInstance3D) -> void:
+	var dark := MeshInstance3D.new()
+	dark.name = "shade"
+	dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_child(dark)
+	_waiting.append(dark)
+
+static func cast_shades() -> void:
+	if _waiting.is_empty():
+		return
+	_waiting = _waiting.filter(func(d: Variant) -> bool: return is_instance_valid(d))
+	var todo: Array[Array] = []                    # [mesh, its arrays, the few triangles]
+	for d in _waiting:
+		var m: ArrayMesh = (d.get_parent() as MeshInstance3D).mesh
+		if not _shades.has(m):
+			_shades[m] = ArrayMesh.new()
+			todo.append([m, m.surface_get_arrays(0), PackedInt32Array()])
+	if not todo.is_empty():                        # half a second one after another, so they are shared out over the cores
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(func(i: int) -> void: _simplify(todo[i]), todo.size()))
+	for t in todo:
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = t[1][Mesh.ARRAY_VERTEX]
+		a[Mesh.ARRAY_INDEX] = t[2]
+		(_shades[t[0]] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	for d in _waiting:
+		d.mesh = _shades[(d.get_parent() as MeshInstance3D).mesh]
+	_waiting.clear()
+
+static func _simplify(t: Array) -> void:
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, t[1])
+	im.generate_lods(25.0, 60.0, [])
+	var n := im.get_surface_lod_count(0)
+	t[2] = im.get_surface_lod_indices(0, mini(1, n - 1)) if n > 0 else t[1][Mesh.ARRAY_INDEX]
 
 static func _v3(a: PackedFloat32Array) -> PackedVector3Array:
 	var o := PackedVector3Array()

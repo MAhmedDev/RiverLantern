@@ -50,6 +50,8 @@ func setup(u: Unit, my_team: int) -> void:
 	if mob:
 		body = mob
 	add_child(body)
+	if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE:
+		Sculpts.shade(mob)
 	if u.kind == Unit.Kind.HERO:
 		body.scale = Vector3.ONE * 1.26
 	if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE:

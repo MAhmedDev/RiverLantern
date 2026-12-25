@@ -51,6 +51,7 @@ func build(map_: GameMap, quality_: int, mask: Texture2D) -> void:
 	add_child(river)
 	river.build(quality)
 	_plant()
+	Sculpts.cast_shades()
 	_air()
 	_hour(0.0)
 

@@ -16,8 +16,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	for i in 3:
 		await process_frame
-	if main.menu == null:
-		main.leave()
+	while main.menu == null:              # the portraits are taken first
 		await process_frame
 	var menu: Menu = main.menu
 	for k: String in Heroes.DB:

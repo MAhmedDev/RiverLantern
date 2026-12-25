@@ -7,7 +7,7 @@ const STARTLE := 2.6
 const AWAY := 14.0             # seconds before they think of coming back
 const RISE := 2.4              # seconds of flight that are drawn, out and back
 var game: MatchView
-var mm := MultiMesh.new()
+var mms: Array[MultiMesh] = []          # one for each flock, so that those out of sight cost nothing
 var flocks: Array[Dictionary] = []      # {pos, t: seconds since they left or came back, away, from}
 var birds: Array[Dictionary] = []       # {at, turn, seed, size}
 var _look := 0.0
@@ -30,24 +30,27 @@ func _ready() -> void:
 			ok = ok and s.pos.distance_to(p) > 7.0
 		if ok:
 			flocks.append({"pos": p, "t": 99.0, "away": false, "from": Vector2.RIGHT})
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = false
-	mm.use_custom_data = true
-	mm.mesh = _bird()
-	mm.instance_count = flocks.size() * BIRDS
-	for i in mm.instance_count:
+	var bird := _bird()
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://view/pigeon.gdshader")
+	for f in flocks:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = bird
+		mm.instance_count = BIRDS
+		mms.append(mm)
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = sm
+		mi.custom_aabb = AABB(Vector3(f.pos.x - 15, -1, f.pos.y - 15), Vector3(30, 14, 30))          # as far as they fly
+		add_child(mi)
+	for i in flocks.size() * BIRDS:
 		@warning_ignore("integer_division")
 		var f: Dictionary = flocks[i / BIRDS]
 		birds.append({"at": f.pos + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 1.7, "turn": rng.randf() * TAU, "seed": rng.randf(), "size": rng.randf_range(0.85, 1.1)})
 	for i in flocks.size():
 		_place(i)
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	var sm := ShaderMaterial.new()
-	sm.shader = load("res://view/pigeon.gdshader")
-	mi.material_override = sm
-	mi.custom_aabb = AABB(Vector3(0, -1, 0), Vector3(GameMap.W, 14, GameMap.H))
-	add_child(mi)
 
 func _process(dt: float) -> void:
 	_look -= dt
@@ -94,8 +97,8 @@ func _place(i: int) -> void:
 		var turn: float = b.turn if k <= 0.0 else -dir.angle() + (0.0 if f.away else PI)
 		var size: float = b.size * (1.0 - smoothstep(0.75, 1.0, k))
 		var pose := Basis(Vector3.UP, turn).scaled(Vector3.ONE * maxf(size, 0.001))
-		mm.set_instance_transform(i * BIRDS + j, Transform3D(pose, Vector3(p.x, game.scenery.foot_y(b.at) + 0.02 + sin(k * PI * 0.5) * 7.5, p.y)))
-		mm.set_instance_custom_data(i * BIRDS + j, Color(fly, b.seed, 0, 0))
+		mms[i].set_instance_transform(j, Transform3D(pose, Vector3(p.x, game.scenery.foot_y(b.at) + 0.02 + sin(k * PI * 0.5) * 7.5, p.y)))
+		mms[i].set_instance_custom_data(j, Color(fly, b.seed, 0, 0))
 
 ## About 0.45 long, larger than life like everything here, facing +X.
 func _bird() -> ArrayMesh:

@@ -163,3 +163,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   measures buttons and tries every honour with the longest name. The top bar says "3 put out" instead of "3 ovens", and the score in the corner has a dark plate.
 - Natale: `City.natale()` is true from 8 December to 6 January (options natale=1 and natale=0). Garlands turn gold, red and green, the far pole of each carries a lit comet (`City._comet`), up to eleven cypresses become dressed firs
   (landmark `albero`, spread over the city and kept off the quay pieces), and the accordion players are bagpipers (creature `zampognaro`). For the eye only; the dice that place everything else are not touched.
+- Triangles, counted with the new `tools/draw_count.gd` (no graphics card needed; seven places, mean): picture 399,000 to 336,000, shadows 1,116,000 to 621,000. Ovens and landmarks cast their shadow from a plain stand-in
+  (`Sculpts.shade`, made in parallel by `cast_shades`), match heroes have detail levels (`Sculpts.lods`), and every flock of pigeons is its own object, so those out of sight are not drawn. Side by side the pictures look
+  the same. The count is taken in a tiny window, where heroes simplify sooner than on a full screen. Price: the first match of a session loads 0.45 s longer. Christmas costs 4% more triangles and no draw calls.
+- `tools/look_text.gd` waits for the menu instead of leaving a match that does not exist.
