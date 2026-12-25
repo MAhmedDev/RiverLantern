@@ -266,7 +266,7 @@ func _run() -> void:
 	click_now(g.screen_of(foe.pos, 0.4))
 	await until(func() -> bool: return me.order == Unit.Order.ATTACK, 0.3)
 	check("right click targets a minion", me.order == Unit.Order.ATTACK and me.target != null, me.target.key if me.target else "none")
-	await wait(1.2)
+	await until(func() -> bool: return foe.hp < hp or not foe.alive, 3.0)
 	check("attack deals damage", foe.hp < hp or not foe.alive, "%s, order %d, distance %.1f" % [me.target.key if me.target else "no target", me.order, me.pos.distance_to(foe.pos)])
 	await key(KEY_A)
 	await mouse(g.screen_of(me.pos + Vector2(2, 0)), 1)

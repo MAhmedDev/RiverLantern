@@ -67,6 +67,19 @@ var windup_end := -1.0
 var windup_target: Unit = null
 var next_scan := 0.0
 
+# Finding a way past others
+var near: Array[Unit] = []     # who is close, renewed a few times a second
+var touch: Array[Unit] = []    # those of them within arm's reach
+var side := 0.0                # which way round the last obstacle: -1 or 1
+var side_until := -1.0
+var look_at := 0.0             # when to look out for obstacles again
+var jam := 0.0                 # seconds spent getting nowhere
+var squeeze_until := -1.0      # until then, push through a crowd
+
+# Being thrown
+var push := Vector2.ZERO       # distance still to go
+var push_until := -1.0
+
 # Casting and dashing (heroes)
 var cast_end := -1.0
 var cast_slot := -1
@@ -76,6 +89,7 @@ var dash_left := 0.0
 var dash_dir := Vector2.ZERO
 var dash_slot := -1
 var dash_hit: Array[int] = []
+var dash_over := false         # this dash clears walls; otherwise it slides along them
 var recall_end := -1.0
 var dash_at := -1.0            # when the current dash began
 var order_at := -1.0           # when the current order was given; a dash forgets older orders
@@ -122,6 +136,7 @@ var combo_until: Dictionary = {}
 # Minions, monsters and towers
 var lane := -1
 var lane_pos := 0.0
+var march_at := 0.0            # when to look along the road again
 var empowered := false
 var home := Vector2.ZERO
 var camp := -1
@@ -200,4 +215,6 @@ func clear_refs() -> void:
 	windup_target = null
 	cast_target = null
 	next_target = null
+	near.clear()
+	touch.clear()
 	effects.clear()
