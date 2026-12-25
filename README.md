@@ -72,7 +72,7 @@ To look at any model without the engine:
 
     uv run --no-project --with numpy --with pillow python tools/preview.py out.png full|face key [key ...]
 
-Textures and sound: `tools/make_textures.py`, `tools/make_audio.py`.
+Textures and sound: `tools/make_textures.py`, `tools/make_icons.py` (items and abilities), `tools/make_audio.py`.
 
 ## Checking a change
 

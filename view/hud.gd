@@ -337,7 +337,7 @@ func _dock() -> void:
 		var learned := u.rank(i) > 0
 		var left := u.cd[i] - w.t
 		var ok := learned and left <= 0.0 and u.mana >= u.mana_cost(i)
-		ability_icon(br, a, hc if i < 4 else Color(0.95, 0.85, 0.5), learned)
+		ability_icon(br, u.key, i, hc if i < 4 else Color(0.95, 0.85, 0.5), learned)
 		if learned and u.mana < u.mana_cost(i):
 			draw_rect(br, Color(0.1, 0.2, 0.6, 0.45))
 		if left > 0.0 and learned:

@@ -54,3 +54,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   a few words now and then (`data/lines.gd`, looks only), fireworks when an oven falls, and at the end the camera goes to the last oven
   for five seconds before the board. New tools: `look_creatures.gd`, `look_party.gd` (always pass `skip=`: without it the match is
   played live, about a second a frame here).
+- Step 4, continued. New faces for all ten heroes, hints shown once each (`view/hints.gd`), pigeons that fly up from whoever walks
+  through them (`view/pigeons.gd`, only for units the player can see), and a painted picture for each of the 31 items and 42
+  abilities (`tools/make_icons.py`) instead of a few shared symbols. Balance from 72 bot matches: Concetta's healing down a little,
+  Gennaro's damage and Gaetano's health and reach up a little.
