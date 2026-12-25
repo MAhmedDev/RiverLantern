@@ -203,7 +203,15 @@ def carmela():
         s.limb(k + (f - k) * .20, f + V(0, .02, 0), .070, .052, wh, "shin_" + q, .03); [s.ring(k + (f - k) * t, .071 - .006 * i, .012, grn, "shin_" + q) for i, t in enumerate((.20, .27))]; s.ball(k + (f - k) * .55 + V(.045, 0, 0), V(.024, .095, .040), wh, "shin_" + q, .02); [s.limb(f + V(.075 + i * .026, .012 - i * .012, -.022), f + V(.075 + i * .026, .012 - i * .012, .022), .006, .006, stud, "foot_" + q) for i in range(3)]
         e, w = J["fore_" + q], J["hand_" + q]; s.ring(e + (w - e) * .90, .044, .017, tape if q == "l" else wh, "fore_" + q, .01, R=rot(X, -40 * z))
     s.ball(H + V(0, .0, 0), V(.116, .112, .144), grn, "hips", .04); s.ring(H + V(0, .085, 0), .118, .013, wh, "hips", squash=(.90, 1.08)); s.ring(J["neck"] + V(.006, -.030, 0), .070, .015, wh, "chest", R=rot(Z, -14)); a, e = J["arm_l"], J["fore_l"]; s.ring(a + (e - a) * .42, .094, .020, tape, "arm_l", R=rot(X, 40))
-    [s.ring(J["chest"] + V(-.118, y, 0), .036, .013, wh, "chest", R=rot(Z, 90)) for y in (.050, -.028)]; s.ball(J["chest"] + V(.108, .07, -.062), V(.014, .030, .026), tape, "chest")
+    # seventeen, the number that brings bad luck; nobody else wanted it
+    for d, h, w, r, y0, gap in ((1, .100, .042, .0085, -.075, .034), (-1, .165, .066, .0125, -.105, .050)):
+        def at(u, y): return s.touch(m["top"], V(.40 * d, J["chest"][1] + y, -u * d), (-d, 0, 0), ("chest", "spine"), .40)
+        for mid, stroke in ((-gap * .92, ((-.45, .72), (.10, 1), (.10, .5), (.10, 0))), (gap * .72, ((-.5, 1), (0, 1), (.5, 1), (.18, .5), (-.10, 0)))):
+            Q = [at(mid + u * w, y0 + v * h) for u, v in stroke]; [s.limb(a, b, r, r, grn, "chest", .002, flat=(1.3, 1, 1)) for a, b in zip(Q, Q[1:])]
+    for q, z in SIDES:
+        for x in (-.024, .024): Q = [s.touch(m["top"], V(x, J["chest"][1] + .45, w * z), (0, -1, 0), ("chest", "arm_" + q), .60) for w in (.085, .125, .165, .200, .235)]; [s.limb(a, b, .0085, .0085, grn, "chest" if i < 2 else "arm_" + q, .003) for i, (a, b) in enumerate(zip(Q, Q[1:]))]
+        a, k = J["leg_" + q], J["shin_" + q]; Q = [s.touch(grn, V(a[0], y, .45 * z), (0, 0, -z), ("hips", "leg_" + q), .44) for y in np.linspace(H[1] + .045, a[1] + (k[1] - a[1]) * .47, 5)]; [s.limb(b, c1, .014, .014, wh, "hips" if i < 1 else "leg_" + q, .004, flat=(1, 1, 1.4)) for i, (b, c1) in enumerate(zip(Q, Q[1:]))]
+    s.ball(J["chest"] + V(.108, .07, -.062), V(.014, .030, .026), tape, "chest")
     # headband and a long braid
     s.ball(c + V(-.036, .036, 0), V(.112, .110, .104), hr, "head", .03); s.ball(c + V(.030, .108, 0), V(.072, .028, .076), hr, "head", .03); s.lathe(c + V(-.012, .086, 0), [(-.015, .114), (.015, .110)], tape, "head", thick=.010, R=rot(Z, -10), squash=(1.0, .95)); P = [c + V(-.13, .06, 0), c + V(-.24, .01, .01), c + V(-.30, -.12, .02), c + V(-.31, -.27, .03), c + V(-.28, -.41, .03)]
     s.plait(P, .070, hr, knots=8)
@@ -248,6 +256,27 @@ def rosaria():
     s.ball(H + V(-.150, .06, 0), V(.030, .040, .034), ap, "hips", .01); [s.ball(H + V(-.165, .075, .060 * z), V(.022, .038, .056), ap, "hips", .01, rot(X, 20 * z)) or s.limb(H + V(-.16, .05, .02 * z), H + V(-.20, -.20, .07 * z), .020, .030, ap, "skirt_b", .01, flat=(1.8, 1, 1)) for z in (1, -1)]
     for q, z in SIDES: e, w = J["fore_" + q], J["hand_" + q]; s.ring(e + (w - e) * .30, .062, .018, m["top"], "fore_" + q, .015, R=rot(X, -42 * z)); s.limb(e + (w - e) * .40, w, .042, .034, m["skin"], "fore_" + q, .02); s.ring(J["arm_" + q] + (e - J["arm_" + q]) * .50, .070, .009, br, "arm_" + q, R=rot(X, -42 * z))
     s.ball(n + V(.080, -.030, 0), V(.022, .020, .020), red, "chest", .005); [s.ball(n + V(.080, -.030, .044 * z), V(.018, .030, .036), red, "chest", .008, rot(X, 12 * z)) for z in (1, -1)]
+    # satin edges on the waistcoat, the bar towel over one shoulder, a cup sewn on the apron
+    dk, tw = s.mat((.17, .07, .04), CLOTH, rough=.35), s.mat((.97, .95, .90), CLOTH); C = J["chest"]
+    [s.sheet(C * V(0, 1, 0) + V(0, 0, .098 * z), [(-.10, .070), (.03, .052), (.10, .036), (.165, .030)], br, "chest", m["top"], off=.012, back=bk) for z in (1, -1) for bk in (False, True)]          # the waistcoat goes up over the shoulders
+    def front(y, z):                                    # whichever is on top there, waistcoat or blouse
+        P = []
+        for q in (br, m["top"]):
+            try: P.append(s.touch(q, V(.40, C[1] + y, z), (-1, 0, 0), ("chest", "spine"), .42))
+            except AssertionError: pass
+        return max(P, key=lambda p: p[0])
+    for z in (1, -1): Q = [front(y, w * z) for y, w in ((.125, .076), (.070, .066), (.0, .044), (-.09, .012))]; [s.limb(a, b, r0, r1, dk, "chest", .004, flat=(1.8, 1, 1)) for a, b, r0, r1 in zip(Q, Q[1:], (.013, .021, .020), (.021, .020, .008))]
+    tz = -.108; top = lambda x, z=tz: s.touch(m["top"], V(x, C[1] + .45, z), (0, -1, 0), ("chest", "arm_l", "arm_r"), .60) + V(0, .008, 0); back = lambda y, z=tz: s.touch(m["top"], V(-.40, C[1] + y, z), (1, 0, 0), ("chest", "spine"), .42) + V(-.008, 0, 0)
+    for z in (.092, -.092): Q, _, _ = s.curve([front(.050, z), front(.100, z), top(.030, z), top(-.030, z), back(.100, z), back(.040, z)], 14); [s.limb(a, b, .013, .013, br, "chest", .006, flat=(1, 1, .40)) for a, b in zip(Q, Q[1:])]
+    Q, _, _ = s.curve([front(-.100, tz) + V(.014, 0, 0), front(-.030, tz) + V(.012, 0, 0), front(.040, tz) + V(.012, 0, 0), top(.020), top(-.030), back(.030), back(-.050), back(-.125)], 22)
+    [s.limb(a, b, .018, .018, tw, "chest", .006, flat=(1, 1, .46)) for a, b in zip(Q, Q[1:])]
+    far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))])
+    for a in np.arange(.016, far[-1], .042):            # red stripes, evenly along the cloth
+        P0, P1 = (V(*[np.interp(a + e, far, Q[:, i]) for i in range(3)]) for e in (-.006, .006)); o = np.cross(P1 - P0, V(0, 0, 1)); o /= np.linalg.norm(o); q = (P0 + P1) / 2; o = o * np.sign((q - C) @ o); s.limb(q + o * .0165 + V(0, 0, -.031), q + o * .0165 + V(0, 0, .031), .0085, .0085, red, "chest", .002)
+    def sew(u, y): return s.touch(ap, V(.60, H[1] + y, -u), (-1, 0, 0), "hips", .56)
+    E = [sew(u, -.335) for u in (-.042, -.014, .014, .042)]; L = [sew(u, -.372) for u in (-.030, 0, .030)]
+    [s.limb(a, b, .0125, .0125, tw, "skirt_f", .004, flat=(1.4, 1, 1)) for P0 in (E, L) for a, b in zip(P0, P0[1:])]; s.limb(sew(-.014, -.352), sew(.014, -.352), .018, .018, tw, "skirt_f", .004, flat=(2, 1, 1))
+    for W, r in (([(.044, -.338), (.066, -.342), (.064, -.362), (.036, -.368)], .0058), ([(-.054, -.398), (-.027, -.401), (0, -.402), (.027, -.401), (.054, -.398)], .0085), ([(-.016, -.312), (-.026, -.294), (-.010, -.276), (-.020, -.256)], .0055), ([(.016, -.312), (.006, -.294), (.022, -.276), (.012, -.256)], .0055)): P0 = [sew(*w) for w in W]; [s.limb(a, b, r, r, tw, "skirt_f", .002) for a, b in zip(P0, P0[1:])]
     # hair up, held by a coffee spoon
     s.ball(c + V(-.034, .042, 0), V(.118, .112, .106), hr, "head", .03); s.limb(c + V(.075, .092, .045), c + V(-.02, .125, -.05), .036, .040, hr, "head", .03); s.ball(c + V(-.110, .150, 0), V(.082, .076, .082), hr, "hair", .016); [s.ball(c + V(-.110 + .055 * np.cos(a), .150 + .055 * np.sin(a), .045 * np.cos(2 * a)), V(.040, .040, .040), hr, "hair", .012) for a in np.linspace(0, 6.28, 7)[:-1]]; s.limb(c + V(-.20, .23, .09), c + V(-.02, .08, -.09), .0075, .0075, gd, "hair"); s.ball(c + V(-.215, .243, .100), V(.026, .032, .018), gd, "hair")
     for z in (1, -1): s.lock([c + V(.072, .080, .066 * z), c + V(.076, .020, .098 * z), c + V(.052, -.040, .108 * z), c + V(.060, -.090, .114 * z), c + V(.082, -.102, .110 * z)], .018, hr, "head", turns=1.0); s.ring(c + V(-.004, -.062, .100 * z), .015, .0042, gd, "head", R=rot(X, 90))

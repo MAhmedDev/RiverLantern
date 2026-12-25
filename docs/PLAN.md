@@ -169,3 +169,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - `tools/look_text.gd` waits for the menu instead of leaving a match that does not exist.
 - Whole figures next to each other: Mimì was the plainest. Now a stage coat with satin lapels and collar, turned-up cuffs, gold buttons, notes embroidered on the tails, a ruffled shirt front and piped trousers.
   `Sculpt.touch` takes a `reach`, so details can be laid on coats as well as faces. Next plainest: Carmela's shirt and Rosaria's blouse.
+- Carmela wears the 17, the unlucky number in Naples (front and back, stripes on the shoulders and shorts, and a line about it when she puts someone out). Rosaria has a proper waistcoat with satin edges, a striped
+  bar towel over one shoulder and a coffee cup sewn on the apron. `Sculpt.skin` and `touch` take several bones at once, and a ray that misses now says which one. A recipe runs in half a second without building it.
