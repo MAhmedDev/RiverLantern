@@ -585,7 +585,7 @@ func _shop() -> void:
 	var can := w.can_shop(u)
 	txt(r.position + Vector2(20, 30), "The Corner Shop", 22, BRASS, 0, serif)
 	txt(r.position + Vector2(620, 28), "%d gold" % int(u.gold), 18, Color(1, 0.85, 0.4), 2)
-	txt(r.position + Vector2(210, 28), "" if can else "Go home to buy (B)", 13, Color(1, 0.6, 0.5))
+	txt(r.position + Vector2(620 - font.get_string_size("%d gold" % int(u.gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x - 18, 28), "" if can else "Go home to buy (B)", 13, Color(1, 0.6, 0.5), 2)
 	var tabs := ["Suggested", "Attack", "Magic", "Defense", "Boots", "Parts"]
 	for i in 6:
 		button(Rect2(r.position + Vector2(20 + i * 101, 44), Vector2(97, 26)), tabs[i], _tab.bind(i), shop_tab == i, 13)

@@ -128,3 +128,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 3 again, robustness: `tools/soak.gd wild=1` lets five players press everything at random (off the map, at friends, while dead, shopping in between); one such match is now part of `tools/test.sh`. Thirteen matches,
   87 of 90 hero and key combinations cast, nothing impossible and no script errors.
 - Step 4: the bell tower has a real clock on every side (twenty past seven), the quay's pots have lobsters in them.
+- Step 3 again, pages: `tools/look_text.gd` opens every page (menu, stall, match, shop, scores, pause, end) for every hero and reports texts that cover each other or leave their panel or the screen; part of `tools/test.sh`.
+  It finds the two faults known so far when they are put back. Fixed: "Go home to buy" lay over the shop's title. The call about rain only comes while the shower begins.

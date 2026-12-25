@@ -2,7 +2,8 @@
 # Everything worth checking before a commit, run side by side: about a minute.
 #   tools/test.sh [folder for the logs]
 # Checks that the project imports, that every control works, that whole matches finish without script errors or impossible
-# states, that five players pressing everything at random break nothing, that the drawing code survives matches, and that one seed always plays out the same way.
+# states, that five players pressing everything at random break nothing, that the drawing code survives
+# matches, that no text on any page covers another or leaves its panel, and that one seed always plays out the same way.
 set -u
 cd "$(dirname "$0")/.."
 out=${1:-$(mktemp -d)}; mkdir -p "$out"
@@ -13,6 +14,7 @@ tools/screen.sh timeout 200 $G --path . --resolution 1600x900 --audio-driver Dum
 for s in 1 5 9 13; do timeout 200 $G --headless --path . -s tools/soak.gd -- n=1 seed=$s quick=$((s == 13)) > "$out/match_$s.log" 2>&1 & done
 timeout 200 $G --headless --path . -s tools/soak.gd -- n=1 seed=${WILD:-1} quick=1 wild=1 > "$out/wild.log" 2>&1 &
 timeout 200 $G --headless --path . -s tools/soak.gd -- view=1 seed=2 speed=8 secs=20 > "$out/view.log" 2>&1 &
+timeout 200 $G --headless --path . -s tools/look_text.gd > "$out/text.log" 2>&1 &
 timeout 200 $G --headless --path . -s tools/same_match.gd -- seed=1 n=1 minutes=5 > "$out/same.log" 2>&1 &
 wait
 echo "took $SECONDS s"
@@ -25,6 +27,7 @@ grep -hP '^PROBLEM (?!none)' "$out"/match_*.log "$out/wild.log" "$out/view.log" 
 [ "$(cat "$out"/match_*.log | grep -c '^MATCH')" = 4 ] || { bad=1; echo "a match did not finish"; }
 grep -q '^MATCH' "$out/wild.log" || { bad=1; echo "the match with random players did not finish"; }
 grep -hE 'SAME|DIFF' "$out/same.log" | tail -1; grep -q 'SAME' "$out/same.log" || bad=1
+grep -h '^TEXT' "$out/text.log"; grep -q '^TEXT good' "$out/text.log" || { bad=1; echo "texts overlap or stick out"; }
 if grep -lE 'SCRIPT ERROR|Parse Error' "$out"/*.log; then grep -hE -A4 'SCRIPT ERROR|Parse Error' "$out"/*.log | sort | uniq -c | sort -rn | head -20; bad=1; fi
 [ $bad = 0 ] && echo "ALL GOOD" || echo "SOMETHING IS WRONG, logs in $out"
 exit $bad

@@ -12,6 +12,10 @@ var serif: SystemFont
 var buttons: Array[Dictionary] = []
 var panels: Array[Rect2] = []
 var tip: Dictionary = {}
+static var spying := false           # tools/look_text.gd notes where every text lands
+static var finger := Vector2.INF     # and this stands in for the mouse there
+var frames: Array[Rect2] = []
+static var noted: Array[Array] = []   # [who draws, rectangle, text, panel it starts in]
 
 func _init() -> void:
 	font = ThemeDB.fallback_font
@@ -23,26 +27,47 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 func begin() -> void:
+	if spying:
+		var me := self
+		noted.assign(noted.filter(func(t: Array) -> bool: return t[0] != me))
+		frames.clear()
 	buttons.clear()
 	panels.clear()
 	tip = {}
 
 func mouse() -> Vector2:
-	return get_viewport().get_mouse_position()
+	return get_viewport().get_mouse_position() if finger == Vector2.INF else finger
 
 func txt(p: Vector2, s: String, size_ := 14, c := PAPER, align := 0, f: Font = null, outline := 3) -> void:
 	var fo := f if f else font
 	if align != 0:
 		p.x -= fo.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x * 0.5 * align
+	if spying and s.strip_edges() != "":
+		_note(Rect2(p - Vector2(0, size_ * 0.72), Vector2(fo.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x, size_ * 0.74)), s)
 	if outline > 0:
 		draw_string_outline(fo, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, outline, Color(0, 0, 0, c.a * 0.85))
 	draw_string(fo, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, c)
 
 func wrap_text(p: Vector2, s: String, width: float, size_ := 13, c := PAPER) -> float:
+	if spying and s != "":
+		var all := font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, width, size_)
+		_note(Rect2(p - Vector2(0, size_ * 0.72), all - Vector2(0, size_ * 0.5)), s)
 	draw_multiline_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, width, size_, -1, c)
 	return font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, width, size_).y
 
+func _note(r: Rect2, s: String) -> void:
+	var inside := Rect2()
+	for q in frames:
+		if q.has_point(r.position + Vector2(1, r.size.y * 0.5)):
+			inside = q
+	noted.append([self, r, s, inside])
+
 func panel(r: Rect2, c := INK, border := BRASS, block := true) -> void:
+	if spying:
+		frames.append(r)
+	if spying and c.a > 0.6:                 # hides what was written there before
+		var me := self
+		noted.assign(noted.filter(func(t: Array) -> bool: return t[0] != me or not r.grow(2).encloses(t[1])))
 	draw_rect(r, c)
 	draw_rect(r, Color(border.r, border.g, border.b, 0.75), false, 1.5)
 	for k: Vector2 in [r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y)]:

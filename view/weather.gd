@@ -18,7 +18,6 @@ func _ready() -> void:
 	r.seed = hash("rain%d" % game.world.rng.seed)
 	if r.randf() < 0.55:
 		starts = r.randf_range(150.0, 780.0) * (0.6 if game.world.quick else 1.0)
-	_told = game.world.t > starts + 5.0
 	var many: int = DROPS[clampi(int(game.settings.get("quality", 1)), 0, 2)]
 	for rings in 2:
 		var q := QuadMesh.new()
@@ -61,6 +60,6 @@ func _process(_dt: float) -> void:
 			m.set_shader_parameter("amount", falling)
 			m.set_shader_parameter("focus", game.focus)
 			m.set_shader_parameter("dusk", game.scenery.dusk)
-	if since > 1.0 and not _told:
+	if since > 1.0 and since < 12.0 and not _told:
 		_told = true
 		game.hud.announce(SHOUTS[randi() % SHOUTS.size()], Color(0.72, 0.84, 1.0), 3.0)
