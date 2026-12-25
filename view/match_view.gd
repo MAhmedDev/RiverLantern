@@ -156,7 +156,9 @@ func _camera(dt: float) -> void:
 			hud.shop_open = true      # the camera has settled: time to buy a first item
 	var follow := me != null and (locked or Input.is_key_pressed(KEY_SPACE))
 	var push := Vector2.ZERO
-	if follow and (me.alive or Input.is_key_pressed(KEY_SPACE)):
+	if over:
+		focus = focus.lerp(bow, 1.0 - exp(-dt * 2.6))        # the last oven, and the fireworks over it
+	elif follow and (me.alive or Input.is_key_pressed(KEY_SPACE)):
 		# The hero sits a little above the middle, because the panel at the bottom hides part of the view. Following is exact at a walk
 		# and eases into dashes and jumps.
 		var v: UnitView = views.get(me.id)
@@ -165,7 +167,7 @@ func _camera(dt: float) -> void:
 			focus += v.rig.vel * dt * _flow()
 		focus = focus.lerp(goal, 1.0 - exp(-dt * 15.0))
 		pan_speed = Vector2.ZERO
-	elif not over:
+	else:
 		if get_window().has_focus() and settings.get("edge_pan", true) and not hud.modal():
 			push = _edge(get_viewport().get_mouse_position(), get_viewport().get_visible_rect().size)
 		pointer.pan = push
@@ -524,6 +526,7 @@ func _consume_events() -> void:
 					if e.slot == 3:
 						sfx.at("ult", e.u.pos, 1.0)
 						fx.ring(e.u.pos, 2.4, Heroes.DB[e.u.key].color, 0.6)
+						say(e.u, "ult", 0.6)
 					else:
 						sfx.at("cast_phys" if a.get("type", "magic") == "phys" else "cast_magic", e.u.pos, 0.6)
 			"dmg":
@@ -549,14 +552,20 @@ func _consume_events() -> void:
 			"burst":
 				if _seen(e.pos):
 					fx.burst(e.pos, e.r, Heroes.DB[e.u.key].color)
+					fx.scraps(e.pos, e.u.key, int(6 + e.r * 3.0), 4.5 + e.r * 0.6, e.r * 0.5)
+					if e.slot == 3 and e.u.key == "gaetano":
+						for i in 4:
+							fx.firework(e.pos + Vector2.from_angle(i * 1.7) * 1.6, [Color(1, 0.3, 0.2), Color(1, 0.8, 0.3), Color(0.3, 0.8, 1), Color(0.5, 1, 0.5)][i], i * 0.12, 4.5)
 					sfx.at("burst", e.pos, 0.95 if e.slot == 3 else 0.6)
 			"cone":
 				if shown(e.u):
 					var a: Dictionary = e.u.ability(e.slot)
 					fx.cone(e.u.pos, e.dir, a.range, a.angle, Heroes.DB[e.u.key].color)
+					fx.scraps(e.u.pos + e.dir * a.range * 0.6, e.u.key, 9, 4.5, 0.8)
 			"impact":
 				if _seen(e.pos):
-					fx.sparks(e.pos, Heroes.DB[e.u.key].color, 10, 4.5)
+					fx.sparks(e.pos, Heroes.DB[e.u.key].color, 6, 4.5)
+					fx.scraps(e.pos, e.u.key, 7)
 					sfx.at("hit_big", e.pos, 0.5)
 			"dash":
 				if shown(e.u):
@@ -587,8 +596,12 @@ func _consume_events() -> void:
 					fx.pillar(e.u.pos, Game.TEAM_COLOR[e.u.team], 6.0, 0.8)
 				if e.u == me:
 					focus = me.pos
+				if e.t == "respawn":
+					say(e.u, "back", 0.4)
 			"kill":
 				hud.feed_kill(e)
+				if e.u:
+					say(e.u, "kill", 0.85)
 				if shown(e.v):
 					fx.pillar(e.v.pos, Game.TEAM_COLOR[1 - e.v.team], 5.0, 0.9)
 				if e.v == me:
@@ -598,6 +611,10 @@ func _consume_events() -> void:
 			"tower":
 				hud.announce("%s: %s has gone cold" % [Game.TEAM[e.v.team], e.v.name], Game.TEAM_COLOR[1 - e.v.team])
 				fx.burst(e.v.pos, 4.0, Game.TEAM_COLOR[e.v.team])
+				for i in 3:
+					fx.firework(e.v.pos + Vector2.from_angle(i * 2.1) * 2.5, Game.TEAM_COLOR[1 - e.v.team] if i != 1 else Color(1.0, 0.85, 0.45), 0.5 + i * 0.35)
+				if e.u and e.u.kind == Unit.Kind.HERO:
+					say(e.u, "oven", 1.0)
 				sfx.play("tower_fall", 0.8)
 			"spawn":
 				hud.announce("%s is singing in the harbour" % Game.SIREN if e.key == "siren" else "%s has woken up" % Game.MOUNTAIN, Color(0.6, 1.0, 0.7) if e.key == "siren" else Color(0.6, 0.8, 1.0))
@@ -618,9 +635,11 @@ func _consume_events() -> void:
 				if shown(e.u):
 					fx.sparks(e.pos, Color(1.0, 0.86, 0.4), 12, 4.5)
 					sfx.at("hit_big", e.pos, 0.9, 1.2)
+				say(e.u, "bonk", 0.8)
 				if e.u == me:
 					hud.announce("Look both ways!", Color(1.0, 0.86, 0.4), 1.6)
 			"coffee":
+				say(e.u, "coffee", 0.35)
 				if shown(e.u):
 					fx.sparks(e.u.pos, Color(0.85, 0.55, 0.28), 8, 2.0, 1.6)
 					fx.ring(e.u.pos, 1.5, Color(0.95, 0.72, 0.42), 0.6)
@@ -633,10 +652,26 @@ func _consume_events() -> void:
 					sfx.play("buy", 0.7)
 			"win":
 				over = true
+				bow = world.cores[1 - e.team].pos
+				for i in 16:
+					fx.firework(bow + Vector2.from_angle(i * 2.4) * (2.5 + fposmod(i * 1.7, 4.0)), Game.TEAM_COLOR[e.team] if i % 3 else Color(1.0, 0.85, 0.45), 0.3 + i * 0.33, 4.5 + fposmod(i * 0.9, 2.0))
 				hud.show_result(e.team == my_team)
 				sfx.play("win" if e.team == my_team else "lose", 0.9)
 				finished.emit(world)
 	world.events.clear()
+
+var bow := Vector2(80, 50)       # where the camera goes when the match is over
+var bubbles: Dictionary = {}     # unit id -> {s, t: when it was said}
+var _said: Dictionary = {}       # unit id -> when they may speak again
+
+## A hero says something over their head, now and then.
+func say(u: Unit, about: String, chance: float) -> void:
+	if u == null or u.kind != Unit.Kind.HERO or not shown(u) or world.t < _said.get(u.id, 0.0) or randf() > chance:
+		return
+	var s := Lines.pick(u.key, about)
+	if s != "":
+		bubbles[u.id] = {"s": s, "t": world.t}
+		_said[u.id] = world.t + 14.0
 
 # ---------------------------------------------------------------- input
 

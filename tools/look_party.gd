@@ -1,0 +1,68 @@
+extends SceneTree
+## Pictures of short-lived things in a real match: impacts with their debris, bubbles, a falling oven, the end.
+## -- out=/dir only=scraps|bubble|tower|end [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
+func _initialize() -> void:
+	var o := {"out": "", "skip": "0", "only": "scraps"}
+	for a in OS.get_cmdline_user_args():
+		var kv := a.split("=", true, 1)
+		if kv.size() == 2:
+			o[kv[0]] = kv[1]
+	var main: Node = load("res://view/main.tscn").instantiate()
+	root.add_child(main)
+	while main.match_view == null:                   # the portraits need drawn frames
+		await process_frame
+	RenderingServer.render_loop_enabled = false
+	while main.match_view.world.t < float(o.skip):
+		await process_frame
+	var g: MatchView = main.match_view
+	g.speed = 1.0
+	g.locked = false
+	var w := g.world
+	g.zoom = 20.0
+	match o.only:
+		"scraps":                                # every hero's debris, on the square in front of the west oven
+			g.focus = Vector2(40, 50)
+			await _wait(3)
+			var i := 0
+			for k: String in Heroes.DB:
+				@warning_ignore("integer_division")
+				var p := Vector2(31 + (i % 5) * 4.6, 46.5 + (i / 5) * 6.0)
+				g.fx.burst(p, 1.9, Heroes.DB[k].color)
+				g.fx.scraps(p, k, 12, 5.6, 0.8)
+				i += 1
+			await _shot(0.4, "%s/scraps.png" % o.out)
+		"bubble":
+			g.focus = w.heroes[0].pos
+			g._said.clear()
+			for u in w.heroes:
+				g.say(u, "kill", 1.0)
+			await _shot(0.3, "%s/bubble.png" % o.out)
+		"tower":
+			for s in w.structures:
+				if s.kind == Unit.Kind.TOWER and s.alive:
+					g.focus = s.pos
+					w._kill(null, s)
+					break
+			await _shot(1.35, "%s/tower.png" % o.out)
+		"end":
+			g.focus = Vector2(130, 50)
+			w._kill(null, w.cores[1])
+			await _shot(2.4, "%s/end.png" % o.out)
+	quit()
+
+func _wait(n: int) -> void:
+	for i in n:
+		await process_frame
+
+## Lets the match run for some seconds unseen, then holds the moment still while it is drawn.
+func _shot(secs: float, path: String) -> void:
+	var t := 0.0
+	while t < secs:
+		await process_frame
+		t += root.get_process_delta_time()
+	Engine.time_scale = 0.0001
+	RenderingServer.render_loop_enabled = true
+	await _wait(3)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(path)
+	print("saved ", path)

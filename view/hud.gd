@@ -11,6 +11,7 @@ var shop_open := false
 var shop_tab := 0
 var menu_open := false
 var result := -1
+var curtain := 0.0             # when the final board may cover the view (engine seconds)
 var hover_slot := -1
 var map_tex: ImageTexture
 var map_rect := Rect2()
@@ -124,6 +125,7 @@ func ping(p: Vector2) -> void:
 
 func show_result(won: bool) -> void:
 	result = 1 if won else 0
+	curtain = Time.get_ticks_msec() * 0.001 + 5.0
 
 func minimap_point(p: Vector2) -> Vector2:
 	if not map_rect.has_point(p):
@@ -198,7 +200,10 @@ func _draw() -> void:
 		var r := Rect2(size.x * 0.5 - 130, size.y - 190, 260, 12)
 		bar(r, f, Color(0.95, 0.80, 0.45))
 		txt(r.position + Vector2(130, -6), "Returning home", 14, PAPER, 1)
-	if show_board or result >= 0:
+	if result >= 0 and Time.get_ticks_msec() * 0.001 < curtain and not show_board:
+		txt(Vector2(size.x * 0.5, size.y * 0.26), _verdict(), 76, _verdict_hue(), 1, serif, 14)
+		txt(Vector2(size.x * 0.5, size.y * 0.26 + 38), "%s's Great Oven has gone cold" % Game.TEAM[1 - game.world.winner], 20, PAPER, 1, serif, 6)
+	elif show_board or result >= 0:
 		_board()
 	if shop_open and game.me:
 		_shop()
@@ -438,12 +443,18 @@ func _minimap() -> void:
 	var vr := Rect2(map_rect.position + Vector2(game.ground_at(Vector2(0, size.y * 0.5)).x, tl.y) * k, Vector2(game.ground_at(Vector2(size.x, size.y * 0.5)).x - game.ground_at(Vector2(0, size.y * 0.5)).x, br.y - tl.y) * k)
 	draw_rect(vr.abs().intersection(map_rect), Color(1, 1, 1, 0.6), false, 1.0)
 
+func _verdict() -> String:
+	return ("VICTORY" if result == 1 else "DEFEAT") if game.me else "%s WINS" % Game.TEAM[game.world.winner].to_upper()
+
+func _verdict_hue() -> Color:
+	return Color(1.0, 0.85, 0.45) if result == 1 or game.me == null else Color(0.75, 0.65, 0.95)
+
 func _board() -> void:
 	var w := game.world
-	var r := Rect2(size.x * 0.5 - 430, size.y * 0.5 - 235, 860, 440)
+	var r := Rect2(size.x * 0.5 - 430, size.y * 0.5 - 235, 860, 456)
 	panel(r, Color(0.06, 0.06, 0.1, 0.96))
 	if result >= 0:
-		txt(r.position + Vector2(430, -24), ("VICTORY" if result == 1 else "DEFEAT") if game.me else "%s WINS" % Game.TEAM[w.winner].to_upper(), 58, Color(1.0, 0.85, 0.45) if result == 1 or game.me == null else Color(0.75, 0.65, 0.95), 1, serif, 10)
+		txt(r.position + Vector2(430, -24), _verdict(), 58, _verdict_hue(), 1, serif, 10)
 	for team in 2:
 		var y := r.position.y + 28 + team * 200
 		txt(Vector2(r.position.x + 20, y), Game.TEAM[team], 18, Game.TEAM_COLOR[team], 0, serif)
@@ -466,7 +477,7 @@ func _board() -> void:
 				item_icon(Rect2(r.position.x + 660 + i * 31, y + 2, 28, 28), h.items[i])
 			y += 33
 	if result >= 0:
-		button(Rect2(r.position + Vector2(330, 398), Vector2(200, 32)), "Back to menu", func() -> void: leave.emit(), true)
+		button(Rect2(r.position + Vector2(330, 413), Vector2(200, 32)), "Back to menu", func() -> void: leave.emit(), true)
 
 func _shop() -> void:
 	var u := game.me

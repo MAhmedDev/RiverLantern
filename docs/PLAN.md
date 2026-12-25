@@ -50,3 +50,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   ever, so anything new stayed missing after an update (it now looks for changes, and says so if the models are not built).
   Low graphics: small things on the houses no longer cast shadows. Measured: 2.9 ms of the game's own code per frame in a team fight,
   one frame in 1200 above 8.3 ms; 150-390 thousand triangles in view. `tools/look_map.gd` now prints that.
+- Step 4. Bosses resculpted and facing the viewer. Each hero's abilities throw up bits of their own trade (`Fx.SCRAPS`), heroes say
+  a few words now and then (`data/lines.gd`, looks only), fireworks when an oven falls, and at the end the camera goes to the last oven
+  for five seconds before the board. New tools: `look_creatures.gd`, `look_party.gd` (always pass `skip=`: without it the match is
+  played live, about a second a frame here).

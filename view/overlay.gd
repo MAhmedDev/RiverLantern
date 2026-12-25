@@ -1,6 +1,11 @@
 class_name Overlay extends Ui
 ## Health bars and damage numbers: everything on screen that has to keep up with moving units. Drawn under the panels.
 var hud: Hud
+var paper := StyleBoxFlat.new()
+
+func _ready() -> void:
+	paper.set_corner_radius_all(9)
+	paper.set_border_width_all(1)
 
 func _draw() -> void:
 	if hud.game == null or hud.game.cam == null:
@@ -89,6 +94,25 @@ func _bars() -> void:
 			elif u.recall_end > 0.0: note = "returning"
 			if note != "":
 				txt(r2.position + Vector2(w2 * 0.5, -19), note, 12, Color(1, 0.9, 0.4), 1)
+			_bubble(u, r2.position + Vector2(w2 * 0.5, -20 if note == "" else -34))
+
+## What a hero has just said, in a small paper bubble over the bar.
+func _bubble(u: Unit, p: Vector2) -> void:
+	var b: Dictionary = hud.game.bubbles.get(u.id, {})
+	if b.is_empty():
+		return
+	var age: float = hud.game.world.t - b.t
+	if age > 2.6:
+		hud.game.bubbles.erase(u.id)
+		return
+	var a := clampf(age * 8.0, 0.0, 1.0) * clampf((2.6 - age) * 4.0, 0.0, 1.0)
+	var w := font.get_string_size(b.s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 18.0
+	var r := Rect2(p - Vector2(w * 0.5, 24.0 + 4.0 * a), Vector2(w, 22))
+	paper.bg_color = Color(0.98, 0.95, 0.87, 0.94 * a)
+	paper.border_color = Color(0.25, 0.16, 0.12, 0.8 * a)
+	draw_style_box(paper, r)
+	draw_colored_polygon(PackedVector2Array([Vector2(p.x - 5, r.end.y - 1), Vector2(p.x + 5, r.end.y - 1), Vector2(p.x, r.end.y + 6)]), Color(0.98, 0.95, 0.87, 0.94 * a))
+	txt(Vector2(p.x, r.position.y + 16), b.s, 13, Color(0.20, 0.12, 0.10, a), 1, null, 0)
 
 ## Cups waiting at the bars on screen, and how soon the next is ready.
 func _cups() -> void:
