@@ -1,6 +1,6 @@
 class_name Bot extends RefCounted
 ## One computer-controlled hero. Each decision scores several modes and runs the best one:
-##   fight, retreat, recall, job (lane / alleys / boss / rally), gank, cafe (open one), coffee (drink one), lotto (go and hold the table)
+##   fight, retreat, recall, job (lane / alleys / boss / rally), gank, cafe (open one), coffee (drink one), lotto (go and hold the table), order (take a pizza to the boat)
 ## Between decisions it handles fast reactions: dodging, kiting and spacing.
 
 ## No level gives bots extra stats, gold or vision. Only reactions, precision and judgement change.
@@ -113,6 +113,7 @@ func think() -> void:
 		"cafe": _do_cafe()
 		"coffee": _go(world.cafes[cup].pos)
 		"lotto": _do_lotto()
+		"order": _go(World.ORDER_SPOTS[world.order.spot])
 		_: _do_job()
 
 func _emergency() -> bool:
@@ -250,6 +251,10 @@ func _decide() -> void:
 	var luck := _lotto_worth()
 	if luck > 0.0:
 		scores["lotto"] = luck
+	# --- a pizza to deliver
+	var tip := _order_worth()
+	if tip > 0.0:
+		scores["order"] = tip
 	scores[mode] = float(scores.get(mode, -1.0)) + (0.07 if scores.has(mode) else 0.0)
 	var best := "job"
 	var bs := -INF
@@ -1164,6 +1169,20 @@ func _lotto_worth() -> float:
 	for b in brain.bots:                       # one or two are enough
 		if b != self and b.mode == "lotto" and b.me.pos.distance_to(p) < d:
 			worth -= 0.06
+	return worth
+
+## How much taking this pizza to the boat is worth now; 0 for not at all.
+func _order_worth() -> float:
+	if world.order.spot < 0 or not me.pizza or me.hp_frac() < 0.5 or _emergency() or job.type == "boss" or job.get("group", false):
+		return 0.0
+	var p: Vector2 = World.ORDER_SPOTS[world.order.spot]
+	var d := me.pos.distance_to(p)
+	if world.t + d * 1.15 / maxf(1.0, me.ms_now) > world.order.until or brain.threat(p, 3.0) > friends.size() + 1.6:
+		return 0.0
+	var worth := 0.64 - d * 0.001
+	for b in brain.bots:                       # let the nearest one run
+		if b != self and b.me.alive and b.me.pizza and b.mode == "order" and b.me.pos.distance_to(p) < d:
+			worth -= 0.12
 	return worth
 
 func _do_lotto() -> void:

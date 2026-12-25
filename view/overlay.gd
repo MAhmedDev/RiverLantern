@@ -13,6 +13,7 @@ func _draw() -> void:
 	var t0 := Time.get_ticks_usec()
 	_cups()
 	_lotto()
+	_order()
 	_bars()
 	for n in hud.numbers:
 		var p: Vector2 = hud.game.screen_of(n.pos, 1.8) + Vector2(n.dx, -46.0 * n.t - 8.0)
@@ -130,6 +131,19 @@ func _lotto() -> void:
 	if not l.open:
 		words += " in %d" % ceili(l.at - w.t)
 	txt(p + Vector2(0, -32), words, 14, Color(1.0, 0.90, 0.62), 1)
+
+## Over the man in the boat: what he wants and how much longer he will wait for it.
+func _order() -> void:
+	var d := hud.game.delivery
+	if not d.waiting():
+		return
+	var p := hud.game.screen_of(d.berth(), 2.6)
+	if not Rect2(Vector2(-40, -40), hud.size + Vector2(80, 80)).has_point(p):
+		return
+	var o := hud.game.world.order
+	pizza(p, 17.0)
+	draw_arc(p, 21.5, -PI * 0.5, -PI * 0.5 + TAU * clampf((o.until - hud.game.world.t) / World.ORDER_STAYS, 0.0, 1.0), 32, Color(1.0, 0.86, 0.45), 4.0, true)
+	txt(p + Vector2(0, -30), Delivery.WANTS[d.want], 14, Color(1.0, 0.90, 0.62), 1)
 
 func _draw_number(p: Vector2, l: Dictionary) -> void:
 	tile(p, 20.0, l.n)

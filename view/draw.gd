@@ -120,6 +120,16 @@ func tile(p: Vector2, r: float, n: int) -> void:
 	var fs := int(r * 1.15)
 	txt(p + Vector2(0, fs * 0.36), str(n), fs, Color(0.72, 0.08, 0.06), 1, serif, 0)
 
+## A whole pizza seen from above.
+func pizza(p: Vector2, r: float) -> void:
+	draw_circle(p, r + 1.5, Color(0.16, 0.08, 0.05, 0.9))
+	draw_circle(p, r, Color(0.90, 0.62, 0.30))
+	draw_circle(p, r * 0.80, Color(0.84, 0.17, 0.08))
+	for i in 5:
+		var q := Vector2.from_angle(i * 1.257 + 0.3)
+		draw_circle(p + q * r * 0.45, r * 0.19, Color(0.99, 0.95, 0.84))
+		draw_circle(p + q.rotated(0.63) * r * 0.55, r * 0.11, Color(0.16, 0.50, 0.16))
+
 func item_icon(r: Rect2, id: String, lit := true) -> void:
 	var st: Dictionary = Items.DB[id].stats
 	var c := Color(0.30, 0.22, 0.18)                       # tinted by what the item is mostly for

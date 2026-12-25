@@ -10,6 +10,7 @@ const TEXT := {
 	"cup": ["A cup is waiting", "Hurt or tired? Walk up to your coffee bar and drink: some health, some mana and quick feet."],
 	"horn": ["Mind the scooters", "That horn means scooters in three seconds, along the dashed lines. They knock everyone aside. Step off, or dash over them."],
 	"lotto": ["Numbers are being called", "Win the draw by standing at the table, on the bridge that is marked, with no rival beside you. Every number means something."],
+	"order": ["Somebody is hungry", "Pass your own Great Oven (B takes you home) and you carry a hot pizza. Bring it to the boat before they do. Fall, and they eat it."],
 	"washing": ["Behind the washing", "Nobody outside these sheets can see you, unless they walk in too. Good for waiting. They know that as well."],
 	"siren": ["Parthenope is singing", "She is in the harbour, south of the middle. Win her over with your team and your side stays stronger for the whole match."],
 	"mountain": ["The Mountain is awake", "It stands north of the middle. Beat it as a team and your side hits harder for two and a half minutes."]}

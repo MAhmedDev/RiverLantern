@@ -108,6 +108,7 @@ var cs := 0
 var streak := 0
 var dmg_heroes := 0.0
 var respawn_at := 0.0
+var pizza := false            # carries a hot box to whoever ordered
 var coffee_at := 0.0           # when they may have another
 var hurt_by: Dictionary = {}   # hero id -> time of last damage, for assists
 var last_combat := -99.0

@@ -104,7 +104,7 @@ func build(ground: Callable) -> void:
 	put("source", SOURCE, -0.10, -90.0)
 	for y: float in BRIDGES:
 		for s: float in [-1.0, 1.0]:
-			put("kerb", Vector2(80, y + s * 3.2), 0.0, 90.0, Vector3(1.45, 1, 1)).set_instance_shader_parameter("mossy", 0.6)
+			put("kerb", Vector2(80, y + s * 3.0), 0.0, 90.0, Vector3(1.45, 1, 1)).set_instance_shader_parameter("mossy", 0.6)
 	for team in 2:
 		var f := func(p: Vector2) -> Vector2: return p if team == 0 else GameMap.mirror(p)
 		sides[team].append(put("gate%d" % team, f.call(Vector2(-3.6, 46.5)), 0.1, -48.0 if team == 0 else -132.0))

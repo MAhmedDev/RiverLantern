@@ -42,6 +42,8 @@ Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High i
 - **The lottery.** Every two and a half minutes, from 3:30, a crier calls a number and one of the three bridges. Hold the ring by the table for 2.5
   seconds with no rival in it and your side wins what the number means in the dream book: 22 the madman (speed and quick hands), 46 the money
   (75 gold each), 52 the mother (health and mana for all), 90 the fear (the other side's kitchen hands do little harm for a minute).
+- **Deliveries.** Every two and a half minutes, from 4:45, a man in a rowing boat on the channel orders a pizza. Pass your own Great Oven while he waits and
+  you carry a hot one. The first side to bring it to him gets a tip (110 gold for whoever ran, 30 for the others). Fall on the way and whoever beat you eats it.
 - **Washing lines.** Stand among the sheets and nobody outside them sees you, unless they come very close.
 - **Parthenope** sings in the harbour from minute 5; winning her over makes your side stronger for good. **The Mountain** wakes at minute 13; beat it and your side hits harder for two and a half minutes.
 - **The evening passes.** A match starts in late sun and ends by lamplight.

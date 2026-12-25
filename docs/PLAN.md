@@ -99,3 +99,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 4, a proper crew: kitchen hands come in three faces per job (`CREW` and `face` in `make_creatures.py`, picked by `Creatures.hand`): the usual cook, a zia
   in a headscarf, a nonno with glasses; the usual thrower, a girl with bunches, a bearded beanpole. All creature models are read when a match is built.
   Balance over 72 matches (seeds 501-572): Gaetano 52%, Mimì 48%, Carmela 50%; Munaciello 37% after 49% in the 120 before, so left alone and watched.
+- Step 4, deliveries (`World._update_order`, `view/delivery.gd`, sculpts `customer` and `p_box`): somebody in a boat on the channel orders a pizza halfway between
+  two draws of the lottery. Bots run too (`_order_worth`). In 12 matches (seeds 901-912): 60 of 93 orders delivered, 17 boxes eaten by the other side.
+- The sides of the three bridges stand 0.2 further in: a strip of water showed between them and the paving.

@@ -33,6 +33,14 @@ const LOTTO_NUMBERS := [22, 46, 52, 90]     # as in the dream book: the madman, 
 const LOTTO_GOLD := 75.0
 const LOTTO_MAD := 30.0
 const LOTTO_FEAR := 60.0
+const ORDER_FIRST := 285.0       # halfway between two draws of the lottery
+const ORDER_EVERY := 150.0
+const ORDER_STAYS := 75.0        # as long as a hungry man can wait
+const ORDER_R := 2.8
+const ORDER_SPOTS := [Vector2(80, 20), Vector2(80, 80)]     # a rowing boat on the channel, as far from one kitchen as from the other
+const KITCHEN_R := 11.0          # this close to your own Great Oven there is always a box ready
+const ORDER_TIP := 110.0
+const ORDER_SHARE := 30.0
 const SIREN_FIRST := 300.0
 const SIREN_RESPAWN := 270.0
 const MOUNTAIN_FIRST := 780.0
@@ -65,6 +73,7 @@ var scooters: Array[Dictionary] = []      # {id, side, s: how far along, pos, di
 var traffic_at := TRAFFIC_FIRST
 var horned := false
 var lotto := {"at": LOTTO_FIRST, "lane": -1, "n": 0, "open": false, "by": -1, "progress": 0.0}   # lane and n are known once the crier calls
+var order := {"at": ORDER_FIRST, "spot": -1, "until": 0.0}     # spot is known while somebody waits for a pizza
 var mad_until := [-1.0, -1.0]      # by team: quick hands and feet
 var fear_until := [-1.0, -1.0]     # by team: its kitchen hands are too frightened to hit properly
 var siren_stacks := [0, 0]
@@ -107,6 +116,7 @@ func hurry() -> void:
 		if c.type in ["siren", "mountain"]:
 			c.at *= 0.55
 	lotto.at = 120.0
+	order.at = 172.0
 
 func dispose() -> void:
 	for l: Array in [heroes, minions, structures, monsters]:
@@ -482,6 +492,7 @@ func step() -> void:
 	if tick % 3 == 0:
 		_update_cafes(DT * 3.0)
 		_update_lotto(DT * 3.0)
+		_update_order()
 	for team in 2:
 		if mountain_until[team] > 0.0 and t >= mountain_until[team]:      # the strength it lent goes away again
 			mountain_until[team] = -1.0
@@ -1427,6 +1438,11 @@ func _hero_down(killer: Unit, v: Unit) -> void:
 			_gain_gold(h, 160.0 / helpers.size() + 40.0)
 		emit({"t": "gold", "u": scorer, "amount": worth * gain, "pos": v.pos})
 	_share_xp(enemy, v.pos, 110.0 + 42.0 * v.level, 18.0)
+	if v.pizza:                                        # it would be a sin to let it go cold
+		v.pizza = false
+		if scorer and scorer.alive:
+			heal(scorer, scorer, scorer.max_hp * 0.12, false)
+		emit({"t": "order_lost", "u": v, "by": scorer})
 	emit({"t": "kill", "u": scorer, "v": v, "assists": helpers, "by": killer, "shutdown": v.streak >= 3})
 	v.streak = 0
 
@@ -2037,6 +2053,44 @@ func _lotto_prize(team: int, n: int) -> void:
 					add_effect(h, Unit.Fx.ASPD, LOTTO_MAD, 0.20, h)
 		90:
 			fear_until[1 - team] = t + LOTTO_FEAR
+
+## Somebody on the channel wants a pizza. Whoever passes their own kitchen meanwhile carries a hot one; the first at the boat gets the tip.
+func _update_order() -> void:
+	if order.spot < 0:
+		if t >= order.at:
+			order.spot = rng.randi_range(0, ORDER_SPOTS.size() - 1)
+			order.until = t + ORDER_STAYS
+			emit({"t": "order", "spot": order.spot})
+		return
+	var first: Unit = null
+	var bd := ORDER_R
+	for h in heroes:
+		if not h.alive:
+			continue
+		if not h.pizza and h.pos.distance_to(GameMap.CORE[h.team]) < KITCHEN_R:
+			h.pizza = true
+			emit({"t": "order_box", "u": h, "spot": order.spot})
+		elif h.pizza:
+			var d := h.pos.distance_to(ORDER_SPOTS[order.spot])
+			if d < bd:
+				bd = d
+				first = h
+	if first:
+		for h in heroes:
+			if h.team == first.team:
+				var tip := ORDER_TIP if h == first else ORDER_SHARE
+				_gain_gold(h, tip)
+				emit({"t": "gold", "u": h, "amount": tip * gain, "pos": h.pos})
+		gain_xp(first, 60.0)
+		emit({"t": "order_done", "u": first, "team": first.team, "spot": order.spot})
+	elif t >= order.until:
+		emit({"t": "order_gone", "spot": order.spot})
+	else:
+		return
+	order.spot = -1
+	order.at += ORDER_EVERY * (0.7 if quick else 1.0)
+	for h in heroes:
+		h.pizza = false
 
 func _update_vision(team: int) -> void:
 	var bit := 1 << team

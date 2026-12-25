@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of short-lived things in a real match: impacts with their debris, bubbles, a falling oven, the end.
-## -- out=/dir only=scraps|bubble|tower|end|birds|ride|quay|boats|lotto|folk|bulbs|ults|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
+## -- out=/dir only=scraps|bubble|tower|end|birds|ride|quay|boats|lotto|order|folk|bulbs|ults|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
 func _initialize() -> void:
 	var o := {"out": "", "skip": "0", "only": "scraps"}
 	for a in OS.get_cmdline_user_args():
@@ -90,6 +90,17 @@ func _initialize() -> void:
 			g.focus = World.LOTTO_SPOTS[w.lotto.lane]
 			await _shot(1.0, "%s/lotto0.png" % o.out)
 			await _on(1.4, "%s/lotto1.png" % o.out)
+		"order":                                 # the hungry man in his boat, and a pizza on its way to him
+			w.order = {"at": w.t, "spot": int(o.get("spot", "1")), "until": w.t + 50.0}
+			var way: Vector2 = World.ORDER_SPOTS[w.order.spot]
+			for i in 2:
+				w.heroes[i * 5].pizza = true
+				w.heroes[i * 5].pos = way + Vector2(4.6 * (i * 2 - 1), 5.0 - i * 2.0)
+				w.heroes[i * 5].prev = w.heroes[i * 5].pos
+			g.zoom = float(o.get("near", "15"))
+			g.focus = way
+			g.delivery.up = 1.0
+			await _shot(0.9, "%s/order0.png" % o.out)
 		"folk":                                  # the neighbours, at rest and cheering
 			g.zoom = 14.0
 			var f: Dictionary = g.neighbours.folk[int(o.get("who", "0"))]

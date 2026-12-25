@@ -24,7 +24,8 @@ var shot_views: Dictionary = {}
 var zone_views: Dictionary = {}
 var cafe_views: Array = []
 var lottery: Lottery
-var tally := {"coffee": {}, "bonk": {}, "lotto": {}}      # hero id -> how often, for the prizes at the end
+var delivery: Delivery
+var tally := {"coffee": {}, "bonk": {}, "lotto": {}, "order": {}}      # hero id -> how often, for the prizes at the end
 var neighbours: Neighbours
 var ruins: Ruins
 var traffic: Traffic
@@ -84,6 +85,9 @@ func _ready() -> void:
 	lottery = Lottery.new()
 	lottery.game = self
 	add_child(lottery)
+	delivery = Delivery.new()
+	delivery.game = self
+	add_child(delivery)
 	ruins = Ruins.new()
 	ruins.game = self
 	add_child(ruins)
@@ -667,6 +671,10 @@ func _consume_events() -> void:
 				if e.t == "lotto_won":
 					_count("lotto", e.u)
 				lottery.news(e)
+			"order", "order_box", "order_lost", "order_done", "order_gone":
+				if e.t == "order_done":
+					_count("order", e.u)
+				delivery.news(e)
 			"horn":
 				traffic.warn()
 				hud.hints.tell("horn")
