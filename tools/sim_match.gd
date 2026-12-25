@@ -37,7 +37,7 @@ static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, ver
 	var by_hero := {}
 	var log_at := 60.0
 	var casts := 0
-	var stat := {"siren": [0, 0], "mountain": [0, 0], "cafe": [0, 0], "tower_deaths": 0, "recalls": 0, "coffee": 0, "bonk": 0}
+	var stat := {"siren": [0, 0], "mountain": [0, 0], "cafe": [0, 0], "tower_deaths": 0, "recalls": 0, "coffee": 0, "bonk": 0, "lotto": [0, 0], "numbers": {}, "lotto_gone": 0}
 	while world.winner < 0 and world.t < max_t:
 		world.step()
 		for e in world.events:
@@ -45,6 +45,10 @@ static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, ver
 				"cast": casts += 1
 				"objective": stat[e.key][e.team] += 1
 				"cafe": stat.cafe[e.team] += 1
+				"lotto_gone": stat.lotto_gone += 1
+				"lotto_won":
+					stat.lotto[e.team] += 1
+					stat.numbers[str(e.n)] = int(stat.numbers.get(str(e.n), 0)) + 1
 				"recalled": stat.recalls += 1
 				"coffee": stat.coffee += 1
 				"bonk": stat.bonk += 1 if e.u.kind == Unit.Kind.HERO else 0

@@ -102,4 +102,7 @@ music[:SR * 4] += music[total:]
 y = music[:total]; y = np.fft.irfft(np.fft.rfft(y)[:len(y) // 4 + 1], len(y) // 2)       # half the rate: half the file
 save("music", np.tanh(y / np.abs(y).max() * 1.6), .5, SR // 2)
 save("flutter", mix(*[(i * .042 + .004 * (i % 3), noise(.05, .014, .03, .22) * (1 - i / 22)) for i in range(20)]), .45)      # a flock going up
+save("bell", mix(*[(i * .21, bell(1180 if i % 2 else 1240, .5, .16)) for i in range(5)]), .4)                                      # the crier's hand bell
+save("rattle", mix(*[(i * .055 + .012 * (i % 4), noise(.05, .008, .25, .8) + tone(900 + 170 * (i * 5 % 7), .05, .001, .012) * .5) for i in range(14)]), .45)      # wooden tiles in a basket
+save("jackpot", mix(*[p for i, n in enumerate("A4 C#5 E5 A5 E5 A5".split()) for p in ((i * .085, pluck(hz(n), .7, .6)), (i * .085, bell(hz(n) * 2, .5, .12) * .25))]), .5)
 print("wrote", len(os.listdir(OUT)), "files")

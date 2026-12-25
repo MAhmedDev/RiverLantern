@@ -23,7 +23,7 @@ const DB := {
 		"color": Color(0.94, 0.45, 0.18), "accent": Color(0.93, 0.90, 0.84),
 		"hp": [660, 104], "mana": [300, 40], "ad": [66, 3.6], "armor": [36, 4.6], "mr": [32, 1.9], "aspd": [0.66, 0.022],
 		"ms": 3.4, "range": 1.7, "hreg": 1.7, "mreg": 1.6,
-		"passive": {"id": "laststand", "name": "Still Warm", "desc": "Dropping below 35% health bakes a fresh crust around him: a shield worth 18% of maximum health. 70s cooldown."},
+		"passive": {"id": "laststand", "name": "Still Warm", "desc": "Dropping below 35% health bakes a fresh crust around him: a shield worth 22% of maximum health. 70s cooldown."},
 		"abilities": [
 			{"name": "Peel Slap", "kind": "cone", "desc": "Swing the long peel in a wide arc and slow everyone it slaps.", "range": 4.2, "angle": 80, "cast": 0.25, "cd": [7, -0.6], "mana": [35, 3], "dmg": [75, 42], "ad": 0.8, "type": "phys", "slow": [0.25, 1.5]},
 			{"name": "Calzone", "kind": "buff", "desc": "Fold the crust shut: gain a shield and pick up speed.", "cast": 0.0, "cd": [14, -1.0], "mana": [50, 0], "shield": [80, 45], "shield_hp": 0.07, "haste": [0.18, 2.5], "dur": 3.5},
@@ -36,7 +36,7 @@ const DB := {
 		"color": Color(0.92, 0.76, 0.36), "accent": Color(0.45, 0.22, 0.34),
 		"hp": [630, 98], "mana": [290, 38], "ad": [65, 3.7], "armor": [33, 4.2], "mr": [32, 1.8], "aspd": [0.68, 0.028],
 		"ms": 3.4, "range": 1.8, "hreg": 1.6, "mreg": 1.6,
-		"passive": {"id": "third_hit", "name": "Have You Eaten?", "desc": "Every third attack is a second helping: bonus damage equal to 5% of the target's maximum health."},
+		"passive": {"id": "third_hit", "name": "Have You Eaten?", "desc": "Every third attack is a second helping: bonus damage equal to 4% of the target's maximum health."},
 		"abilities": [
 			{"name": "Rolling Provolone", "kind": "line", "desc": "Bowl a whole cheese down the street. It flattens and slows everything in a line.", "range": 9, "width": 0.9, "speed": 13, "pierce": true, "cast": 0.25, "cd": [9, -0.7], "mana": [45, 3], "dmg": [70, 40], "ad": 0.75, "type": "phys", "slow": [0.3, 1.5]},
 			{"name": "Out of My Kitchen", "kind": "nova", "desc": "Swing the rolling pin in a full circle and heal for each hero hit.", "radius": 3.4, "cast": 0.3, "cd": [9, -0.8], "mana": [45, 3], "dmg": [60, 35], "ad": 0.8, "type": "phys", "heal_per": [40, 20]},

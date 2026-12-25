@@ -12,6 +12,7 @@ func _draw() -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	_cups()
+	_lotto()
 	_bars()
 	for n in hud.numbers:
 		var p: Vector2 = hud.game.screen_of(n.pos, 1.8) + Vector2(n.dx, -46.0 * n.t - 8.0)
@@ -113,6 +114,27 @@ func _bubble(u: Unit, p: Vector2) -> void:
 	draw_style_box(paper, r)
 	draw_colored_polygon(PackedVector2Array([Vector2(p.x - 5, r.end.y - 1), Vector2(p.x + 5, r.end.y - 1), Vector2(p.x, r.end.y + 6)]), Color(0.98, 0.95, 0.87, 0.94 * a))
 	txt(Vector2(p.x, r.position.y + 16), b.s, 13, Color(0.20, 0.12, 0.10, a), 1, null, 0)
+
+## The number over the lottery table, how far along the draw is, and how long until it starts.
+func _lotto() -> void:
+	var w := hud.game.world
+	var l := w.lotto
+	if l.lane < 0:
+		return
+	var at: Vector2 = World.LOTTO_SPOTS[l.lane]
+	var p := hud.game.screen_of(at + Vector2(0, -3.1), 2.9)
+	if not Rect2(Vector2(-40, -40), hud.size + Vector2(80, 80)).has_point(p):
+		return
+	_draw_number(p, l)
+	var words: String = Lines.NUMBERS[l.n][0]
+	if not l.open:
+		words += " in %d" % ceili(l.at - w.t)
+	txt(p + Vector2(0, -32), words, 14, Color(1.0, 0.90, 0.62), 1)
+
+func _draw_number(p: Vector2, l: Dictionary) -> void:
+	tile(p, 20.0, l.n)
+	if l.progress > 0.0 and hud.game._seen(World.LOTTO_SPOTS[l.lane]):
+		draw_arc(p, 25.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(l.progress / World.LOTTO_TIME, 0.0, 1.0), 32, Game.TEAM_COLOR[l.by], 5.0, true)
 
 ## Cups waiting at the bars on screen, and how soon the next is ready.
 func _cups() -> void:

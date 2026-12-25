@@ -112,6 +112,14 @@ func ability_icon(r: Rect2, hero: String, slot: int, c: Color, lit := true) -> v
 	var n: int = Heroes.DB.size() * 4 + slot - 4 if slot > 3 else Heroes.DB.keys().find(hero) * 4 + slot
 	_picture(r, ABILITIES, n, c.darkened(0.62), lit)
 
+## A wooden lottery tile with its number.
+func tile(p: Vector2, r: float, n: int) -> void:
+	draw_circle(p, r + 1.5, Color(0.16, 0.08, 0.05, 0.9))
+	draw_circle(p, r, Color(0.93, 0.74, 0.40))
+	draw_circle(p, r * 0.82, Color(0.99, 0.95, 0.84))
+	var fs := int(r * 1.15)
+	txt(p + Vector2(0, fs * 0.36), str(n), fs, Color(0.72, 0.08, 0.06), 1, serif, 0)
+
 func item_icon(r: Rect2, id: String, lit := true) -> void:
 	var st: Dictionary = Items.DB[id].stats
 	var c := Color(0.30, 0.22, 0.18)                       # tinted by what the item is mostly for

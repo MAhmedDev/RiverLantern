@@ -22,6 +22,17 @@ const TRAFFIC_EVERY := 50.0
 const TRAFFIC_WARN := 3.0       # the horn comes this long before the scooters
 const SCOOTER_PACE := 12.5
 const SCOOTER_R := 0.75
+const LOTTO_FIRST := 210.0
+const LOTTO_EVERY := 150.0
+const LOTTO_WARN := 12.0        # the crier is heard this long before the table is up
+const LOTTO_STAYS := 45.0
+const LOTTO_TIME := 2.5         # how long to stand there, with no rival near
+const LOTTO_R := 2.6
+const LOTTO_SPOTS := [Vector2(80, 12), Vector2(80, 50), Vector2(80, 88)]
+const LOTTO_NUMBERS := [22, 46, 52, 90]     # as in the dream book: the madman, the money, the mother, the fear
+const LOTTO_GOLD := 75.0
+const LOTTO_MAD := 30.0
+const LOTTO_FEAR := 60.0
 const SIREN_FIRST := 300.0
 const SIREN_RESPAWN := 270.0
 const MOUNTAIN_FIRST := 780.0
@@ -53,6 +64,9 @@ var cafes: Array[Dictionary] = []
 var scooters: Array[Dictionary] = []      # {id, side, s: how far along, pos, dir, hit: ids already bumped}
 var traffic_at := TRAFFIC_FIRST
 var horned := false
+var lotto := {"at": LOTTO_FIRST, "lane": -1, "n": 0, "open": false, "by": -1, "progress": 0.0}   # lane and n are known once the crier calls
+var mad_until := [-1.0, -1.0]      # by team: quick hands and feet
+var fear_until := [-1.0, -1.0]     # by team: its kitchen hands are too frightened to hit properly
 var siren_stacks := [0, 0]
 var mountain_until := [-1.0, -1.0]
 var team_kills := [0, 0]
@@ -450,6 +464,7 @@ func step() -> void:
 		_update_vision(1)
 	if tick % 3 == 0:
 		_update_cafes(DT * 3.0)
+		_update_lotto(DT * 3.0)
 	for team in 2:
 		if mountain_until[team] > 0.0 and t >= mountain_until[team]:      # the strength it lent goes away again
 			mountain_until[team] = -1.0
@@ -752,7 +767,7 @@ func _attack_hit(u: Unit, v: Unit, dmg: float, crit: bool, extra: float) -> void
 			"third_hit":
 				u.hit_count += 1
 				if u.hit_count % 3 == 0 and v.kind != Unit.Kind.TOWER and v.kind != Unit.Kind.CORE:
-					dmg += minf(v.max_hp * 0.05, 200.0)
+					dmg += minf(v.max_hp * 0.04, 200.0)
 			"longshot":
 				dmg *= 1.0 + 0.15 * clampf(u.pos.distance_to(v.pos) / 6.0, 0.0, 1.0)
 			"burn":
@@ -1186,6 +1201,8 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 			if structure and not _minions_near(src.team, dst.pos, TOWER_RANGE + 1.0):
 				amount *= 0.35
 		elif src.kind == Unit.Kind.MINION:
+			if t < fear_until[src.team]:
+				amount *= 0.55
 			if dst.kind == Unit.Kind.HERO:
 				amount *= 0.65
 			elif dst.kind == Unit.Kind.MINION:
@@ -1222,7 +1239,7 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 				_call_for_help(src, dst)
 			if dst.passive() == "laststand" and t >= dst.passive_ready and dst.hp < dst.max_hp * 0.35 and dst.hp > 0.0:
 				dst.passive_ready = t + 70.0
-				add_effect(dst, Unit.Fx.SHIELD, 4.0, dst.max_hp * 0.18, dst)
+				add_effect(dst, Unit.Fx.SHIELD, 4.0, dst.max_hp * 0.22, dst)
 		elif dst.kind == Unit.Kind.MONSTER:
 			if dst.target == null or not dst.target.alive:
 				dst.target = src
@@ -1912,6 +1929,70 @@ func _update_cafes(dt: float) -> void:
 				emit({"t": "cafe", "i": i, "team": who, "u": near[who]})
 		else:
 			l.progress = maxf(0.0, float(l.progress) - dt)
+
+## The neighbourhood lottery: a crier calls a number and a place, and the side that holds the table wins what the number means.
+func _update_lotto(dt: float) -> void:
+	if lotto.lane < 0:
+		if t >= lotto.at - LOTTO_WARN:
+			lotto.lane = rng.randi_range(0, 2)
+			lotto.n = LOTTO_NUMBERS[rng.randi_range(0, LOTTO_NUMBERS.size() - 1)]
+			lotto.by = -1
+			lotto.progress = 0.0
+			emit({"t": "lotto_call", "n": lotto.n, "lane": lotto.lane})
+		return
+	if not lotto.open:
+		if t >= lotto.at:
+			lotto.open = true
+			emit({"t": "lotto_open", "n": lotto.n, "lane": lotto.lane})
+		return
+	var near := [null, null]
+	for h in heroes:
+		if h.alive and h.pos.distance_to(LOTTO_SPOTS[lotto.lane]) < LOTTO_R:
+			near[h.team] = h
+	if near[0] and near[1]:
+		return                                     # nobody gives way, nothing is drawn
+	var who := 0 if near[0] else (1 if near[1] else -1)
+	if who < 0:
+		lotto.progress = maxf(0.0, float(lotto.progress) - dt)
+	else:
+		if lotto.by != who:
+			lotto.by = who
+			lotto.progress = 0.0
+		lotto.progress += dt
+		if lotto.progress >= LOTTO_TIME:
+			_lotto_prize(who, lotto.n)
+			emit({"t": "lotto_won", "n": lotto.n, "lane": lotto.lane, "team": who, "u": near[who]})
+			_lotto_over()
+			return
+	if t >= lotto.at + LOTTO_STAYS and lotto.progress <= 0.0:
+		emit({"t": "lotto_gone", "n": lotto.n, "lane": lotto.lane})
+		_lotto_over()
+
+func _lotto_over() -> void:
+	lotto.lane = -1
+	lotto.open = false
+	lotto.at += LOTTO_EVERY
+
+func _lotto_prize(team: int, n: int) -> void:
+	match n:
+		46:
+			for h in heroes:
+				if h.team == team:
+					_gain_gold(h, LOTTO_GOLD)
+					emit({"t": "gold", "u": h, "amount": LOTTO_GOLD, "pos": h.pos})
+		52:
+			for h in heroes:
+				if h.team == team and h.alive:
+					heal(h, h, h.max_hp * 0.30, false)
+					h.mana = minf(h.max_mana, h.mana + h.max_mana * 0.30)
+		22:
+			mad_until[team] = t + LOTTO_MAD
+			for h in heroes:
+				if h.team == team and h.alive:
+					add_effect(h, Unit.Fx.HASTE, LOTTO_MAD, 0.12, h)
+					add_effect(h, Unit.Fx.ASPD, LOTTO_MAD, 0.20, h)
+		90:
+			fear_until[1 - team] = t + LOTTO_FEAR
 
 func _update_vision(team: int) -> void:
 	var bit := 1 << team

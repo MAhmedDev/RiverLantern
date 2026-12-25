@@ -1,6 +1,6 @@
 class_name Bot extends RefCounted
 ## One computer-controlled hero. Each decision scores several modes and runs the best one:
-##   fight, retreat, recall, job (lane / alleys / boss / rally), gank, cafe (open one), coffee (drink one)
+##   fight, retreat, recall, job (lane / alleys / boss / rally), gank, cafe (open one), coffee (drink one), lotto (go and hold the table)
 ## Between decisions it handles fast reactions: dodging, kiting and spacing.
 
 ## No level gives bots extra stats, gold or vision. Only reactions, precision and judgement change.
@@ -111,6 +111,7 @@ func think() -> void:
 		"gank": _do_gank()
 		"cafe": _do_cafe()
 		"coffee": _go(world.cafes[cup].pos)
+		"lotto": _do_lotto()
 		_: _do_job()
 
 func _emergency() -> bool:
@@ -244,6 +245,10 @@ func _decide() -> void:
 	cup = _coffee_near()
 	if cup >= 0:
 		scores["coffee"] = 0.50 + 0.25 * maxf(0.75 - hpf, 0.0) - 0.012 * me.pos.distance_to(world.cafes[cup].pos)
+	# --- the lottery
+	var luck := _lotto_worth()
+	if luck > 0.0:
+		scores["lotto"] = luck
 	scores[mode] = float(scores.get(mode, -1.0)) + (0.07 if scores.has(mode) else 0.0)
 	var best := "job"
 	var bs := -INF
@@ -1136,6 +1141,37 @@ func _coffee_near() -> int:
 			bd = d
 			best = i
 	return best
+
+## How much going to the lottery table is worth now; 0 for not at all.
+func _lotto_worth() -> float:
+	var l := world.lotto
+	if l.lane < 0 or me.hp_frac() < 0.45 or _emergency() or job.type == "boss" or job.get("group", false):
+		return 0.0
+	var p: Vector2 = World.LOTTO_SPOTS[l.lane]
+	var d := me.pos.distance_to(p)
+	var reach := 46.0 if role in ["support", "alleys"] else (38.0 if job.type == "lane" and job.lane == l.lane else 24.0)
+	var walk := d / maxf(1.0, me.ms_now)
+	if d > reach or not l.open and world.t + walk < l.at - 1.5 or l.open and world.t + walk > l.at + World.LOTTO_STAYS:
+		return 0.0
+	if brain.threat(p, 3.0) > friends.size() + 1.8:      # too many of them there already
+		return 0.0
+	var worth := 0.64 + (0.05 if l.n == 46 or l.n == 90 else 0.0) - d * 0.003
+	if l.n == 52 and me.hp_frac() < 0.75:
+		worth += 0.05
+	if l.open and l.by == me.team and d < World.LOTTO_R:      # nearly there: hold on
+		worth += 0.12
+	for b in brain.bots:                       # one or two are enough
+		if b != self and b.mode == "lotto" and b.me.pos.distance_to(p) < d:
+			worth -= 0.06
+	return worth
+
+func _do_lotto() -> void:
+	if world.lotto.lane < 0:
+		_do_job()
+		return
+	var p: Vector2 = World.LOTTO_SPOTS[world.lotto.lane]
+	if me.pos.distance_to(p) > 1.4:
+		_go(p)
 
 func _cafe_to_light() -> int:
 	var t := world.t

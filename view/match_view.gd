@@ -23,6 +23,7 @@ var views: Dictionary = {}
 var shot_views: Dictionary = {}
 var zone_views: Dictionary = {}
 var cafe_views: Array = []
+var lottery: Lottery
 var traffic: Traffic
 var fog_now := PackedFloat32Array()
 var fog_goal := PackedFloat32Array()
@@ -76,6 +77,9 @@ func _ready() -> void:
 	traffic = Traffic.new()
 	traffic.game = self
 	add_child(traffic)
+	lottery = Lottery.new()
+	lottery.game = self
+	add_child(lottery)
 	var pigeons := Pigeons.new()
 	pigeons.game = self
 	add_child(pigeons)
@@ -629,6 +633,8 @@ func _consume_events() -> void:
 				if e.team == my_team or _seen(world.cafes[e.i].pos):
 					sfx.at("cafe", world.cafes[e.i].pos, 0.8)
 					fx.ring(world.cafes[e.i].pos, 4.0, Game.TEAM_COLOR[e.team], 0.8)
+			"lotto_call", "lotto_open", "lotto_gone", "lotto_won":
+				lottery.news(e)
 			"horn":
 				traffic.warn()
 				hud.hints.tell("horn")

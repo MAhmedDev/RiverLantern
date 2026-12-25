@@ -14,7 +14,7 @@ TEAMS = ("0", "1")
 EXPECTED = {
     "heroes": {h + x for h in "gennaro concetta nunzia ciuccio fiammetta pasquale carmela gaetano rosaria pulcinella".split() for x in ("", "_hi")},
     "creatures": {c + t for c in "melee ranged siege tower core".split() for t in TEAMS}
-        | set("gatto gabbiano granchio siren mountain post scooter p_cheese p_ball p_tomato p_calzone p_cutter p_rocket p_shard p_writ".split()),
+        | set("gatto gabbiano granchio siren mountain post lotto scooter p_cheese p_ball p_tomato p_calzone p_cutter p_rocket p_shard p_writ".split()),
     "landmarks": {n + t for n in ("gate", "wall", "boat", "quay") for t in TEAMS} | {"lava0", "lava1", "lava2"}
         | set("funicular friggitoria majolica limonata castle campanile lighthouse cornicello presepe source kerb".split()),
 }

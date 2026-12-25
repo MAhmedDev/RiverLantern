@@ -58,3 +58,8 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   through them (`view/pigeons.gd`, only for units the player can see), and a painted picture for each of the 31 items and 42
   abilities (`tools/make_icons.py`) instead of a few shared symbols. Balance from 72 bot matches: Concetta's healing down a little,
   Gennaro's damage and Gaetano's health and reach up a little.
+- Step 4, the lottery (`World._update_lotto`, `view/lottery.gd`): a call every 150 seconds on one of the three bridges, four prizes, a sculpted
+  table, bots that go and fight for it (about 7 draws in 8 are won, shared evenly). The little lamp boats have fishermen and painted hulls,
+  moored boats moved out of the scooters' way. Balance: every role has two heroes, so win rates are duels. After the second round the
+  marksmen stand at 52-48 and the supports at 54-46; Concetta still beat Gennaro 2 to 1, so her third hit went from 5% to 4% and his
+  last crust from 18% to 22%.

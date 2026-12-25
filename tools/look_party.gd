@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of short-lived things in a real match: impacts with their debris, bubbles, a falling oven, the end.
-## -- out=/dir only=scraps|bubble|tower|end|birds|ride|quay|boats|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
+## -- out=/dir only=scraps|bubble|tower|end|birds|ride|quay|boats|lotto|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
 func _initialize() -> void:
 	var o := {"out": "", "skip": "0", "only": "scraps"}
 	for a in OS.get_cmdline_user_args():
@@ -82,6 +82,14 @@ func _initialize() -> void:
 			await _shot(0.3, "%s/boats0.png" % o.out)
 			g.focus = Vector2(80, 97)
 			await _on(0.3, "%s/boats1.png" % o.out)
+		"lotto":                                 # the table with somebody at it, and the draw
+			w.lotto = {"at": w.t, "lane": int(o.get("lane", "1")), "n": 46, "open": true, "by": 0, "progress": 0.6}
+			w.heroes[0].pos = World.LOTTO_SPOTS[w.lotto.lane] + Vector2(0.4, 0.8)
+			w.heroes[0].prev = w.heroes[0].pos
+			g.zoom = 17.0
+			g.focus = World.LOTTO_SPOTS[w.lotto.lane]
+			await _shot(1.0, "%s/lotto0.png" % o.out)
+			await _on(1.4, "%s/lotto1.png" % o.out)
 		"hint":
 			g.locked = true
 			g.hud.shop_open = false

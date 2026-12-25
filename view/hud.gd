@@ -242,6 +242,8 @@ func _top() -> void:
 		var s := ""
 		if w.siren_stacks[team] > 0: s += "Song x%d " % w.siren_stacks[team]
 		if w.t < w.mountain_until[team]: s += "Lava %ds" % int(w.mountain_until[team] - w.t)
+		if w.t < w.mad_until[team]: s += " Mad %ds" % int(w.mad_until[team] - w.t)
+		if w.t < w.fear_until[team]: s += " Afraid %ds" % int(w.fear_until[team] - w.t)
 		txt(Vector2(x, 36), s, 11, Color(0.6, 1.0, 0.8), 0 if team == 0 else 2)
 	if game.me:
 		txt(Vector2(12, 24), "%d / %d / %d" % [game.me.kills, game.me.deaths, game.me.assists], 18)
@@ -423,6 +425,8 @@ func _minimap() -> void:
 			var p: Vector2 = map_rect.position + c.pos * k
 			var boss: bool = c.side == 2
 			draw_circle(p, 5.0 if boss else 2.0, Color(0.55, 1.0, 0.7) if c.type == "siren" else (Color(0.6, 0.8, 1.0) if c.type == "mountain" else Color(0.85, 0.75, 0.4)))
+	if w.lotto.lane >= 0:
+		tile(map_rect.position + World.LOTTO_SPOTS[w.lotto.lane] * k, 9.0 + 1.5 * sin(w.t * 6.0) * float(not w.lotto.open), w.lotto.n)
 	for c in w.camps:      # when each boss is due
 		if c.side == 2 and c.unit == null and c.at - w.t < 600.0:
 			var left: float = maxf(0.0, c.at - w.t)
