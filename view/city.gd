@@ -34,6 +34,7 @@ var gw := GameMap.W + M * 2
 var gh := GameMap.H + M * 2
 var lots := 0
 var lamps: Array = []                  # [place, reach, strength]: light on the ground and walls once it is dark
+var festoons: Array[Vector2] = []
 var tables: Array[Vector2] = []        # cafe tables, for people to sit at
 var corners: Array[Vector2] = []       # empty bits of pavement by a street, for people to stand on
 var trees: Array = []                  # [place, kind]: planted by Scenery
@@ -48,6 +49,7 @@ func build(s: Scenery) -> void:
 		_fit(size)
 	small = true
 	_street()
+	_festoons()
 	small = false
 	_washing_lines()
 	var light := _lamplight()
@@ -466,6 +468,47 @@ func _table(p: Vector2, g: float) -> void:
 	_turned(p + Vector2(0.08, 0.05), g + 0.466 * K, [[0.0, 0.05], [0.06, 0.065], [0.06, 0.0]], 7, Color(0.98, 0.97, 0.94))
 
 ## The hiding places: rows of sheets hung out to dry across the way. They thin out round whoever stands among them.
+## Strings of coloured bulbs across the lanes, clear of the ovens. The gaps between them follow the ovens' own places (World._build_structures).
+func _festoons() -> void:
+	var shades := [Color(1.0, 0.14, 0.06), Color(1.0, 0.80, 0.42), Color(0.10, 0.82, 0.22), Color(1.0, 0.58, 0.06), Color(0.14, 0.48, 1.0), Color(1.0, 0.24, 0.50)]
+	var wood := Color(0.42, 0.29, 0.18)
+	var n := 0
+	for lane in 3:
+		for part: float in [0.18, 0.225, 0.31, 0.35, 0.435]:
+			for side in 2:
+				var s: float = scn.map.lane_len[lane] * (part if side == 0 else 1.0 - part)
+				var p := scn.map.lane_point(lane, s)
+				var along := (scn.map.lane_point(lane, s + 1.0) - scn.map.lane_point(lane, s - 1.0)).normalized()
+				var across := Vector2(-along.y, along.x)
+				var ends: Array[Vector2] = []
+				for k: float in [-1.0, 1.0]:                     # out to the first bit of pavement on either side
+					var d := 2.0
+					while d < 10.0 and (scn.map.walkable(p + across * k * d) or street.call(p + across * k * d) < 0.45):
+						d += 0.15
+					if d < 10.0 and ground.call(p + across * k * d) > -0.05:
+						ends.append(p + across * k * d)
+				if ends.size() < 2:
+					continue
+				n += 1
+				_open(p)
+				var tops: Array[Vector3] = []
+				for e in ends:
+					var g: float = ground.call(e)
+					_bar(Vector3(e.x, g, e.y), Vector3(e.x, g + 3.5, e.y), 0.045, wood)
+					_turned(e, g + 3.5, [[0.0, 0.09], [0.10, 0.07], [0.16, 0.0]], 6, shades[n % 6])
+					tops.append(Vector3(e.x, g + 3.42, e.y))
+				var many := int(tops[0].distance_to(tops[1]) / 0.62)
+				var last := tops[0]
+				for i in range(1, many + 1):
+					var f := float(i) / many
+					var q := tops[0].lerp(tops[1], f) - Vector3(0, 3.0 * f * (1.0 - f), 0)
+					_bar(last, q, 0.012, Color(0.12, 0.12, 0.12))
+					if i < many:
+						_turned(Vector2(q.x, q.z), q.y - 0.23, [[0.0, 0.0], [0.06, 0.105], [0.14, 0.105], [0.22, 0.035]], 6, shades[(i + n) % 6], GLOW)
+					last = q
+				lamps.append([p, 5.0, 0.55])
+				festoons.append(p)
+
 func _washing_lines() -> void:
 	var all: Array = GameMap.REEDS_MID.duplicate()
 	for r: Vector2 in GameMap.REEDS_WEST:

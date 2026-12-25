@@ -68,3 +68,4 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   player can see it. Tables made larger to fit them. `play.sh` says when an update brought models that are not built yet.
 - Step 4, the shop shows large pictures, the main stats, what an item is made of and one "good buy now" in the usual order. The final board gives
   three small prizes (most coffee, most scooters met and so on, `Hud._prizes`).
+- Step 4, strings of coloured bulbs across the lanes (`City._festoons`), between the ovens, thin enough not to hide anybody; they glow after dark.

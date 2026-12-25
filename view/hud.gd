@@ -242,9 +242,11 @@ func _top() -> void:
 		var s := ""
 		if w.siren_stacks[team] > 0: s += "Song x%d " % w.siren_stacks[team]
 		if w.t < w.mountain_until[team]: s += "Lava %ds" % int(w.mountain_until[team] - w.t)
-		if w.t < w.mad_until[team]: s += " Mad %ds" % int(w.mad_until[team] - w.t)
-		if w.t < w.fear_until[team]: s += " Afraid %ds" % int(w.fear_until[team] - w.t)
 		txt(Vector2(x, 36), s, 11, Color(0.6, 1.0, 0.8), 0 if team == 0 else 2)
+		s = ""                                             # what the lottery did, under the panel
+		if w.t < w.mad_until[team]: s = "Quick hands %ds  " % int(w.mad_until[team] - w.t)
+		if w.t < w.fear_until[team]: s += "Hands afraid %ds" % int(w.fear_until[team] - w.t)
+		txt(Vector2(x, 62), s, 12, Color(1.0, 0.86, 0.45), 0 if team == 0 else 2)
 	if game.me:
 		txt(Vector2(12, 24), "%d / %d / %d" % [game.me.kills, game.me.deaths, game.me.assists], 18)
 		txt(Vector2(12, 44), "%d minions   %d fps" % [game.me.cs, Engine.get_frames_per_second()], 13, DIM)
