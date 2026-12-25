@@ -1,4 +1,4 @@
-# Spaccaforno art direction
+# RiverRivals art direction
 
 **The idea: a Naples made by someone who misses it.** Everything is a little too big, too warm and too loud, the way a city is when you tell a friend about it. Two pizzerias fight over it with rolling pins and nobody gets hurt for long.
 

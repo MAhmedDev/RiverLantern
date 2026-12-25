@@ -51,6 +51,10 @@ func _ready() -> void:
 			get_tree().quit()
 
 func _load() -> void:
+	for f: String in [SAVE, HABITS]:       # what was saved while the game was still called Spaccaforno
+		var old := OS.get_user_data_dir().get_base_dir().path_join("Spaccaforno").path_join(f.get_file())
+		if not FileAccess.file_exists(f) and FileAccess.file_exists(old):
+			DirAccess.copy_absolute(old, ProjectSettings.globalize_path(f))
 	if FileAccess.file_exists(SAVE):
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if d is Dictionary:

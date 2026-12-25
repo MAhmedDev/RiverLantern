@@ -26,9 +26,9 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 
 - Two rival pizzerias. Each Great Lantern becomes a wood-fired oven: put out theirs before they put out yours.
 - Heroes keep their place in the roster (role and style), so bots and balance carry over; names, looks, words and some abilities change.
-- The repository keeps its name; the title in the game changes.
+- The repository keeps its name for now; the title in the game changes.
 
-- Title: SPACCAFORNO ("oven splitter", after Spaccanapoli). Teams: Margherita (green) and Marinara (red-orange), colours that stay
+- Title: RiverRivals, chosen by the user on 25 December 2026: easy to say, and it suits other cities later (it was SPACCAFORNO before). Teams: Margherita (green) and Marinara (red-orange), colours that stay
   apart for colour-blind players. The six lanterns become coffee bars, the bosses Parthenope and The Mountain.
 
 ## Parked

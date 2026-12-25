@@ -1,8 +1,8 @@
-# RiverLantern: Spaccaforno
+# RiverRivals
 
 A single-player, offline 5v5 lane battle for Linux, inspired by the genre League of Legends made famous. Two pizzerias share one Naples, and neither thinks there is room. Put out the other side's Great Oven before they put out yours. The heroes, map, art, sound and rules text are original. Fifteen heroes, three for each place in the team, from a pizzaiolo with his oven on his back to a removal man who has not yet found the right address. Nine bots play with and against you under your rules: same gold, same damage, same fog of war.
 
-(RiverLantern is the project's name; Spaccaforno, "oven splitter", is the game's.)
+(The game was called RiverLantern and then Spaccaforno before; the repository still has the first name.)
 
 ## Set up
 
@@ -135,4 +135,4 @@ The usage is at the top of each file.
 
     tools/export.sh
 
-Makes `build/RiverLantern-linux.tar.gz`, which runs without Godot. It needs Godot's export templates for the same version.
+Makes `build/RiverRivals-linux.tar.gz`, which runs without Godot. It needs Godot's export templates for the same version.

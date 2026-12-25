@@ -1,8 +1,8 @@
 #!/bin/bash
 # Makes a Linux build that runs without Godot, checks it and packs it for sharing.
-#   tools/export.sh            build/RiverLantern/ and build/RiverLantern-linux.tar.gz
-#   tools/export.sh --pack     only the game data (build/RiverLantern.pck), which needs no export templates; run it with
-#                              godot --main-pack build/RiverLantern.pck
+#   tools/export.sh            build/RiverRivals/ and build/RiverRivals-linux.tar.gz
+#   tools/export.sh --pack     only the game data (build/RiverRivals.pck), which needs no export templates; run it with
+#                              godot --main-pack build/RiverRivals.pck
 # The full build needs Godot's export templates for exactly this version: Editor > Manage Export Templates, or put
 # linux_release.x86_64 from the official .tpz file into the folder named in the message below.
 cd "$(dirname "$0")/.." || exit 1
@@ -17,15 +17,15 @@ check() {
   echo "Check passed: a match starts and runs from a folder with no project in it."; }
 
 if [ "$1" = --pack ]; then
-  godot --headless --path . --export-pack Linux build/RiverLantern.pck > build/export.log 2>&1 || { tail -5 build/export.log; exit 1; }
-  ls -lh build/RiverLantern.pck | awk '{print $5, $9}'; check godot --main-pack "$PWD/build/RiverLantern.pck"; exit $?
+  godot --headless --path . --export-pack Linux build/RiverRivals.pck > build/export.log 2>&1 || { tail -5 build/export.log; exit 1; }
+  ls -lh build/RiverRivals.pck | awk '{print $5, $9}'; check godot --main-pack "$PWD/build/RiverRivals.pck"; exit $?
 fi
 if [ ! -f "$T/linux_release.x86_64" ]; then
   echo "Export templates for Godot $V are not installed, so the full build cannot be made."; echo "Expected: $T/linux_release.x86_64"; exit 2
 fi
-rm -rf build/RiverLantern build/RiverLantern-linux.tar.gz; mkdir -p build/RiverLantern
-godot --headless --path . --export-release Linux build/RiverLantern/RiverLantern.x86_64 > build/export.log 2>&1
-[ -s build/RiverLantern/RiverLantern.x86_64 ] && [ -s build/RiverLantern/RiverLantern.pck ] || { echo "Export failed:"; grep -E 'ERROR|error' build/export.log | head; exit 1; }
-godot --headless --path . -s tools/licences.gd > /dev/null 2>&1 && mv build/LICENCES.txt build/RiverLantern/
-check "$PWD/build/RiverLantern/RiverLantern.x86_64" || exit 1
-tar czf build/RiverLantern-linux.tar.gz -C build RiverLantern && ls -lh build/RiverLantern build/RiverLantern-linux.tar.gz | awk 'NF>5{print $5, $9}'
+rm -rf build/RiverRivals build/RiverRivals-linux.tar.gz; mkdir -p build/RiverRivals
+godot --headless --path . --export-release Linux build/RiverRivals/RiverRivals.x86_64 > build/export.log 2>&1
+[ -s build/RiverRivals/RiverRivals.x86_64 ] && [ -s build/RiverRivals/RiverRivals.pck ] || { echo "Export failed:"; grep -E 'ERROR|error' build/export.log | head; exit 1; }
+godot --headless --path . -s tools/licences.gd > /dev/null 2>&1 && mv build/LICENCES.txt build/RiverRivals/
+check "$PWD/build/RiverRivals/RiverRivals.x86_64" || exit 1
+tar czf build/RiverRivals-linux.tar.gz -C build RiverRivals && ls -lh build/RiverRivals build/RiverRivals-linux.tar.gz | awk 'NF>5{print $5, $9}'
