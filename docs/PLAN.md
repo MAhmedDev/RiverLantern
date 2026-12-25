@@ -180,4 +180,4 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Gennaro's apron: a slice of pizza sewn on the bib, white piping, and two floury handprints where he wipes his hands. The same slice (`badge` in `tools/make_heroes.py`) is the sign on both sides of Nunzia's box.
   `BIG=2 tools/preview.py` draws models at twice the size.
 - Colours: the tone curve (AgX) fades bright colours towards white, so reds came out salmon by day and pink at night. `deep()` in `hero.gdshader` and `creature.gdshader` makes strong colours darker and purer before
-  they are lit; white, grey, skin and stone are left alone. The curve itself stays, because the whole city is balanced on it. Seen, not fixed: Gennaro's grey trousers poke through the boots at a deep knee bend.
+  they are lit; white, grey, skin and stone are left alone. The curve itself stays, because the whole city is balanced on it. Tall boots got a calf of their own (`Sculpt.boots`): the trousers used to come through at a deep knee bend.

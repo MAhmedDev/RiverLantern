@@ -139,6 +139,7 @@ class Sculpt:
         for q in "rl":
             f, n = s.joints["foot_" + q], s.joints["shin_" + q]; B = "foot_" + q; t = s.k * big; up = f + (n - f) * (top / .42)
             s.limb(f + V(0, .02, 0), up, .056 * t, .070 * t * s.tl, m, "shin_" + q, .03); s.ball(f + V(.005, -.035, 0) * t, V(.066, .055, .050) * t, m, B, .03); s.limb(f + V(.03, -.038, 0) * t, f + V(.135, -.058, .008 * (1 if q == "r" else -1)) * t, .046 * t, .036 * t, m, B, .03, flat=(1, 1.15, .92))
+            if top >= .25: s.ball(f + (n - f) * min(.62, top / .42 - .06) - V(.018, 0, 0) * s.tl * s.k, V(.070, .080, .067) * max(s.tl * s.k, t * .95), m, "shin_" + q, .03)          # a calf inside the boot, or the trousers come through when the knee bends
             s.slab(f + V(.055, -.084, 0) * t, V(.118, .010, .046) * t, sole, B, .01, bevel=.009)
             if cuff is not None: s.ring(up, .066 * t * s.tl, .016 * t, cuff, "shin_" + q, .01)
             for i in range(3): s.ring(f + (n - f) * (.05 + i * .10) + V(.004, 0, 0), .057 * t, .006 * t, sole, "shin_" + q if i else B, .004)
