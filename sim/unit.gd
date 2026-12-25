@@ -209,7 +209,7 @@ func ability_damage(slot: int) -> float:
 	var r := rank(slot)
 	if r == 0:
 		return 0.0
-	var scale: float = ad * a.get("ad", 0.0) + ap * a.get("ap", 0.0)
+	var scale: float = ad * a.get("ad", 0.0) + ap * a.get("ap", 0.0) + max_hp * a.get("hp", 0.0)
 	if a.has("dps"):
 		return (Heroes.val(a.dps, r) + scale) * a.dur * 0.6
 	if a.has("dmg"):

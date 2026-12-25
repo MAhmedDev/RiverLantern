@@ -88,8 +88,36 @@ def parmigiana(s): s.put(any_(rod(-.92, .0, .92, .0, .07)), (.62, .28, .16)); s.
 def drain_cover(s): s.put(ball(0, 0, .84), IRON, .12); s.put(ring(0, 0, .64, .030), (.50, .52, .58), .03, 0); [s.flat(both(box(0, -.42 + i * .21, .50, .050, .04), ball(0, 0, .55)), (.08, .08, .10)) for i in range(5)]; [s.put(ball(.74 * np.cos(a), .74 * np.sin(a), .045), (.56, .58, .64), .03, .01) for a in np.arange(.4, 6.6, 1.05)]
 def coffee_tray(s): s.put(ball(0, -.44, .92, .30), STEEL, .08); s.flat(ball(0, -.41, .76, .20), (.60, .62, .68)); cup(s, -.38, -.18, .72); cup(s, .34, -.22, .72, (.95, .55, .42)); s.steam(-.38, .06, .50); s.steam(.32, .02, .50)
 
+# half-way things and what people start with
+def cleaver(s): s.put(rod(-.84, -.70, -.26, -.18, .125), (.40, .22, .13)); [s.flat(ball(-.68 + i * .17, -.56 + i * .155, .035), GOLD) for i in range(3)]; s.put(poly((-.34, -.02), (.40, .84), (.84, .40), (.02, -.36)), STEEL, .10); s.flat(rod(.10, -.22, .74, .36, .020), (1, 1, 1), .7); s.put(ball(.42, .58, .075), INK, .03, .02)
+def cards(s):
+    for a, cx, c in ((24, -.30, CREAM), (4, 0, CREAM), (-18, .30, CREAM)): s.put(box(cx, -.04, .36, .58, .07, a), c, .06)
+    s.put(ball(.30, .02, .20), GOLD, .08, .02); s.put(ball(.30, .02, .09), RED, .04, .01); s.flat(poly((-.44, .34), (-.36, .22), (-.44, .10), (-.52, .22)), RED); s.flat(poly((.08, .48), (.14, .38), (.08, .28), (.02, .38)), INK)
+def anchovies(s):
+    s.put(box(0, -.26, .84, .48, .20), (.80, .62, .26), .12); s.put(box(0, -.20, .70, .36, .14), (.30, .22, .12), .05, .02)
+    for i in range(4): yy = -.44 + i * .16; s.put(any_(ball(-.06, yy, .50, .085), poly((.40, yy), (.62, yy + .10), (.62, yy - .10))), (.62, .70, .78), .06, .02); s.flat(ball(-.42, yy + .01, .025), INK)
+    s.put(curve([(-.78, .22), (-.56, .60), (.10, .78), (.62, .62), (.74, .34)], [.09, .10, .11, .10, .08]), STEEL, .06)
+def cutter(s): s.put(box(0, .56, .72, .17, .12), (.72, .44, .22), .12); s.put(poly((-.76, .40), (.76, .40), (.70, -.66), (-.70, -.66)), STEEL, .10); s.flat(box(0, -.58, .68, .035, .02), (1, 1, 1), .8); [s.flat(rod(-.56 + i * .28, .26, -.56 + i * .28, .10 if i % 2 else .02, .014), (.40, .42, .48)) for i in range(5)]
+def cassata(s): s.put(poly((-.80, -.52), (.78, -.52), (.70, .16), (-.62, .30)), CREAM, .10); s.put(poly((-.80, -.52), (.78, -.52), (.76, -.30), (-.76, -.28)), (.42, .66, .36), .06, .02); s.put(poly((-.70, .12), (.72, -.02), (.70, .24), (-.62, .42)), (.98, .98, .95), .08, .02); [s.put(ball(a, b, .13), c, .08, .025) for a, b, c in ((-.36, .46, RED), (.02, .40, (.98, .60, .12)), (.40, .34, GREEN))]
+def score(s): s.put(box(-.10, .0, .58, .80, .05, -6), CREAM, .06); [s.flat(box(-.10 + j * .02, .46 - j * .16 - (j // 5) * .0, .46, .010, .005, -6), INK) for j in range(5)]; [s.flat(ball(-.36 + i * .24, .30 - (i % 2) * .14, .070, .052, 20), INK) for i in range(3)]; [s.flat(rod(-.30 + i * .24, .30 - (i % 2) * .14, -.30 + i * .24, .60 - (i % 2) * .14, .014), INK) for i in range(3)]; s.put(rod(.10, -.66, .82, .24, .055, .030), WOOD, .04); s.flat(box(-.10, -.50, .40, .030, .02, -6), RED)
+def pepper(s):
+    s.put(curve([(0, .90), (.02, .30), (0, -.30)], [.030, .035, .030]), (.72, .60, .34), .03, .02)
+    for i, (a, b, d) in enumerate(((-.10, .52, -1), (.12, .40, 1), (-.10, .14, -1), (.12, .0, 1), (0, -.26, .2))): s.put(curve([(a, b), (a + .26 * d, b - .10), (a + .40 * d, b - .34), (a + .36 * d, b - .56)], [.11, .125, .09, .012]), RED if i % 2 else (.94, .26, .08), .09, .035); s.put(rod(a, b + .04, a - .05 * d, b + .14, .045, .03), GREEN, .03, .02)
+def mussels(s):
+    s.put(poly((-.72, .08), (.72, .08), (.54, -.80), (-.54, -.80)), (.30, .52, .72), .14); s.put(ring(0, .12, .70, .060, .16), STEEL, .04); s.put(curve([(-.70, .14), (-.46, .84), (.46, .84), (.70, .14)], [.030] * 4), IRON, .03, .02)
+    for a, b, r in ((-.34, .24, 25), (.02, .32, -10), (.36, .22, -40)): s.put(ball(a, b, .24, .13, r), (.12, .13, .26), .10, .03); s.flat(ball(a - .03, b + .05, .12, .03, r), (.62, .68, .90), .8)
+def umbrella(s):
+    s.put(rod(.02, .40, -.10, -.88, .040), WOOD, .03); top = both(ball(0, .02, .88, .78), -(y - .02)); s.put(top, CREAM, .16)
+    for a0 in (-.62, 0.0, .62): s.flat(both(top + .02, np.abs(x - a0 * (1 - np.clip(y, 0, 1) * .75)) - .15 * (1.1 - np.clip(y, 0, 1))), RED)
+    s.put(ball(0, .82, .07), GOLD, .04, .02)
+def aubergine(s): s.put(any_(ball(-.16, -.22, .52, .50), rod(-.10, -.10, .34, .42, .40, .24)), (.32, .10, .40), .30); s.flat(ball(-.36, .0, .10, .24, -35), (1, 1, 1), .45); [s.put(rod(.38, .50, .38 + .30 * np.cos(a), .50 + .24 * np.sin(a), .10, .015), GREEN, .06, .02) for a in np.radians((150, 215, 275, 330))]; s.put(rod(.40, .52, .58, .86, .065), GREEN, .05, .02)
+def cornetto(s):
+    c = (.90, .60, .24); s.put(curve([(-.78, -.34), (-.52, .14), (0, .32), (.52, .14), (.78, -.34)], [.09, .26, .36, .26, .09]), c, .22); [s.flat(rod(a, b, a * .72, b - .52, .018), (.58, .32, .10)) for a, b in ((-.52, .32), (-.20, .56), (.20, .56), (.52, .32))]; [s.flat(ball(a, b, .020), (1, 1, 1), .9) for a, b in ((-.3, .2), (-.1, .42), (.1, .3), (.32, .3), (0, .1), (.46, .08), (-.48, .1))]
+def slingshot(s): s.put(any_(rod(0, -.86, 0, -.10, .12, .11), rod(0, -.10, -.44, .50, .10, .08), rod(0, -.10, .44, .50, .10, .08)), WOOD, .08); s.put(curve([(-.44, .46), (-.16, .14), (.16, .14), (.44, .46)], [.035] * 4), RED, .03, .02); s.put(ball(0, .16, .15), (.60, .60, .62), .10, .03)
+def thermos(s): s.put(box(0, -.22, .36, .62, .10), (.16, .42, .56), .16); s.put(box(0, .56, .28, .20, .07), STEEL, .10); s.put(box(0, -.22, .37, .10, .03), CREAM, .05, .02); s.flat(rod(-.22, -.66, -.22, .24, .025), (1, 1, 1), .4); s.put(curve([(.36, .08), (.62, .0), (.62, -.40), (.36, -.50)], [.05] * 4), IRON, .04, .02); s.steam(0, .76, .22)
+
 ITEMS = [knife, rolling_pin, espresso, moka, pan_lid, apron, tomato, scooter_gloves, lemon, boots, boots_haste, boots_war, boots_guard, boots_ward, long_peel, mandolin, pizza_wheel, red_horn, swordfish, grater, limoncello, dream_book, chilli_oil,
-         opening_night, granita, sfogliatella, sea_urchin, laundry_cape, parmigiana, drain_cover, coffee_tray]
+         opening_night, granita, sfogliatella, sea_urchin, laundry_cape, parmigiana, drain_cover, coffee_tray, cleaver, cards, anchovies, cutter, cassata, score, pepper, mussels, umbrella, aubergine, cornetto, slingshot, thermos]
 
 # ---- the abilities
 def rush(s, c=(1, 1, 1), n=3, x0=-.95, x1=-.55, gap=.30, y0=0): [s.flat(rod(x0 + .08 * abs(i - (n - 1) / 2), y0 + (i - (n - 1) / 2) * gap, x1, y0 + (i - (n - 1) / 2) * gap, .020, .045), c, .85) for i in range(n)]

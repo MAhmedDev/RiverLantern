@@ -1445,10 +1445,7 @@ func _level_up() -> void:
 			return
 
 func _build() -> Array:
-	var key := style
-	if role == "support" and style == "tank":
-		key = "support_tank"
-	var build: Array = Items.BUILDS[key].duplicate()
+	var build: Array = Items.build_of(me).duplicate()
 	# Compare how much physical and magic damage the enemy team is really dealing.
 	var phys := 1.0
 	var magic := 1.0
@@ -1472,41 +1469,16 @@ func _build() -> Array:
 			build[b] = "boots_ward"
 	if tanky / 5.0 > 75.0 and style in ["marksman", "assassin"]:
 		build.erase("pizza_wheel")
-		build.insert(2, "pizza_wheel")
+		build.insert(4, "pizza_wheel")
 	return build
 
 func _next_item() -> String:
-	for id: String in _build():
-		if not me.items.has(id) and not (id.begins_with("boots") and _has_big_boots()):
-			return id
-	return ""
-
-func _has_big_boots() -> bool:
-	for i in me.items:
-		if i.begins_with("boots_"):
-			return true
-	return false
+	return Items.next_of(me, _build())
 
 func _shop() -> void:
 	if not world.can_shop(me):
 		return
 	for guard in 8:
 		var want := _next_item()
-		if want == "":
-			return
-		if me.gold >= Items.price(want, me.items):
-			if world.buy(me, want):
-				continue
-			return
-		# Not enough for the whole thing: buy the best component we can afford.
-		var need: Array = Items.DB[want].get("from", []).duplicate()
-		for own in me.items:
-			need.erase(own)
-		need.sort_custom(func(a: String, b: String) -> bool: return Items.DB[a].cost > Items.DB[b].cost)
-		var got := false
-		for c: String in need:
-			if me.gold >= Items.DB[c].cost and me.items.size() < 6 and world.buy(me, c):
-				got = true
-				break
-		if not got:
+		if want == "" or not Items.get_to(world, me, want):
 			return

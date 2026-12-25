@@ -217,7 +217,15 @@ static func ability_text(hero: String, slot: int, u: Unit = null) -> String:
 			if f != "ally_heal":
 				if a.get("ad", 0.0) > 0.0: scale += " + %d%% attack" % roundi(a.ad * 100)
 				if a.get("ap", 0.0) > 0.0: scale += " + %d%% ability power" % roundi(a.ap * 100)
-			bits.append("%s: %d%s" % [label, roundi(Heroes.val(a[f], rk)), scale])
+				if a.get("hp", 0.0) > 0.0 and f in ["dmg", "dps"]: scale += " + %s%% of your health" % str(snappedf(a.hp * 100, 0.1)).trim_suffix(".0")
+			var base := Heroes.val(a[f], rk)
+			var now := base
+			if u and scale != "":
+				now += u.ad * a.get("ad", 0.0) + u.ap * a.get("ap", 0.0) + (u.max_hp * a.get("hp", 0.0) if f in ["dmg", "dps"] else 0.0)
+				if f == "empower":
+					now = base + u.ad * a.get("empower_ad", 0.0)
+					scale = " + %d%% attack" % roundi(a.get("empower_ad", 0.0) * 100)
+			bits.append("%s: %d%s" % [label, roundi(now), "  (%d%s)" % [roundi(base), scale] if roundi(now) != roundi(base) else scale])
 	if a.has("slow"): bits.append("Slow: %d%% for %.1fs" % [roundi(a.slow[0] * 100), a.slow[1]])
 	if a.has("stun"): bits.append("Stun: %.1fs" % a.stun)
 	if a.has("root"): bits.append("Root: %.1fs" % a.root)

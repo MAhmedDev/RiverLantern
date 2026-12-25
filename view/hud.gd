@@ -648,26 +648,19 @@ func _shop() -> void:
 	txt(r.position + Vector2(20, 30), "The Corner Shop", 22, BRASS, 0, serif)
 	txt(r.position + Vector2(620, 28), "%d gold" % int(u.gold), 18, Color(1, 0.85, 0.4), 2)
 	txt(r.position + Vector2(620 - font.get_string_size("%d gold" % int(u.gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x - 18, 28), "" if can else "Go home to buy (B)", 13, Color(1, 0.6, 0.5), 2)
-	var tabs := ["Suggested", "Attack", "Magic", "Defense", "Boots", "Parts"]
+	var tabs := ["Your build", "Attack", "Magic", "Defense", "Basics", "Parts"]
 	for i in 6:
 		button(Rect2(r.position + Vector2(20 + i * 101, 44), Vector2(97, 26)), tabs[i], _tab.bind(i), shop_tab == i, 13)
 	var ids: Array = []
 	match shop_tab:
 		0:
-			var key: String = Heroes.DB[u.key].style
-			ids = Items.BUILDS["support_tank" if u.role == "support" and key == "tank" else key].duplicate()
-			for id: String in ids.duplicate():
-				for c: String in Items.DB[id].get("from", []):
-					if c == "boots" and u.items.any(func(o: String) -> bool: return o.begins_with("boots_")):
-						continue                       # wears better ones already
-					if not ids.has(c):
-						ids.append(c)
-		5: ids = Items.DB.keys().filter(func(k: String) -> bool: return not Items.DB[k].has("from"))
-		4: ids = Items.DB.keys().filter(func(k: String) -> bool: return k.begins_with("boots"))
+			_build_path(r, u, can)
+		5: ids = Items.DB.keys().filter(func(k: String) -> bool: return Items.is_part(k) and not Items.DB[k].has("starter"))
+		4: ids = Items.DB.keys().filter(func(k: String) -> bool: return k.begins_with("boots") or Items.DB[k].has("starter"))
 		_:
 			var want: Array = [["ad", "aspd"], ["ap"], ["armor", "mr", "hp"]][shop_tab - 1]
 			ids = Items.DB.keys().filter(func(k: String) -> bool:
-				if not Items.DB[k].has("from") or k.begins_with("boots"):
+				if Items.is_part(k) or k.begins_with("boots"):
 					return false
 				for s: String in want:
 					if Items.DB[k].stats.has(s):
@@ -675,12 +668,12 @@ func _shop() -> void:
 				return false)
 	@warning_ignore("integer_division")
 	var rows := (ids.size() + 1) / 2
-	var tall := clampf((r.size.y - 84 - 56) / maxf(1.0, rows) - 6.0, 45.0, 72.0)
+	var tall := clampf((r.size.y - 84 - 56) / maxf(1.0, rows) - 5.0, 44.0, 72.0)
 	var good := _good_buy(u) if can else ""
 	for i in ids.size():
 		var id: String = ids[i]
 		@warning_ignore("integer_division")
-		var q := r.position + Vector2(20 + (i % 2) * 303, 84 + (i / 2) * (tall + 6.0))
+		var q := r.position + Vector2(20 + (i % 2) * 303, 84 + (i / 2) * (tall + 5.0))
 		var ir := Rect2(q, Vector2(297, tall))
 		if ir.end.y > r.end.y - 8:
 			break
@@ -703,20 +696,20 @@ func _shop() -> void:
 		var had := u.items.duplicate()
 		for k in parts.size():                               # what it is made of; bright if you have it already
 			var c: String = parts[k]
-			from += ("\nBuilt from: " if from == "" else ", ") + Items.DB[c].name
+			from += ("\nMade of: " if from == "" else ", ") + Items.DB[c].name
 			var got := had.has(c)
 			had.erase(c)
 			item_icon(Rect2(ir.end - Vector2((parts.size() - k) * 24.0 + 2.0, 26.0), Vector2(21, 21)), c, got)
 		if hov:
-			tip = {"title": Items.DB[id].name, "body": Items.describe(id) + from, "pos": Vector2(ir.end.x + 175, ir.position.y), "right": str(cost)}
+			tip = {"title": Items.DB[id].name, "body": Items.describe(id) + from, "pos": Vector2(60 + 640 + 175, ir.position.y), "right": str(cost)}
 		hot(ir, _buy.bind(id))
-	txt(Vector2(r.position.x + 20, r.end.y - 14), "Click to buy.  Right-click an item below to sell it for 70%.", 12, DIM)
+	txt(Vector2(r.position.x + 20, r.end.y - 14), "Click any picture to buy it.  Right-click below to sell for 70%.", 12, DIM)
 	for i in u.items.size():
 		var ir := Rect2(r.position.x + 366 + i * 43, r.end.y - 46, 38, 38)
 		stamp(ir, "item_icon", [u.items[i]])
 		draw_rect(ir, BRASS, false, 1.0)
 		if ir.has_point(mouse()):
-			tip = {"title": Items.DB[u.items[i]].name, "body": Items.describe(u.items[i]), "pos": ir.position, "right": "sell %d" % int(Items.DB[u.items[i]].cost * 0.7)}
+			tip = {"title": Items.DB[u.items[i]].name, "body": Items.describe(u.items[i]), "pos": Vector2(60 + 640 + 175, ir.position.y), "right": "sell %d" % int(Items.DB[u.items[i]].cost * 0.7)}
 		hot(ir, func() -> void: pass, _sell.bind(i))
 
 ## The stats of an item on one line, as many as fit.
@@ -731,23 +724,72 @@ func _in_short(id: String, width: float) -> String:
 		s = longer
 	return s
 
+## One row for each item of the usual build, in order: the item, what is still to pay, and the parts it is made of. Every piece can be bought here.
+func _build_path(r: Rect2, u: Unit, can: bool) -> void:
+	var build := Items.build_of(u)
+	var goal := Items.next_of(u, build)
+	var good := _good_buy(u) if can else ""
+	var rows := build.filter(func(k: String) -> bool: return k != "boots")
+	if u.level > 1 or not u.items.is_empty():
+		rows = rows.filter(func(k: String) -> bool: return not Items.DB[k].has("starter") or u.items.has(k))
+	var tall := clampf((r.size.y - 84 - 56) / rows.size() - 5.0, 48.0, 74.0)
+	for i in rows.size():
+		var id: String = rows[i]
+		var q := r.position + Vector2(20, 84 + i * (tall + 5.0))
+		var row := Rect2(q, Vector2(600, tall))
+		var own := u.items.has(id)
+		draw_rect(row, Color(0.20, 0.16, 0.12) if id == goal else Color(0.12, 0.12, 0.15))
+		draw_rect(row, Color(1.0, 0.85, 0.4) if id == goal else Color(0.28, 0.27, 0.28), false, 1.8 if id == goal else 1.0)
+		var pic := tall - 10.0
+		_piece(Rect2(q + Vector2(5, 5), Vector2(pic, pic)), id, u, own, can, id == good, false)
+		var tx := q.x + pic + 15.0
+		txt(Vector2(tx, q.y + 19), Items.DB[id].name, 14, PAPER if not own else Color(0.62, 0.86, 0.60))
+		if tall > 56.0:
+			txt(Vector2(tx, q.y + 35), _in_short(id, 285.0 - pic), 11, DIM)
+		var left := Items.price(id, u.items)
+		if own:
+			txt(Vector2(tx, row.end.y - 9), "yours", 13, Color(0.62, 0.86, 0.60))
+		else:
+			txt(Vector2(tx, row.end.y - 9), str(left), 14, Color(1, 0.85, 0.4) if u.gold >= left else Color(0.85, 0.48, 0.42))
+			if left < int(Items.DB[id].cost):
+				txt(Vector2(tx + 40, row.end.y - 9), "of %d" % Items.DB[id].cost, 11, DIM)
+			elif id == goal:
+				txt(Vector2(tx + 40, row.end.y - 9), "next", 11, Color(1.0, 0.85, 0.4))
+		var parts: Array = Items.DB[id].get("from", [])
+		var had: Array = [] if own else u.items.duplicate()
+		var x := q.x + 322.0
+		for k in parts.size():
+			var c: String = parts[k]
+			var have := had.has(c)
+			had.erase(c)
+			if k > 0:
+				txt(Vector2(x - 9, q.y + tall * 0.5 + 5), "+", 15, DIM, 1)
+			_piece(Rect2(x, q.y + 5, 34, 34), c, u, have or own, can, c == good and id == goal, true)
+			txt(Vector2(x + 17, row.end.y - 5), str(Items.DB[c].cost), 11, DIM, 1)
+			var y := x + 38.0
+			for d: String in Items.DB[c].get("from", []):
+				var got := had.has(d)
+				had.erase(d)
+				_piece(Rect2(y, q.y + 11, 24, 24), d, u, got or have or own, can, d == good and id == goal, true)
+				txt(Vector2(y + 12, row.end.y - 5), str(Items.DB[d].cost), 10, DIM, 1)
+				y += 27.0
+			x = y + 16.0
+
+## A picture of an item that can be pointed at and bought.
+func _piece(b: Rect2, id: String, u: Unit, own: bool, can: bool, good: bool, small: bool) -> void:
+	var left := Items.price(id, u.items)
+	item_icon(b, id, own or (can and u.gold >= left))
+	var c := Color(0.45, 0.80, 0.45) if own else (Color(1.0, 0.85, 0.4) if good else (BRASS if can and u.gold >= left else Color(0.28, 0.27, 0.28)))
+	draw_rect(b, c, false, 2.4 if good or own else 1.2)
+	if b.has_point(mouse()):
+		draw_rect(b, Color(1, 1, 1, 0.14))
+		tip = {"title": Items.DB[id].name, "body": Items.describe(id) + ("\nClick to buy" if can and u.gold >= left and small else ""), "pos": Vector2(60 + 640 + 175, b.position.y), "right": str(left)}
+	hot(b, _buy.bind(id))
+
 ## The next thing in the usual order that can be paid for now: the item itself or a part of it.
 func _good_buy(u: Unit) -> String:
-	var style: String = Heroes.DB[u.key].style
-	for id: String in Items.BUILDS["support_tank" if u.role == "support" and style == "tank" else style]:
-		if u.items.has(id) or id.begins_with("boots_") and u.items.any(func(o: String) -> bool: return o.begins_with("boots_")):
-			continue
-		if u.gold >= Items.price(id, u.items):
-			return id
-		var had := u.items.duplicate()
-		var best := ""
-		for c: String in Items.DB[id].from:
-			if had.has(c):
-				had.erase(c)
-			elif u.gold >= Items.DB[c].cost and (best == "" or Items.DB[c].cost > Items.DB[best].cost):
-				best = c
-		return best
-	return ""
+	var goal := Items.next_of(u, Items.build_of(u))
+	return "" if goal == "" else Items.step_to(goal, u.items, u.gold)
 
 func _tab(i: int) -> void:
 	shop_tab = i

@@ -264,7 +264,7 @@ func add_hero(key: String, team: int, player := false) -> Unit:
 	u.role = d.role
 	u.atk_range = d.range
 	u.is_player = player
-	u.gold = 500
+	u.gold = 550
 	u.radius = 0.55
 	u.sight = 12.5
 	u.items = []
@@ -472,7 +472,7 @@ func buy(u: Unit, id: String) -> bool:
 	if not can_shop(u) or u.gold < price:
 		return false
 	var kept := u.items.duplicate()
-	for c: String in Items.DB[id].get("from", []):
+	for c: String in Items.uses(id, u.items):
 		kept.erase(c)
 	if kept.size() >= 6:
 		return false
@@ -687,7 +687,7 @@ func _status(u: Unit) -> void:
 
 func _update_hero(u: Unit) -> void:
 	if t > 30.0:
-		_gain_gold(u, 2.1 * DT)
+		_gain_gold(u, 2.4 * DT)
 	if not u.alive:
 		if t >= u.respawn_at:
 			_respawn(u)
@@ -905,7 +905,7 @@ func _release_attack(u: Unit) -> void:
 		if u.order == Unit.Order.MOVE:      # ordered in the last instant of the wind-up
 			_quickstep(u)
 	var crit := u.crit > 0.0 and v.kind != Unit.Kind.TOWER and v.kind != Unit.Kind.CORE and rng.randf() < u.crit
-	var dmg := u.ad * ((2.15 if u.has_unique("critdmg") else 1.75) if crit else 1.0)
+	var dmg := u.ad * ((2.05 if u.has_unique("critdmg") else 1.75) if crit else 1.0)
 	var extra := 0.0
 	var i := u.effects.size() - 1
 	while i >= 0:
@@ -972,7 +972,7 @@ func _attack_hit(u: Unit, v: Unit, dmg: float, crit: bool, extra: float) -> void
 
 func _ability_power(u: Unit, slot: int, field: String) -> float:
 	var a := u.ability(slot)
-	return Heroes.val(a[field], u.rank(slot)) + u.ad * a.get("ad", 0.0) + u.ap * a.get("ap", 0.0)
+	return Heroes.val(a[field], u.rank(slot)) + u.ad * a.get("ad", 0.0) + u.ap * a.get("ap", 0.0) + (u.max_hp * a.get("hp", 0.0) if field == "dmg" or field == "dps" else 0.0)
 
 func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 	var a := u.ability(slot)
@@ -1762,7 +1762,7 @@ func _spawn_wave() -> void:
 				m.ad = {"melee": 12.0 + 0.9 * age, "ranged": 22.0 + 1.6 * age, "siege": 38.0 + 2.2 * age}[ty]
 				m.atk_range = {"melee": 1.3, "ranged": 5.2, "siege": 5.8}[ty]
 				m.aspd = {"melee": 1.0, "ranged": 0.67, "siege": 0.8}[ty]
-				m.bounty = {"melee": 21.0, "ranged": 15.0, "siege": 58.0}[ty] + age * 0.35
+				m.bounty = {"melee": 23.0, "ranged": 17.0, "siege": 62.0}[ty] + age * 0.35
 				m.xp_value = {"melee": 62.0, "ranged": 32.0, "siege": 92.0}[ty]
 				m.radius = 0.6 if ty == "siege" else 0.4
 				m.sight = 9.5
