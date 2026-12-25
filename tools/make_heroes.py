@@ -40,6 +40,13 @@ def pizza(s, c, r, bone, R=None):
     for i in range(6): t = i * 1.047 + .4; q = r * (.30 if i % 3 == 0 else .58); s.ball(c + M @ V(np.cos(t) * q, .018, np.sin(t) * q), V(r * .19, .010, r * .16), cheese, bone, .004, R=M)
     for i in range(3): t = i * 2.09 + .9; s.ball(c + M @ V(np.cos(t) * r * .36, .028, np.sin(t) * r * .36), V(r * .17, .008, r * .09), leaf, bone, .003, R=M @ rot(Y, 40 * i))
 
+def badge(s, at, h, bone, flat=(1.5, 1, 1)):
+    """A slice of pizza sewn or painted on something, point down. at(u, v) gives the place on the surface, h is its height, flat what presses it onto the cloth."""
+    crust, cheese, sauce, leaf = s.mat((.80, .50, .20), CLOTH, rough=.8), s.mat((1.0, .80, .34), CLOTH, rough=.6), s.mat((.80, .10, .06), CLOTH, rough=.6), s.mat(BASIL, CLOTH)
+    for i in range(11): v = .03 + i * .080; w = .42 * v + .005; s.limb(at(-w * h, v * h), at(0, v * h), .074 * h, .074 * h, cheese, bone, .003, flat=flat); s.limb(at(0, v * h), at(w * h, v * h), .074 * h, .074 * h, cheese, bone, .003, flat=flat)
+    P = [at(u * h, v * h) for u, v in ((-.46, .93), (-.24, .985), (0, 1.0), (.24, .985), (.46, .93))]; [s.limb(a, b, .105 * h, .105 * h, crust, bone, .004) for a, b in zip(P, P[1:])]
+    [s.ball(at(u * h, v * h), V(.085, .085, .085) * h, sauce, bone, .002) for u, v in ((-.14, .74), (.17, .66), (.0, .40))]; s.limb(at(-.05 * h, .58 * h), at(.06 * h, .84 * h), .050 * h, .060 * h, leaf, bone, .002)
+
 def gennaro():
     s = Sculpt(height=1.96, shoulder=.300, hip=.140, arm=1.50, leg=1.40, spread=38, head=1.08); J = s.joints; H = J["hips"]
     m = basics(s, (.82, .57, .42), CREAM, (.30, .31, .35), (.50, .16, .10), lips=(.62, .32, .27), iris=(.30, .19, .09), nose=1.55, jaw=1.22, brow=1.5, old=1, grin=0.7)
@@ -48,7 +55,14 @@ def gennaro():
     for q, z in SIDES: a, e, w = (J[n + "_" + q] for n in ("arm", "fore", "hand")); s.limb(a, e, .102, .094, m["top"], "arm_" + q, .04); s.limb(e, e + (w - e) * .42, .092, .080, m["top"], "fore_" + q, .04); [s.ring(e + (w - e) * t, r, .020, fl, "fore_" + q, .012, R=rot(X, -40 * z)) for t, r in ((.40, .078), (.52, .070))]
     # the apron over the belly, tied behind
     s.sheet(V(0, H[1], 0), [(-.02, .235), (.10, .225), (J["chest"][1] - H[1] - .04, .165), (J["chest"][1] - H[1] + .085, .140), (J["chest"][1] - H[1] + .105, .120)], red, "chest", m["top"]); apron(s, H + V(0, -.42, 0), [(0, .305), (.20, .282), (.42, .252)], red, wide=1.35, folds=7, amp=.020, squash=(1.0, 1.04)); belt(s, red, None, y=.02, r=.243, sq=(.95, 1.0))
-    s.slab(H + V(.275, -.14, .02), V(.012, .070, .090), fl, "skirt_f", bevel=.010)
+    bib = lambda y, z: s.touch(red, V(.60, y, z), (-1, 0, 0), "chest", .60) + V(.002, 0, 0); sk = lambda y, z: s.touch(red, V(.70, H[1] + y, z), (-1, 0, 0), "hips", .69) + V(.002, 0, 0)
+    y1 = J["chest"][1] - .205; badge(s, lambda u, v: bib(y1 + v, -u), .225, "chest")                                                       # the sign of the house on the bib
+    Q = [sk(-.396, z) for z in np.linspace(-.265, .265, 15)]; [s.limb(a, b, .011, .011, fl, "skirt_f", .003) for a, b in zip(Q, Q[1:])]     # white piping round the hem and up the bib
+    for z in (1, -1): Q = [bib(y, z * w) for y, w in ((H[1] + .12, .205), (J["chest"][1] - .11, .176), (J["chest"][1] - .05, .152), (J["chest"][1] + .01, .136), (J["chest"][1] + .07, .124))]; [s.limb(a, b, .011, .011, fl, "chest", .003) for a, b in zip(Q, Q[1:])]
+    for y, z, a, k in ((-.215, -.115, .35, 1.0), (-.275, .155, -.5, .85)):                                                                 # flour: this is where he wipes his hands
+        at = lambda u, v: sk(y + (v * np.cos(a) - u * np.sin(a)) * k, z - (u * np.cos(a) + v * np.sin(a)) * k); p = at(0, 0); s.ball(p, V(.007, .036, .034) * k, fl, "skirt_f", .004)
+        for u, l in ((-.030, .058), (-.010, .072), (.012, .070), (.032, .054)): s.limb(at(u * .9, .030), at(u * 1.35, .030 + l * .75), .0095 * k, .0085 * k, fl, "skirt_f", .003)
+        s.limb(at(.026, -.012), at(.066, .020), .0105 * k, .009 * k, fl, "skirt_f", .003)
     for z in (1, -1): s.sheet(J["chest"] * V(0, 1, 0) + V(0, 0, .112 * z), [(.07, .024), (.30, .024)], red, "chest", m["top"], off=.016)          # straps over the shoulders
     for i in range(4): s.ball(J["chest"] + V(.182 - .010 * abs(i - 1), .145 - i * .04, .125), .011, br, "chest", .002)
     s.lathe(J["neck"] + V(.01, -.07, 0), [(0, .150), (.05, .125), (.09, .112)], grn, "chest", thick=.018, folds=5, amp=.012); s.ball(J["neck"] + V(.150, -.075, 0), V(.030, .028, .034), grn, "chest", .01); [s.limb(J["neck"] + V(.155, -.08, .01 * z), J["neck"] + V(.175, -.19, .045 * z), .022, .010, grn, "chest", .01) for z in (1, -1)]
@@ -108,7 +122,7 @@ def nunzia():
     [s.lock([c + V(.052, .010, z * .092), c + V(.058, -.045, z * .104), c + V(.044, -.085, z * .110), c + V(.062, -.118, z * .114)], .020, hr, "head", turns=1.1) for z in (1, -1)]
     # the box: dinner for somebody, still hot
     b = J["chest"] + V(-.33, .03, 0); s.slab(b, V(.180, .205, .215), box, "chest", bevel=.030); s.slab(b + V(0, .205, 0), V(.192, .030, .227), lid, "chest", bevel=.020); s.slab(b + V(-.180, .02, 0), V(.008, .110, .130), lid, "chest", bevel=.006); [s.slab(b + V(-.186, -.135, z * .13), V(.010, .020, .045), tail, "chest", bevel=.006) for z in (1, -1)]
-    s.ball(b + V(-.188, .035, 0), V(.008, .070, .080), og, "chest", .002); [s.ball(b + V(-.194, .035 + y, z), V(.008, .016, .017), box, "chest", .002) for y, z in ((.02, .03), (-.02, -.02), (.03, -.035), (-.035, .03))]; [s.slab(b + V(0, .0, z * .218), V(.13, .018, .006), wh, "chest", bevel=.004) for z in (1, -1)]
+    s.ball(b + V(-.188, .035, 0), V(.008, .070, .080), og, "chest", .002); [s.ball(b + V(-.194, .035 + y, z), V(.008, .016, .017), box, "chest", .002) for y, z in ((.02, .03), (-.02, -.02), (.03, -.035), (-.035, .03))]; [badge(s, lambda u, v: b + V(u, v - .150, z * .213), .270, "chest", (1, 1, 1.5)) for z in (1, -1)]
     for q, z in SIDES: s.limb(J["arm_" + q] + V(.055, .045, -.055 * z), b + V(.16, .10, .10 * z), .018, .018, blk, "chest"); s.limb(J["arm_" + q] + V(.055, .045, -.055 * z), J["spine"] + V(.03, .0, .125 * z), .016, .016, blk, "chest")
     for q, z in SIDES:
         g = grip(s, q); B = "prop" if q == "r" else "hand_l"; s.limb(g + V(-.10, 0, 0), g + V(.10, .01, 0), .020, .017, og, B); s.limb(g + V(.10, .01, 0), g + V(.26, .03, 0), .012, .012, st, B); C = g + V(.31, .035, 0); s.lathe(C, [(-.010, .155), (0, .168), (.010, .155)], st, B, R=rot(X, 90)); s.lathe(C, [(-.022, .034), (.022, .034)], og, B, R=rot(X, 90))

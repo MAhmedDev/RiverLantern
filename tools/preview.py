@@ -1,5 +1,5 @@
 """Draws sculpts on the processor alone (no graphics card, no engine) so shapes can be judged quickly.
-Usage: uv run --with numpy --with pillow python tools/preview.py out.png full|face key [key ...]"""
+Usage: uv run --with numpy --with pillow python tools/preview.py out.png full|face key [key ...]     (BIG=2 in front draws twice the size)"""
 import json, struct, sys, os
 import numpy as np
 from PIL import Image
@@ -28,6 +28,6 @@ def draw(k, W, H, mode):
     L = np.array([.62, .62, .48]); L /= np.linalg.norm(L); dif = np.clip(nn @ L, 0, 1); hv = L + np.array([1, 0, 0]); hv /= np.linalg.norm(hv); sp = np.clip(nn @ hv, 0, 1) ** 40 * .25; amb = .30 + .16 * nn[:, 1]
     col = cc[:, :3] * ((dif * 1.25)[:, None] * np.array([1, .93, .82]) + (amb * cc[:, 3])[:, None] * np.array([.85, .95, 1.2])) + sp[:, None] * (.4 + (np.rint(kk[:, 0]) == 9)[:, None] * 3); col = np.where((kk[:, 1] > .5)[:, None], cc[:, :3] * 1.6, col)
     img = np.zeros((H, W, 3)) + np.array([.055, .065, .085]); o = np.argsort(pp[:, 0]); img[y[o], x[o]] = col[o]; return (np.clip(img, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)
-out, mode, keys = sys.argv[1], sys.argv[2], sys.argv[3:]; n = len(keys); cols = min(5, n); rows = -(-n // cols); W, H = (320, 360) if mode == "face" else (320, 420); sheet = Image.new("RGB", (cols * W, rows * H))
+out, mode, keys = sys.argv[1], sys.argv[2], sys.argv[3:]; n = len(keys); cols = min(5, n); rows = -(-n // cols); big = float(os.environ.get("BIG", 1)); W, H = [int(v * big) for v in ((320, 360) if mode == "face" else (320, 420))]; sheet = Image.new("RGB", (cols * W, rows * H))
 for i, k in enumerate(keys): sheet.paste(Image.fromarray(draw(k, W, H, mode)), (i % cols * W, i // cols * H))
 sheet.save(out)

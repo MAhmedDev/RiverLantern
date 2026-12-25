@@ -177,3 +177,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   14 m of the middle of the picture; the music steps back meanwhile; each plays 45 s and rests 45 s. Checked by measurement only (every note in tune, even level, clean loop); nobody has listened yet.
 - Capodanno (31 December and 1 January, `view/botti.gd`): dusk from the start and night after seven minutes, rockets from roofs and pavements now and then, and from everywhere for 22 s when it strikes midnight at 10:00.
   For the eye and ear only. Fewer rockets when the picture is full of effects; it never rains that night. All fireworks, the winner's too, now burst into streaks in their own colour instead of pale dots.
+- Gennaro's apron: a slice of pizza sewn on the bib, white piping, and two floury handprints where he wipes his hands. The same slice (`badge` in `tools/make_heroes.py`) is the sign on both sides of Nunzia's box.
+  `BIG=2 tools/preview.py` draws models at twice the size.
