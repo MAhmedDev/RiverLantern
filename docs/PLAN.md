@@ -110,3 +110,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 4, water: the channel and the bay read their noise and ripples blurred (`textureLod`), which took away the scratches; the western sky is rosy at dusk, not brown.
 - Balance over 144 matches (seeds 501-572 and 601-672, the second half with deliveries): 41 to 61%; sides delivered 196 and 181 pizzas. Pasquale won 60% in both halves:
   letter 68+41 → 65+40 (0.64 → 0.62), stun 1.0 → 0.9 s. Zia Assunta 42%: cards 78+44 → 81+46 (0.72 → 0.74). To be checked with the next run.
+- Step 4, a summer shower in about half of the matches (`view/weather.gd`, `rain.gdshader`, global shader value `rained`, sound `rain`): 50 seconds of rain and grey
+  light, then two minutes of wet streets with puddles. Decided by the match's seed, never seen by the rules. Test option `rain=20` (seconds since it began).
+  Running `make_audio.py` also changes `sea.wav` and `street.wav` slightly; those two were put back.

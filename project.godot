@@ -26,6 +26,10 @@ ground_tex={
 "type": "sampler2D",
 "value": ""
 }
+rained={
+"type": "float",
+"value": 0.0
+}
 
 [importer_defaults]
 

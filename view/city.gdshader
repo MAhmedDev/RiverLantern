@@ -11,6 +11,7 @@ uniform float dusk = 0.0;
 uniform bool use_fog = true;
 varying vec3 wp; varying flat vec4 f; varying flat vec2 base; varying float near;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+global uniform float rained;          // rain on the roofs, 0 to 1
 void vertex() {
 	f = CUSTOM0; base = CUSTOM1.xy; wp = VERTEX; near = 0.0;
 	if (CUSTOM1.z > 0.0) {      // washing in the wind; people brush it aside
@@ -76,6 +77,7 @@ void fragment() {
 	} else if (kind == 8) { float x = fract(u.x / 0.085); float px = fwidth(u.x / 0.085); if (abs(x - 0.5) > 0.16 + px * 0.12 && u.y < 0.38 && u.y > 0.03) { discard; } rough = 0.5; metal = 0.6;
 	} else if (kind == 10) { rough = 0.35; metal = 0.75; c *= 0.8 + 0.3 * fine.g; }
 	vec2 uv = base / vec2(160.0, 100.0); float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0); float fog = use_fog ? mix(0.55, texture(fog_tex, uv).r, inside) : 1.0;
+	float open_ = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y; c *= 1.0 - 0.26 * rained * smoothstep(-0.2, 0.7, open_); rough = mix(rough, 0.28, rained * 0.7 * smoothstep(0.1, 0.8, open_));
 	ALBEDO = clamp(c, vec3(0.0), vec3(1.0)) * 0.86 * mix(vec3(0.34, 0.38, 0.50), vec3(1.0), fog) * mix(vec3(1.0), vec3(0.62, 0.65, 0.76), use_fog ? dusk : 0.0);
 	float lamp = texture(lamp_tex, wp.xz / vec2(160.0, 100.0)).r * smoothstep(5.0, 0.8, wp.y) * smoothstep(0.25, 0.85, dusk); e += ALBEDO * vec3(1.0, 0.56, 0.22) * lamp * 3.2;
 	EMISSION = e * mix(0.5, 1.0, fog); NORMAL = normalize(n + add * 0.5); ROUGHNESS = rough; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.4; SPECULAR = 0.35;

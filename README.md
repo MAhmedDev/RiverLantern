@@ -46,7 +46,7 @@ Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High i
   you carry a hot one. The first side to bring it to him gets a tip (110 gold for whoever ran, 30 for the others). Fall on the way and whoever beat you eats it.
 - **Washing lines.** Stand among the sheets and nobody outside them sees you, unless they come very close.
 - **Parthenope** sings in the harbour from minute 5; winning her over makes your side stronger for good. **The Mountain** wakes at minute 13; beat it and your side hits harder for two and a half minutes.
-- **The evening passes.** A match starts in late sun and ends by lamplight.
+- **The evening passes.** A match starts in late sun and ends by lamplight. In about half of all matches a summer shower comes through and leaves the streets shining for a while. It is only for the eye.
 
 ## How it is put together
 

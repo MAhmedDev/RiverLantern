@@ -24,6 +24,8 @@ var river: River
 var ground: ShaderMaterial
 var stones: Array[ShaderMaterial] = []
 var dusk := -1.0
+var gloom := 0.0               # 1 under a rain cloud
+var _gloom := 0.0
 var hour_override := -1.0       # tools/look_map.gd sets this to see any hour at once
 var seam := 80.0
 var hearth := Vector2.ONE
@@ -630,13 +632,14 @@ func _hour(d: float) -> void:
 	var low := smoothstep(0.0, 0.55, d)
 	var moon := smoothstep(0.50, 1.0, d)
 	sun.light_color = Color(1.0, 0.84, 0.64).lerp(Color(1.0, 0.70, 0.52), low).lerp(Color(0.66, 0.74, 0.98), moon)
-	sun.light_energy = lerpf(lerpf(3.5, 2.6, low), 1.55, moon)
+	sun.light_energy = lerpf(lerpf(3.5, 2.6, low), 1.55, moon) * (1.0 - 0.62 * _gloom)
+	sun.light_color = sun.light_color.lerp(Color(0.72, 0.80, 0.94), _gloom * 0.7)
 	sun.rotation_degrees.x = lerpf(lerpf(-43.0, -30.0, low), -50.0, moon)
 	sun.light_volumetric_fog_energy = lerpf(1.4, 0.8, moon)
 	env.ambient_light_color = Color(0.40, 0.52, 0.86).lerp(Color(0.42, 0.44, 0.84), low).lerp(Color(0.42, 0.48, 0.80), moon)
 	env.ambient_light_energy = lerpf(lerpf(1.05, 1.10, low), 1.10, moon)
 	env.tonemap_exposure = lerpf(lerpf(1.34, 1.42, low), 1.55, moon)
-	env.adjustment_saturation = lerpf(lerpf(1.16, 1.04, low), 1.06, moon)
+	env.adjustment_saturation = lerpf(lerpf(1.16, 1.04, low), 1.06, moon) - 0.14 * _gloom
 	env.glow_intensity = lerpf(0.7, 0.95, moon)
 	for m: ShaderMaterial in ([ground, Landmarks.material()] as Array) + plant_mats + stones:
 		if m:
@@ -656,7 +659,8 @@ func follow(focus: Vector2, heroes: Array[Unit]) -> void:
 		m.set_shader_parameter("walkers", w)
 	if world:
 		var d := dusk_at(world.t) if hour_override < 0.0 else hour_override
-		if absf(d - dusk) > 0.004:
+		if absf(d - dusk) > 0.004 or absf(gloom - _gloom) > 0.01 or (gloom == 0.0 and _gloom > 0.0):
+			_gloom = gloom
 			_hour(d)
 		# The two skies meet further from whoever is winning
 		var lead: float = (world.towers_down[1] - world.towers_down[0]) * 0.8 + (world.team_kills[0] - world.team_kills[1]) * 0.15

@@ -123,7 +123,7 @@ func _visit(yes: bool) -> void:
 ## The stall in San Gregorio Armeno: a figure of everybody you have won with.
 func _stall() -> void:
 	var won: Dictionary = main.settings.won
-	panel(Rect2(36, 30, 344, 270), Color(0.05, 0.045, 0.08, 0.72))
+	panel(Rect2(36, 30, 384, 270), Color(0.05, 0.045, 0.08, 0.72))
 	txt(Vector2(60, 84), "San Gregorio", 44, Color(1.0, 0.82, 0.48), 0, serif, 8)
 	txt(Vector2(60, 132), "Armeno", 44, Color(1.0, 0.82, 0.48), 0, serif, 8)
 	wrap_text(Vector2(62, 172), "Win a match with somebody and the crib makers paint their figure.", 290, 17, PAPER)

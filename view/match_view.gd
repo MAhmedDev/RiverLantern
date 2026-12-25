@@ -25,6 +25,7 @@ var zone_views: Dictionary = {}
 var cafe_views: Array = []
 var lottery: Lottery
 var delivery: Delivery
+var weather: Weather
 var tally := {"coffee": {}, "bonk": {}, "lotto": {}, "order": {}}      # hero id -> how often, for the prizes at the end
 var neighbours: Neighbours
 var ruins: Ruins
@@ -88,6 +89,9 @@ func _ready() -> void:
 	delivery = Delivery.new()
 	delivery.game = self
 	add_child(delivery)
+	weather = Weather.new()
+	weather.game = self
+	add_child(weather)
 	ruins = Ruins.new()
 	ruins.game = self
 	add_child(ruins)

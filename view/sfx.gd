@@ -21,7 +21,7 @@ func _ready() -> void:
 	m.loop_end = int(m.get_length() * m.mix_rate)
 	music.stream = m
 	add_child(music)
-	for f: String in ["sea", "street"]:
+	for f: String in ["sea", "street", "rain"]:
 		var s: AudioStreamWAV = load("res://audio/%s.wav" % f)
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_end = int(s.get_length() * s.mix_rate)
@@ -36,6 +36,9 @@ func _ready() -> void:
 func surround(sea: float, street: float) -> void:
 	beds.sea[2] = sea * 0.34
 	beds.street[2] = street * 0.30
+
+func rain(k: float) -> void:
+	beds.rain[2] = k * 0.42
 
 func _process(dt: float) -> void:
 	for f: String in beds:

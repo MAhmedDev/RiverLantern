@@ -24,7 +24,7 @@ def mix(*parts):
     return y
 def save(name, y, vol=.8, sr=SR):
     y = y / max(1e-6, np.abs(y).max()) * vol
-    if name not in ("music", "sea", "street"): fade = min(len(y), 400); y[-fade:] *= np.linspace(1, 0, fade)
+    if name not in ("music", "sea", "street", "rain"): fade = min(len(y), 400); y[-fade:] *= np.linspace(1, 0, fade)
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((y * 32767).astype("<i2").tobytes())
 def voice(f, d, formants, k=8):
@@ -132,3 +132,8 @@ c = engine(3.2) * np.sin(np.pi * np.linspace(0, 1, int(SR * 3.2))) ** 2 * .05; i
 street = np.fft.irfft(np.fft.rfft(street) * np.exp(-(np.linspace(0, SR / 2, len(street) // 2 + 1) / 3000) ** 2), len(street))
 save("street", half(loop(street, int(SR * 2))), .5, SR // 2)
 print("wrote", len(os.listdir(OUT)), "files")
+
+# A shower on cobbles and awnings: a broad hush, and drops near enough to tell apart
+D = 12.0; wet = hiss(D, 700, 5200) * .55 * slow(D, .5, .75, 1) + hiss(D, 200, 800) * .22 * slow(D, .8, .5, 1)
+for i in range(420): at = int(rng.uniform(0, D - .1) * SR); p = noise(.02, .003, .06, .5) * rng.uniform(.05, .35) ** 1.5 * 1.6; wet[at:at + len(p)] += p
+save("rain", half(loop(wet, int(SR * 1.5))), .5, SR // 2)

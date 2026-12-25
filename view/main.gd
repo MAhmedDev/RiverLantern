@@ -199,6 +199,8 @@ func _test_run() -> void:
 		match_view.focus = p
 	if opts.has("hour"):       # 0 golden hour, 0.5 dusk, 1 night
 		match_view.scenery.hour_override = float(opts.hour)
+	if opts.has("rain"):       # rain=20: twenty seconds into a shower; rain=90: the streets are drying
+		match_view.weather.starts = w.t - float(opts.rain)
 	if opts.has("zoom"):
 		match_view.zoom = float(opts.zoom)
 	if opts.has("at"):
