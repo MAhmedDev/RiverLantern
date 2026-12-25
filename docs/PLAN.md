@@ -102,3 +102,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 4, deliveries (`World._update_order`, `view/delivery.gd`, sculpts `customer` and `p_box`): somebody in a boat on the channel orders a pizza halfway between
   two draws of the lottery. Bots run too (`_order_worth`). In 12 matches (seeds 901-912): 60 of 93 orders delivered, 17 boxes eaten by the other side.
 - The sides of the three bridges stand 0.2 further in: a strip of water showed between them and the paving.
+- Leftovers after a shown match, measured headless: none for opening and leaving one; 8 to 13 small objects per four minutes of play once caches are filled, and
+  no nodes or resources. Too little to matter; not chased further.
