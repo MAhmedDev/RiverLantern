@@ -6,6 +6,7 @@ class_name Awareness extends Control
 ##   - a thin bar under your own health bar that shows the rhythm of your weapon
 ## It only uses what the player's team can see.
 var game: MatchView
+var bars: HudBars              # draws the health bars and knows how far each one is raised
 var tells: Dictionary = {}       # hero id -> mesh on the ground
 var warned: Dictionary = {}      # shot id -> true once its sound has played
 var clock := 0.0
@@ -84,7 +85,7 @@ func _draw() -> void:
 ## Where the HUD draws a hero's health bar.
 func _bar_at(u: Unit) -> Vector2:
 	var p := game.screen_of(game.drawn_at(u), 2.8)
-	return p + Vector2(-34.0, -12.0 - game.hud.lift.get(u.id, 0.0))
+	return p + Vector2(-34.0, -12.0 - bars.lift.get(u.id, 0.0))
 
 func _lamps(h: Unit) -> void:
 	var o := _bar_at(h) + Vector2(0.0, 16.0)

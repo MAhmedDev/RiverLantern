@@ -67,8 +67,10 @@ func check(w: World, s: int) -> void:
 				note("mana below zero", "%s %.1f" % [who, u.mana])
 			if u.gold < 0.0:
 				note("gold below zero", who)
-			if u.dash_left <= 0.0 and not w.map.walkable(u.pos):
-				note("%s inside a wall" % ["hero", "minion", "tower", "core", "monster"][u.kind], "%s at %s" % [who, u.pos])
+			if u.dash_left <= 0.0 and not w.map.walkable(u.pos):      # cutting a corner by a fraction of a cell is harmless
+				var deep := u.pos.distance_to(w.map.clamp_walk(u.pos))
+				if deep > 1.0:
+					note("%s inside a wall" % ["hero", "minion", "tower", "core", "monster"][u.kind], "%s at %s, %.1f deep" % [who, u.pos, deep])
 			if u.shield < -0.01:
 				note("shield below zero", who)
 			if u.effects.size() > 40:

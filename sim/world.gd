@@ -497,6 +497,12 @@ func step() -> void:
 		_spawn_wave()
 		next_wave += WAVE_EVERY
 	_update_camps()
+	for team in 2:
+		if king_until[team] > 0.0 and t >= king_until[team]:      # his strength leaves with him, not at the next level or purchase
+			king_until[team] = -1.0
+			for h in heroes:
+				if h.team == team:
+					recalc(h)
 	if tick % 6 == 0:
 		_update_vision(0)
 	elif tick % 6 == 3:
@@ -729,7 +735,9 @@ func _step_path(u: Unit) -> bool:
 		if way == d:
 			u.pos += d * step
 			u.jam = 0.0
+			u.way = Vector2.ZERO
 		else:
+			u.way = way
 			var from := u.pos
 			u.pos = map.settle(u.pos + way * step)
 			# Sent wide around someone: go on to the next corner as soon as it is in sight.
@@ -1292,7 +1300,7 @@ func _update_zones() -> void:
 				any_dead = true
 				_burst(z.src, z.slot, z.pos, z.radius)
 		else:
-			if t >= z.next_tick:
+			if t >= z.next_tick and t < z.at - DT * 0.5:      # not once more at the very end
 				z.next_tick += 0.5
 				var dps := _ability_power(z.src, z.slot, "dps")
 				for v in _hittable(z.team, z.pos, z.radius):
@@ -1342,7 +1350,7 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 			if dst.kind == Unit.Kind.MINION:
 				amount = dst.max_hp * {"melee": 0.45, "ranged": 0.7, "siege": 0.14}[dst.key]
 			elif dst.kind == Unit.Kind.HERO:
-				amount *= 1.0 + 0.4 * minf(src.heat, 3)
+				amount *= 1.0 + 0.4 * clampf(src.heat - 1, 0, 3)      # the shot landing now has already been counted
 	# Shields soak first
 	var left := amount
 	if dst.shield > 0.0:
@@ -1581,14 +1589,24 @@ func _spawn_wave() -> void:
 				types.insert(3, "siege")
 			var strong: bool = gate_open[1 - team][lane]
 			var king: bool = t < king_until[team]
+			var wave := Unit.Wave.new()
 			for i in types.size():
-				var s := 6.0 - i * 1.3
-				var length := map.lane_len[lane]
-				var p := map.lane_point(lane, maxf(0.0, s) if team == 0 else length - maxf(0.0, s))
-				var m := _new_unit(Unit.Kind.MINION, team, p + Vector2(rng.randf_range(-0.8, 0.8), rng.randf_range(-0.8, 0.8)))
 				var ty: String = types[i]
+				var file := (i % 3 - 1) * FILE if ty == "melee" else ((types.size() - 1 - i) % 3 - 1) * FILE * 0.9
+				var row: float = {"melee": 0.0, "siege": 1.7, "ranged": 2.0 if types.size() < 7 else 3.4}[ty]
+				if ty == "siege":
+					file = 0.0
+				var length := map.lane_len[lane]
+				var s := 6.6 - row
+				var p := map.lane_point(lane, s if team == 0 else length - s)
+				var ahead := (map.lane_point(lane, s + 1.0 if team == 0 else length - s - 1.0) - p).normalized()
+				var m := _new_unit(Unit.Kind.MINION, team, map.settle(p + ahead.orthogonal() * file + Vector2(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.12, 0.12))))
 				m.key = ty
 				m.lane = lane
+				m.wave = wave
+				m.file = file
+				m.row = row
+				m.facing = ahead
 				m.max_hp = {"melee": 460.0 + 24.0 * age, "ranged": 290.0 + 13.0 * age, "siege": 880.0 + 55.0 * age}[ty]
 				m.ad = {"melee": 12.0 + 0.9 * age, "ranged": 22.0 + 1.6 * age, "siege": 38.0 + 2.2 * age}[ty]
 				m.atk_range = {"melee": 1.3, "ranged": 5.2, "siege": 5.8}[ty]
@@ -1626,6 +1644,7 @@ func _update_minion(m: Unit) -> void:
 		if m.target == null or m.target.kind != Unit.Kind.MINION:
 			m.target = _minion_target(m)
 	if m.target != null:
+		m.wave.loose = true                # contact: from here on everyone fights for themselves
 		var d := m.target.pos - m.pos
 		var l := d.length()
 		if l <= attack_reach(m, m.target):
@@ -1641,27 +1660,29 @@ func _update_minion(m: Unit) -> void:
 		m.march_at = t + 0.25
 		var s := map.lane_s(m.lane, m.pos)
 		m.lane_pos = s
-		# Three abreast: each keeps to its own file, so a wave marches in ranks instead of one clump.
 		var ahead := map.lane_point(m.lane, s + (3.4 if m.team == 0 else -3.4))
-		m.goal = ahead + (ahead - map.lane_point(m.lane, s)).orthogonal() * (m.id % 3 - 1) * 0.27
+		m.goal = ahead + (ahead - map.lane_point(m.lane, s)).normalized().orthogonal() * m.file
+		m.pace = m.wave.dress((s if m.team == 0 else map.lane_len[m.lane] - s) + m.row - m.ms * t)
 	var dir := m.goal - m.pos
 	if dir.length_squared() > 1.0:         # shorter only in front of the enemy Great Lantern
-		_minion_walk(m, dir.normalized())
+		_minion_walk(m, dir.normalized(), m.pace)
 
-func _minion_walk(m: Unit, dir: Vector2) -> void:
+const FILE := 1.15         # a wave marches three abreast, this far apart, melee in front and ranged behind
+
+func _minion_walk(m: Unit, dir: Vector2, pace := 1.0) -> void:
 	var way := dir
 	if t >= m.look_at and t >= m.squeeze_until:
 		way = _around(m, dir, 9.0)
 		if way == dir:
 			m.look_at = t + 0.08      # the way ahead is clear for now
 	var from := m.pos
-	var step := m.ms_now * DT
+	var step := m.ms_now * DT * pace
 	m.pos = map.settle(from + way * step)
 	m.facing = way
-	if (m.pos - from).dot(dir) < step * 0.3:
+	if m.pos.distance_squared_to(from) < step * step * 0.1:
 		m.jam += DT
 		var open := map.room(m.pos) > 0.6
-		if m.jam > (0.7 if open else 0.25):
+		if m.jam > 0.25:
 			m.jam = 0.0
 			if open:
 				m.squeeze_until = t + 1.0      # held up by a crowd: push through
@@ -1698,7 +1719,7 @@ func _minion_target(m: Unit) -> Unit:
 	return best
 
 const LOOK := 1.3          # how far ahead a walker notices someone in the way
-const NEAR_TICKS := 10     # how often the list of close neighbours is renewed
+const ROOM := 1.6          # allied heroes who stand and fight keep this much between them, so each can be made out
 
 ## Keeps short lists of who is close, so that the checks made every step stay cheap.
 func _notice(u: Unit) -> void:
@@ -1718,7 +1739,7 @@ func _notice(u: Unit) -> void:
 			var d := at.distance_to(p) - v.radius
 			if d < 2.4:
 				u.near.append(v)
-				if d < u.radius + 0.7 and not (hero and v.kind == Unit.Kind.MINION):
+				if d < u.radius + (0.3 if v.kind != Unit.Kind.HERO else 1.2) and not (hero and v.kind == Unit.Kind.MINION):
 					u.touch.append(v)      # minions make room for heroes, not the other way round
 
 ## Bends a walk around bodies in the way, along the edge of their circle, so nobody walks through anybody.
@@ -1745,12 +1766,12 @@ func _around(u: Unit, dir: Vector2, reach: float) -> Vector2:
 			if turn < -0.05:
 				turn += TAU
 			v = _in_way(u, way, reach)
-			if v == null or turn > 1.9:
+			if v == null or turn > 1.75:
 				break
-		if v != null or turn > 1.9 or map.room(u.pos + way * 0.7) < 0.1:
+		if v != null or turn > 1.75 or map.room(u.pos + way * 0.7) < 0.1:
 			continue
 		if side == u.side:
-			turn -= 0.5            # stay with the side already chosen
+			turn -= 1.0            # stay with the side already chosen
 		if turn < best_turn:
 			best_turn = turn
 			best = way
@@ -1759,6 +1780,8 @@ func _around(u: Unit, dir: Vector2, reach: float) -> Vector2:
 		u.jam += DT * 0.5
 		return dir * 0.55
 	u.side_until = t + 0.4
+	if u.kind == Unit.Kind.MINION and first.kind == Unit.Kind.HERO and u.pos.distance_to(first.pos) < u.radius + first.radius + 0.12:
+		return best * 0.65         # shouldering past a hero is slow, so one who keeps in front can hold a wave back
 	return best
 
 ## The closest body that a straight walk would bump into.
@@ -1793,19 +1816,48 @@ func _separate() -> void:
 	for h in heroes:
 		if not h.alive:
 			continue
-		if (tick + h.id) % NEAR_TICKS == 0:
+		if (tick + h.id) % 8 == 0:
 			_notice(h)
 		if h.dash_left > 0.0 or h.touch.is_empty():
 			continue
 		var firm := h.windup_target != null or h.casting() or h.recall_end > 0.0
 		_ease_apart(h, 0.0 if firm else 1.2)
-	for m in minions:
-		if not m.alive:
+		if not firm:
+			_make_room(h)
+	for m in minions:                  # minions take turns: half of them each step
+		var turn := tick + m.id
+		if turn % 2 == 0 and m.alive:
+			if turn % 12 == 0:
+				_notice(m)
+			if not m.touch.is_empty():
+				_ease_apart(m, 0.8 if m.windup_target != null else 3.4)
+
+## Allies who fight side by side drift apart until their rings no longer cover each other. Slow and only sideways, so it
+## costs nobody a step or a swing. Whoever just walks past is ignored, and the player's hero is never moved by it.
+func _make_room(u: Unit) -> void:
+	if u.is_player or t < u.squeeze_until:
+		return
+	var drift := Vector2.ZERO
+	for v in u.touch:
+		if v.kind != Unit.Kind.HERO or v.team != u.team or not v.alive or v.dash_left > 0.0 or v.vel.distance_squared_to(u.vel) > 6.0:
 			continue
-		if (tick + m.id) % NEAR_TICKS == 0:
-			_notice(m)
-		if not m.touch.is_empty():
-			_ease_apart(m, 0.5 if m.windup_target != null else 1.8)
+		var o := u.pos - v.pos
+		var d := o.length()
+		if d < ROOM:
+			drift += (o / d if d > 0.01 else Vector2.RIGHT.rotated(u.id * 2.4)) * (ROOM - d) * (2.0 if v.is_player else 1.0)
+	if drift == Vector2.ZERO:
+		return
+	var aim := _heading_to(u)
+	if aim != Vector2.ZERO:
+		drift = aim.orthogonal() * (drift.dot(aim.orthogonal()) if absf(drift.dot(aim.orthogonal())) > 0.05 else 0.3 * (1.0 if u.id % 2 == 0 else -1.0))
+	u.pos = map.settle(u.pos + drift.limit_length(1.0) * 1.6 * DT)
+
+## Where a hero with an order is walking or aiming, or zero.
+func _heading_to(u: Unit) -> Vector2:
+	if u.order == Unit.Order.IDLE:
+		return Vector2.ZERO
+	var on := u.path[u.path_i] - u.pos if u.path_i < u.path.size() else (u.target.pos - u.pos if u.target != null else Vector2.ZERO)
+	return on.normalized() if on.length_squared() > 0.01 else Vector2.ZERO
 
 func _ease_apart(u: Unit, pace: float) -> void:
 	var push := Vector2.ZERO
@@ -1825,11 +1877,10 @@ func _ease_apart(u: Unit, pace: float) -> void:
 		push += (o / d if d > 0.01 else Vector2.RIGHT.rotated(u.id * 2.4)) * (need - d)
 	if push == Vector2.ZERO:
 		return
-	if u.kind == Unit.Kind.HERO and u.order != Unit.Order.IDLE:
-		# Only ever sideways to where this hero is walking or aiming.
-		var on := u.path[u.path_i] - u.pos if u.path_i < u.path.size() else (u.target.pos - u.pos if u.target != null else Vector2.ZERO)
-		if on.length_squared() > 0.01:
-			push = push.slide(on.normalized())
+	if u.kind == Unit.Kind.HERO:
+		var aim := _heading_to(u)
+		if aim != Vector2.ZERO:
+			push = push.slide(aim)         # only ever sideways to where this hero is walking or aiming
 	u.pos = map.settle(u.pos + (push * 0.3).limit_length(pace * DT))
 
 func _update_camps() -> void:

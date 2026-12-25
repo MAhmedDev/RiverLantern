@@ -13,6 +13,18 @@ class Effect:
 	var born := 0.0
 	var catch_slot := -1       # ability slot of a shield that rewards perfect timing, -1 once used or not special
 
+## What the minions of one wave share: how far along the march they are on average.
+class Wave:
+	var loose := false             # touched the enemy; no more marching in step
+	var beat := INF                # distance covered beyond what the time explains; equal for all when in step
+
+	## Takes in one minion's own beat and answers how fast it should walk to keep its place.
+	func dress(own: float) -> float:
+		if loose:
+			return 1.0
+		beat = own if beat == INF else lerpf(beat, own, 0.15)
+		return clampf(1.0 + 0.6 * (beat - own), 0.75, 1.25)
+
 var id := 0
 var kind := Kind.MINION
 var team := 0
@@ -70,6 +82,7 @@ var next_scan := 0.0
 # Finding a way past others
 var near: Array[Unit] = []     # who is close, renewed a few times a second
 var touch: Array[Unit] = []    # those of them within arm's reach
+var way := Vector2.ZERO        # direction of walking while going around someone, otherwise zero
 var side := 0.0                # which way round the last obstacle: -1 or 1
 var side_until := -1.0
 var look_at := 0.0             # when to look out for obstacles again
@@ -137,6 +150,10 @@ var combo_until: Dictionary = {}
 var lane := -1
 var lane_pos := 0.0
 var march_at := 0.0            # when to look along the road again
+var wave: Wave = null
+var file := 0.0                # place in the ranks: to the side, and behind the front
+var row := 0.0
+var pace := 1.0
 var empowered := false
 var home := Vector2.ZERO
 var camp := -1
