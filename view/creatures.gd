@@ -70,5 +70,12 @@ static func spawn(key: String) -> MeshInstance3D:
 	mi.material_override = material(key)
 	return mi
 
+## How high its tallest fire burns.
+static func flame(key: String) -> float:
+	var most := 0.0
+	for f: Array in _load(key).fires:
+		most = maxf(most, f[2])
+	return most
+
 static func top(key: String) -> float:
 	return _load(key).top

@@ -187,7 +187,7 @@ const DB := {
 			{"name": "The Big Horn", "kind": "blast", "desc": "A coral horn the size of a rowing boat comes down, point first, and pins enemies in place.", "range": 11, "radius": 3.4, "delay": 0.85, "cast": 0.3, "cd": [100, -14], "mana": [100, 0], "dmg": [215, 120], "ap": 0.9, "type": "magic", "root": 1.1},
 		]},
 	"mimi": {
-		"name": "Mimi", "title": "the Serenade", "role": "carry", "style": "marksman",
+		"name": "Mimì", "title": "the Serenade", "role": "carry", "style": "marksman",
 		"blurb": "Has sung under every balcony in the city. Has been hit by a flowerpot from most of them.",
 		"color": Color(0.46, 0.70, 0.90), "accent": Color(0.98, 0.62, 0.28),
 		"hp": [580, 90], "mana": [310, 38], "ad": [59, 3.1], "armor": [25, 4.1], "mr": [29, 1.2], "aspd": [0.68, 0.031],
@@ -200,7 +200,7 @@ const DB := {
 			{"name": "The High Balcony", "kind": "line", "desc": "One note, held far too long. It rolls down the street and draws everyone it touches closer.", "push": [-2.4, 0.35], "range": 18, "width": 1.5, "speed": 19, "pierce": true, "cast": 0.45, "cd": [95, -13], "mana": [100, 0], "dmg": [205, 115], "ad": 1.15, "type": "phys", "slow": [0.4, 1.5]},
 		]},
 	"sasa": {
-		"name": "Sasa", "title": "the Lemonade Man", "role": "support", "style": "healer",
+		"name": "Sasà", "title": "the Lemonade Man", "role": "support", "style": "healer",
 		"blurb": "His lemons are as big as your head. He will not say what he waters them with, and he will not stop smiling about it.",
 		"color": Color(0.98, 0.84, 0.16), "accent": Color(0.18, 0.66, 0.74),
 		"hp": [585, 90], "mana": [390, 47], "ad": [50, 2.6], "armor": [27, 4.1], "mr": [31, 1.4], "aspd": [0.64, 0.018],

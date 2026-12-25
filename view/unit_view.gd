@@ -26,6 +26,7 @@ var spot := Vector2.INF          # where the unit is drawn, on the ground
 var pace := Vector2.ZERO         # how fast it is drawn moving
 var dash_len := 0.0
 var backwards := false           # hopping away while still facing the enemy
+var air: MultiMeshInstance3D      # the glow round an oven's fire
 var gaze_at := 0.0
 var gaze: Unit
 var trot := Vector2(5.0, 0.6)    # minions and monsters: strides per unit of ground
@@ -72,7 +73,36 @@ func setup(u: Unit, my_team: int) -> void:
 		light.position.y = 4.4 if u.kind == Unit.Kind.TOWER else 3.4
 		base_light = light.light_energy
 		add_child(light)
+		_glow(u.kind == Unit.Kind.CORE)
 	position = Vector3(u.pos.x, 0, u.pos.y)
+
+static var _air: ShaderMaterial
+## One for all fires; the scenery tells it the time of day.
+static func air_mat() -> ShaderMaterial:
+	if _air == null:
+		_air = Fx.shader_mat("halo")
+	return _air
+
+## The air round an oven's fire, as round the street lamps, but a little of it by day as well.
+func _glow(great: bool) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 2.0
+	mm.mesh = q
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3.ZERO))
+	mm.set_instance_color(0, Color(1.0, 0.34, 0.07))
+	mm.set_instance_custom_data(0, Color(4.2 if great else 2.5, fposmod(unit.id * 0.618, 1.0), 0.75, 0.30))
+	air = MultiMeshInstance3D.new()
+	air.multimesh = mm
+	air.material_override = air_mat()
+	air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var key := "%s%d" % ["core" if great else "tower", unit.team]
+	air.position.y = (Creatures.top(key) - Creatures.flame(key) * 0.62) * mob.scale.y
+	add_child(air)
 
 ## The meshes that make up this unit, for outlines.
 func skins() -> Array[MeshInstance3D]:
@@ -152,6 +182,7 @@ func sync(alpha: float, dt: float, shown: bool) -> void:
 			body.position.y = -dying * dying * 1.9
 			body.position.x = sin(dying * 60.0) * 0.05
 			mob.set_instance_shader_parameter("state", Vector4(0, 0, maxf(0.0, 1.0 - dying * 3.0), 0))
+			air.visible = false
 		else:
 			mob.set_instance_shader_parameter("state", Vector4(0, clampf(dying / 1.5, 0.001, 1.0), maxf(0.0, 1.0 - dying * 2.5), 0))
 			visible = visible and dying < 1.5

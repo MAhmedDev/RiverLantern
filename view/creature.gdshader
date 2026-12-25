@@ -108,7 +108,8 @@ void fragment() {
 			float rag = texture(noise_tex, q * vec2(4.6, 2.2) + 0.13).b * 0.7 + n1 * 0.3; if (flame > 0.5 && big > 0.2 && rag < (fh - 0.62) * 1.15) { discard; }          // tips tear into rags
 			if (flame > 0.5 && dot(NORMAL, VIEW) < 0.05) { heat = max(heat, 0.46 + 0.4 * n2); }          // and glow inside
 			vec3 b = c * flame_tint.rgb; if (mouth) { b = mix(b, vec3(1.0, 0.72, 0.32), 0.8); }
-			vec3 deep_ = b * b * b * vec3(0.72, 0.36, 0.20); vec3 mid = b * b * vec3(1.05, 0.78, 0.30); vec3 hot = b * vec3(1.25, 1.12, 0.50);
+			b = mix(b, flame_tint.rgb, 0.4); vec3 deep_ = b * vec3(0.44, 0.055, 0.008); vec3 mid = b * vec3(0.90, 0.25, 0.018); vec3 hot = b * vec3(1.15, 0.66, 0.08);          // the tone curve bleaches whatever is bright, so these are darker and redder than they look
+			SPECULAR = 0.0;          // fire reflects nothing; with the sky on it, it looked like paper
 			e = mix(mix(deep_, mid, smoothstep(0.10, 0.34, heat)), hot, smoothstep(0.55, 0.85, heat)) * state.z; c = vec3(0.0);
 		}
 		else { e = c * glow * (0.85 + 0.15 * sin(TIME * 5.0 + rest.y * 9.0)) * mix(0.15, 1.0, state.z); }
