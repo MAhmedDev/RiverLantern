@@ -125,3 +125,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 4, umbrellas: when it rains the neighbours put them up one after another and fold them when it stops (`_umbrellas`, `_shelter` in `view/neighbours.gd`, `umbrella.gdshader`; one mesh, drawn only while it rains).
 - Step 4, townspeople and gull: the sweeper has glasses, earrings and lips, the supporter shouts (`lips` in `tools/make_creatures.py`; `mous=None` in `cook` leaves the shared mouth out), the gull's wing is two
   layers of long feathers. The townspeople's models had not been rebuilt since mouths were moved: after changing `cook` or `face`, rebuild all creatures (40 s with `JOBS=5`).
+- Step 3 again, robustness: `tools/soak.gd wild=1` lets five players press everything at random (off the map, at friends, while dead, shopping in between); one such match is now part of `tools/test.sh`. Thirteen matches,
+  87 of 90 hero and key combinations cast, nothing impossible and no script errors.
+- Step 4: the bell tower has a real clock on every side (twenty past seven), the quay's pots have lobsters in them.

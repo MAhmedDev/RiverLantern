@@ -1,15 +1,16 @@
 extends SceneTree
 ## Plays match after match and looks for impossible states, script errors and memory that never comes back.
-## godot --headless --path . -s tools/soak.gd -- [n=6] [seed=1] [view=0] [speed=8] [secs=50] [quick=1: short matches]
+## godot --headless --path . -s tools/soak.gd -- [n=6] [seed=1] [view=0] [speed=8] [secs=50] [quick=1: short matches] [wild=1]
 ##
 ## n matches are simulated in full. With view=1 one match is instead shown (without a screen) at `speed` for `secs` real seconds,
 ## then left and started again, which exercises the drawing code and the way back to the menu.
+## With wild=1 one side is five players who press everything at random: casting on themselves, off the map and at friends, shopping, stopping halfway.
 ## Prints one line per match, a line per kind of problem with a count and the first example, and MEMORY lines.
 const Match := preload("res://tools/sim_match.gd")
 var found := {}
 
 func _initialize() -> void:
-	var o := {"n": "6", "seed": "1", "view": "0", "speed": "8", "secs": "50", "quick": "0"}
+	var o := {"n": "6", "seed": "1", "view": "0", "speed": "8", "secs": "50", "quick": "0", "wild": "0"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
@@ -21,10 +22,14 @@ func _initialize() -> void:
 	var levels := ["hard", "master", "normal", "easy"]
 	for i in int(o.n):
 		var s := int(o.seed) + i
-		var w := Match.setup(map, s, [levels[i % 4], levels[(i + i / 4) % 4]])
+		var w := Match.setup(map, s, [levels[i % 4], levels[(i + i / 4) % 4]]) if o.wild != "1" else _wild_setup(map, s)
 		if o.quick == "1":
 			w.hurry()
 		while w.winner < 0 and w.t < 3600.0:
+			if o.wild == "1":
+				for h: Unit in w.heroes:
+					if h.is_player and dice.randf() < 0.12:
+						_wild(w, h)
 			w.step()
 			if w.tick % 5 == 0:
 				check(w, s)
@@ -35,7 +40,57 @@ func _initialize() -> void:
 		w.dispose()
 		w = null
 		memory("after match %d" % (i + 1))
+	if o.wild == "1":
+		print("WILD ", did)
 	report()
+
+var dice := RandomNumberGenerator.new()
+var did := {}
+
+func _wild_setup(map: GameMap, s: int) -> World:
+	dice.seed = s
+	var w := World.new(s, map)
+	for team in 2:
+		w.brains.append(TeamBrain.new(w, team, {}))
+	for role: String in Heroes.ROLES:
+		var two := Heroes.pair(role, w.rng)
+		w.add_hero(two[0], 0, true)
+		w.brains[1].add_bot(w.add_hero(two[1], 1), "normal")
+	return w
+
+## One thing a player could do, sensible or not.
+func _wild(w: World, u: Unit) -> void:
+	var near := u.pos + Vector2.from_angle(dice.randf() * TAU) * dice.randf_range(0.0, 14.0)
+	var any := Vector2(dice.randf_range(-60.0, 220.0), dice.randf_range(-60.0, 160.0))
+	var goal: Vector2 = [near, near, any, u.pos, Vector2(80, 50)][dice.randi() % 5]
+	var crowd: Array[Unit] = []
+	crowd.append_array(w.heroes)
+	crowd.append_array(w.minions)
+	crowd.append_array(w.monsters)
+	crowd.append_array(w.structures)
+	var other := crowd[dice.randi() % crowd.size()]
+	var close := crowd.filter(func(v: Unit) -> bool: return v.alive and v.pos.distance_to(u.pos) < 14.0)
+	if close.size() and dice.randf() < 0.7:
+		other = close[dice.randi() % close.size()]
+	var what := dice.randi() % 14
+	match what:
+		0, 1: w.cmd_move(u, goal)
+		2: w.cmd_attack_move(u, goal)
+		3: w.cmd_attack(u, other)
+		4: w.cmd_stop(u)
+		5: w.cmd_recall(u)
+		6:
+			u.gold += 900.0
+			var ids := Items.DB.keys()
+			w.buy(u, ids[dice.randi() % ids.size()])
+		7: w.sell(u, dice.randi_range(-1, 6))
+		8, 9: w.rank_up(u, dice.randi() % 4)
+		_:
+			if u.ranks.max() == 0:
+				w.rank_up(u, dice.randi() % 4)
+			var slot := dice.randi() % 6
+			if w.cast(u, slot, goal if dice.randf() < 0.6 else other.pos, other if dice.randf() < 0.5 else null):
+				did["cast %s %d" % [u.key, slot]] = int(did.get("cast %s %d" % [u.key, slot], 0)) + 1
 
 func memory(when: String) -> void:
 	print("MEMORY %-18s %.1f MB, %d objects, %d nodes" % [when, OS.get_static_memory_usage() / 1048576.0, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
