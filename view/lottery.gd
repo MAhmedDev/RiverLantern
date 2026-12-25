@@ -27,7 +27,8 @@ func _process(dt: float) -> void:
 	ring.visible = l.lane >= 0
 	var at := spot(_place)
 	at.y = game.scenery.foot_y(Vector2(at.x, at.z))
-	table.position = at + Vector3(0, 0, -3.1)            # behind the ring, so that nobody stands in it
+	var there := Vector2(at.x, at.z) + World.LOTTO_TABLE
+	table.position = Vector3(there.x, clampf(game.scenery.height_at(there), 0.0, 0.32), there.y)
 	var s := up * (1.0 + 0.35 * sin(up * PI))
 	table.scale = Vector3(0.9, maxf(0.02, s) * 0.9, 0.9)
 	ring.position = at + Vector3(0, 0.06, 0)

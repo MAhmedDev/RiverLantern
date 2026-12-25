@@ -302,9 +302,17 @@ func height_at(p: Vector2) -> float:
 func dist_at(p: Vector2) -> float:
 	return _lerp2(wall_dist, hw, hh, (p.x + MARGIN) * RES - 0.5, (p.y + MARGIN) * RES - 0.5)
 
-## Where a unit's feet go: on the ground, over the hump of a bridge, or wading knee-deep through the channel.
+## Where a unit's feet go: on the ground, over the hump of a bridge and its side walls, or wading knee-deep through the channel.
 func foot_y(p: Vector2) -> float:
-	return clampf(height_at(p), -0.42, 0.32)
+	var y := clampf(height_at(p), -0.42, 0.32)
+	var off := absf(p.x - 80.0)
+	if off < 5.6:                                       # up and over the low walls at the sides of the bridges
+		for by: float in Landmarks.BRIDGES:
+			var d := absf(absf(p.y - by) - 3.0)
+			if d < 0.8:
+				var top := 0.18 + 0.30 * smoothstep(7.0, 3.0, off)
+				y = maxf(y, lerpf(y, top, smoothstep(0.8, 0.3, d)))
+	return y
 
 func _ground(mask: Texture2D) -> void:
 	var img := Image.create_from_data(hw, hh, false, Image.FORMAT_RF, height.to_byte_array())

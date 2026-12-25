@@ -140,3 +140,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   abilities and no longer wipe the news out. The shop does not suggest Worn Sneakers to somebody who wears better ones.
 - Coffee bars are solid (`World.bars`, bodies like the ovens): heroes used to stand inside the model, about 130 seconds all told in one match, now none. Coffees per minute over 7 and 8 matches: 1.6 before,
   1.4 after, within the usual spread. `tools/soak.gd` now reports heroes inside a bar or an oven.
+- Things in the way: `tools/look_props.gd` lists scenery that stands where heroes walk. Clean apart from what is meant (washing, bridge walls). Feet now go up and over the bridge walls instead of through them; the
+  lottery table stood in the wall and people stood in the table: moved onto the bridge (`World.LOTTO_TABLE`) and solid while it is up, for kitchen hands too.

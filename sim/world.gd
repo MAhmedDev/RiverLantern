@@ -31,6 +31,8 @@ const LOTTO_EVERY := 150.0
 const LOTTO_WARN := 12.0        # the crier is heard this long before the table is up
 const LOTTO_STAYS := 45.0
 const LOTTO_TIME := 2.5         # how long to stand there, with no rival near
+const LOTTO_TABLE := Vector2(0, -2.1)      # where the table stands, from the middle of the ring
+const LOTTO_BODY := 0.75
 const LOTTO_R := 2.6
 const LOTTO_SPOTS := [Vector2(80, 12), Vector2(80, 50), Vector2(80, 88)]
 const LOTTO_NUMBERS := [22, 46, 52, 90]     # as in the dream book: the madman, the money, the mother, the fear
@@ -73,6 +75,7 @@ var next_wave := FIRST_WAVE
 var wave_no := 0
 var camps: Array[Dictionary] = []
 var cafes: Array[Dictionary] = []
+var table: Unit                  # the lottery table while it is up, one of the bars below
 var bars: Array[Unit] = []       # the same as bodies: nobody owns, sees or hits them, people only walk round them
 var scooters: Array[Dictionary] = []      # {id, side, s: how far along, pos, dir, hit: ids already bumped}
 var traffic_at := TRAFFIC_FIRST
@@ -104,12 +107,7 @@ func _init(seed_value: int = 1, shared_map: GameMap = null) -> void:
 	camps.append({"pos": GameMap.MOUNTAIN_PIT, "type": "mountain", "at": MOUNTAIN_FIRST, "side": 2, "unit": null, "idx": 7})
 	for p: Vector2 in GameMap.CAFES:
 		cafes.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1, "cups": 0, "brewed": 0.0, "paid": -1})
-		var bar := Unit.new()
-		bar.kind = Unit.Kind.TOWER       # stands as firm as an oven
-		bar.team = 2
-		bar.pos = p
-		bar.radius = CAFE_BODY
-		bars.append(bar)
+		bars.append(_body(p, CAFE_BODY))
 
 ## A short match: money and experience come faster, heroes are back sooner, the ovens are weaker and everything turns up earlier.
 ## Call it before the first step.
@@ -147,6 +145,15 @@ func emit(e: Dictionary) -> void:
 		events.append(e)
 
 # ---------------------------------------------------------------- setup
+
+## Something to walk round that is nobody's: as firm as an oven, but never seen, aimed at or hit.
+func _body(p: Vector2, r: float) -> Unit:
+	var b := Unit.new()
+	b.kind = Unit.Kind.TOWER
+	b.team = 2
+	b.pos = p
+	b.radius = r
+	return b
 
 func _new_unit(kind: int, team: int, pos: Vector2) -> Unit:
 	var u := Unit.new()
@@ -1639,6 +1646,8 @@ func _notice(u: Unit) -> void:
 	var lists: Array = [heroes, monsters, structures, bars, minions] if hero else [heroes, lane_minions[u.lane][0], lane_minions[u.lane][1]]
 	if not hero and (u.target != null or absf(at.x - GameMap.CENTER_X) > 55.0):
 		lists.append(structures)      # on the march, only the ones in the base stand near the road
+	if not hero and table != null and absf(at.x - GameMap.CENTER_X) < 6.0:
+		lists.append(bars)
 	for l: Array in lists:
 		for v: Unit in l:
 			var p := v.pos
@@ -2026,6 +2035,8 @@ func _update_lotto(dt: float) -> void:
 	if not lotto.open:
 		if t >= lotto.at:
 			lotto.open = true
+			table = _body(LOTTO_SPOTS[lotto.lane] + LOTTO_TABLE, LOTTO_BODY)
+			bars.append(table)
 			emit({"t": "lotto_open", "n": lotto.n, "lane": lotto.lane})
 		return
 	var near := [null, null]
@@ -2052,6 +2063,10 @@ func _update_lotto(dt: float) -> void:
 		_lotto_over()
 
 func _lotto_over() -> void:
+	if table != null:
+		table.alive = false
+		bars.erase(table)
+		table = null
 	lotto.lane = -1
 	lotto.open = false
 	lotto.at += LOTTO_EVERY * (0.7 if quick else 1.0)
