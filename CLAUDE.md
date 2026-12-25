@@ -22,7 +22,7 @@ rules that do not change from task to task. **When the user corrects something, 
 - A second version starts from three lists: **push** (what should be stronger), **kill** (what goes), **leave alone** (what must not
   change). If the user gives loose notes, sort them into these lists and show the lists first.
 - Old and new side by side, same camera, same moment. Where the old one wins, that part comes back.
-- Small, quick previews while working. Full quality only at the end.
+- Small, quick previews while working (moving pictures at 480p, only the shots that changed). Full quality only at the end.
 - Names, jokes and headlines the user has not given: write [TEXT] and ask. Everything visible is our own work or something the user supplied or approved.
 
 ## Working with several agents
