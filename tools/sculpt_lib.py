@@ -91,6 +91,10 @@ class Sculpt:
     def mask(s, m, over, inside, lo, hi, off=.004, thick=.004, bone="head", k=.003):
         """A stiff film over the face where inside(p) is negative; p is measured from the middle of the head."""
         f = s.skin(over, bone); s.add(lambda p: np.maximum(np.abs(f(p) - off) - thick, inside((p - s.fc) / s.fk)), s.fc + V(*lo) * s.fk, s.fc + V(*hi) * s.fk, m, bone, k)
+    def paint(s, m, over, inside, bone="chest", off=.0025, k=.001):
+        """Colour the surface of material over (as sculpted so far) wherever inside(p) is negative: stripes, bands, war paint."""
+        under = [p for p in s.parts if p["m"] == over and p["b"] == bone and not p["cut"]]; f = s.skin(over, bone)
+        s.add(lambda p: np.maximum(f(p) - off, inside(p)), np.min([p["lo"] for p in under], 0) - .02, np.max([p["hi"] for p in under], 0) + .02, m, bone, k)
     # ---- hair
     @staticmethod
     def curve(P, n):

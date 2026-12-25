@@ -19,10 +19,13 @@ func _ready() -> void:
 				_add("player", p + Vector2(0.62 * side, 0), PI if side > 0.0 else 0.0)
 	var stands := ["sweeper", "strillone", "zampognaro" if City.natale() else "musician", "tourist", "supporter"]      # the bagpipers come down from the hills for Christmas
 	var n := 0
-	for p: Vector2 in city.corners:
+	var room := city.bare.filter(func(p: Vector2) -> bool:   # when the corners run out: any empty bit of pavement, clear of what stands about
+		return city.busy.all(func(b: Vector3) -> bool: return Vector2(b.x, b.y).distance_to(p) > b.z + 0.45) and city.parked.all(func(s: Array) -> bool: return s[0].distance_to(p) > 1.25))
+	room.sort_custom(func(a: Vector2, b: Vector2) -> bool: return city._luck(a, 9.0) < city._luck(b, 9.0))
+	for p: Vector2 in city.corners + room:
 		if n >= STANDING:
 			break
-		if _in_town(p) and folk.all(func(f: Dictionary) -> bool: return f.at.distance_squared_to(p) > 30.0):
+		if _in_town(p) and _seen(p) and folk.all(func(f: Dictionary) -> bool: return f.at.distance_squared_to(p) > 30.0):
 			_add(stands[n % stands.size()], p, _to_street(p))
 			n += 1
 	_umbrellas()
@@ -69,6 +72,18 @@ func _play(g: Dictionary, t: float) -> void:
 		if since > 0.0 and since < 2.2:
 			pose.z = 0.22 + 0.10 * sin(since * 13.0 + (0.0 if mine else 2.0))
 		g[k].set_instance_shader_parameter("pose", pose)
+
+## Whether anybody would ever see them there: no wall and no treetop between this place and the camera, which looks from the south.
+func _seen(p: Vector2) -> bool:
+	var city := game.scenery.city
+	for i in range(1, 7):
+		var c := p + Vector2(0, 0.32 * i)
+		var at := floori(c.y + City.M) * city.gw + floori(c.x + City.M)
+		if game.scenery.dist_at(c) > 1.35 and city.free[at] == 0:
+			return false
+	return not city.trees.any(func(t: Array) -> bool:
+		var d: Vector2 = t[0] - p
+		return d.y > -0.7 and d.y < 2.9 and absf(d.x) < (0.8 if t[1] == "cypress" else 1.4))
 
 func _in_town(p: Vector2) -> bool:
 	return p.x > 2.0 and p.y > 2.0 and p.x < GameMap.W - 2.0 and p.y < 95.0 and not game.world.map.walkable(p)
