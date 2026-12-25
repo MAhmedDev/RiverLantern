@@ -1,70 +1,40 @@
 class_name Rig extends Node3D
-## Animates a sculpted hero. There are no recorded clips. A foot that touches the ground stays where it was put down in the
-## world until it is lifted, whatever the body does; legs and hands are solved to reach. Attacks and casts move through a few
-## poses timed to the real wind-up. Weight, cloth and hair hang on springs. STYLE and STRIKES give each hero a manner.
-## Axes: +X forward, +Y up, +Z right. Rotating a hanging limb by +Z angle swings it forward.
+## Animates a hero. There are no recorded clips. A foot that touches the ground stays where it was put down in the world until it
+## is lifted, whatever the body does; legs, arms and hands are solved to reach. Attacks and casts move through a few poses timed to
+## the real wind-up. Weight, cloth and hair hang on springs. RigStyle gives each hero a manner.
+##
+## Order within a frame: springs and curves, hips and spine, arms and hands, weapon, then legs last with nothing after them.
+## Everything is worked out as turns away from the resting body, in body axes: +X forward, +Y up, +Z right. A bone may rest at any
+## angle and have any length; both are read from the skeleton. Bones a skeleton lacks (toes, fingers, collar bones, eyes, ...) are skipped.
 
-## hold: how the weapon is carried. stride: ground covered by one full cycle, in leg lengths. duty: share of it a foot is down.
-## bounce, sway (side to side), lean (degrees forward at a run), twist (hips), lift (how high feet swing), wide (stance width),
-## toe (feet turned out), front and back (where the feet stand at rest), crouch, fall (how the hero dies), dash (how it dashes).
-const STYLE := {
-	"brannoc": {"hold": "heavy", "stride": 2.45, "duty": 0.50, "bounce": 0.050, "sway": 0.055, "lean": 9.0, "twist": 8.0, "lift": 0.24, "wide": 1.20, "toe": 16.0, "front": 0.13, "back": -0.13, "crouch": 0.035, "fall": "kneel", "dash": "charge"},
-	"ondra": {"hold": "heavy", "stride": 2.65, "duty": 0.43, "bounce": 0.040, "sway": 0.030, "lean": 15.0, "twist": 12.0, "lift": 0.30, "wide": 1.25, "toe": 14.0, "front": 0.17, "back": -0.14, "crouch": 0.03, "fall": "front", "dash": "charge"},
-	"osk": {"hold": "heavy", "stride": 1.95, "duty": 0.52, "bounce": 0.040, "sway": 0.075, "lean": 5.0, "twist": 6.0, "lift": 0.11, "wide": 1.10, "toe": 20.0, "front": 0.09, "back": -0.10, "crouch": 0.02, "fall": "sit", "dash": "charge"},
-	"kessa": {"hold": "knives", "stride": 3.05, "duty": 0.35, "bounce": 0.035, "sway": 0.012, "lean": 30.0, "twist": 13.0, "lift": 0.36, "wide": 1.45, "toe": 14.0, "front": 0.20, "back": -0.16, "crouch": 0.075, "fall": "back", "dash": "pounce"},
-	"iveth": {"hold": "wand", "stride": 1.80, "duty": 0.54, "bounce": 0.006, "sway": 0.018, "lean": 9.0, "twist": 5.0, "lift": 0.10, "wide": 0.90, "toe": 6.0, "front": 0.06, "back": -0.06, "crouch": 0.0, "fall": "sink", "dash": "glide"},
-	"quill": {"hold": "staff", "stride": 2.10, "duty": 0.46, "bounce": 0.028, "sway": 0.014, "lean": 3.0, "twist": 11.0, "lift": 0.21, "wide": 0.85, "toe": 18.0, "front": 0.08, "back": -0.07, "crouch": 0.0, "fall": "plank", "dash": "glide"},
-	"maren": {"hold": "staff", "stride": 1.95, "duty": 0.46, "bounce": 0.026, "sway": 0.022, "lean": 12.0, "twist": 9.0, "lift": 0.20, "wide": 1.00, "toe": 8.0, "front": 0.10, "back": -0.09, "crouch": 0.02, "fall": "kneel", "dash": "glide"},
-	"tamsin": {"hold": "aim", "stride": 2.80, "duty": 0.38, "bounce": 0.036, "sway": 0.016, "lean": 22.0, "twist": 12.0, "lift": 0.34, "wide": 1.25, "toe": 14.0, "front": 0.17, "back": -0.14, "crouch": 0.02, "fall": "back", "dash": "hop"},
-	"fenwick": {"hold": "aim", "stride": 2.25, "duty": 0.47, "bounce": 0.046, "sway": 0.050, "lean": 11.0, "twist": 9.0, "lift": 0.24, "wide": 1.25, "toe": 26.0, "front": 0.11, "back": -0.12, "crouch": 0.05, "fall": "front", "dash": "charge"},
-	"hobb": {"hold": "beast", "stride": 2.55, "duty": 0.46, "bounce": 0.035, "sway": 0.0, "lean": 0.0, "twist": 0.0, "lift": 0.24, "wide": 1.0, "toe": 0.0, "front": 0.0, "back": 0.0, "crouch": 0.0, "fall": "side", "dash": "gallop"},
-}
+const RX := RigStyle.RX
+const RZ := RigStyle.RZ
+const RE := RigStyle.RE
+const LX := RigStyle.LX
+const LZ := RigStyle.LZ
+const LE := RigStyle.LE
+const PZ := RigStyle.PZ
+const PY := RigStyle.PY
+const TW := RigStyle.TW
+const FOLD := RigStyle.FOLD
+const SIDE := RigStyle.SIDE
+const PX := RigStyle.PX
+const DROP := RigStyle.DROP
+const STEP := RigStyle.STEP
+const N := RigStyle.N
 
-## One pose of the upper body. Arms: x closes the arm to the body, z swings it forward, e bends the elbow (r right, l left).
-## pz, py: weapon pitch and heading. tw: torso turn (+ right shoulder forward). fold: torso bend. side: torso tilt.
-## px: weight forward. drop: knees. step: how far the leading foot steps in.
-enum {RX, RZ, RE, LX, LZ, LE, PZ, PY, TW, FOLD, SIDE, PX, DROP, STEP, N}
-## Each strike is three poses: drawn back, the moment it lands, and where it swings on to. A hero alternates between its strikes.
-const STRIKES := {
-	"brannoc": [
-		[[-24, 140, 96, 6, 96, 76, 150, 0, -30, -16, 0, -0.10, 0.03, 0.0], [14, 70, 8, 10, 60, 30, -30, 8, 22, 26, 0, 0.17, 0.10, 0.26], [18, 44, 12, 10, 40, 30, -64, 10, 28, 36, 0, 0.15, 0.13, 0.26]],
-		[[-44, 58, 64, 20, 60, 90, 8, -128, -58, 6, -6, -0.10, 0.06, 0.0], [6, 80, 10, 20, 60, 50, -6, -6, 24, 14, 4, 0.15, 0.08, 0.22], [44, 74, 30, 10, 10, 40, -8, 78, 58, 12, 8, 0.12, 0.06, 0.22]]],
-	"ondra": [
-		[[-46, 56, 58, 20, 60, 90, 12, -136, -66, 4, -8, -0.12, 0.05, 0.0], [6, 82, 8, 20, 60, 50, -4, -4, 28, 14, 5, 0.18, 0.07, 0.28], [48, 78, 30, 10, 10, 40, 2, 88, 66, 10, 10, 0.14, 0.05, 0.28]],
-		[[52, 84, 70, 10, 60, 90, 18, 118, 54, 4, 8, -0.06, 0.05, 0.0], [10, 84, 8, 20, 40, 50, 0, 6, -10, 14, -4, 0.16, 0.07, 0.20], [-44, 62, 14, 10, -10, 40, 8, -80, -52, 8, -8, 0.12, 0.05, 0.20]],
-		[[-20, 158, 92, 6, 130, 60, 158, 0, -22, -22, 0, -0.14, -0.02, 0.0], [12, 66, 6, 10, 60, 30, -34, 6, 16, 34, 0, 0.24, 0.16, 0.34], [14, 42, 10, 10, 40, 30, -58, 6, 20, 42, 0, 0.22, 0.20, 0.34]]],
-	"osk": [
-		[[-10, -44, 18, 20, 40, 60, -118, 0, -34, 18, -8, -0.08, 0.07, 0.0], [8, 84, 14, -20, -20, 30, 24, 4, 26, 2, 4, 0.14, 0.02, 0.20], [12, 124, 34, -26, -30, 30, 76, 6, 34, -12, 6, 0.10, 0.0, 0.20]],
-		[[-30, 146, 80, 10, 40, 60, 140, 0, -26, -14, 0, -0.08, 0.02, 0.0], [12, 74, 8, -10, 0, 30, -20, 6, 24, 22, 0, 0.15, 0.09, 0.22], [16, 44, 14, -16, -10, 30, -60, 8, 30, 30, 0, 0.13, 0.11, 0.22]]],
-	"kessa": [
-		[[-44, 62, 98, 12, 34, 70, 62, -40, -56, 0, -6, -0.08, 0.05, 0.0], [4, 104, 6, 4, -34, 40, -8, 10, 46, 14, 4, 0.22, 0.09, 0.34], [46, 76, 30, 0, -48, 34, -26, 60, 62, 18, 8, 0.20, 0.10, 0.34]],
-		[[12, 34, 70, -44, 62, 98, 20, 0, 56, 0, 6, -0.08, 0.05, 0.0], [4, -34, 40, 4, 104, 6, 10, 0, -46, 14, -4, 0.22, 0.09, 0.34], [0, -48, 34, 46, 76, 30, 0, 0, -62, 18, -8, 0.20, 0.10, 0.34]]],
-	"iveth": [
-		[[-14, 66, 118, -26, -10, 34, 46, -20, -24, -8, -4, -0.05, 0.0, 0.0], [6, 92, 6, -46, -24, 16, -42, 0, 22, 10, 2, 0.09, 0.02, 0.08], [18, 78, 8, -54, -34, 12, -62, 14, 30, 13, 4, 0.09, 0.02, 0.08]],
-		[[58, 74, 84, -20, 0, 40, 24, 70, 34, -4, 6, -0.04, 0.0, 0.0], [2, 94, 6, -30, 20, 20, -30, 0, -8, 8, -2, 0.08, 0.02, 0.08], [-34, 84, 10, -40, 10, 16, -34, -50, -26, 6, -6, 0.08, 0.02, 0.08]]],
-	"quill": [
-		[[4, 14, 112, 16, 20, 40, 14, 0, -26, -8, 0, -0.07, 0.0, 0.0], [10, 92, 6, -14, -30, 50, -52, 0, 26, 12, 0, 0.12, 0.05, 0.20], [12, 78, 10, -18, -36, 50, -58, 4, 28, 14, 0, 0.11, 0.05, 0.20]],
-		[[14, 96, 60, 30, 60, 128, 2, 0, 22, -10, 0, -0.05, -0.02, 0.0], [16, 44, 44, 2, 94, 2, -2, 0, -24, 10, 0, 0.09, 0.05, 0.12], [16, 42, 46, 2, 88, 4, -2, 0, -26, 10, 0, 0.09, 0.05, 0.12]]],
-	"maren": [
-		[[0, -4, 60, 24, 60, 70, 42, -14, -32, -6, -4, -0.07, 0.0, 0.0], [10, 88, 12, -10, 6, 40, -46, 4, 24, 12, 2, 0.12, 0.05, 0.18], [18, 96, 20, -16, -10, 40, -72, 16, 32, 14, 4, 0.11, 0.05, 0.18]],
-		[[30, 40, 90, -10, 30, 60, 26, 60, 26, -4, 4, -0.05, 0.0, 0.0], [4, 86, 14, -16, 10, 40, -40, 0, -4, 11, 0, 0.11, 0.05, 0.16], [-20, 84, 16, -20, 0, 40, -56, -44, -22, 10, -4, 0.10, 0.05, 0.16]]],
+## How far a joint may turn from rest, in degrees about the bone's own X, Y and Z: [min, max] each. Used on skeletons whose bones
+## have axes of their own. Elbows and knees are limited where they are solved.
+const LIMIT := {
+	"hips": [-90, 90, -60, 60, -45, 45], "spine": [-20, 34, -16, 16, -18, 18], "spine2": [-20, 30, -20, 20, -15, 15], "chest": [-18, 26, -22, 22, -14, 14],
+	"hand_r": [-60, 70, -80, 80, -20, 30], "hand_l": [-60, 70, -80, 80, -30, 20], "foot_r": [-50, 34, -26, 26, -20, 20], "foot_l": [-50, 34, -26, 26, -20, 20],
+	"neck": [-24, 28, -34, 34, -18, 18], "neck2": [-18, 24, -28, 28, -12, 12], "head": [-28, 28, -36, 36, -20, 20],
 }
-## Casting, by what the ability does. A weapon-bearer and a caster share these; the ultimate goes further.
-const CASTS := {
-	"line": [[18, 34, 122, 18, 40, 118, 24, 0, -34, 6, 0, -0.08, 0.07, 0.0], [4, 94, 4, 2, 82, 12, -46, 0, 18, 14, 0, 0.15, 0.06, 0.22], [2, 86, 8, -6, 74, 16, -50, 0, 20, 13, 0, 0.14, 0.06, 0.22]],
-	"bowl": [[-6, -58, 8, 10, 60, 50, -150, 0, -48, 34, -6, -0.06, 0.15, 0.0], [6, 70, 6, -30, -20, 20, -10, 0, 30, 30, 4, 0.22, 0.14, 0.36], [6, 116, 14, -36, -34, 20, 40, 0, 38, 12, 6, 0.18, 0.06, 0.36]],
-	"blast": [[-4, 150, 34, -8, 118, 40, 14, 0, -16, -18, 0, -0.08, -0.02, 0.0], [6, 84, 10, 2, 96, 6, -34, 0, 10, 18, 0, 0.12, 0.07, 0.14], [8, 70, 14, 4, 84, 10, -40, 0, 12, 20, 0, 0.11, 0.07, 0.14]],
-	"nova": [[44, 64, 112, 44, 64, 112, 34, 20, 0, 28, 0, 0.0, 0.15, 0.0], [-66, 34, 8, -66, 34, 8, -14, -40, 0, -18, 0, 0.0, -0.03, 0.0], [-58, 18, 16, -58, 18, 16, -10, -36, 0, -14, 0, 0.0, 0.0, 0.0]],
-	"toll": [[-66, 40, 60, -40, 30, 40, 30, -80, -44, -6, -8, 0.0, 0.03, 0.0], [44, 20, 70, -48, 24, 30, 20, 70, 30, 6, 6, 0.0, 0.05, 0.0], [20, 26, 70, -40, 20, 40, 30, 30, 14, -4, 0, 0.0, 0.03, 0.0]],
-	"cone": [[-44, 58, 64, 20, 60, 90, 8, -128, -58, 6, -6, -0.10, 0.06, 0.0], [6, 80, 10, 20, 60, 50, -6, -6, 24, 14, 4, 0.15, 0.08, 0.22], [44, 74, 30, 10, 10, 40, -8, 78, 58, 12, 8, 0.12, 0.06, 0.22]],
-	"ally": [[18, 40, 66, 20, 34, 124, 4, 0, 20, -4, 0, -0.03, 0.02, 0.0], [16, 44, 60, 0, 100, 8, -8, 0, -22, 8, 0, 0.08, 0.02, 0.10], [16, 42, 60, 0, 96, 14, -6, 0, -20, 7, 0, 0.08, 0.02, 0.10]],
-	"buff": [[30, 60, 128, 30, 60, 128, 60, 0, 0, 16, 0, 0.0, 0.08, 0.0], [-24, 22, 84, -24, 22, 84, 66, 0, 0, -15, 0, 0.0, -0.02, 0.0], [-10, 20, 78, -10, 20, 78, 60, 0, 0, -8, 0, 0.0, 0.0, 0.0]],
-	"zone": [[-24, 150, 80, -24, 130, 60, 140, 0, 0, -20, 0, -0.06, -0.02, 0.0], [10, 66, 12, 0, 40, 30, -50, 0, 0, 34, 0, 0.10, 0.18, 0.0], [10, 50, 16, -30, 20, 30, -60, 0, 0, 24, 0, 0.08, 0.14, 0.0]],
-	"dash": [[10, -20, 70, 10, -20, 70, 40, 0, 0, 12, 0, 0.0, 0.10, 0.0], [10, -20, 60, 10, -20, 60, 30, 0, 0, 10, 0, 0.0, 0.06, 0.0], [10, 0, 60, 10, 0, 60, 30, 0, 0, 4, 0, 0.0, 0.02, 0.0]],
-}
+const ELBOW := Vector2(3.0, 138.0)
 
 ## A foot: planted at `at` on the ground, or on its way through the air from `from`. Positions are in the world, angles too.
 class Foot:
+	var toe := ""
 	var end := ""                 # bones: hip or shoulder, knee, ankle
 	var up := ""
 	var lo := ""
@@ -95,19 +65,69 @@ class Foot:
 	var b1 := Basis()
 	var b2 := Basis()
 
+## An arm, described by where its bones point when the hero rests, so that a pose means the same on every skeleton.
+class Arm:
+	var q := "r"
+	var side := 1.0
+	var b1 := Basis()             # resting frames of upper arm and forearm
+	var b2 := Basis()
+	var d1 := Vector3.DOWN        # resting directions
+	var d2 := Vector3.DOWN
+	var l1 := 0.3
+	var l2 := 0.3
+	var up := Vector3.DOWN        # where they point now, in chest space
+	var lo := Vector3.DOWN
+	var hinge := Vector3.BACK
+	var fingers: Array = []       # [bone index, resting turn, how far it curls, thumb]
+	var curl := 0.3
+
+## Cloth, hair or a strap: joints that swing on their own, kept at the right length and out of the body.
+class Chain:
+	var bones: Array[String] = []
+	var vec: Array[Vector3] = []  # resting vector from each joint to the next
+	var tip: Array[Vector3] = []  # where the far ends are, over the ground
+	var last: Array[Vector3] = []
+	var hold := 20.0              # pull back towards the resting shape
+	var air := 2.6                # drag
+	var weight := 9.0
+	var bend := 80.0              # widest angle from rest, degrees
+	var back := -9.0              # how far forward it may come, for things worn on the back
+	var curl := 1.0               # how much each joint continues the bend of the one before
+
 var key := ""
 var hold := "heavy"
 var st: Dictionary
 var sk: Skeleton3D
 var mat: ShaderMaterial
 var skins: Array[MeshInstance3D] = []
-var id: Dictionary = {}
-var rest: Dictionary = {}
-var want: Dictionary = {}     # bone -> euler degrees this frame
-var now: Dictionary = {}      # bone -> smoothed rotation
+var strikes: Array = []
+var id: Dictionary = {}       # bone -> index
+var rest: Dictionary = {}     # bone -> where it sits on the resting body
+var over: Dictionary = {}     # bone -> parent
+var pre: Dictionary = {}      # turns between body axes and the bone's own
+var post: Dictionary = {}
+var seat: Dictionary = {}     # places a bone given in body space under its parent
+var own_axes := false         # bones have axes of their own (the full skeleton)
+var turned: Dictionary = {}   # bone -> its whole turn from rest this frame
+var want: Dictionary = {}     # bone -> turn relative to its parent this frame
+var now: Dictionary = {}      # the same, smoothed
+var arms: Array[Arm] = []
+var chains: Array[Chain] = []
+var arm_now := PackedFloat32Array()
+var hold_q := Quaternion.IDENTITY       # how the weapon is held, body space
+var hold_fix := Quaternion.IDENTITY     # from the weapon's resting direction to the one the poses are written for
+var haft := Vector3.RIGHT               # the weapon's length, on the resting body
 var speed := 0.0              # world units a second; only needed when place() is not used
 var turn := 0.0               # turning rate, radians per second
 var look := 0.0               # where the hero looks, radians from straight ahead (+ left)
+var look_up := 0.0            # and up
+var head_yaw := 0.0
+var ending := ""              # "won" or "lost" once the match is over
+var end_w := 0.0
+var face: Dictionary = {"jaw": 0.0, "brow": 0.0, "sad": 0.0, "lid": 0.0}
+var blink_at := 2.0
+var dart := Vector2.ZERO      # small restless movements of the eyes
+var dart_at := 0.0
 var stunned := false
 var rooted := false
 var channeling := false
@@ -153,27 +173,12 @@ var cst := PackedFloat32Array()
 var cst_w := 0.0
 
 static func style_of(k: String) -> Dictionary:
-	return STYLE.get(k, STYLE.tamsin)
+	return RigStyle.STYLE.get(k, RigStyle.STYLE.tamsin)
 
 static func make(key_: String, fine := false) -> Rig:
 	var r := Rig.new()
-	r.key = key_
-	r.st = style_of(key_)
-	r.hold = r.st.hold
-	r.sk = Sculpts.spawn(key_, fine)
-	r.add_child(r.sk)
-	for m in r.sk.find_children("*", "MeshInstance3D", true, false):
-		r.skins.append(m)
-	r.mat = r.skins[0].material_override
-	for i in r.sk.get_bone_count():
-		var n := r.sk.get_bone_name(i)
-		r.id[n] = i
-		r.rest[n] = r.sk.get_bone_global_rest(i).origin
-		r.now[n] = Quaternion.IDENTITY
+	r.adopt(Sculpts.spawn(key_, fine), key_)
 	r.clock = randf() * 9.0
-	r.atk.resize(N)
-	r.cst.resize(N)
-	r._make_feet()
 	if key_ in ["maren", "brannoc", "quill", "hobb"]:
 		r.glow_light = OmniLight3D.new()
 		r.glow_light.light_color = {"maren": Color(1, 0.76, 0.4), "brannoc": Color(1, 0.45, 0.15), "quill": Color(1, 0.9, 0.45), "hobb": Color(0.35, 1, 0.8)}[key_]
@@ -181,6 +186,111 @@ static func make(key_: String, fine := false) -> Rig:
 		r.glow_light.omni_range = 4.0
 		r.add_child(r.glow_light)
 	return r
+
+## Takes over a skeleton: reads every resting position, direction and length it needs.
+func adopt(s: Skeleton3D, key_: String) -> void:
+	key = key_
+	st = style_of(key_)
+	hold = st.hold
+	strikes = RigStyle.STRIKES.get(key, RigStyle.STRIKES.get(RigStyle.BORROW.get(hold, ""), []))
+	sk = s
+	add_child(sk)
+	for m in sk.find_children("*", "MeshInstance3D", true, false):
+		skins.append(m)
+	if not skins.is_empty():
+		mat = skins[0].material_override as ShaderMaterial
+	for i in sk.get_bone_count():
+		var n := sk.get_bone_name(i)
+		var g := sk.get_bone_global_rest(i)
+		var par := sk.get_bone_parent(i)
+		id[n] = i
+		rest[n] = g.origin
+		post[n] = g.basis.get_rotation_quaternion()
+		over[n] = sk.get_bone_name(par) if par >= 0 else ""
+		pre[n] = sk.get_bone_global_rest(par).basis.get_rotation_quaternion().inverse() if par >= 0 else Quaternion.IDENTITY
+		seat[n] = sk.get_bone_global_rest(par).affine_inverse() if par >= 0 else Transform3D()
+		now[n] = Quaternion.IDENTITY
+	own_axes = id.has("clav_r")
+	atk.resize(N)
+	cst.resize(N)
+	arm_now.resize(8)
+	_make_feet()
+	if hold != "beast":
+		_make_arms()
+	_make_chains()
+
+func _make_arms() -> void:
+	for q: String in ["r", "l"]:
+		var a := Arm.new()
+		a.q = q
+		a.side = 1.0 if q == "r" else -1.0
+		var u: Vector3 = rest["fore_" + q] - rest["arm_" + q]
+		var f: Vector3 = rest["hand_" + q] - rest["fore_" + q]
+		a.l1 = u.length()
+		a.l2 = f.length()
+		a.d1 = u / a.l1
+		a.d2 = f / a.l2
+		var hinge := a.d1.cross(Vector3.RIGHT).normalized()          # an elbow bends forward
+		a.b1 = _frame(-a.d1, hinge)
+		a.b2 = _frame(-a.d2, hinge)
+		for n: String in id:
+			if n.ends_with("_" + q):
+				for kind: String in ["thumb", "index", "middle", "ring", "pinky"]:
+					if n.begins_with(kind):
+						var joint := int(n.substr(kind.length(), 1))
+						var far: Array = [26.0, 44.0, 40.0] if kind == "thumb" else [68.0, 92.0, 52.0]
+						a.fingers.append([id[n], sk.get_bone_rest(id[n]).basis.get_rotation_quaternion(), far[joint - 1], kind == "thumb", ["thumb", "index", "middle", "ring", "pinky"].find(kind) * 0.035])
+		arms.append(a)
+	# Poses are written for weapons lying forward (+X), staffs and wands standing up (+Y). A full skeleton points the bone along the weapon.
+	haft = Vector3.UP if hold in ["staff", "wand"] else Vector3.RIGHT
+	if own_axes and id.has("prop"):
+		var along := (post.prop as Quaternion) * Vector3.UP
+		hold_fix = Quaternion(along, haft)
+		haft = along
+
+## Joints that no pose moves are cloth, hair, straps and tails: found by following the bones, so new ones need no code.
+func _make_chains() -> void:
+	var known := ["root", "hips", "spine", "spine2", "chest", "neck", "neck2", "head", "jaw", "prop", "prop_l", "grip", "float", "skirt_f", "skirt_b", "skirt_r", "skirt_l"]
+	var limb := RegEx.create_from_string("^(clav|arm|armtwist|fore|foretwist|hand|leg|legtwist|shin|foot|toe|eye|lid|brow|thumb\\d|index\\d|middle\\d|ring\\d|pinky\\d)_[rl]$")
+	var loose := func(n: String) -> bool: return not known.has(n) and limb.search(n) == null and not n.begins_with("shard") and not n.begins_with("page")
+	for n: String in id:
+		if not loose.call(n) or (over[n] != "" and loose.call(over[n])):
+			continue
+		var c := Chain.new()
+		var at := n
+		while at != "":
+			var next := ""
+			for m: String in id:
+				if over[m] == at and loose.call(m):
+					next = m
+					break
+			c.bones.append(at)
+			if next != "":
+				c.vec.append(rest[next] - rest[at])
+			elif own_axes:
+				c.vec.append((post[at] as Quaternion) * Vector3.UP * (c.vec[-1].length() if not c.vec.is_empty() else 0.14))
+			else:
+				c.vec.append(c.vec[-1] if not c.vec.is_empty() else Vector3(-0.10, -0.16, 0.0))
+			at = next
+		for v in c.vec:
+			c.tip.append(Vector3.INF)
+			c.last.append(Vector3.INF)
+		if n.begins_with("cape") or n.begins_with("cloak") or n.begins_with("coat"):
+			c.hold = 7.0 if hold != "heavy" else 9.0
+			c.air = 3.0 if hold != "heavy" else 2.2
+			c.weight = 27.0
+			c.curl = 0.25
+			c.bend = 72.0
+			c.back = rest[n].x + 0.03
+		elif n.begins_with("hair") or n.begins_with("braid") or n.begins_with("beard"):
+			c.hold = 95.0
+			c.air = 4.0
+			c.bend = 50.0
+		else:
+			c.hold = 55.0
+			c.air = 3.0
+			c.bend = 60.0
+		chains.append(c)
 
 func _make_feet() -> void:
 	var sets := [["leg_r", "shin_r", "foot_r", 1.0, 0.0], ["leg_l", "shin_l", "foot_l", -1.0, 0.5]]
@@ -209,8 +319,76 @@ func _make_feet() -> void:
 		else:
 			f.home = Vector2(c.x + (float(st.front) if f.side < 0.0 else float(st.back)) + 0.02, c.z * float(st.wide))
 			leg = a.y - c.y
+			f.heel = -0.076 * leg
+			f.ball = 0.165 * leg
+			var toe := "toe_" + f.end.right(1)
+			if id.has(toe):
+				f.toe = toe
+				f.ball = rest[toe].x - c.x
 		feet.append(f)
 	_stand()
+
+# ---------------------------------------------------------------- bones
+
+## Turns a bone relative to its parent, both measured from rest, in body axes.
+func _turn(b: String, q: Quaternion) -> void:
+	if not id.has(b):
+		return
+	sk.set_bone_pose_rotation(id[b], (pre[b] as Quaternion) * q * (post[b] as Quaternion))
+	turned[b] = _whole(over[b]) * q
+
+## Gives a bone a whole turn from rest, whatever its parent is doing.
+func _face(b: String, whole: Quaternion) -> void:
+	if id.has(b):
+		sk.set_bone_pose_rotation(id[b], (pre[b] as Quaternion) * (_whole(over[b]).inverse() * whole) * (post[b] as Quaternion))
+		turned[b] = whole
+
+## A bone's whole turn from rest at this moment.
+func _whole(b: String) -> Quaternion:
+	if b == "":
+		return Quaternion.IDENTITY
+	if turned.has(b):
+		return turned[b]
+	var q := _whole(over[b]) * ((pre[b] as Quaternion).inverse() * sk.get_bone_pose_rotation(id[b]) * (post[b] as Quaternion).inverse())
+	turned[b] = q
+	return q
+
+func _put(b: String, at: Vector3) -> void:
+	sk.set_bone_pose_position(id[b], (seat[b] as Transform3D) * at)
+
+func _at(b: String) -> Vector3:
+	return sk.get_bone_global_pose(id[b]).origin
+
+static func _euler(x: float, y: float, z: float) -> Quaternion:
+	return Basis.from_euler(Vector3(x, y, z) * (PI / 180.0)).get_rotation_quaternion()
+
+## The part of a turn that spins about an axis.
+static func _spin_about(q: Quaternion, axis: Vector3) -> Quaternion:
+	var k := Vector3(q.x, q.y, q.z).dot(axis)
+	var t := Quaternion(axis.x * k, axis.y * k, axis.z * k, q.w)
+	return t.normalized() if t.length_squared() > 1e-8 else Quaternion.IDENTITY
+
+## How far a turn spins about an axis, from -PI to PI.
+static func _angle_about(q: Quaternion, axis: Vector3) -> float:
+	return wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(axis), q.w), -PI, PI)
+
+static func _cap(q: Quaternion, degrees: float) -> Quaternion:
+	var a := q.get_angle()
+	if a > PI:
+		q = -q
+		a = TAU - a
+	var most := deg_to_rad(degrees)
+	return q if a <= most else Quaternion.IDENTITY.slerp(q, most / a)
+
+## Keeps a joint inside its limits, measured about the bone's own axes.
+func _limit(b: String, q: Quaternion) -> Quaternion:
+	if not own_axes or not LIMIT.has(b):
+		return q
+	var l: Array = LIMIT[b]
+	var p: Quaternion = post[b]
+	var e := Basis(p.inverse() * q * p).get_euler(EULER_ORDER_XYZ) * (180.0 / PI)       # X first: a hinge may pass a right angle
+	var f := Vector3(clampf(e.x, l[0], l[1]), clampf(e.y, l[2], l[3]), clampf(e.z, l[4], l[5])) * (PI / 180.0)
+	return p * Basis.from_euler(f, EULER_ORDER_XYZ).get_rotation_quaternion() * p.inverse()
 
 static func _frame(y: Vector3, z: Vector3) -> Basis:
 	z = (z - y * z.dot(y)).normalized()
@@ -247,7 +425,7 @@ func cast(slot: int, length: float, kind := "line") -> void:
 		cast_kind = "bowl"
 	if key == "osk" and kind == "nova":
 		cast_kind = "toll"
-	if not CASTS.has(cast_kind):
+	if not RigStyle.CASTS.has(cast_kind):
 		cast_kind = "line"
 	swing_t = 9.0
 
@@ -257,12 +435,12 @@ func interrupt() -> void:
 ## A blow lands. `push` is the direction it comes from in body space (x forward, y right), scaled by how hard it hits.
 func hurt(push := Vector2(-1, 0), power := 1.0) -> void:
 	flinch = maxf(flinch, clampf(power, 0.35, 1.0))
-	_kick("hit_z", push.x * -470.0 * power)
-	_kick("hit_x", push.y * 360.0 * power)
+	_kick("hit_z", push.x * -640.0 * power)
+	_kick("hit_x", push.y * 480.0 * power)
 	_kick("hit_y", (push.y + 0.3 * push.x) * 380.0 * power)
-	_kick("com_x", push.x * 1.5 * power)
-	_kick("com_z", push.y * 1.5 * power)
-
+	_kick("com_x", push.x * 2.6 * power)
+	_kick("com_z", push.y * 2.6 * power)
+	_kick("drop", 2.4 * power)                         # the knees give
 	for n: String in ["hit_z", "hit_x", "hit_y"]:      # part of the jolt shows at once, the rest swings through
 		var s: Vector2 = springs.get(n, Vector2.ZERO)
 		springs[n] = Vector2(s.x + s.y * 0.016, s.y)
@@ -271,8 +449,10 @@ func _kick(n: String, v: float) -> void:
 	var s: Vector2 = springs.get(n, Vector2.ZERO)
 	springs[n] = Vector2(s.x, s.y + v)
 
+## Adds a turn on top of those already given to a bone. Turns are combined as turns, so large ones stay true.
 func _add(b: String, x: float, y: float, z: float) -> void:
-	want[b] = want.get(b, Vector3.ZERO) + Vector3(x, y, z)
+	if x != 0.0 or y != 0.0 or z != 0.0 or not want.has(b):
+		want[b] = (want.get(b, Quaternion.IDENTITY) as Quaternion) * _euler(x, y, z)
 
 static func _ease(a: float, b: float, x: float) -> float:
 	x = clampf((x - a) / (b - a), 0.0, 1.0)
@@ -314,32 +494,51 @@ func animate(dt: float) -> void:
 	moving = lerpf(moving, 1.0 if v > 0.35 else 0.0, 1.0 - exp(-dt * 14.0))
 	run = lerpf(run, clampf((v / size - 0.9) / 1.3, 0.0, 1.0), 1.0 - exp(-dt * 14.0))
 	want.clear()
+	turned.clear()
+	turned["root"] = Quaternion.IDENTITY
 	_curves()
 	_weight(dt)
 	if hold == "beast":
 		_beast(dt)
 	else:
 		_person(dt)
-	for b: String in want:
-		if b.begins_with("leg") or b.begins_with("shin") or b.begins_with("foot"):
-			continue
-		var e: Vector3 = want[b]
-		var q := Basis.from_euler(e * (PI / 180.0)).get_rotation_quaternion()
-		var rate := 24.0
-		if (atk_w > 0.02 or cst_w > 0.02) and dead_t < 0.0:
-			rate = 70.0
-		now[b] = (now[b] as Quaternion).slerp(q, 1.0 - exp(-dt * rate))
-		sk.set_bone_pose_rotation(id[b], now[b])
+	_trunk(dt)
+	if hold != "beast":
+		_reach(dt)
 	_feet(dt)
 	_skirts(dt)
-	_prop(dt)
+	_face_and_eyes(dt)
+	_cloth(dt)
 	if glow_light:
-		var at := sk.get_bone_global_pose(id["prop" if key in ["maren", "quill"] else "chest"]).origin
-		glow_light.position = at + Vector3(0.35, 0.3, 0)
+		glow_light.position = _at("prop" if key in ["maren", "quill"] else "chest") + Vector3(0.35, 0.3, 0)
 		glow_light.light_energy = (1.15 + 0.2 * sin(clock * 9.0) * sin(clock * 5.3) + 1.6 * cst_w) * (1.0 - _ease(0.3, 1.2, dead_t))
-	_second_hand(dt)
-	mat.set_shader_parameter("flash", Color(1.0, 0.34, 0.22, flinch))
+	if mat:
+		mat.set_shader_parameter("flash", Color(1.0, 0.34, 0.22, flinch))
 	last_vel = vel
+
+## Smooths the wanted turns and gives them to the trunk, from the hips outwards. A fuller spine shares each bend among its bones.
+func _trunk(dt: float) -> void:
+	var k := 1.0 - exp(-dt * (70.0 if (atk_w > 0.02 or cst_w > 0.02) and dead_t < 0.0 else 24.0))
+	for b: String in want:
+		now[b] = (now[b] as Quaternion).slerp(want[b], k)
+	var i := Quaternion.IDENTITY
+	for b: String in ["hips", "spine", "spine2", "chest", "neck", "neck2", "head"]:
+		if not id.has(b):
+			continue
+		var q: Quaternion = now[b]
+		if id.has("spine2"):
+			match b:
+				"spine": q = i.slerp(q, 0.60)
+				"spine2": q = i.slerp(now.spine, 0.40) * i.slerp(now.chest, 0.32)
+				"chest": q = i.slerp(q, 0.68)
+		if id.has("neck2"):
+			match b:
+				"neck": q = i.slerp(q, 0.55)
+				"neck2": q = i.slerp(now.neck, 0.45)
+		_turn(b, _limit(b, q))
+	for b: String in want:
+		if not turned.has(b) and b not in ["hips", "spine", "chest", "neck", "head"]:
+			_turn(b, now[b])
 
 ## Inertia: the hips trail a sudden start, run on past a sudden stop, and swing wide in a turn.
 func _weight(dt: float) -> void:
@@ -365,13 +564,14 @@ func _curves() -> void:
 	if dead_t >= 0.0 or stunned:
 		return
 	var quick := 1.0 + 0.7 * moving                      # drop the follow-through sooner when walking off
-	if swing_t < swing_wind + swing_rest and STRIKES.has(key):
-		var set_: Array = STRIKES[key]
+	if swing_t < swing_wind + swing_rest and not strikes.is_empty():
+		var set_: Array = strikes
 		atk_w = _ease(0.0, swing_wind * 0.45, swing_t) * (1.0 - _ease(swing_wind + swing_rest * 0.30 / quick, swing_wind + swing_rest / quick, swing_t))
 		_through(set_[swing_n % set_.size()], swing_t, swing_wind, atk)
+	end_w = lerpf(end_w, 1.0 if ending != "" else 0.0, 0.06)
 	if cast_t < cast_len + 0.5 and hold != "aim" and hold != "beast":
 		cst_w = _ease(0.0, cast_len * 0.4, cast_t) * (1.0 - _ease(cast_len + 0.14 / quick, cast_len + 0.48 / quick, cast_t))
-		_through(CASTS[cast_kind], cast_t, cast_len, cst)
+		_through(RigStyle.CASTS[cast_kind], cast_t, cast_len, cst)
 		if cast_slot == 3:
 			for i: int in [TW, FOLD, SIDE, PX, DROP, STEP]:
 				cst[i] *= 1.3
@@ -381,13 +581,15 @@ func _through(p: Array, t: float, w: float, out: PackedFloat32Array) -> void:
 	var b: Array = p[1]
 	var c: Array = p[2]
 	if t < w:
-		var k := clampf((t / w - 0.60) / 0.40, 0.0, 1.0)
-		k = k * k * (1.6 - 0.6 * k)                       # gathers speed right up to the blow
+		var k := clampf((t / w - 0.58) / 0.42, 0.0, 1.0)
+		k *= k                                                # gathers speed right up to the blow
 		var settle := 0.86 + 0.14 * _ease(0.0, 0.6, t / w)
 		for i in N:
 			out[i] = lerpf(float(a[i]) * settle, b[i], k)
 	else:
-		var k := 1.0 - pow(1.0 - clampf((t - w) / 0.16, 0.0, 1.0), 2.4)
+		var bite := 0.030 if hold in ["heavy", "knives"] else 0.0   # the weapon meets something before it carries on
+		var x := clampf((t - w - bite) / 0.17, 0.0, 1.0)
+		var k := 0.05 * minf(1.0, (t - w) / 0.03) + 0.95 * (1.0 - pow(1.0 - x, 2.4)) + 0.10 * sin(x * PI) * x    # runs a little past, then settles
 		for i in N:
 			out[i] = lerpf(b[i], c[i], k)
 	out[STEP] = b[STEP]                                    # the step starts with the wind-up, so the foot is down when the blow lands
@@ -566,8 +768,8 @@ func _hop() -> float:
 
 ## Drops the hips until the standing legs reach, then solves each leg to its foot.
 func _legs(dt: float) -> void:
-	var hips_q: Quaternion = now.hips
-	var hips_at := sk.get_bone_pose_position(id.hips)
+	var hips_q := _whole("hips")
+	var hips_at := _at("hips")
 	var goals: Array[Vector3] = []
 	var dip := 0.0
 	for f in feet:
@@ -587,20 +789,20 @@ func _legs(dt: float) -> void:
 	wait_dip = lerpf(wait_dip, dip, 1.0 - exp(-dt * (40.0 if dip > wait_dip else 13.0)))
 	if wait_dip > 0.0005:
 		hips_at.y -= wait_dip
-		sk.set_bone_pose_position(id.hips, hips_at)
+		_put("hips", hips_at)
 	for i in feet.size():
 		var f := feet[i]
 		var off := wrapf(f.yaw - yaw, -PI, PI)
 		var knee := off * 0.5
-		var parent := hips_q
-		if f.up.begins_with("arm"):
-			parent = sk.get_bone_global_pose(id.chest).basis.get_rotation_quaternion()
 		var foot_q := Quaternion(Vector3.UP, off) * Quaternion(Vector3(0, 0, 1), deg_to_rad(f.pitch))
-		f.thigh = _limb(f, _root(f, hips_at, hips_q), goals[i], Vector3(cos(knee), 0.12, -sin(knee)), parent, foot_q)
+		f.thigh = _limb(f, _root(f, hips_at, hips_q), goals[i], Vector3(cos(knee), 0.12, -sin(knee)), foot_q)
+		if f.toe != "":                                       # toes stay flat while the heel rises, and curl a little in the air
+			var bend := clampf(-f.pitch, 0.0, 58.0) * (1.0 if not f.air else 1.0 - _ease(0.05, 0.45, f.u)) - (8.0 if f.air else 0.0)
+			_turn(f.toe, Quaternion(Vector3(0, 0, 1), deg_to_rad(bend)))
 
 func _root(f: Foot, hips_at: Vector3, hips_q: Quaternion) -> Vector3:
 	if f.up.begins_with("arm"):
-		return sk.get_bone_global_pose(id[f.up]).origin
+		return _at(f.up)
 	return hips_at + hips_q * ((rest[f.up] as Vector3) - (rest.hips as Vector3))
 
 ## Ankle position for a foot that rolls over its heel when it lands and over its ball when it leaves.
@@ -613,7 +815,7 @@ func _ankle(f: Foot) -> Vector3:
 	var off := f.yaw - yaw
 	return Vector3(p.x + x * cos(off), f.y + y, p.y - x * sin(off))
 
-func _limb(f: Foot, root: Vector3, goal: Vector3, pole: Vector3, parent: Quaternion, end_q: Quaternion) -> float:
+func _limb(f: Foot, root: Vector3, goal: Vector3, pole: Vector3, end_q: Quaternion) -> float:
 	var d := goal - root
 	var dist := clampf(d.length(), absf(f.l1 - f.l2) + 0.05, (f.l1 + f.l2) * 0.998)
 	var dir := d.normalized()
@@ -623,17 +825,20 @@ func _limb(f: Foot, root: Vector3, goal: Vector3, pole: Vector3, parent: Quatern
 	var hinge := dir.cross(pole)
 	var q1 := (_frame((root - knee).normalized(), hinge) * f.b1.transposed()).get_rotation_quaternion()
 	var q2 := (_frame((knee - root - dir * dist).normalized(), hinge) * f.b2.transposed()).get_rotation_quaternion()
-	sk.set_bone_pose_rotation(id[f.up], parent.inverse() * q1)
-	sk.set_bone_pose_rotation(id[f.lo], q1.inverse() * q2)
-	sk.set_bone_pose_rotation(id[f.end], q2.inverse() * end_q)
+	_face(f.up, q1)
+	_face(f.lo, q2)
+	_turn(f.end, _limit(f.end, _whole(f.lo).inverse() * end_q))
+	if id.has("legtwist" + f.up.right(2)):                 # the top of the thigh follows the hip, not the knee
+		var axis := -f.b1.y
+		_turn("legtwist" + f.up.right(2), Quaternion.IDENTITY.slerp(_spin_about(_whole(over[f.up]).inverse() * q1, axis).inverse(), 0.5))
 	var t := knee - root
 	return rad_to_deg(atan2(t.x, -t.y))
 
 ## Skirts and coat tails are pushed by the thighs, so legs never cut through the cloth.
 func _skirts(dt: float) -> void:
-	if hold == "beast" or not id.has("skirt_f"):
+	if hold == "beast" or not id.has("skirt_f") or not id.has("skirt_b"):
 		return
-	var hips := rad_to_deg((now.hips as Quaternion).get_euler().z)
+	var hips := rad_to_deg(_whole("hips").get_euler().z)
 	var most := maxf(0.0, maxf(feet[0].thigh, feet[1].thigh) - hips - 10.0)
 	var least := minf(0.0, minf(feet[0].thigh, feet[1].thigh) - hips + 6.0)
 	var blow := maxf(-46.0, _spring("s2", -minf(speed, 9.0) * 5.0, dt, 60.0, 6.0)) + sin(clock * 9.0) * 2.5 * moving
@@ -647,7 +852,7 @@ func _skirts(dt: float) -> void:
 	for s: Array in [["skirt_f", f], ["skirt_b", b]]:
 		var q := Basis.from_euler(Vector3(-sway * 0.6, 0, s[1]) * (PI / 180.0)).get_rotation_quaternion()
 		now[s[0]] = (now[s[0]] as Quaternion).slerp(q, 1.0 - exp(-dt * 38.0))
-		sk.set_bone_pose_rotation(id[s[0]], now[s[0]])
+		_turn(s[0], now[s[0]])
 
 # ---------------------------------------------------------------- people
 
@@ -667,7 +872,7 @@ func _person(dt: float) -> void:
 	var side: float = float(st.sway) * cos(mid) * moving + shift * 0.030
 	var crouch: float = float(st.crouch) + _ch(DROP) + (0.02 if channeling else 0.0) + 0.13 * landed * landed
 	var hop := _hop()
-	var com := Vector2(clampf(springs.com_x.x, -0.10, 0.10), clampf(springs.com_z.x, -0.10, 0.10))
+	var com := Vector2(clampf(springs.com_x.x, -0.16, 0.16), clampf(springs.com_z.x, -0.16, 0.16))
 	var hips_at: Vector3 = rest.hips + Vector3(com.x + _ch(PX) * still, bob - _spring("drop", crouch, dt, 420.0, 38.0) + hop, side + com.y)
 	if key == "iveth":
 		hips_at.y += (0.05 + sin(clock * 1.9) * 0.03) * (1.0 if dead_t < 0.0 else 0.0)
@@ -691,6 +896,10 @@ func _person(dt: float) -> void:
 	_add("head", -bank * 0.6, idle_look * 0.6 - chest_yaw * 0.55 + look_c * 0.36, pitch * 0.42 + breathe * 0.6 + cos(mid * 2.0 - 0.6) * 2.0 * run * moving)
 	_arms(dt, p, breathe)
 	# Attack and cast drive the whole body from the hips up
+	if end_w > 0.01 and dead_t < 0.0:
+		var e: Array = RigStyle.ENDS[ending if ending != "" else "won"]
+		_add("chest", 0, 0, -float(e[FOLD]) * end_w)
+		_add("head", 0, 0, (10.0 + 5.0 * sin(clock * 7.0) if ending == "won" else -22.0) * end_w)
 	var tw := _ch(TW)
 	var fold := _ch(FOLD)
 	var tilt := _ch(SIDE)
@@ -700,7 +909,7 @@ func _person(dt: float) -> void:
 	_add("neck", 0, -tw * 0.42, fold * 0.36)
 	_add("head", -tilt * 0.6, -tw * 0.40, fold * 0.42)
 	# Being hit
-	var hz := clampf(_spring("hit_z", 0.0, dt, 170.0, 15.0), -26.0, 26.0)
+	var hz := clampf(_spring("hit_z", 0.0, dt, 170.0, 15.0), -34.0, 34.0)
 	var hx := clampf(_spring("hit_x", 0.0, dt, 170.0, 15.0), -18.0, 18.0)
 	var hy := clampf(_spring("hit_y", 0.0, dt, 170.0, 15.0), -20.0, 20.0)
 	_add("spine", hx * 0.5, hy * 0.5, hz * 0.5)
@@ -716,29 +925,82 @@ func _person(dt: float) -> void:
 		spin = 0.0
 	if dead_t >= 0.0:
 		hips_at = _die(hips_at)
-	sk.set_bone_pose_position(id.hips, hips_at)
+	_put("hips", hips_at)
 	sk.rotation.y = deg_to_rad(spin)
-	_cloth(dt, bank, lean, tw, dash_style)
+	_floats(dt)
 
-## Cloth and hair trail behind the motion, then swing through.
-func _cloth(dt: float, bank: float, lean: float, tw: float, dash_style: String) -> void:
-	var fall: float = -springs.get("drop", Vector2.ZERO).y * 5.0                         # dropping lifts the cape
-	var drag := -minf(speed, 9.0) * (8.5 if hold != "heavy" else 6.0)
-	if dash_style == "hop":
-		drag = 26.0
-	var flut := sin(clock * 9.0) * 3.0 * moving + sin(clock * 1.3) * 1.6
-	var kick := tw * 0.25
-	var fan := clampf(bank * 0.9, -22.0, 22.0)
-	var flat := 0.0 if dead_t < 0.0 else _ease(0.1, 0.8, dead_t)
-	_add("cape1", fan * 0.5, 0, clampf(_spring("c1", drag * 0.55 + lean * 0.8, dt, 80.0, 8.0) + flut * 0.4 - fall * 0.2, -56.0, 6.0) * (1.0 - flat))
-	_add("cape2", kick + fan * 0.7, 0, clampf(_spring("c2", drag * 0.35, dt, 55.0, 6.0) + flut - fall * 0.4, -44.0, 14.0) * (1.0 - flat))
-	_add("cape3", kick + fan * 0.9, 0, clampf(_spring("c3", drag * 0.30, dt, 40.0, 5.0) + sin(clock * 9.0 - 1.2) * 5.0 * moving - fall * 0.5, -44.0, 18.0) * (1.0 - flat))
-	_add("hair", bank * 0.8, _spring("h2", -tw * 0.3, dt, 70.0, 6.0), clampf(_spring("h1", -speed * 6.5, dt, 60.0, 5.5) + flut * 0.7 + sin(phase * TAU * 2.0) * 6.0 * run * moving, -44.0, 16.0))
-	if key in ["iveth", "quill"]:
-		var fall_u := _ease(0.0, 0.8, dead_t)
-		_add("float", 0, fposmod(clock * 34.0 + _spring("orb", cst_w * 150.0, dt, 30.0, 6.0), 360.0), sin(clock) * 4.0 + clampf(-speed * 2.5, -14.0, 0.0))
-		now["float"] = Basis.from_euler((want["float"] as Vector3) * (PI / 180.0)).get_rotation_quaternion()
-		sk.set_bone_pose_position(id.float, rest.float + Vector3(_spring("orbx", -vel.length() * 0.035, dt, 40.0, 6.0), sin(clock * 1.4) * 0.05 - fall_u * 0.9 + 0.15 * cst_w, 0))
+## Things that hover round the hero lag behind and spin faster when magic is worked.
+func _floats(dt: float) -> void:
+	if not id.has("float"):
+		return
+	var fall_u := _ease(0.0, 0.8, dead_t)
+	_turn("float", _euler(0, fposmod(clock * 34.0 + _spring("orb", cst_w * 150.0, dt, 30.0, 6.0), 360.0), sin(clock) * 4.0 + clampf(-speed * 2.5, -14.0, 0.0)))
+	_put("float", rest.float + Vector3(_spring("orbx", -vel.length() * 0.035, dt, 40.0, 6.0), sin(clock * 1.4) * 0.05 - fall_u * 0.9 + 0.15 * cst_w, 0))
+
+## Cloth, hair and straps: every joint is a weight on a string of fixed length. Air drags on it, the cloth's stiffness pulls it back to
+## its cut, legs push it aside. Worked out over the ground, so running, turning, leaping and stopping all show in it by themselves.
+func _cloth(dt: float) -> void:
+	if chains.is_empty() or dt <= 0.0:
+		return
+	var c := cos(yaw)
+	var s := sin(yaw)
+	var here := Vector3(spot.x, 0, spot.y) / size
+	var over_ground := func(p: Vector3) -> Vector3: return here + Vector3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c)
+	var on_body := func(p: Vector3) -> Vector3:
+		var d: Vector3 = p - here
+		return Vector3(d.x * c - d.z * s, d.y, d.x * s + d.z * c)
+	var chest_at := _at("chest")
+	var chest_q := _whole("chest")
+	var legs: Array = []
+	for f in feet:
+		if f.up.begins_with("leg"):
+			legs.append([_at(f.up), _at(f.lo), _at(f.end)])
+	var gust := Vector3(sin(clock * 1.3) + 0.6 * sin(clock * 3.1), 0, cos(clock * 0.9)) * 0.55
+	var steps := maxi(1, ceili(dt / 0.021))
+	var h := dt / steps
+	for ch in chains:
+		var limit := cos(deg_to_rad(ch.bend))
+		for step in steps:
+			var q := _whole(over[ch.bones[0]])
+			var root_q := q
+			var head := _at(ch.bones[0])
+			for i in ch.bones.size():
+				var rest_v := ch.vec[i]
+				var length := rest_v.length()
+				var goal := head + q * rest_v
+				if ch.tip[i] == Vector3.INF or (ch.tip[i] - over_ground.call(goal)).length() > 1.6:
+					ch.tip[i] = over_ground.call(goal)
+					ch.last[i] = Vector3.ZERO
+				var v := ch.last[i] * exp(-ch.air * h)
+				v += (gust + Vector3(0, -ch.weight * 0.35, 0)) * h
+				v += (over_ground.call(goal) - ch.tip[i]) * ch.hold * h
+				var p: Vector3 = on_body.call(ch.tip[i] + v * h)
+				var dir := (p - head).normalized()
+				var want_dir := (q * rest_v) / length
+				if dir.dot(want_dir) < limit:
+					dir = want_dir.slerp(dir, deg_to_rad(ch.bend) / maxf(0.01, dir.angle_to(want_dir))).normalized()
+				p = head + dir * length
+				if ch.back > -5.0:                       # never through the back
+					var l := chest_q.inverse() * (p - chest_at)
+					var most: float = minf(ch.back, (rest[ch.bones[i]] + rest_v).x + 0.10) - rest.chest.x
+					if l.x > most and l.y > -0.75:
+						p += chest_q * Vector3(most - l.x, 0, 0)
+				for b: Array in legs:
+					for seg in 2:
+						var near := Geometry3D.get_closest_point_to_segment(p, b[seg], b[seg + 1])
+						var away := p - near
+						if away.length() < 0.13:
+							p = near + (away.normalized() if away.length() > 0.001 else Vector3.LEFT) * 0.13
+				dir = (p - head).normalized()
+				p = head + dir * length
+				var g: Vector3 = over_ground.call(p)
+				ch.last[i] = (g - ch.tip[i]) / h
+				ch.tip[i] = g
+				var turn_q := Quaternion(want_dir, dir) * q
+				if step == steps - 1:
+					_face(ch.bones[i], turn_q)
+				q = root_q.slerp(turn_q, ch.curl)
+				head = p
 
 ## Falling: the knees go first, then the body tips, and the feet stay on the ground for as long as they can.
 func _die(at: Vector3) -> Vector3:
@@ -806,34 +1068,34 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 	var twr := 0.0
 	var twl := 0.0
 	var go := run * moving
-	match key:
-		"brannoc", "ondra":                              # hammer over the shoulder on the move
+	match String(st.carry):
+		"shoulder":                                      # over the shoulder on the move
 			r = Vector3(lerpf(18.0, 30.0, go), 0, lerpf(22.0, 34.0, go) - swing * 0.18)
 			re = lerpf(74.0, 118.0, go)
-		"osk":
+		"pendulum":
 			r = Vector3(lerpf(10.0, 2.0, go), 0, lerpf(16.0, 2.0, go) - swing * 0.5)
 			re = lerpf(60.0, 38.0, go)
 			l = Vector3(6.0, 0, swing * 0.8)
 			le = lerpf(24.0, 60.0, go)
-		"kessa":                                         # blades swept back, body low
+		"swept":                                         # blades swept back, body low
 			r = Vector3(lerpf(10.0, -4.0, go), 0, lerpf(20.0, -36.0, go) - swing * 0.45)
 			l = Vector3(lerpf(10.0, -4.0, go), 0, lerpf(20.0, -36.0, go) + swing * 0.45)
 			re = lerpf(64.0, 40.0, go)
 			le = lerpf(64.0, 40.0, go)
-		"quill":
+		"cane":
 			r = Vector3(17.0, 0, lerpf(34.0, 40.0, go) - swing * 0.55)
 			re = lerpf(58.0, 50.0, go)
 			l = Vector3(lerpf(34.0, 24.0, go), 0, lerpf(8.0, swing * 0.8, go))
 			le = lerpf(82.0, 96.0, go)
-		"maren":
+		"lamp":
 			r = Vector3(17.0, 0, lerpf(34.0, 46.0, go) - swing * 0.22)
 			re = lerpf(58.0, 48.0, go)
-		"iveth":
+		"trail":
 			r = Vector3(lerpf(12.0, -10.0, go), 0, lerpf(26.0, -6.0, go) + breathe * 2.0)
 			re = lerpf(60.0, 26.0, go)
 			l = Vector3(lerpf(8.0, -14.0, go), 0, lerpf(20.0, -14.0, go) - breathe * 2.0)
 			le = lerpf(64.0, 20.0, go)
-		"tamsin", "fenwick":
+		"gun":
 			# Shouldered while firing, held low across the body while running
 			var low := 1.0 - _aiming()
 			var kick := _recoil()
@@ -902,12 +1164,102 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 			l = l.lerp(Vector3(10.0, 0, 26.0), f)
 		re = lerpf(re, 24.0, f)
 		le = lerpf(le, 30.0, f)
-	_add("arm_r", r.x + breathe * 0.8, twr, r.z)
-	_add("fore_r", 0, 0, re)
-	_add("arm_l", -l.x - breathe * 0.8, twl, l.z)
-	_add("fore_l", 0, 0, le)
-	_add("hand_r", 0, 0, 0)
-	_add("hand_l", 0, 0, 0)
+	if end_w > 0.01 and dead_t < 0.0:
+		var e: Array = RigStyle.ENDS[ending if ending != "" else "won"]
+		var pump := (sin(clock * 7.0) * 9.0) if ending == "won" else 0.0
+		r = r.lerp(Vector3(e[RX], 0, e[RZ] + pump), end_w)
+		re = lerpf(re, float(e[RE]) - pump, end_w)
+		l = l.lerp(Vector3(e[LX], 0, e[LZ] - pump * 0.6), end_w)
+		le = lerpf(le, e[LE], end_w)
+	var jolt: float = clampf((springs.get("hit_z", Vector2.ZERO) as Vector2).x, -30.0, 30.0)      # arms are thrown the other way
+	var jolt_x: float = absf((springs.get("hit_x", Vector2.ZERO) as Vector2).x)
+	var goal := [r.x + breathe * 0.8 - jolt_x * 0.5, r.z + jolt * 0.6, re + absf(jolt) * 0.5, twr, l.x + breathe * 0.8 - jolt_x * 0.9, l.z + jolt * 1.3, le + absf(jolt) * 0.8, -twl]
+	var k := 1.0 - exp(-dt * _haste())
+	for i in 8:
+		arm_now[i] = lerpf(arm_now[i], goal[i], k)
+
+## How closely arms and weapon follow their poses: gently at rest, exactly as a blow lands.
+func _haste() -> float:
+	if dead_t >= 0.0:
+		return 20.0
+	var near := _ease(0.15, 0.55, swing_t / swing_wind) if swing_t < swing_wind + 0.25 else 0.0
+	near = maxf(near, _ease(0.15, 0.55, cast_t / cast_len) if cast_t < cast_len + 0.25 else 0.0)
+	return lerpf(30.0, 400.0, near)
+
+## Turns the arm angles into directions, then sets collar bones, arms, hands, fingers and weapon. A pose is a direction in chest
+## space, so it does not matter how the arms were held on the resting model.
+func _reach(dt: float) -> void:
+	var chest := _whole("chest")
+	for i in 2:
+		var a := arms[i]
+		var q := _euler(a.side * arm_now[i * 4], a.side * -arm_now[i * 4 + 3] if a.side < 0.0 else arm_now[3], arm_now[i * 4 + 1])
+		a.up = q * Vector3(0, -0.743, 0.669 * a.side)                            # poses count from an arm held 42 degrees out
+		a.lo = q * _euler(0, 0, arm_now[i * 4 + 2]) * Vector3(0.262, -0.766, 0.587 * a.side)
+		_elbow(a, q)
+		_arm(a, chest)
+	_weapon(dt)
+	_grip(dt)
+
+## Bends the elbow only the way elbows go, and finds the axis it bends about.
+func _elbow(a: Arm, q: Quaternion) -> void:
+	var usual := q * Vector3(0, 0.669 * a.side, 0.743)
+	var n := a.up.cross(a.lo)
+	var angle := rad_to_deg(a.up.angle_to(a.lo))
+	a.hinge = usual.slerp(n.normalized(), _ease(6.0, 22.0, angle)).normalized() if n.length() > 0.02 else usual
+	a.hinge = (a.hinge - a.up * a.hinge.dot(a.up)).normalized()
+	a.lo = Quaternion(a.hinge, deg_to_rad(clampf(angle, ELBOW.x, ELBOW.y))) * a.up
+
+func _arm(a: Arm, chest: Quaternion) -> void:
+	if id.has("clav_" + a.q):                    # the shoulder rises with a lifted arm and goes along with a reach
+		var lift := clampf((a.up.y + 0.35) / 1.35, 0.0, 1.0) * 30.0
+		var fore := clampf(a.up.x, -0.6, 1.0) * 15.0
+		_turn("clav_" + a.q, _euler(-a.side * lift, a.side * fore, 0))
+	var whole := chest * (_frame(-a.up, a.hinge) * a.b1.transposed()).get_rotation_quaternion()
+	if own_axes:
+		var from := _whole(over["arm_" + a.q])
+		var roll := rad_to_deg(_angle_about(from.inverse() * whole, a.d1))
+		var fix := Quaternion(a.up, deg_to_rad(clampf(roll, -80.0, 80.0) - roll))
+		a.hinge = fix * a.hinge
+		a.lo = fix * a.lo
+		whole = chest * fix * chest.inverse() * whole
+	_face("arm_" + a.q, whole)
+	if id.has("armtwist_" + a.q):                # skin near the shoulder turns less than the elbow does
+		var roll := _spin_about(_whole(over["arm_" + a.q]).inverse() * whole, a.d1)
+		_turn("armtwist_" + a.q, _cap(Quaternion.IDENTITY.slerp(roll.inverse(), 0.55), 60.0))
+	_face("fore_" + a.q, chest * (_frame(-a.lo, a.hinge) * a.b2.transposed()).get_rotation_quaternion())
+
+## Turns a hand to hold something lying along `along` (its direction on the resting body): the wrist bends as little as it can, the
+## forearm takes the roll, and what is left over slips inside the fist.
+func _hand(a: Arm, held: Quaternion, along: Vector3, firm: float) -> void:
+	var fore := _whole("fore_" + a.q)
+	var roll := _spin_about(held.inverse() * fore, along)
+	var rel := fore.inverse() * (held * roll)
+	var twist := _cap(_spin_about(rel, a.d2), 80.0)
+	var bend := _cap(rel * _spin_about(rel, a.d2).inverse(), 58.0)
+	var q := _limit("hand_" + a.q, Quaternion.IDENTITY.slerp(bend * twist, firm))
+	_turn("hand_" + a.q, q)
+	if id.has("foretwist_" + a.q):
+		_turn("foretwist_" + a.q, _spin_about(q, a.d2).slerp(Quaternion.IDENTITY, 0.45))
+
+## Fingers close round a weapon, tighten for a blow, spread for a spell and go slack in defeat.
+func _fist(a: Arm, curl: float, dt: float) -> void:
+	a.curl = lerpf(a.curl, curl, 1.0 - exp(-dt * 22.0))
+	for f: Array in a.fingers:
+		sk.set_bone_pose_rotation(f[0], (f[1] as Quaternion) * Quaternion(Vector3.RIGHT, deg_to_rad(clampf((a.curl + f[4] * (1.0 - a.curl)) * f[2], -8.0, f[2]))))
+
+func _grip(dt: float) -> void:
+	var tight := 0.80
+	var open := 0.26 + 0.05 * sin(clock * 0.7) + 0.22 * run * moving
+	if atk_w > 0.05 or cst_w > 0.05:
+		tight = 0.92
+		open = lerpf(open, 0.62, atk_w)
+		if cst_w > 0.05:
+			open = lerpf(open, 0.55 if cast_t < cast_len * 0.7 else -0.06, cst_w)
+	if stunned or dead_t > 0.15:
+		tight = 0.35 if dead_t > 0.0 else 0.6
+		open = 0.16
+	_fist(arms[0], tight, dt)
+	_fist(arms[1], maxf(open, 0.80) if id.has("prop_l") and hold == "knives" else lerpf(open, 0.84, off_grip), dt)
 
 ## 1 while a gun is at the shoulder, falling to a ready position between shots and to the hip when moving on.
 func _aiming() -> float:
@@ -924,34 +1276,35 @@ func _recoil() -> float:
 		c = 0.0
 	return maxf(a, c) if dead_t < 0.0 else 0.0
 
-## The weapon is aimed in body space, so it stays level or upright however the arm is bent.
-func _prop(dt: float) -> void:
-	if hold == "beast":
-		return
+## The weapon is aimed in body space, so it stays level or upright however the arm is bent. The hand then turns to hold it.
+func _weapon(dt: float) -> void:
 	var go := run * moving
 	var step := sin(phase * TAU * 2.0) * 4.0 * moving
 	var sway := sin(clock * 1.6) * 2.0 + step
 	var e := Vector3.ZERO
-	match key:
-		"brannoc", "ondra": e = Vector3(0, lerpf(-12.0, -6.0, go), lerpf(58.0, 142.0, go) + sway)
-		"osk": e = Vector3(0, -14.0, lerpf(40.0, -24.0, go) + sway * 1.5 - cos(phase * TAU) * 22.0 * go)
-		"kessa": e = Vector3(0, 0, lerpf(14.0, -150.0, go) + sway)
-		"quill": e = Vector3(sway * 0.6, 0, -4.0 + sin(phase * TAU) * 14.0 * go + sway * 0.5)
-		"maren": e = Vector3(sway * 0.6, 0, lerpf(-4.0, -16.0, go) + sway)
-		"iveth": e = Vector3(0, 0, lerpf(-8.0, 60.0, go) + sway)
-		"tamsin", "fenwick":
+	match String(st.carry):
+		"shoulder": e = Vector3(0, lerpf(-12.0, -6.0, go), lerpf(58.0, 142.0, go) + sway)
+		"pendulum": e = Vector3(0, -14.0, lerpf(40.0, -24.0, go) + sway * 1.5 - cos(phase * TAU) * 22.0 * go)
+		"swept": e = Vector3(0, 0, lerpf(14.0, -150.0, go) + sway)
+		"cane": e = Vector3(sway * 0.6, 0, -4.0 + sin(phase * TAU) * 14.0 * go + sway * 0.5)
+		"lamp": e = Vector3(sway * 0.6, 0, lerpf(-4.0, -16.0, go) + sway)
+		"trail": e = Vector3(0, 0, lerpf(-8.0, 60.0, go) + sway)
+		"gun":
 			var low := 1.0 - _aiming()
-			e = Vector3(0, lerpf(0.0, 24.0 + sin(phase * TAU) * 7.0 * go, low), lerpf(0.0, -20.0 + sway, low) + _recoil() * (13.0 if key == "tamsin" else 24.0) + (34.0 * cst_lob() if key == "fenwick" else 0.0))
+			e = Vector3(0, lerpf(0.0, 24.0 + sin(phase * TAU) * 7.0 * go, low), lerpf(0.0, -20.0 + sway, low) + _recoil() * (13.0 if key != "fenwick" else 24.0) + (34.0 * cst_lob() if key == "fenwick" else 0.0))
 	if hold != "aim":
 		if dashing and String(st.dash) == "charge":
 			e = Vector3(0, -6.0, 150.0)
 		e = Vector3(e.x, lerpf(lerpf(e.y, atk[PY], atk_w), cst[PY], cst_w), lerpf(lerpf(e.z, atk[PZ], atk_w), cst[PZ] + (0.0 if hold != "heavy" else 20.0), cst_w))
+	if end_w > 0.01:
+		e = e.lerp(Vector3(0, 0, float(RigStyle.ENDS[ending if ending != "" else "won"][PZ]) * (1.0 if hold not in ["staff", "wand"] else 0.15)), end_w)
 	if dead_t >= 0.0:
 		e = e.lerp(Vector3(70.0, 30.0, 88.0) if String(st.fall) in ["back", "plank", "front"] else Vector3(20.0, -30.0, -20.0 if hold != "staff" else -70.0), _ease(0.1, 0.8, dead_t))
-	var hand := sk.get_bone_global_pose(id.hand_r).basis.get_rotation_quaternion()
-	var goal := hand.inverse() * Basis.from_euler(e * (PI / 180.0)).get_rotation_quaternion()
-	now["prop"] = (now["prop"] as Quaternion).slerp(goal, 1.0 - exp(-dt * 90.0))
-	sk.set_bone_pose_rotation(id.prop, now["prop"])
+	hold_q = hold_q.slerp(_euler(e.x, e.y, e.z), 1.0 - exp(-dt * maxf(60.0, _haste())))
+	var held := hold_q * hold_fix
+	_hand(arms[0], held, haft, 1.0 if own_axes else 0.0)
+	_face("prop", held)
+	_second_hand(dt, held)
 
 ## A lobbed shot is fired with the barrel up.
 func cst_lob() -> float:
@@ -960,38 +1313,71 @@ func cst_lob() -> float:
 ## Two-handed weapons: solves the left arm so its hand really holds the stock or haft. `off_grip` fades it in and out.
 const OFF_GRIP := {"tamsin": Vector3(0.30, 0.02, -0.02), "fenwick": Vector3(0.34, -0.02, -0.03), "brannoc": Vector3(0.26, 0.08, -0.03), "ondra": Vector3(0.22, 0.07, -0.03)}
 
-func _second_hand(dt: float) -> void:
-	if not OFF_GRIP.has(key):
-		return
-	var goal := 1.0
-	if hold == "heavy":
+func _second_hand(dt: float, held: Quaternion) -> void:
+	var a := arms[1]
+	var two := id.has("grip") or OFF_GRIP.has(key)
+	var goal := 1.0 if two else 0.0
+	if hold == "heavy" and two:
 		goal = 1.0 if atk_w > 0.05 and swing_t < swing_wind + 0.24 else 0.0
 		if cst_w > 0.05:
 			goal = 1.0 if cast_kind in ["cone", "zone"] else 0.0
-	if dead_t >= 0.0 or stunned or channeling:
+	if dead_t >= 0.0 or stunned or channeling or end_w > 0.3:
 		goal = 0.0
 	off_grip = lerpf(off_grip, goal, 1.0 - exp(-dt * 22.0))
-	if off_grip < 0.02:
+	if off_grip > 0.02:
+		var chest := _whole("chest")
+		var palm: float = rest.hand_l.distance_to(rest.prop_l) if id.has("prop_l") else 0.28 * a.l2      # from the wrist to the middle of the palm
+		var at := _at("grip") if id.has("grip") else _at("prop") + _whole("prop") * (OFF_GRIP[key] as Vector3)
+		var d := chest.inverse() * (at - _at("arm_l"))
+		var l2 := a.l2 + palm
+		var dist := clampf(d.length(), absf(a.l1 - l2) + 0.02, (a.l1 + l2) * 0.995)
+		var dir := d.normalized()
+		var pole := Vector3(-0.25, -1.0, -0.55)                              # elbow hangs down and out
+		pole = (pole - dir * pole.dot(dir)).normalized()
+		var bend := acos(clampf((a.l1 * a.l1 + dist * dist - l2 * l2) / (2.0 * a.l1 * dist), -1.0, 1.0))
+		var elbow := (dir * cos(bend) + pole * sin(bend)) * a.l1
+		a.up = a.up.slerp(elbow / a.l1, off_grip).normalized()
+		a.lo = a.lo.slerp((dir * dist - elbow).normalized(), off_grip).normalized()
+		_elbow(a, Quaternion.IDENTITY)
+		_arm(a, chest)
+	if own_axes:
+		_hand(a, held, haft, off_grip)
+
+# ---------------------------------------------------------------- face
+
+## Eyes go to the target first and the head follows; lids blink; brows, jaw and lids show effort, pain, triumph and defeat.
+func _face_and_eyes(dt: float) -> void:
+	blink_at -= dt
+	if blink_at < -0.13:
+		blink_at = 0.25 if randf() < 0.15 else randf_range(1.8, 5.5)
+	dart_at -= dt
+	if dart_at <= 0.0:
+		dart_at = randf_range(0.5, 2.4)
+		dart = Vector2(randf_range(-6.0, 6.0), randf_range(-3.0, 2.0))
+	if not id.has("eye_r") and not id.has("jaw"):
 		return
-	var g_prop := sk.get_bone_global_pose(id.prop)
-	var hold_at: Vector3 = g_prop * (OFF_GRIP[key] as Vector3)
-	var g_arm := sk.get_bone_global_pose(id.arm_l)
-	var up_rest: Vector3 = rest.fore_l - rest.arm_l
-	var lo_rest: Vector3 = (rest.hand_l - rest.fore_l) * 1.28          # to the middle of the palm
-	var l1 := up_rest.length()
-	var l2 := lo_rest.length()
-	var d := hold_at - g_arm.origin
-	var dist := clampf(d.length(), absf(l1 - l2) + 0.02, (l1 + l2) * 0.995)
-	var dir := d.normalized()
-	var pole := Vector3(-0.25, -1.0, -0.55)                              # elbow hangs down and out
-	pole = (pole - dir * pole.dot(dir)).normalized()
-	var a := acos(clampf((l1 * l1 + dist * dist - l2 * l2) / (2.0 * l1 * dist), -1.0, 1.0))
-	var elbow := g_arm.origin + (dir * cos(a) + pole * sin(a)) * l1
-	var q_up := Quaternion(up_rest.normalized(), (elbow - g_arm.origin).normalized())
-	var q_lo := Quaternion(lo_rest.normalized(), (g_arm.origin + dir * dist - elbow).normalized())
-	var q_par := sk.get_bone_global_pose(id.chest).basis.get_rotation_quaternion()
-	sk.set_bone_pose_rotation(id.arm_l, (now["arm_l"] as Quaternion).slerp(q_par.inverse() * q_up, off_grip))
-	sk.set_bone_pose_rotation(id.fore_l, (now["fore_l"] as Quaternion).slerp(q_up.inverse() * q_lo, off_grip))
+	var load_ := atk_w * (1.0 if swing_t < swing_wind else 0.0) + cst_w * (1.0 if cast_t < cast_len else 0.0)
+	var blow := atk_w * _ease(swing_wind * 0.8, swing_wind, swing_t) + cst_w * _ease(cast_len * 0.8, cast_len, cast_t)
+	var dead := _ease(0.05, 0.5, dead_t)
+	var hurt_ := flinch
+	var goal := {
+		"jaw": 4.0 * load_ + 17.0 * blow + 15.0 * hurt_ + (14.0 + 3.0 * sin(clock * 6.0) if ending == "won" else 0.0) * end_w + 12.0 * dead + 5.0 * run * moving,
+		"brow": -6.0 * load_ - 3.0 * blow - 5.0 * hurt_ + (7.0 if ending == "won" else 2.0) * end_w,
+		"sad": -8.0 * load_ + 9.0 * hurt_ + (9.0 if ending == "lost" else 0.0) * end_w,
+		"lid": 5.0 * load_ + 30.0 * hurt_ + (8.0 if ending == "won" else 14.0) * end_w + 48.0 * dead + (20.0 + 8.0 * sin(clock * 2.6) if stunned else 0.0),
+	}
+	var k := 1.0 - exp(-dt * 26.0)
+	for n: String in goal:
+		face[n] = lerpf(face[n], goal[n], k)
+	_turn("jaw", _euler(0, 0, -clampf(face.jaw, 0.0, 26.0)))
+	var side_look := clampf(rad_to_deg(look - head_yaw) + dart.x, -30.0, 30.0) * (1.0 - dead)
+	var up_look := clampf(rad_to_deg(look_up) + dart.y, -24.0, 18.0) * (1.0 - dead)
+	var shut := maxf(face.lid, 48.0 * (1.0 - absf(blink_at + 0.065) / 0.065) if blink_at < 0.0 else 0.0)
+	for q: String in ["r", "l"]:
+		var side := 1.0 if q == "r" else -1.0
+		_turn("eye_" + q, _euler(0, side_look, up_look))
+		_turn("lid_" + q, _euler(0, 0, -clampf(shut - up_look * 0.6, -6.0, 48.0)))
+		_turn("brow_" + q, _euler(side * clampf(face.sad, -10.0, 10.0), 0, clampf(face.brow, -7.0, 9.0)))
 
 # ---------------------------------------------------------------- Hobb, on four legs
 
@@ -1029,7 +1415,7 @@ func _beast(dt: float) -> void:
 		for f in feet:
 			f.y = lerpf(f.y, (0.42 if f.side < 0.0 else 0.06) * roll, 0.3)
 			f.at = _to_world(_to_local(f.at).lerp(Vector2(f.home.x * 0.8 + 0.1, 0.85), 0.16 * roll))
-	sk.set_bone_pose_position(id.hips, hips_at)
+	_put("hips", hips_at)
 	var look_c := clampf(rad_to_deg(look), -70.0, 70.0)
 	_add("hips", bank * 0.6, 0, sin(p * 2.0) * 1.8 * moving + rear * (1.0 - fall) + bound * 9.0 - lean)
 	_add("spine", bank * 0.4, clampf(turn * 4.0, -16.0, 16.0), -sin(p * 2.0) * 2.4 * moving + rear * 0.2 - bound * 9.0)
@@ -1037,7 +1423,7 @@ func _beast(dt: float) -> void:
 	# Head down and through for the antlers, then a toss
 	_add("neck", 10.0 * hit * turn_side, sin(clock * 0.4) * 10.0 * still + look_c * 0.30 - 20.0 * load_ * turn_side + 16.0 * hit * turn_side, sin(p * 2.0 + 0.7) * 5.0 * moving - (10.0 * run + 22.0 * fast) * moving + 16.0 * load_ - 40.0 * hit + 22.0 * cl - 20.0 * ch - rear * 0.8)
 	_add("head", sin(clock * 0.7) * 3.0 - 16.0 * hit * turn_side, sin(clock * 0.4 + 0.5) * 14.0 * still + look_c * 0.40 + 14.0 * hit * turn_side, -sin(p * 2.0 + 0.7) * 4.0 * moving + (6.0 * run + 10.0 * fast) * moving - 6.0 * load_ - 14.0 * hit + 14.0 * ch)
-	var hz := clampf(_spring("hit_z", 0.0, dt, 170.0, 15.0), -26.0, 26.0)
+	var hz := clampf(_spring("hit_z", 0.0, dt, 170.0, 15.0), -34.0, 34.0)
 	var hx := clampf(_spring("hit_x", 0.0, dt, 170.0, 15.0), -18.0, 18.0)
 	_spring("hit_y", 0.0, dt, 170.0, 15.0)
 	_add("chest", hx * 0.5, 0, hz * 0.3)
