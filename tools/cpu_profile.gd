@@ -46,7 +46,7 @@ static func clock() -> Array[int]:
 	@warning_ignore("integer_division")
 	return [int(v[0]) / 1000, int(v[1]) / 1000]
 
-func _pipelines() -> int:
+static func _pipelines() -> int:
 	var n := 0
 	for k in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
 		n += RenderingServer.get_rendering_info(k)

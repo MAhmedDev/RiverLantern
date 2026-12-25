@@ -30,9 +30,7 @@ func _game() -> void:
 	while main.menu == null:
 		await process_frame
 	lap("portraits and title scene")
-	for i in 3:
-		await RenderingServer.frame_post_draw
-	lap("title: first three frames")
+	await _frames("title")
 	print("LOAD launch to title, all together %.2f s" % ((Time.get_ticks_usec() - began) / 1e6))
 	for i in 30:
 		await process_frame
@@ -41,11 +39,30 @@ func _game() -> void:
 	main.opts = {"seed": "3", "auto": "1"}
 	main.start()
 	lap("Play: building the match")
-	for i in 3:
-		await RenderingServer.frame_post_draw
-	lap("match: first three frames")
+	await _frames("match")
 	print("LOAD play to match, all together %.2f s" % ((Time.get_ticks_usec() - began) / 1e6))
 	quit()
+
+## The first frames, then the slowest of the next two seconds, with the shader pipelines built in them.
+func _frames(what: String) -> void:
+	var list := PackedStringArray()
+	var p := Clock._pipelines()
+	for i in 3:
+		var a := Time.get_ticks_usec()
+		await RenderingServer.frame_post_draw
+		list.append("%.0f ms, %d new pipelines" % [(Time.get_ticks_usec() - a) / 1000.0, Clock._pipelines() - p])
+		p = Clock._pipelines()
+	lap(what + ": first three frames")
+	print("LOAD    ", " | ".join(list))
+	var stop := Time.get_ticks_msec() + 2000
+	var worst := 0.0
+	var n := 0
+	while Time.get_ticks_msec() < stop:
+		var a := Time.get_ticks_usec()
+		await process_frame
+		worst = maxf(worst, (Time.get_ticks_usec() - a) / 1000.0)
+		n += 1
+	print("LOAD     next two seconds: %d frames, slowest %.0f ms, %d new pipelines" % [n, worst, Clock._pipelines() - p])
 
 func _parts() -> void:
 	for n: String in ["cobble_albedo", "cobble_normal", "cobble_orm", "ridge_albedo", "ridge_normal", "ridge_orm", "marsh_albedo", "marsh_normal", "marsh_orm", "rock_albedo", "rock_normal", "rock_orm", "bark_albedo", "bark_normal", "bark_orm", "foliage", "noise", "cloth_normal", "metal_normal", "metal_orm", "ripples_normal"]:
