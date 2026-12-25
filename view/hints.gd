@@ -1,0 +1,60 @@
+class_name Hints extends RefCounted
+## Explains each peculiar thing about the city once, at the moment it first matters. Looks at the match, changes nothing in it.
+## What has been read is remembered in the player's settings ("seen"); the pause menu can turn hints off or start them again.
+const TEXT := {
+	"start": ["Two pizzerias, one city", "Put out their ovens from the outside in, then the Great Oven. Kitchen hands walk each street: go with them and let them take the heat."],
+	"points": ["Learn something", "You have an ability point. Ctrl and Q, W, E or R spends it."],
+	"tower": ["Hot ovens", "An oven burns kitchen hands first. Walk up without them, or hit an enemy hero beside it, and it burns you."],
+	"gold": ["Money in your apron", "You can afford something good. B takes you home when nobody is near; P opens the shop."],
+	"cafe": ["Coffee bar", "Stand by it for two seconds and it opens for your side. It shows you the streets around it and brews coffee."],
+	"cup": ["A cup is waiting", "Hurt or tired? Walk up to your coffee bar and drink: some health, some mana and quick feet."],
+	"horn": ["Mind the scooters", "That horn means scooters in three seconds, along the dashed lines. They knock everyone aside. Step off, or dash over them."],
+	"washing": ["Behind the washing", "Nobody outside these sheets can see you, unless they walk in too. Good for waiting. They know that as well."],
+	"siren": ["Parthenope is singing", "She is in the harbour, south of the middle. Win her over with your team and your side stays stronger for the whole match."],
+	"mountain": ["The Mountain is awake", "It stands north of the middle. Beat it as a team and your side hits harder for two and a half minutes."]}
+const SHOW := 9.0
+
+var game: MatchView
+var now := ""
+var age := 0.0
+var _next := 0.0
+
+func on() -> bool:
+	return game.me != null and game.me.is_player and game.settings.get("hints", true) and game.hud.result < 0
+
+func seen() -> Array:
+	if not game.settings.get("seen") is Array:
+		game.settings["seen"] = []
+	return game.settings.seen
+
+func tell(id: String) -> void:
+	if now == "" and on() and not seen().has(id):
+		now = id
+		age = 0.0
+		seen().append(id)
+
+func tick(dt: float) -> void:
+	if now != "":
+		age += dt
+		if age > SHOW:
+			now = ""
+			_next = 4.0                       # a breath between two hints
+		return
+	_next -= dt
+	if _next > 0.0 or not on() or not game.me.alive or game.hud.modal():
+		return
+	_next = 0.5
+	var w := game.world
+	var u := game.me
+	if w.t > 4.0: tell("start")
+	if w.t > 30.0 and u.points > 0: tell("points")
+	if w.map.reed_at(u.pos) > 0: tell("washing")
+	for s in w.structures:
+		if s.alive and s.team != u.team and s.pos.distance_to(u.pos) < 12.0: tell("tower")
+	for c in w.cafes:
+		var d: float = u.pos.distance_to(c.pos)
+		if c.team != u.team and d < 9.0: tell("cafe")
+		if c.team == u.team and c.cups > 0 and d < 18.0 and (u.hp_frac() < 0.7 or u.mana < u.max_mana * 0.35): tell("cup")
+	for m in w.monsters:
+		if m.alive and (m.key == "siren" or m.key == "mountain"): tell(m.key)
+	if u.gold >= 1100.0 and not w.can_shop(u): tell("gold")

@@ -25,10 +25,10 @@ const DB := {
 		"ms": 3.4, "range": 1.7, "hreg": 1.7, "mreg": 1.6,
 		"passive": {"id": "laststand", "name": "Still Warm", "desc": "Dropping below 35% health bakes a fresh crust around him: a shield worth 18% of maximum health. 70s cooldown."},
 		"abilities": [
-			{"name": "Peel Slap", "kind": "cone", "desc": "Swing the long peel in a wide arc and slow everyone it slaps.", "range": 4.2, "angle": 80, "cast": 0.25, "cd": [7, -0.6], "mana": [35, 3], "dmg": [70, 38], "ad": 0.7, "type": "phys", "slow": [0.25, 1.5]},
+			{"name": "Peel Slap", "kind": "cone", "desc": "Swing the long peel in a wide arc and slow everyone it slaps.", "range": 4.2, "angle": 80, "cast": 0.25, "cd": [7, -0.6], "mana": [35, 3], "dmg": [75, 42], "ad": 0.7, "type": "phys", "slow": [0.25, 1.5]},
 			{"name": "Calzone", "kind": "buff", "desc": "Fold the crust shut: gain a shield and pick up speed.", "cast": 0.0, "cd": [14, -1.0], "mana": [50, 0], "shield": [80, 45], "shield_hp": 0.07, "haste": [0.18, 2.5], "dur": 3.5},
 			{"name": "Hot Tray, Coming Through", "kind": "dash", "desc": "Charge ahead shouting. The first enemy hero struck is stunned.", "range": 6.5, "speed": 15, "width": 1.0, "cd": [15, -1.0], "mana": [60, 0], "dmg": [60, 35], "ad": 0.5, "type": "phys", "stun": 1.0, "stop": true},
-			{"name": "Four Hundred Degrees", "kind": "zone", "desc": "Open the oven door. The ground around him burns and slows enemies.", "self": true, "follow": true, "range": 0, "radius": 5.0, "dur": 5.0, "cast": 0.25, "cd": [110, -15], "mana": [100, 0], "dps": [60, 35], "ap": 0.15, "ad": 0.25, "type": "magic", "slow": [0.35, 0.6]},
+			{"name": "Four Hundred Degrees", "kind": "zone", "desc": "Open the oven door. The ground around him burns and slows enemies.", "self": true, "follow": true, "range": 0, "radius": 5.0, "dur": 5.0, "cast": 0.25, "cd": [110, -15], "mana": [100, 0], "dps": [66, 40], "ap": 0.15, "ad": 0.25, "type": "magic", "slow": [0.35, 0.6]},
 		]},
 	"concetta": {
 		"name": "Nonna Concetta", "title": "the Big Cheese", "role": "steps", "style": "fighter",
@@ -39,7 +39,7 @@ const DB := {
 		"passive": {"id": "third_hit", "name": "Have You Eaten?", "desc": "Every third attack is a second helping: bonus damage equal to 5% of the target's maximum health."},
 		"abilities": [
 			{"name": "Rolling Provolone", "kind": "line", "desc": "Bowl a whole cheese down the street. It flattens and slows everything in a line.", "range": 9, "width": 0.9, "speed": 13, "pierce": true, "cast": 0.25, "cd": [9, -0.7], "mana": [45, 3], "dmg": [70, 40], "ad": 0.75, "type": "phys", "slow": [0.3, 1.5]},
-			{"name": "Out of My Kitchen", "kind": "nova", "desc": "Swing the rolling pin in a full circle and heal for each hero hit.", "radius": 3.4, "cast": 0.3, "cd": [9, -0.8], "mana": [45, 3], "dmg": [60, 35], "ad": 0.8, "type": "phys", "heal_per": [45, 25]},
+			{"name": "Out of My Kitchen", "kind": "nova", "desc": "Swing the rolling pin in a full circle and heal for each hero hit.", "radius": 3.4, "cast": 0.3, "cd": [9, -0.8], "mana": [45, 3], "dmg": [60, 35], "ad": 0.8, "type": "phys", "heal_per": [40, 20]},
 			{"name": "I Was in This Queue", "kind": "dash", "desc": "Shove forward with both elbows, damaging enemies and knocking them aside.", "push": [1.4, 0.3], "range": 5, "speed": 14, "width": 1.0, "cd": [14, -1.2], "mana": [45, 0], "dmg": [50, 30], "ad": 0.5, "type": "phys"},
 			{"name": "The Good Cheese", "kind": "line", "desc": "Release the one she was saving for Christmas. It stuns every enemy it rolls over.", "range": 17, "width": 1.7, "speed": 14, "pierce": true, "cast": 0.5, "cd": [110, -15], "mana": [100, 0], "dmg": [180, 110], "ad": 0.9, "type": "phys", "stun": 1.25},
 		]},
@@ -112,8 +112,8 @@ const DB := {
 		"name": "Gaetano", "title": "the Midnight Fisherman", "role": "carry", "style": "marksman",
 		"blurb": "On New Year's Eve the whole gulf lights up. In Gaetano's boat it is always New Year's Eve.",
 		"color": Color(0.98, 0.76, 0.16), "accent": Color(0.16, 0.36, 0.62),
-		"hp": [590, 91], "mana": [310, 38], "ad": [61, 3.3], "armor": [26, 4.1], "mr": [29, 1.2], "aspd": [0.66, 0.030],
-		"ms": 3.35, "range": 5.6, "hreg": 1.2, "mreg": 1.6,
+		"hp": [610, 95], "mana": [310, 38], "ad": [61, 3.3], "armor": [26, 4.1], "mr": [29, 1.2], "aspd": [0.66, 0.030],
+		"ms": 3.35, "range": 5.75, "hreg": 1.2, "mreg": 1.6,
 		"passive": {"id": "burn", "name": "Loud Fuse", "desc": "Attacks set heroes alight for 18 + 15% attack damage over 3s."},
 		"abilities": [
 			{"name": "Crate of Bangers", "kind": "blast", "desc": "Lob a crate of fireworks that goes off on landing.", "range": 8.5, "radius": 2.1, "delay": 0.55, "cast": 0.2, "cd": [8, -0.6], "mana": [50, 5], "dmg": [70, 40], "ad": 0.9, "type": "phys"},

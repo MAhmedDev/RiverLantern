@@ -51,10 +51,11 @@ func _draw() -> void:
 	txt(Vector2(60, 84), Game.TITLE, 56, Color(1.0, 0.82, 0.48), 0, serif, 8)
 	txt(Vector2(64, 114), Game.TAGLINE, 17, soft)
 	# Hero grid
+	draw_rect(Rect2(44, 134, 660, 362), Color(0.05, 0.045, 0.08, 0.55))
 	for i in 5:
 		var role: String = Heroes.ROLES[i]
 		var x := 60.0 + i * 128.0
-		txt(Vector2(x + 58, 158), role.capitalize(), 15, BRASS, 1)
+		txt(Vector2(x + 58, 158), role.capitalize(), 15, BRASS.lightened(0.25), 1)
 		var two := Heroes.for_role(role)
 		for j in 2:
 			var key: String = two[j]

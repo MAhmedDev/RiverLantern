@@ -628,6 +628,7 @@ func _consume_events() -> void:
 					fx.ring(world.cafes[e.i].pos, 4.0, Game.TEAM_COLOR[e.team], 0.8)
 			"horn":
 				traffic.warn()
+				hud.hints.tell("horn")
 			"tow":
 				if shown(e.u):
 					fx.ring(e.u.pos, 1.4, Heroes.DB[e.u.key].color, 0.4)

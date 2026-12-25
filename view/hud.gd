@@ -21,9 +21,12 @@ var over: Overlay
 var drawn_at_ms := -99
 var fog_shade: ImageTexture
 
+var hints := Hints.new()
+
 signal leave
 
 func _ready() -> void:
+	hints.game = game
 	var m := game.world.map
 	var img := Image.create_empty(GameMap.W, GameMap.H, false, Image.FORMAT_RGB8)
 	for y in GameMap.H:
@@ -166,6 +169,7 @@ func _process(dt: float) -> void:
 	feed = feed.filter(func(n: Dictionary) -> bool: return n.t < 7.0)
 	chat_lines = chat_lines.filter(func(n: Dictionary) -> bool: return n.t < 9.0)
 	pings = pings.filter(func(n: Dictionary) -> bool: return n.t < 3.0)
+	hints.tick(dt)
 	if not banner.is_empty():
 		banner.t += dt
 		if banner.t > banner.dur:
@@ -205,6 +209,8 @@ func _draw() -> void:
 		txt(Vector2(size.x * 0.5, size.y * 0.26 + 38), "%s's Great Oven has gone cold" % Game.TEAM[1 - game.world.winner], 20, PAPER, 1, serif, 6)
 	elif show_board or result >= 0:
 		_board()
+	if hints.now != "" and not modal() and result < 0:
+		_hint()
 	if shop_open and game.me:
 		_shop()
 	if menu_open:
@@ -443,6 +449,16 @@ func _minimap() -> void:
 	var vr := Rect2(map_rect.position + Vector2(game.ground_at(Vector2(0, size.y * 0.5)).x, tl.y) * k, Vector2(game.ground_at(Vector2(size.x, size.y * 0.5)).x - game.ground_at(Vector2(0, size.y * 0.5)).x, br.y - tl.y) * k)
 	draw_rect(vr.abs().intersection(map_rect), Color(1, 1, 1, 0.6), false, 1.0)
 
+## A first-time explanation, low on the left where nothing else lives.
+func _hint() -> void:
+	var a := clampf(minf(hints.age * 4.0, (Hints.SHOW - hints.age) * 2.0), 0.0, 1.0)
+	var l: Array = Hints.TEXT[hints.now]
+	var h := font.get_multiline_string_size(l[1], HORIZONTAL_ALIGNMENT_LEFT, 316, 14).y
+	var r := Rect2(20.0 - 30.0 * (1.0 - a), size.y - 340.0 - h, 348, h + 48.0)
+	panel(r, Color(INK, 0.90 * a), Color(BRASS, a), false)
+	txt(r.position + Vector2(16, 26), l[0], 17, Color(BRASS.lightened(0.25), a), 0, serif)
+	wrap_text(r.position + Vector2(16, 47), l[1], 316, 14, Color(PAPER, a))
+
 func _verdict() -> String:
 	return ("VICTORY" if result == 1 else "DEFEAT") if game.me else "%s WINS" % Game.TEAM[game.world.winner].to_upper()
 
@@ -573,7 +589,15 @@ func _menu() -> void:
 	button(Rect2(x, r.position.y + 186, 220, 30), "Sound: %d%%" % roundi(s.get("sound", 0.8) * 100), _step.bind("sound"), false, 13)
 	button(Rect2(x, r.position.y + 222, 220, 30), "Music: %d%%" % roundi(s.get("music", 0.4) * 100), _step.bind("music"), false, 13)
 	button(Rect2(x, r.position.y + 258, 220, 30), "Graphics: %s" % Menu.GRAPHICS[int(s.get("quality", 1))], _graphics, false, 13)
+	button(Rect2(x, r.position.y + 294, 220, 30), "Hints: %s" % ("on" if s.get("hints", true) else "off"), _hints, false, 13)
 	button(Rect2(x, r.position.y + 340, 220, 34), "Leave match", func() -> void: leave.emit())
+
+## Off, or on and told from the beginning again.
+func _hints() -> void:
+	game.settings["hints"] = not game.settings.get("hints", true)
+	game.settings["seen"] = []
+	hints.now = ""
+	game.sfx.play("click")
 
 func _graphics() -> void:
 	game.settings.quality = (int(game.settings.get("quality", 1)) + 1) % 3

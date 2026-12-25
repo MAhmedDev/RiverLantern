@@ -142,6 +142,13 @@ func _run() -> void:
 	await key(KEY_S)
 	await key(KEY_B)
 	check("B starts returning home", me.recall_end > 0.0)
+	hud.hints.now = ""
+	g.settings["seen"] = []
+	hud.hints.tell("horn")
+	var told: String = hud.hints.now
+	hud.hints.now = ""
+	hud.hints.tell("horn")
+	check("a hint is told once", told == "horn" and hud.hints.now == "")
 	# End the match and go back to the menu.
 	w.cores[1].hp = 1.0
 	for s in w.structures:

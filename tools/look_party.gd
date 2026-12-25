@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of short-lived things in a real match: impacts with their debris, bubbles, a falling oven, the end.
-## -- out=/dir only=scraps|bubble|tower|end [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
+## -- out=/dir only=scraps|bubble|tower|end|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
 func _initialize() -> void:
 	var o := {"out": "", "skip": "0", "only": "scraps"}
 	for a in OS.get_cmdline_user_args():
@@ -44,6 +44,12 @@ func _initialize() -> void:
 					w._kill(null, s)
 					break
 			await _shot(1.35, "%s/tower.png" % o.out)
+		"hint":
+			g.locked = true
+			g.hud.shop_open = false
+			g.settings["seen"] = []
+			g.hud.hints.tell(o.get("tell", "horn"))
+			await _shot(1.0, "%s/hint.png" % o.out)
 		"end":
 			g.focus = Vector2(130, 50)
 			w._kill(null, w.cores[1])

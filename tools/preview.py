@@ -20,6 +20,7 @@ def draw(k, W, H, mode):
     f = f"{k}_hi" if os.path.exists(f"{D}/{k}_hi.bin") else k; (P, N, C, S, K, *_), T, J = load(f); a = np.radians(-32); R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
     tl = np.radians(8 if mode == "face" else 16); X = np.array([[np.cos(tl), np.sin(tl), 0], [-np.sin(tl), np.cos(tl), 0], [0, 0, 1]]) @ R; p, n = P @ X.T, N @ X.T
     if mode == "face": c = (J["head"] + np.array([0, .11, 0])) @ X.T; sc = H / .46
+    if mode == "face": T = T[(np.abs(p[T].mean(1) - c)[:, 1:] < .30).all(1)]
     else: c = (p.min(0) + p.max(0)) / 2; sc = min(H / (np.ptp(p[:, 1]) * 1.06), W / (np.ptp(p[:, 2]) * 1.06))
     A = np.linalg.norm(np.cross(p[T[:, 1]] - p[T[:, 0]], p[T[:, 2]] - p[T[:, 0]]), axis=1) / 2 * sc * sc; cnt = np.clip(np.ceil(A * 5), 1, 900).astype(int); q = np.repeat(np.arange(len(T)), cnt); r = np.random.default_rng(0); u, v = r.random((2, len(q))); s = u + v > 1; u[s], v[s] = 1 - u[s], 1 - v[s]; w = np.stack([1 - u - v, u, v], 1)
     mix = lambda Z: (Z[T[q]] * w[..., None]).sum(1); pp, nn, cc, kk = mix(p), mix(n), mix(C), mix(K); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-6)
