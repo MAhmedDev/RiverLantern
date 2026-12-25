@@ -10,6 +10,7 @@ var my_team := 0
 var settings: Dictionary
 var sfx: Sfx
 var fx: Fx
+var debris: Debris
 var scenery: Scenery
 var hud: Hud
 var pointer: Pointer
@@ -55,6 +56,8 @@ func _ready() -> void:
 	_terrain()
 	fx = Fx.new()
 	add_child(fx)
+	debris = Debris.new(self)
+	add_child(debris)
 	cam = Camera3D.new()
 	cam.fov = 34
 	cam.far = 160
@@ -310,7 +313,7 @@ func _sync_shots(alpha: float) -> void:
 		n.visible = me == null or s.team == my_team or fog_at_point(p) > 0.4
 	for id: int in shot_views.keys():
 		if not live.has(id):
-			shot_views[id].queue_free()
+			debris.let_go(shot_views[id])
 			shot_views.erase(id)
 
 ## What each hero's straight shots look like: a sculpted object inside a streaming glow.
@@ -336,6 +339,10 @@ func _make_shot(s: Shot) -> Node3D:
 		l.light_energy = 1.8
 		l.omni_range = 3.0 + w * 2.0
 		n.add_child(l)
+		# On the ground below: exactly the area the shot strikes, so that near misses can be judged.
+		var mark := Fx.disc_mesh(w, Color(0.45, 0.8, 1.0, 0.30) if s.team == my_team else Color(1.0, 0.35, 0.22, 0.45), 0.75, 0.02)
+		mark.position.y = -0.92
+		n.add_child(mark)
 	elif s.src.kind == Unit.Kind.TOWER:
 		n.add_child(Fx.bolt_mesh(3.6, 1.5, c, 2.2))
 		var l := OmniLight3D.new()
@@ -409,13 +416,13 @@ func _sync_threads() -> void:
 		if me and me.alive and s.alive and s.team != my_team and s.kind == Unit.Kind.TOWER and s.pos.distance_to(me.pos) < World.TOWER_RANGE + 5.0:
 			near = s
 	if tower_ring == null:
-		tower_ring = Fx.disc_mesh(World.TOWER_RANGE + 0.5, Color(1.0, 0.30, 0.20, 0.55), 0.0, 0.012)
+		tower_ring = Fx.disc_mesh(World.TOWER_RANGE, Color(1.0, 0.30, 0.20, 0.55), 0.0, 0.012)
 		tower_ring.position.y = 0.09
 		add_child(tower_ring)
 	tower_ring.visible = near != null
 	if near:
 		tower_ring.position = Vector3(near.pos.x, 0.09, near.pos.y)
-		var inside := me.pos.distance_to(near.pos) < World.TOWER_RANGE + 0.5
+		var inside := me.pos.distance_to(near.pos) < World.TOWER_RANGE
 		tower_ring.material_override.set_shader_parameter("color", Color(1.0, 0.22, 0.14, 0.9) if near.target == me else Color(1.0, 0.45, 0.25, 0.55 if inside else 0.28))
 
 func _sync_lanterns(dt: float) -> void:
@@ -524,6 +531,7 @@ func _seen(p: Vector2) -> bool:
 
 func _consume_events() -> void:
 	for e in world.events:
+		debris.on_event(e)
 		match e.t:
 			"attack":
 				if shown(e.u) and views.has(e.u.id):
@@ -805,7 +813,14 @@ func _sync_aim() -> void:
 		aim_mark.visible = true
 		aim_mark.scale = Vector3.ONE * float(a.radius)
 		aim_mark.position = Vector3(p.x, 0.08, p.y)
-	elif aim_slot >= 0 and a.kind in ["line", "dash", "cone"]:
+	elif aim_slot >= 0 and a.kind in ["dash", "blink"]:
+		# Marks the landing spot by the same rule the match uses, walls included.
+		var to := ground_at(get_viewport().get_mouse_position()) - me.pos
+		var p := world.map.landing(me.pos, to.normalized(), r if a.get("stop", false) else clampf(to.length(), 1.5 if a.kind == "dash" else 0.0, r))
+		aim_mark.visible = true
+		aim_mark.scale = Vector3.ONE * 0.6
+		aim_mark.position = Vector3(p.x, 0.08, p.y)
+	elif aim_slot >= 0 and a.kind in ["line", "cone"]:
 		var dir := (ground_at(get_viewport().get_mouse_position()) - here).normalized()
 		var p := here + dir * r
 		aim_mark.visible = true
