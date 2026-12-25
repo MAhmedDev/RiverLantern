@@ -6,6 +6,7 @@ var music: AudioStreamPlayer
 var focus := Vector2.ZERO
 var volume := 0.8
 var last: Dictionary = {}
+var beds: Dictionary = {}       # name -> [player, how loud now, how loud it should be]: the sea and the street, which never stop
 
 func _ready() -> void:
 	for f: String in ["hit", "hit_big", "shoot", "tower_shot", "cast_magic", "cast_phys", "dash", "burst", "ult", "heal", "gold", "level", "kill", "death", "tower_fall", "cafe", "kick", "splat", "scooter", "miao", "squawk", "flutter", "bell", "rattle", "jackpot", "boss", "recall", "click", "buy", "horn", "win", "lose"]:
@@ -20,6 +21,33 @@ func _ready() -> void:
 	m.loop_end = int(m.get_length() * m.mix_rate)
 	music.stream = m
 	add_child(music)
+	for f: String in ["sea", "street"]:
+		var s: AudioStreamWAV = load("res://audio/%s.wav" % f)
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_end = int(s.get_length() * s.mix_rate)
+		var p := AudioStreamPlayer.new()
+		p.stream = s
+		p.volume_db = -80.0
+		add_child(p)
+		beds[f] = [p, 0.0, 0.0]
+	surround(0.6, 0.25)
+
+## How much of the sea and of the street can be heard here, 0 to 1.
+func surround(sea: float, street: float) -> void:
+	beds.sea[2] = sea * 0.34
+	beds.street[2] = street * 0.30
+
+func _process(dt: float) -> void:
+	for f: String in beds:
+		var b: Array = beds[f]
+		b[1] = lerpf(b[1], b[2] * volume, 1.0 - exp(-dt * 1.5))
+		var p: AudioStreamPlayer = b[0]
+		if b[1] > 0.004:
+			p.volume_db = linear_to_db(b[1])
+			if not p.playing:
+				p.play()
+		elif p.playing:
+			p.stop()
 
 func set_levels(master: float, music_vol: float) -> void:
 	volume = master

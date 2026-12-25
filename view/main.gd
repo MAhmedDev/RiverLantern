@@ -101,6 +101,7 @@ func _make_portraits() -> void:
 		vp.queue_free()
 
 func show_menu() -> void:
+	sfx.surround(0.6, 0.25)
 	menu = Menu.new()
 	menu.main = self
 	var layer := CanvasLayer.new()

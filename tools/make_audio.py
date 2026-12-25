@@ -24,7 +24,7 @@ def mix(*parts):
     return y
 def save(name, y, vol=.8, sr=SR):
     y = y / max(1e-6, np.abs(y).max()) * vol
-    if name != "music": fade = min(len(y), 400); y[-fade:] *= np.linspace(1, 0, fade)
+    if name not in ("music", "sea", "street"): fade = min(len(y), 400); y[-fade:] *= np.linspace(1, 0, fade)
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((y * 32767).astype("<i2").tobytes())
 def voice(f, d, formants, k=8):
@@ -105,4 +105,25 @@ save("flutter", mix(*[(i * .042 + .004 * (i % 3), noise(.05, .014, .03, .22) * (
 save("bell", mix(*[(i * .21, bell(1180 if i % 2 else 1240, .5, .16)) for i in range(5)]), .4)                                      # the crier's hand bell
 save("rattle", mix(*[(i * .055 + .012 * (i % 4), noise(.05, .008, .25, .8) + tone(900 + 170 * (i * 5 % 7), .05, .001, .012) * .5) for i in range(14)]), .45)      # wooden tiles in a basket
 save("jackpot", mix(*[p for i, n in enumerate("A4 C#5 E5 A5 E5 A5".split()) for p in ((i * .085, pluck(hz(n), .7, .6)), (i * .085, bell(hz(n) * 2, .5, .12) * .25))]), .5)
+
+# Two quiet beds that never stop: the sea by the quay, and the street. Low rate, and the end is laid over the beginning so that they loop.
+def loop(y, over): n = len(y) - over; k = np.linspace(0, 1, over); z = y[:n].copy(); z[:over] = z[:over] * np.sqrt(k) + y[n:] * np.sqrt(1 - k); return z
+def slow(d, every, lo, hi): n = int(d / every) + 3; return np.interp(np.arange(int(SR * d)) / SR, np.arange(n) * every, rng.uniform(lo, hi, n))      # something that wanders
+def hiss(d, lo, hi): n = np.fft.rfft(rng.standard_normal(int(SR * d))); f = np.linspace(0, SR / 2, len(n)); n *= np.exp(-(np.log(np.maximum(f, 1) / np.sqrt(lo * hi)) / np.log(hi / lo) * 1.6) ** 2); y = np.fft.irfft(n, int(SR * d)); return y / np.abs(y).max()
+def half(y): y = np.fft.irfft(np.fft.rfft(y)[:len(y) // 4 + 1], len(y) // 2); return y / np.abs(y).max()
+D = 18.0; x = t(D); sea = hiss(D, 90, 420) * (.45 + .55 * np.sin(np.pi * x / 4.5) ** 2) + hiss(D, 900, 3200) * .30 * np.clip(np.sin(np.pi * (x - .9) / 4.5), 0, 1) ** 6 + hiss(D, 300, 900) * .25 * slow(D, .35, 0, 1)      # swell, and the wash at the top of it
+for at in (3.1, 3.7, 12.4): c = voice([1250, 1900, 1500, 1150], .34, [(1, [1900, 2600, 2100])]) * .10; i = int(at * SR); sea[i:i + len(c)] += c                      # a gull, some way off
+save("sea", half(loop(sea, int(SR * 2))), .5, SR // 2)
+D = 20.0; street = hiss(D, 160, 700) * .05
+for who in range(14):                                                                                                       # people talking, none of it words
+    at = rng.uniform(0, 1.5); f = rng.choice([115, 130, 150, 190, 215, 240]) * rng.uniform(.92, 1.08); far = rng.uniform(.25, 1)
+    while at < D - 1.2:
+        for syl in range(rng.integers(3, 9)):
+            if at > D - .5: break
+            d = rng.uniform(.10, .22); a, b = rng.choice([[750, 1200], [500, 1850], [350, 2200], [480, 900], [350, 780]]); c = voice([f * rng.uniform(.9, 1.25), f * rng.uniform(.85, 1.1)], d, [(1, [a, a]), (.5, [b, b])]); i = int(at * SR); street[i:i + len(c)] += c * .10 * far; at += d * rng.uniform(.85, 1.15)
+        at += rng.uniform(.5, 3.5)
+for q in range(16): c = bell(rng.uniform(2300, 3900), .18, .035) * rng.uniform(.02, .07); i = int(rng.uniform(0, D - .4) * SR); street[i:i + len(c)] += c      # cups and spoons
+c = engine(3.2) * np.sin(np.pi * np.linspace(0, 1, int(SR * 3.2))) ** 2 * .05; i = int(11 * SR); street[i:i + len(c)] += c                      # a scooter, two streets away
+street = np.fft.irfft(np.fft.rfft(street) * np.exp(-(np.linspace(0, SR / 2, len(street) // 2 + 1) / 3000) ** 2), len(street))
+save("street", half(loop(street, int(SR * 2))), .5, SR // 2)
 print("wrote", len(os.listdir(OUT)), "files")

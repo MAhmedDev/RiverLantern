@@ -156,6 +156,8 @@ func _process(dt: float) -> void:
 	_sync_aim()
 	scenery.follow(focus, world.heroes)
 	sfx.focus = focus
+	var sea := maxf(clampf(1.0 - (96.0 - focus.y) / 24.0, 0.0, 1.0), 0.45 * clampf(1.0 - (absf(focus.x - 80.0) - 7.0) / 9.0, 0.0, 1.0))
+	sfx.surround(sea, (1.0 - 0.6 * sea) * lerpf(1.0, 0.35, smoothstep(780.0, 1200.0, world.t)))
 	hud.refresh()
 
 var pan_speed := Vector2.ZERO
