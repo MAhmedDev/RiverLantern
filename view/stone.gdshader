@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://view/screen.gdshaderinc"
 // Triplanar rock or bark for props, with moss settling on upward faces.
 uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_n : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -17,7 +18,7 @@ void vertex() {
 void fragment() {
 	vec3 n0 = normalize(wn); vec3 w = pow(abs(n0), vec3(4.0)); w /= w.x + w.y + w.z;
 	vec2 ux = vec2(wp.z, -wp.y) / scale; vec2 uy = wp.xz / scale; vec2 uz = vec2(wp.x, -wp.y) / scale;
-	vec3 a = texture(tex_a, ux).rgb * w.x + texture(tex_a, uy).rgb * w.y + texture(tex_a, uz).rgb * w.z;
+	vec3 a = IN(texture(tex_a, ux).rgb) * w.x + IN(texture(tex_a, uy).rgb) * w.y + IN(texture(tex_a, uz).rgb) * w.z;
 	vec3 o = texture(tex_o, ux).rgb * w.x + texture(tex_o, uy).rgb * w.y + texture(tex_o, uz).rgb * w.z;
 	vec2 dx = texture(tex_n, ux).rg * 2.0 - 1.0; vec2 dy = texture(tex_n, uy).rg * 2.0 - 1.0; vec2 dz = texture(tex_n, uz).rg * 2.0 - 1.0;
 	vec3 n = normalize(n0 + vec3(0.0, dx.y, dx.x) * w.x + vec3(dy.x, 0.0, -dy.y) * w.y + vec3(dz.x, dz.y, 0.0) * w.z);
@@ -30,4 +31,5 @@ void fragment() {
 	ALBEDO = a * mix(vec3(0.20, 0.24, 0.36), vec3(1.0), fog) * mix(vec3(1.0), vec3(0.64, 0.68, 0.78), dusk);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	AO = o.r; AO_LIGHT_AFFECT = 0.5; ROUGHNESS = mix(o.g, 0.95, mo);
+	OUT_ALBEDO
 }

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled;
+#include "res://view/screen.gdshaderinc"
 // A shower. One mesh of many small quads: some fall as streaks, the others lie flat where drops land and spread as rings. Nothing here is moved by the
 // processor: every quad knows its number, and works out from the time where it is.
 global uniform sampler2D ground_tex : filter_linear, repeat_disable;
@@ -30,4 +31,5 @@ void fragment() {
 	if (rings > 0.5) { float r = length(UV * 2.0 - 1.0); ALPHA = smoothstep(0.62, 0.80, r) * smoothstep(1.0, 0.86, r) * (1.0 - life) * 0.55; }
 	else { ALPHA = 0.42 * sin(UV.y * 3.1416) * smoothstep(0.0, 0.06, life); }
 	ALBEDO = c;
+	OUT_ALBEDO
 }

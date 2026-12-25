@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode depth_draw_always, specular_schlick_ggx, cull_disabled;
+#include "res://view/screen.gdshaderinc"
 // The harbour channel and the bay: see-through at the banks, dark in the middle, and a mirror. It is the only place the sky can be seen: gold from the
 // the west, blue from the east, stars once it is night. The line where the two meet drifts toward the side that is losing.
 uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear_mipmap;
@@ -33,13 +34,13 @@ void fragment() {
 	if (gap2 < 0.0) { suv = SCREEN_UV; gap2 = gap; }
 	float court = smoothstep(6.4, 5.0, distance(q, vec2(80.0, 30.0)));       // dark and warm round The Mountain's island
 	float mire = smoothstep(9.5, 5.0, distance(q, vec2(80.0, 70.0)));        // Parthenope's cove: clear turquoise
-	vec3 bed = textureLod(screen_tex, suv, clamp(gap2, 0.0, 1.0) * 1.5).rgb;
+	vec3 bed = IN(textureLod(screen_tex, suv, clamp(gap2, 0.0, 1.0) * 1.5).rgb);
 	float murk = 1.0 - exp(-gap2 * mix(1.9, 1.15, court) * (1.0 - mire * 0.35));
 	float inside = step(q.y, 100.0); float fog = mix(0.75, texture(fog_tex, q / vec2(160.0, 100.0)).r, inside); float lit = mix(0.25, 1.0, fog);
 	// Slow current: long soft streaks drawn out along the river
 	float cur = texture(noise_tex, vec2(q.x / 7.0 + rip.x * 0.10, q.y / 34.0 - TIME * 0.016)).r * 0.6 + texture(noise_tex, vec2(q.x / 3.1 + rip.y * 0.12, q.y / 19.0 - TIME * 0.026)).g * 0.4;
 	float streak = smoothstep(0.50, 0.76, cur); float dark = smoothstep(0.50, 0.24, cur);
-	vec3 body = mix(shallow.rgb, deep.rgb, smoothstep(0.2, 0.95, murk)); body = mix(body, vec3(0.010, 0.230, 0.240), mire * 0.70); body = mix(body, vec3(0.050, 0.022, 0.016), court * 0.8); body *= mix(1.0, 0.45, dusk) * lit;
+	vec3 body = mix(IN(shallow.rgb), IN(deep.rgb), smoothstep(0.2, 0.95, murk)); body = mix(body, vec3(0.010, 0.230, 0.240), mire * 0.70); body = mix(body, vec3(0.050, 0.022, 0.016), court * 0.8); body *= mix(1.0, 0.45, dusk) * lit;
 	// The sky in the water
 	vec3 n = normalize(vec3(rip.x * 0.34, 1.0, -rip.y * 0.34)); vec3 view = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD); vec3 r = reflect(view, n); vec2 sky = r.xz / (r.y + 0.25);
 	float side = smoothstep(-3.4, 3.4, q.x - seam + rip.x * 2.6 + (cur - 0.5) * 5.0 + sin(q.y * 0.19 + TIME * 0.05) * 1.1);
@@ -59,7 +60,7 @@ void fragment() {
 		vec3 rv = (VIEW_MATRIX * vec4(normalize(vec3(r.x, max(r.y, 0.05), r.z)), 0.0)).xyz; vec3 at = VERTEX; float len = 0.35; vec3 found = vec3(0.0); float ok = 0.0;
 		for (int i = 0; i < mirror_steps; i++) {
 			at += rv * len; len *= 1.16; vec4 c = PROJECTION_MATRIX * vec4(at, 1.0); vec2 u = c.xy / c.w * 0.5 + 0.5; if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) { break; }
-			float behind = -at.z - eye_depth(u, INV_PROJECTION_MATRIX); if (behind > 0.0 && behind < len * 2.2 + 0.6) { vec2 e = smoothstep(vec2(0.0), vec2(0.12), u) * smoothstep(vec2(1.0), vec2(0.88), u); ok = e.x * e.y; found = textureLod(screen_tex, u, 1.0).rgb; break; }
+			float behind = -at.z - eye_depth(u, INV_PROJECTION_MATRIX); if (behind > 0.0 && behind < len * 2.2 + 0.6) { vec2 e = smoothstep(vec2(0.0), vec2(0.12), u) * smoothstep(vec2(1.0), vec2(0.88), u); ok = e.x * e.y; found = IN(textureLod(screen_tex, u, 1.0).rgb); break; }
 		}
 		sheen = mix(sheen, found * 1.25, ok * 0.85); mirror = mix(mirror, max(mirror, 0.42), ok);
 	}
@@ -73,4 +74,5 @@ void fragment() {
 	EMISSION = (body * (0.32 + streak * 0.40) * murk * (1.0 - sk) + sheen * sk + mix(vec3(0.34, 0.36, 0.26), vec3(0.20, 0.22, 0.36), dusk) * net * 0.45) * lit + bed * (1.0 - murk) * (1.0 - foam * 0.6) * (1.0 - scum) * vec3(0.78, 0.94, 0.92);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(rip.x * 0.28, 1.0, -rip.y * 0.28)), 0.0)).xyz);
 	ROUGHNESS = mix(0.24, 0.7, max(foam, scum)); SPECULAR = 0.36; METALLIC = 0.0;
+	OUT_ALBEDO OUT_EMISSION
 }

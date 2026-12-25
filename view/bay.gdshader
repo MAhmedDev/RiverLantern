@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled;
+#include "res://view/screen.gdshaderinc"
 // The bay behind the title: evening sky lying on the water, with a road of light under the sun.
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 varying vec3 wp;
@@ -10,4 +11,5 @@ void fragment() {
 	vec3 c = mix(vec3(0.045, 0.070, 0.150), vec3(0.62, 0.31, 0.24), far); c = mix(c, c * 1.55 + vec3(0.05, 0.02, 0.01), smoothstep(0.48, 0.66, w)); c *= 0.80 + 0.30 * smoothstep(0.40, 0.55, b);
 	vec2 s = normalize(vec2(-0.4067, -0.9135)); float road = pow(max(0.0, dot(normalize(v.xz), s)), 160.0) * smoothstep(0.46, 0.68, w + far * 0.10);
 	ALBEDO = c + vec3(1.0, 0.62, 0.30) * road * 1.5;
+	OUT_ALBEDO
 }

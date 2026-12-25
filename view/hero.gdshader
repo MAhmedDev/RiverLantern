@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
+#include "res://view/screen.gdshaderinc"
 // Sculpted characters. Colour, baked contact shade, roughness, metal and glow live on the mesh; fine weave, scratches and grain
 // come from tiling textures projected in the rest pose, so they stay glued to the body while it moves.
 uniform sampler2D cloth_n : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -27,7 +28,7 @@ void fragment() {
 	float nz = texture(noise_tex, rest.xy * 1.9 + rest.z).g; float grime = texture(noise_tex, rest.zy * 0.8 + rest.x * 0.5).r;
 	if (print_ > 50.0) {             // sailor's stripes
 		float f = fract(print_); float aa = clamp(fwidth(print_), 0.01, 0.5); float s = smoothstep(0.0, aa, f) * smoothstep(0.45 + aa, 0.45, f); s = mix(s, 0.45, smoothstep(0.35, 0.5, aa));
-		c = mix(c, ink.rgb * (0.80 + 0.35 * nz), s);
+		c = mix(c, IN(ink.rgb) * (0.80 + 0.35 * nz), s);
 	} else if (print_ < -2.5) {      // moons and stars, in gold thread
 		vec2 q = vec2(atan(rest.z, rest.x) * 2.4, rest.y / 0.105); q.x += 0.5 * mod(floor(q.y), 2.0); vec2 cell = floor(q); float h = fract(abs(sin(dot(cell, vec2(12.9, 78.2))) * 43758.5)); float aa = clamp(fwidth(q.x) + fwidth(q.y), 0.02, 0.4);
 		vec2 o = fract(q) - 0.5; o.x *= 1.15; float r = length(o); float a = atan(o.y, o.x) + h * 6.0; float star = r - 0.17 * (1.0 + 0.55 * cos(a * 5.0)); float moon = max(r - 0.27, 0.25 - length(o - vec2(0.13, 0.05)));
@@ -39,7 +40,7 @@ void fragment() {
 	} else if (print_ < -0.5) {      // little flowers
 		vec2 q = rest.yz / 0.062; vec2 cell = floor(q); float h = fract(abs(sin(dot(cell, vec2(12.9, 78.2))) * 43758.5)); float aa = clamp(fwidth(q.x) + fwidth(q.y), 0.02, 0.4);
 		vec2 o = fract(q) - 0.5 - vec2(cos(h * 6.28), sin(h * 6.28)) * 0.16; float r = length(o); float petal = 0.23 + 0.07 * cos(atan(o.y, o.x) * 5.0 + h * 20.0); float on = step(h, 0.72);
-		c = mix(c, ink.rgb, smoothstep(petal + aa * 0.5, petal - aa * 0.5, r) * on); c = mix(c, vec3(0.95, 0.58, 0.04), smoothstep(0.10 + aa * 0.5, 0.10 - aa * 0.5, r) * on);
+		c = mix(c, IN(ink.rgb), smoothstep(petal + aa * 0.5, petal - aa * 0.5, r) * on); c = mix(c, vec3(0.95, 0.58, 0.04), smoothstep(0.10 + aa * 0.5, 0.10 - aa * 0.5, r) * on);
 	}
 	vec3 d = vec3(0.0); float k = 0.0;
 	float crease = 0.0;
@@ -72,6 +73,7 @@ void fragment() {
 	ROUGHNESS = rough; METALLIC = metal;
 	AO = COLOR.a; AO_LIGHT_AFFECT = 0.65;
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.2);
-	EMISSION += rim.rgb * edge * rim_power * (0.35 + 0.65 * COLOR.a) * (0.25 + c) + flash.rgb * flash.a * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2) * 2.6;   // a hit lights the outline and leaves the sculpt readable
+	EMISSION += IN(rim.rgb) * edge * rim_power * (0.35 + 0.65 * COLOR.a) * (0.25 + c) + IN(flash.rgb) * flash.a * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2) * 2.6;   // a hit lights the outline and leaves the sculpt readable
 	if (dissolve > 0.0) { float q = texture(noise_tex, rest.xy * 1.4 + rest.z * 0.6).g; if (q < dissolve) { discard; } EMISSION += vec3(1.0, 0.6, 0.2) * smoothstep(dissolve + 0.09, dissolve, q) * 4.0; }
+	OUT_ALBEDO OUT_EMISSION
 }

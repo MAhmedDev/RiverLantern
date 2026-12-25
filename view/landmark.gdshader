@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://view/screen.gdshaderinc"
 // The landmarks, gates and walls sculpted by tools/make_landmarks.py. Vertex data: colour + baked shading, roughness + metal, surface kind + glow.
 uniform sampler2D rock_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_n : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -22,7 +23,7 @@ void fragment() {
 	vec3 c = COLOR.rgb; float rough = surf.x; float metal = surf.y; float ao = COLOR.a; vec3 d = vec3(0.0); float k = 0.0; vec3 e = vec3(0.0);
 	float grime = texture(noise_tex, p.zy * 0.23 + p.x * 0.17).r; float nz = texture(noise_tex, p.xy * 0.61 + p.z * 0.37).g; float night = mix(0.40, 1.0, dusk);
 	if (kind == 5.0) {
-		vec3 r = texture(rock_a, p.zy * 0.34).rgb * w.x + texture(rock_a, p.xz * 0.34).rgb * w.y + texture(rock_a, p.xy * 0.34).rgb * w.z;
+		vec3 r = IN(texture(rock_a, p.zy * 0.34).rgb) * w.x + IN(texture(rock_a, p.xz * 0.34).rgb) * w.y + IN(texture(rock_a, p.xy * 0.34).rgb) * w.z;
 		c *= 0.45 + r * 1.55; d = tri_n(rock_n, p * 0.34, w); k = 0.9; rough = clamp(rough + (nz - 0.5) * 0.2, 0.3, 1.0);
 		float mo = smoothstep(0.66, 1.05, up_n * 0.92 + (grime - 0.5) * 1.3) * moss * mossy; c = mix(c, vec3(0.075, 0.095, 0.036) * (0.6 + nz), mo); rough = mix(rough, 0.95, mo);
 	}
@@ -36,4 +37,5 @@ void fragment() {
 	NORMAL = normalize(NORMAL + d * vec3(1.0, 1.0, 0.0) * k * 0.5);
 	if (use_fog) { vec2 uv = base.xz / vec2(160.0, 100.0); float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0); float fog = mix(0.6, texture(fog_tex, uv).r, inside); c *= mix(vec3(0.30, 0.34, 0.46), vec3(1.0), fog); e *= mix(0.6, 1.0, fog); }
 	ALBEDO = min(c, vec3(1.0)) * mix(1.0, 0.80, dusk); ROUGHNESS = rough; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.55; EMISSION = e;
+	OUT_ALBEDO OUT_EMISSION
 }

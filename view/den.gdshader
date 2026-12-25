@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://view/screen.gdshaderinc"
 // The floor of an animal's den: rings of cut stone, a border of glazed tiles and the animal's sign in the middle.
 // The border is lit while the animal is at home. While it is away the light runs round once, and is full when it comes back.
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
@@ -42,16 +43,17 @@ void fragment() {
 	float at = atan(p.y, p.x) / 6.2832; float cell = fract(at * 36.0); float even = step(0.5, fract(at * 18.0));
 	float band = smoothstep(3.42 - aa, 3.42 + aa, r) * smoothstep(4.12 + aa, 4.12 - aa, r);
 	float gap = smoothstep(0.03, 0.09, min(cell, 1.0 - cell)); float lozenge = smoothstep(0.03, -0.03, abs(cell - 0.5) + abs(r - 3.77) - 0.24);
-	vec3 glaze = mix(vec3(0.46, 0.43, 0.36), hue.rgb * 0.46, even); glaze = mix(glaze, mix(hue.rgb * 0.46, vec3(0.50, 0.46, 0.38), even), lozenge);
+	vec3 glaze = mix(vec3(0.46, 0.43, 0.36), IN(hue.rgb) * 0.46, even); glaze = mix(glaze, mix(IN(hue.rgb) * 0.46, vec3(0.50, 0.46, 0.38), even), lozenge);
 	c = mix(c, mix(vec3(0.08, 0.06, 0.05), glaze, gap), band);
 	float thread = smoothstep(0.05 + aa, 0.05, abs(r - 3.34)) + smoothstep(0.05 + aa, 0.05, abs(r - 4.16)); c = mix(c, vec3(0.36, 0.23, 0.07), clamp(thread, 0.0, 1.0));
 	float d = emblem(p / 1.28) * 1.28; float ea = fwidth(d); float plate = smoothstep(2.35 + aa, 2.35 - aa, r); c = mix(c, vec3(0.300, 0.262, 0.205) * (0.85 + 0.25 * mid.g), plate * (0.55 + 0.45 * st.x));
-	float ring2 = smoothstep(0.07 + aa, 0.07, abs(r - 2.35)); c = mix(c, hue.rgb * 0.45, ring2);
-	float in_ = smoothstep(ea, -ea, d); c = mix(c, vec3(0.06, 0.04, 0.03), smoothstep(0.10 + ea, 0.10 - ea, d) * 0.8); c = mix(c, mix(hue.rgb, vec3(0.10, 0.08, 0.07), 0.55) * 0.42 * (0.85 + 0.3 * st.y), in_);
+	float ring2 = smoothstep(0.07 + aa, 0.07, abs(r - 2.35)); c = mix(c, IN(hue.rgb) * 0.45, ring2);
+	float in_ = smoothstep(ea, -ea, d); c = mix(c, vec3(0.06, 0.04, 0.03), smoothstep(0.10 + ea, 0.10 - ea, d) * 0.8); c = mix(c, mix(IN(hue.rgb), vec3(0.10, 0.08, 0.07), 0.55) * 0.42 * (0.85 + 0.3 * st.y), in_);
 	c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))) * 0.62, c, 0.35 + 0.65 * home);
 	float fog = mix(0.55, 1.0, texture(fog_tex, wp.xz / vec2(160.0, 100.0)).r);
 	float run = step(fract(at + 0.25), turn) * (1.0 - home);
 	float lit = max(home * (0.75 + 0.25 * sin(TIME * 2.2)), run * 0.7) * band;
-	ALBEDO = c * fog; EMISSION = hue.rgb * (lit * 0.22); ROUGHNESS = mix(0.85, 0.32, max(band, in_)); SPECULAR = 0.45;
+	ALBEDO = c * fog; EMISSION = IN(hue.rgb) * (lit * 0.22); ROUGHNESS = mix(0.85, 0.32, max(band, in_)); SPECULAR = 0.45;
 	ALPHA = smoothstep(4.24 + aa, 4.24 - aa, r) * 0.97;
+	OUT_ALBEDO OUT_EMISSION
 }

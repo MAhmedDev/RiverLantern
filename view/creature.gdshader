@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
+#include "res://view/screen.gdshaderinc"
 // Minions, monsters, ovens and coffee bars. No skeleton: every point knows its limb (CUSTOM1.w: channel + strength) and where that
 // limb turns (CUSTOM1.xyz), so walking, striking, flickering and dying cost the processor two numbers per creature per frame.
 uniform sampler2D cloth_n : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -83,7 +84,7 @@ void fragment() {
 	float grime = texture(noise_tex, p.zy * 0.8 + p.x * 0.5).r; float nz = texture(noise_tex, p.xy * 1.9 + p.z).g;
 	vec3 d = vec3(0.0); float k = 0.0;
 	if (kind == 5.0) {
-		vec3 r = texture(rock_a, p.zy * 0.45).rgb * w.x + texture(rock_a, p.xz * 0.45).rgb * w.y + texture(rock_a, p.xy * 0.45).rgb * w.z;
+		vec3 r = IN(texture(rock_a, p.zy * 0.45).rgb) * w.x + IN(texture(rock_a, p.xz * 0.45).rgb) * w.y + IN(texture(rock_a, p.xy * 0.45).rgb) * w.z;
 		c *= 0.45 + r * 1.55; d = tri_n(rock_n, p * 0.45, w); k = 0.9; rough = clamp(rough + (nz - 0.5) * 0.2, 0.3, 1.0);
 	}
 	else if (kind == 1.0) { d = tri_n(cloth_n, p * 1.6, w); k = 0.30; c *= 0.84 + 0.30 * grime; }
@@ -107,13 +108,13 @@ void fragment() {
 			float fh = flame > 0.5 ? fire.x : 0.30; float heat = 0.49 + core * 0.40 - fh * 0.84 + (n - 0.5) * 1.7;
 			float rag = texture(noise_tex, q * vec2(4.6, 2.2) + 0.13).b * 0.7 + n1 * 0.3; if (flame > 0.5 && big > 0.2 && rag < (fh - 0.62) * 1.15) { discard; }          // tips tear into rags
 			if (flame > 0.5 && dot(NORMAL, VIEW) < 0.05) { heat = max(heat, 0.46 + 0.4 * n2); }          // and glow inside
-			vec3 b = c * flame_tint.rgb; if (mouth) { b = mix(b, vec3(1.0, 0.72, 0.32), 0.8); }
-			b = mix(b, flame_tint.rgb, 0.4); vec3 deep_ = b * vec3(0.44, 0.055, 0.008); vec3 mid = b * vec3(0.90, 0.25, 0.018); vec3 hot = b * vec3(1.15, 0.66, 0.08);          // the tone curve bleaches whatever is bright, so these are darker and redder than they look
+			vec3 b = c * IN(flame_tint.rgb); if (mouth) { b = mix(b, vec3(1.0, 0.72, 0.32), 0.8); }
+			b = mix(b, IN(flame_tint.rgb), 0.4); vec3 deep_ = b * vec3(0.44, 0.055, 0.008); vec3 mid = b * vec3(0.90, 0.25, 0.018); vec3 hot = b * vec3(1.15, 0.66, 0.08);          // the tone curve bleaches whatever is bright, so these are darker and redder than they look
 			SPECULAR = 0.0;          // fire reflects nothing; with the sky on it, it looked like paper
 			e = mix(mix(deep_, mid, smoothstep(0.10, 0.34, heat)), hot, smoothstep(0.55, 0.85, heat)) * state.z; c = vec3(0.0);
 		}
 		else { e = c * glow * (0.85 + 0.15 * sin(TIME * 5.0 + rest.y * 9.0)) * mix(0.15, 1.0, state.z); }
-	} else if (glow > 0.0) { e = c * c * glow * 1.7 * flame_tint.rgb * state.z * (0.9 + 0.1 * sin(TIME * 11.0 + pose.w * 20.0)); }
+	} else if (glow > 0.0) { e = c * c * glow * 1.7 * IN(flame_tint.rgb) * state.z * (0.9 + 0.1 * sin(TIME * 11.0 + pose.w * 20.0)); }
 	if (building > 0.5) {
 		vec2 uv = base.xz / vec2(160.0, 100.0); float fog = texture(fog_tex, clamp(uv, vec2(0.0), vec2(1.0))).r; c *= mix(vec3(0.30, 0.34, 0.46), vec3(1.0), fog); e *= mix(0.6, 1.0, fog);
 	}
@@ -126,4 +127,5 @@ void fragment() {
 	if (kind != 0.0 && kind != 5.0) { c = deep(c); }
 	ALBEDO = min(c * mix(1.12, 1.0, building), vec3(1.0)); ROUGHNESS = rough; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.55;
 	EMISSION = e + vec3(0.75, 0.85, 1.0) * edge * 0.36 * (0.35 + 0.65 * ao) * (0.25 + c) * (1.0 - building) + vec3(1.0, 0.55, 0.42) * state.x * (0.18 + edge * 0.6);
+	OUT_ALBEDO OUT_EMISSION
 }

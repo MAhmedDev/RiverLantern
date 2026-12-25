@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, specular_schlick_ggx;
+#include "res://view/screen.gdshaderinc"
 // Water leaving the aqueduct: glassy at the lip, torn white where it lands. UV.y runs downstream.
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
@@ -11,4 +12,5 @@ void fragment() {
 	float fog = mix(0.35, 1.0, texture(fog_tex, clamp(wp.xz / vec2(160.0, 100.0), 0.0, 1.0)).r);
 	ALBEDO = mix(vec3(0.06, 0.20, 0.22), vec3(0.72, 0.80, 0.80), foam) * fog; ROUGHNESS = 0.3; SPECULAR = 0.4;
 	ALPHA = clamp(foam + (1.0 - smoothstep(0.56, 0.72, UV.y)) * 0.62, 0.0, 1.0) * smoothstep(1.0, 0.75, UV.y) * smoothstep(0.0, 0.06, UV.x) * smoothstep(1.0, 0.94, UV.x);
+	OUT_ALBEDO
 }

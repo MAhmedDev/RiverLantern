@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
+#include "res://view/screen.gdshaderinc"
 // A pigeon. UV.x says how much a point belongs to a wing, UV.y how much to the head. INSTANCE_CUSTOM: x flying 0-1, y seed.
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 varying vec3 at;
@@ -16,4 +17,5 @@ void vertex() {
 void fragment() {
 	float fog = texture(fog_tex, clamp(at.xz / vec2(160.0, 100.0), vec2(0.0), vec2(1.0))).r;
 	ALBEDO = COLOR.rgb * mix(vec3(0.30, 0.34, 0.46), vec3(1.0), fog); ROUGHNESS = 0.75; BACKLIGHT = COLOR.rgb * 0.2;
+	OUT_ALBEDO
 }

@@ -219,7 +219,7 @@ static func _shell(code: String) -> String:
 	var head := code.substr(0, i)
 	var r := head.find("render_mode")
 	head = head.substr(0, r) + "render_mode unshaded, cull_front, shadows_disabled, fog_disabled;\nuniform vec4 line : source_color = vec4(1.0);" + head.substr(head.find(";", r) + 1)
-	return head + GROW + "}\nvoid fragment() { ALBEDO = line.rgb * 1.4; }\n"
+	return head + GROW + "}\nvoid fragment() { ALBEDO = IN(line.rgb) * 1.4; OUT_ALBEDO }\n"
 
 # ---------------------------------------------------------------- cursor pictures
 

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://view/screen.gdshaderinc"
 // Leaves, ferns, grass and reeds. Vertex colour alpha says how far a point may sway; heroes push plants aside.
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
@@ -47,7 +48,7 @@ void fragment() {
 		// sharper (much sharper shimmers when the camera moves: tools/stroll.sh measures it),
 		// and raise the cut-off with distance by what keeps the same share of the card covered (measured per cell).
 		vec2 du = dFdx(UV) * vec2(1536.0, 512.0); vec2 dv = dFdy(UV) * vec2(1536.0, 512.0); float lod = clamp(0.5 * log2(max(max(dot(du, du), dot(dv, dv)), 1.0)) - 0.3, 0.0, 5.0);
-		vec4 t = textureLod(atlas, UV, lod); float cell = floor(UV.x * 3.0);
+		vec4 t = textureLod(atlas, UV, lod); t.rgb = IN(t.rgb); float cell = floor(UV.x * 3.0);
 		ALPHA = t.a; ALPHA_SCISSOR_THRESHOLD = 0.42 + min(lod, 4.0) * (cell < 0.5 ? 0.036 : (cell < 1.5 ? 0.024 : 0.046));
 		c *= t.rgb * 1.25;
 	} else { c *= mix(0.42, 1.18, UV.y); }
@@ -67,4 +68,5 @@ void fragment() {
 	ALBEDO = max(c, vec3(0.0)) * shade;
 	BACKLIGHT = c * shade * glow_through;
 	ROUGHNESS = 0.72; SPECULAR = 0.25;
+	OUT_ALBEDO
 }

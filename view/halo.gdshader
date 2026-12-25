@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://view/screen.gdshaderinc"
 // The glow in the air round street lamps and coloured bulbs once it gets dark. INSTANCE_CUSTOM: size, flicker, strength, and how much of it shows by day.
 uniform float dusk = 0.0;
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, diffuse_burley, specular_disabled;
+#include "res://view/screen.gdshaderinc"
 // Where the scooters cross: two rubbed wheel tracks, and arrows that run along them once the horn has sounded.
 uniform float warn = 0.0;
 uniform float clock = 0.0;
@@ -15,4 +16,5 @@ void fragment() {
 	float fog = mix(0.4, 1.0, texture(fog_tex, wp.xz / vec2(160.0, 100.0)).r);
 	ALBEDO = mix(vec3(0.03), vec3(0.62, 0.58, 0.50), dash) * fog; EMISSION = vec3(1.0, 0.42, 0.06) * arrow * warn * 1.3;
 	ALPHA = max(max(rubber * 0.42, dash * 0.55), arrow * warn * 0.75); ROUGHNESS = 0.9;
+	OUT_ALBEDO OUT_EMISSION
 }

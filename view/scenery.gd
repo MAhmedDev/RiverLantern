@@ -58,11 +58,14 @@ func build(map_: GameMap, quality_: int, mask: Texture2D) -> void:
 
 # ---------------------------------------------------------------- light and sky
 
-## In a browser (WebGL) there is none of the lit haze that softens shadows and highlights on a computer. Softer light and a little plain fog
-## bring the picture back close to it.
+## In a browser (WebGL). The shaders take care of its other way with colours: view/screen.gdshaderinc.
 static var plain := RenderingServer.get_current_rendering_method() == "gl_compatibility"
-static var trim: Dictionary = {"sun": 0.72, "ambient": 1.9, "exposure": 0.95, "contrast": 0.88, "saturation": 1.1} if plain else {"sun": 1.0, "ambient": 1.0, "exposure": 1.0, "contrast": 1.0, "saturation": 1.0}
-const HAZE := 0.20                    # how bright that fog is in the late sun
+
+## A browser draws the light that casts shadows in a pass of its own and adds it to a picture that is in screen colours already. There the same
+## sun is twice as bright and has lost its warmth: less of it, in a deeper colour, comes out as on a computer.
+static func in_screen_colours(l: Light3D, share: float, deeper: float) -> void:
+	l.light_energy *= share
+	l.light_color = Color(pow(l.light_color.r, deeper), pow(l.light_color.g, deeper), pow(l.light_color.b, deeper))
 
 static var render_scale := 1.0        # the player's 3D resolution setting; main.gd sets it
 
@@ -114,11 +117,7 @@ static func light(parent: Node3D, q: int) -> Environment:
 	env.glow_hdr_threshold = 1.15
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.16
-	env.adjustment_contrast = 1.12 * trim.contrast
-	if plain:
-		env.fog_enabled = true
-		env.fog_density = 0.012
-		env.fog_sky_affect = 0.0
+	env.adjustment_contrast = 1.12 * (0.88 if plain else 1.0)      # a browser has none of the lit haze that softens the shadows
 	env.ssao_radius = 1.1
 	env.ssao_intensity = 2.6
 	env.ssao_power = 1.6
@@ -693,18 +692,17 @@ func _hour(d: float) -> void:
 	var low := smoothstep(0.0, 0.55, d)
 	var moon := smoothstep(0.50, 1.0, d)
 	sun.light_color = Color(1.0, 0.84, 0.64).lerp(Color(1.0, 0.70, 0.52), low).lerp(Color(0.66, 0.74, 0.98), moon)
-	sun.light_energy = lerpf(lerpf(3.5, 2.6, low), 1.55, moon) * (1.0 - 0.62 * _gloom) * trim.sun
+	sun.light_energy = lerpf(lerpf(3.5, 2.6, low), 1.55, moon) * (1.0 - 0.62 * _gloom)
 	sun.light_color = sun.light_color.lerp(Color(0.72, 0.80, 0.94), _gloom * 0.7)
+	if plain:
+		in_screen_colours(sun, lerpf(0.5, 0.4, low), lerpf(2.0, 1.5, low))
 	sun.rotation_degrees.x = lerpf(lerpf(-43.0, -30.0, low), -50.0, moon)
 	sun.light_volumetric_fog_energy = lerpf(1.4, 0.8, moon)
 	env.ambient_light_color = Color(0.40, 0.52, 0.86).lerp(Color(0.42, 0.44, 0.84), low).lerp(Color(0.42, 0.48, 0.80), moon)
-	env.ambient_light_energy = lerpf(lerpf(1.05, 1.10, low), 1.10, moon) * trim.ambient
-	env.tonemap_exposure = lerpf(lerpf(1.34, 1.42, low), 1.55, moon) * trim.exposure
-	env.adjustment_saturation = lerpf(lerpf(1.16, 1.04, low), 1.06, moon) * trim.saturation - 0.14 * _gloom
-	env.glow_intensity = lerpf(0.7, 0.95, moon)
-	if plain:
-		env.fog_light_color = sun.light_color
-		env.fog_light_energy = HAZE * lerpf(1.0, 0.35, moon)
+	env.ambient_light_energy = lerpf(lerpf(1.05, 1.10, low), 1.10, moon) * (1.2 if plain else 1.0)
+	env.tonemap_exposure = lerpf(lerpf(1.34, 1.42, low), 1.55, moon)
+	env.adjustment_saturation = lerpf(lerpf(1.16, 1.04, low), 1.06, moon) - 0.14 * _gloom
+	env.glow_intensity = lerpf(0.7, 0.95, moon) * (0.5 if plain else 1.0)
 	for m: ShaderMaterial in ([ground] as Array) + Landmarks.materials() + plant_mats + stones:
 		if m:
 			m.set_shader_parameter("dusk", d)

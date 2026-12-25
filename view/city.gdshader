@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
+#include "res://view/screen.gdshaderinc"
 // Paints the boxes of view/city.gd: windows with shutters, pantiles, terraces, washing, glazed domes, railings.
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D rock_n : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -88,4 +89,5 @@ void fragment() {
 	ALBEDO = clamp(c, vec3(0.0), vec3(1.0)) * 0.86 * mix(vec3(0.34, 0.38, 0.50), vec3(1.0), fog) * mix(vec3(1.0), vec3(0.62, 0.65, 0.76), use_fog ? dusk : 0.0);
 	float lamp = texture(lamp_tex, wp.xz / vec2(160.0, 100.0)).r * smoothstep(5.0, 0.8, wp.y) * smoothstep(0.25, 0.85, dusk); e += ALBEDO * vec3(1.0, 0.56, 0.22) * lamp * 3.2;
 	EMISSION = e * mix(0.5, 1.0, fog); NORMAL = normalize(n + add * 0.5); ROUGHNESS = rough; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.4; SPECULAR = 0.35;
+	OUT_ALBEDO OUT_EMISSION
 }

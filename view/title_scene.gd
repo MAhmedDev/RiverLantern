@@ -42,6 +42,8 @@ func build(quality: int) -> void:
 		env.ambient_light_energy = 0.62
 		fx = Fx.new()
 		add_child(fx)
+	if Scenery.plain:
+		Scenery.in_screen_colours(sun, 0.5, 1.4)
 	kit = Scenery.new()
 	add_child(kit)
 	kit._air()

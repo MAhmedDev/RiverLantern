@@ -1,7 +1,7 @@
 // Runs in the page before the engine starts (tools/build_web.sh puts it there). Saves waiting between the game and the graphics card.
 // The engine is not changed. If a later version of it writes its shaders differently, parts 2 and 3 no longer find anything and simply do nothing.
 (() => {
-  const P = WebGL2RenderingContext.prototype, stats = window.shaderStats = { unused: 0, unseen: 0, ahead: 0, taken: 0, missed: 0, drawnUnused: 0, missing: [] };
+  const P = WebGL2RenderingContext.prototype, stats = window.shaderStats = { unused: 0, unseen: 0, ahead: 0, taken: 0, missed: 0, missing: [] };
   const wrap = (name, f) => { const old = P[name]; P[name] = function (...a) { return f.call(this, old, a); }; };
 
   // 1. Every frame the engine asks which target is bound, whether clipping is on and whether a target is usable. The browser passes such a
@@ -26,7 +26,7 @@
   const HEAD = '#define DISABLE_REFLECTION_PROBE\n#define USE_RADIANCE_MAP\n#define BASE_PASS\n#define APPLY_TONEMAPPING\n';
   const NO = { v: '#version 300 es\nvoid main() { gl_Position = vec4(0.0); }\n', f: '#version 300 es\nprecision mediump float;\nout vec4 c;\nvoid main() { c = vec4(0.0); }\n' };
   const defs = s => s.split(' ').map(d => '#define ' + d + '\n').join('');
-  const NEAR = 'DISABLE_REFLECTION_PROBE USE_RADIANCE_MAP ', SUN = NEAR + 'SHADOW_MODE_PCF_5 BASE_PASS USE_ADDITIVE_LIGHTING', FLAT = NEAR + 'BASE_PASS';
+  const NEAR = 'DISABLE_REFLECTION_PROBE DISABLE_FOG USE_RADIANCE_MAP ', SUN = NEAR + 'SHADOW_MODE_PCF_5 BASE_PASS USE_ADDITIVE_LIGHTING', FLAT = NEAR + 'BASE_PASS';
   const FEW = ['DISABLE_LIGHTMAP DISABLE_LIGHT_OMNI DISABLE_LIGHT_SPOT DISABLE_LIGHT_AREA ', 'DISABLE_LIGHTMAP DISABLE_LIGHT_SPOT DISABLE_LIGHT_AREA '];      // without lamps near by, and with
   const BAR = ['DISABLE_LIGHTMAP DISABLE_LIGHT_OMNI DISABLE_LIGHT_AREA ', 'DISABLE_LIGHTMAP DISABLE_LIGHT_AREA '];                                      // the same on the title, which has a spotlight
   const SHADE = [defs('DISABLE_LIGHTMAP DISABLE_LIGHT_DIRECTIONAL DISABLE_LIGHT_OMNI DISABLE_LIGHT_SPOT DISABLE_LIGHT_AREA DISABLE_FOG RENDER_SHADOWS')];
@@ -46,7 +46,7 @@
       if (!ready.has(k)) { ready.set(k, make(gl, j)); stats.ahead++; }
     }
   };
-  const text = new WeakMap(), plan = new WeakMap(), real = new WeakMap(), kind = new WeakMap(), ready = new Map(), empty = new WeakSet();
+  const text = new WeakMap(), plan = new WeakMap(), real = new WeakMap(), kind = new WeakMap(), ready = new Map();
   const planOf = p => { let i = plan.get(p); if (!i) plan.set(p, i = { v: '', f: '', at: [], out: '' }); return i; };
   const key = i => i.v + '\0' + i.f + '\0' + JSON.stringify(i.at) + i.out;
   const now = p => real.get(p) || p;
@@ -69,7 +69,7 @@
     const i = planOf(a[0]), general = i.v.includes(HEAD) && i.f.includes(HEAD);
     if (general) {
       stats.unused++;
-      const none = make(this, { v: NO.v, f: NO.f, at: [] }); real.set(a[0], none); empty.add(none);
+      real.set(a[0], make(this, { v: NO.v, f: NO.f, at: [] }));
       ahead(this, i); if (later) later.push([this, i]);
       return;
     }

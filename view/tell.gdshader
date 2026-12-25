@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://view/screen.gdshaderinc"
 // A strip of ground that is about to be crossed by a charge or a heavy shot. It fills from the caster outward
 // and is full at the moment the ability comes out.
 uniform vec4 color : source_color = vec4(1.0, 0.3, 0.2, 1.0);
@@ -17,6 +18,7 @@ void fragment() {
 	float front = exp(-pow((along - fill * size.x) * 2.2, 2.0));
 	float chevron = smoothstep(0.30, 0.42, abs(fract(along * 0.55 + y * 0.8 - TIME * 1.6) - 0.5)) * reached;
 	float ends = smoothstep(0.0, 0.5, along) * smoothstep(0.0, 1.2, size.x - along);
-	ALBEDO = color.rgb * (1.0 + rim * 0.8 + front);
+	ALBEDO = IN(color.rgb) * (1.0 + rim * 0.8 + front);
 	ALPHA = clamp(rim * 0.85 + 0.12 + reached * 0.16 + chevron * 0.16 + front * 0.5, 0.0, 0.92) * ends * color.a;
+	OUT_ALBEDO
 }

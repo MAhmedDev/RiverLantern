@@ -1,4 +1,5 @@
 shader_type sky;
+#include "res://view/screen.gdshaderinc"
 // Late golden hour: warm horizon, indigo overhead, lit clouds and first stars.
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float night = 0.0;       // 1: the last night of the year, over the title
@@ -23,4 +24,5 @@ void sky() {
 		}
 	}
 	COLOR = mix(col, vec3(0.20, 0.13, 0.13), smoothstep(0.0, -0.15, d.y));
+	OUT_SKY
 }

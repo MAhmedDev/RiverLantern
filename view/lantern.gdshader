@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
+#include "res://view/screen.gdshaderinc"
 // Lamp-fishing boats: painted hulls, and a lamp on a pole that is what you notice at night.
 #include "res://view/float.gdshaderinc"
 varying vec3 tint; varying float lit; varying float sees; varying float up;
@@ -14,4 +15,5 @@ void vertex() {
 void fragment() {
 	ALBEDO = tint * mix(vec3(0.85), vec3(0.16), step(0.1, lit)) * sees; ROUGHNESS = 0.9;
 	EMISSION = tint * tint * tint * lit * 1.6 * mix(0.95, 1.7, dusk) * sees;
+	OUT_ALBEDO OUT_EMISSION
 }

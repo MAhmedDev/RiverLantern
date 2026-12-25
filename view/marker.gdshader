@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://view/screen.gdshaderinc"
 // Marks on the ground made by the player's own orders: where a click went, what is being attacked, where the hero is heading.
 uniform vec4 color : source_color = vec4(1.0);
 uniform float style = 0.0;     // 0 four arrowheads closing in, 1 brackets around a target, 2 a small mark at the end of the walk, 3 the player's own ring
@@ -12,7 +13,7 @@ void vertex() {
 }
 float aa(float d) { return 1.0 - smoothstep(-fwidth(d), fwidth(d), d); }
 void fragment() {
-	vec2 p = UV * 2.0 - 1.0; float r = length(p); float al = 0.0; vec3 c = color.rgb;
+	vec2 p = UV * 2.0 - 1.0; float r = length(p); float al = 0.0; vec3 c = IN(color.rgb);
 	float quarter = 1.5707963;
 	if (style < 0.5) {
 		float k = 1.0 - pow(1.0 - clamp(age, 0.0, 1.0), 3.0);
@@ -35,4 +36,5 @@ void fragment() {
 		c = mix(vec3(0.02, 0.03, 0.04), c * 1.3, al); al = max(al * 0.8, dark * 0.35) * clamp(age, 0.0, 1.0);
 	}
 	ALBEDO = c; ALPHA = clamp(al, 0.0, 1.0) * color.a;
+	OUT_ALBEDO
 }
