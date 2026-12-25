@@ -27,7 +27,11 @@ func _run() -> void:
 	var seen := {}
 	var mood := ""
 	var most := 0
+	var second := -1
 	var heat: Array[float] = []
+	var line: AudioStream = null
+	if opts.has("chatter") and main.match_view.me:
+		main.match_view.me.is_player = true      # small talk is only for a hero someone is playing
 	var cost := 0.0
 	var frames := 0
 	var t0 := Time.get_ticks_msec()
@@ -44,7 +48,13 @@ func _run() -> void:
 				log.store_line("%.2f  %s  rank %d  %.1f dB  %s" % [now, h.name, h.rank, h.p.volume_db, h.p.bus])
 		most = maxi(most, s.active.size())
 		heat.append(s.heat)
-		if fmod(now, 1.0) < 0.02:
+		if s.speaker.playing and s.speaker.stream != line:
+			line = s.speaker.stream
+			log.store_line("%.2f  says: %s" % [now, str(s.streams.find_key(line)).get_file()])
+		elif not s.speaker.playing:
+			line = null
+		if int(now) != second:
+			second = int(now)
 			log.store_line("%.2f  heat: %.2f  t %.0f  kills %s" % [now, s.heat, main.match_view.world.t if main.match_view else 0.0, main.match_view.world.team_kills if main.match_view else []])
 		if main.match_view and main.match_view.over:
 			break

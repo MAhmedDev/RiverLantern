@@ -56,7 +56,7 @@ var half := 14.0                  # half the width of the ground on screen
 var dips: Array = []              # [dB, until]
 var dip := 0.0
 var hush := 0.0                   # the same for unimportant effects
-var muffle := 0.0                 # 1 = you are dead and hear the world from under water
+var muffle := 0.0                 # 1 = you are dead, or the game is paused: the world sounds as if from under water
 
 func _ready() -> void:
 	for b: String in PARENT:
@@ -91,7 +91,7 @@ func _effects() -> void:
 	var lim := AudioEffectHardLimiter.new()
 	lim.ceiling_db = -1.0
 	AudioServer.add_bus_effect(master, lim)
-	for b: String in ["Effects", "Music"]:      # closed while you are dead
+	for b: String in ["Effects", "Music"]:      # closed while you are dead or the game is paused
 		var f := AudioEffectLowPassFilter.new()
 		f.resonance = 0.3
 		AudioServer.add_bus_effect(AudioServer.get_bus_index(b), f)
@@ -584,7 +584,7 @@ func tick(dt: float) -> void:
 		if shop_was >= 0:
 			play("shop_open" if view.hud.shop_open else "shop_close")
 		shop_was = int(view.hud.shop_open)
-	muffle = move_toward(muffle, 1.0 if me and not me.alive and not view.over else 0.0, dt * 1.6)
+	muffle = move_toward(muffle, 1.0 if view.paused or (me and not me.alive and not view.over) else 0.0, dt * 1.6)
 	_muffle()
 	if view.paused or view.over:
 		return
