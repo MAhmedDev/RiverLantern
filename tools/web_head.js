@@ -22,7 +22,8 @@
 
   // 2. For every material the engine first translates four general shaders with all kinds of light in them, 1 to 2 seconds each on Windows, and
   //    then draws only with special ones that leave out what is not there. The general ones become empty: nothing is ever drawn with them.
-  // 3. From a general one the special ones can be foretold. They are started at once, side by side, and are ready when the engine asks for them.
+  // 3. From a general one the special ones can be foretold. They wait in a line and are translated a few at a time, side by side, and are ready when
+  //    the engine asks for them. Never all at once: then one that is needed at this moment has to wait for 190 others, 12 seconds on Windows.
   const HEAD = '#define DISABLE_REFLECTION_PROBE\n#define USE_RADIANCE_MAP\n#define BASE_PASS\n#define APPLY_TONEMAPPING\n';
   const NO = { v: '#version 300 es\nvoid main() { gl_Position = vec4(0.0); }\n', f: '#version 300 es\nprecision mediump float;\nout vec4 c;\nvoid main() { c = vec4(0.0); }\n' };
   const defs = s => s.split(' ').map(d => '#define ' + d + '\n').join('');
@@ -32,8 +33,8 @@
   const SHADE = [defs('DISABLE_LIGHTMAP DISABLE_LIGHT_DIRECTIONAL DISABLE_LIGHT_OMNI DISABLE_LIGHT_SPOT DISABLE_LIGHT_AREA DISABLE_FOG RENDER_SHADOWS')];
   const special = f => {
     const flat = f.includes('#define MODE_UNSHADED\n'), many = f.includes('#define USE_INSTANCING\n');
+    if (f.includes('#define MODE_RENDER_DEPTH\n')) return flat ? [] : SHADE;      // equal things are put together for the shadows, so always both
     if (window.shaderUse !== 'both' && many !== (window.shaderUse === 'many')) return [];
-    if (f.includes('#define MODE_RENDER_DEPTH\n')) return flat ? [] : SHADE;
     const face = !many && /\bm_(rim_power|leg_swing)\b/.test(f) ? FEW.map(l => defs(l + 'DISABLE_REFLECTION_PROBE DISABLE_FOG BASE_PASS APPLY_TONEMAPPING')) : [];      // the portraits
     return (!later ? FEW : flat ? [FEW[0]] : [...BAR, FEW[0]]).map(l => defs(l + (flat ? FLAT : SUN))).concat(face);
   };
@@ -43,14 +44,24 @@
   const ahead = (gl, i) => {
     for (const h of special(i.f)) {
       const j = { v: i.v.replace(HEAD, h), f: i.f.replace(HEAD, h), at: i.at, out: '' }, k = key(j);
-      if (!ready.has(k)) { ready.set(k, make(gl, j)); stats.ahead++; }
+      if (!ready.has(k)) { j.gl = gl; ready.set(k, j); line.push(j); stats.ahead++; }
     }
+    if (line.length && !pump) pump = setInterval(work, 10);
   };
+  const MOST = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 3)), line = [], flying = [];
+  let pump = 0, parallel;
+  const done = j => { const e = parallel || (parallel = j.gl.getExtension('KHR_parallel_shader_compile') || {}); return !e.COMPLETION_STATUS_KHR || raw.getProgramParameter.call(j.gl, j.p, e.COMPLETION_STATUS_KHR) !== false; };
+  const work = () => {
+    for (let n = flying.length - 1; n >= 0; n--) if (flying[n].taken || done(flying[n])) flying.splice(n, 1);
+    while (line.length && flying.length < MOST) { const j = line.shift(); if (!j.p) { j.p = make(j.gl, j); flying.push(j); } }
+    if (!line.length && !flying.length) { clearInterval(pump); pump = 0; }
+  };
+  window.shadersDone = () => stats.ahead ? 1 - (line.filter(j => !j.p).length + flying.length) / stats.ahead : 1;      // 0 to 1, for the Play button
   const text = new WeakMap(), plan = new WeakMap(), real = new WeakMap(), kind = new WeakMap(), ready = new Map();
   const planOf = p => { let i = plan.get(p); if (!i) plan.set(p, i = { v: '', f: '', at: [], out: '' }); return i; };
   const key = i => i.v + '\0' + i.f + '\0' + JSON.stringify(i.at) + i.out;
   const now = p => real.get(p) || p;
-  const raw = {}; for (const k of ['createShader', 'shaderSource', 'compileShader', 'createProgram', 'attachShader', 'bindAttribLocation', 'transformFeedbackVaryings', 'linkProgram', 'deleteShader', 'deleteProgram', 'useProgram']) raw[k] = P[k];
+  const raw = {}; for (const k of ['createShader', 'shaderSource', 'compileShader', 'createProgram', 'attachShader', 'bindAttribLocation', 'transformFeedbackVaryings', 'linkProgram', 'deleteShader', 'deleteProgram', 'useProgram', 'getProgramParameter']) raw[k] = P[k];
   const make = (gl, i) => {
     const p = raw.createProgram.call(gl);
     for (const [t, s] of [[gl.VERTEX_SHADER, i.v], [gl.FRAGMENT_SHADER, i.f]]) { const sh = raw.createShader.call(gl, t); raw.shaderSource.call(gl, sh, s); raw.compileShader.call(gl, sh); raw.attachShader.call(gl, p, sh); raw.deleteShader.call(gl, sh); }
@@ -76,8 +87,8 @@
     if (window.warming && ['DISABLE_LIGHT_DIRECTIONAL', 'DISABLE_LIGHT_OMNI', 'BASE_PASS', 'APPLY_TONEMAPPING'].every(d => i.f.includes('#define ' + d + '\n'))) {
       stats.unseen++; real.set(a[0], make(this, { v: NO.v, f: NO.f, at: [] })); return;      // the hidden window of view/warmup.gd
     }
-    const k = key(i), done = ready.get(k);
-    if (done) { ready.delete(k); real.set(a[0], done); stats.taken++; return; }
+    const k = key(i), j = ready.get(k);
+    if (j) { ready.delete(k); if (!j.p) j.p = make(this, j); j.taken = true; real.set(a[0], j.p); stats.taken++; return; }
     if (i.f.includes('#define BASE_PASS\n') || i.f.includes('#define RENDER_SHADOWS\n')) { stats.missed++; stats.missing.push((window.inMatch ? 'M ' : 'T ') + (i.f.match(/\bm_\w+/g) || []).slice(0, 3) + ' ' + (i.f.includes('#define USE_INSTANCING\n') ? 'many ' : 'one ') + i.f.slice(16, i.f.indexOf('\n\n')).replace(/#define /g, '').replace(/\n/g, ' ')); }
     const p = raw.createProgram.call(this);
     for (const s of [i.vs, i.fs]) { raw.compileShader.call(this, s); raw.attachShader.call(this, p, s); }

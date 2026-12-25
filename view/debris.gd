@@ -41,27 +41,31 @@ func _ready() -> void:
 		mm.mesh = _shape(kind)
 		mm.instance_count = most
 		mm.visible_instance_count = 0
-		var m := StandardMaterial3D.new()
-		m.vertex_color_use_as_albedo = true
-		m.vertex_color_is_srgb = true
-		m.roughness = 0.25 if kind == SHARD else 0.92
-		if kind == SHARD:
-			m.emission_enabled = true
-			m.emission = Color(0.25, 0.28, 0.32)
-		elif kind != WOOD:
-			m.albedo_texture = Scenery.tex("rock_albedo")
-			m.normal_enabled = true
-			m.normal_texture = Scenery.tex("rock_normal")
-			m.uv1_triplanar = true
-			m.uv1_scale = Vector3.ONE * 0.6
-			m.albedo_color = Color(2.0, 2.0, 2.0)
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
-		mi.material_override = m
+		mi.material_override = stuff(kind)
 		mi.custom_aabb = AABB(Vector3(-40, -5, -40), Vector3(240, 40, 180))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind < SHARD and most > 60 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		layers.append(mm)
+
+## What a piece is made of.
+static func stuff(kind: int) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 0.25 if kind == SHARD else 0.92
+	if kind == SHARD:
+		m.emission_enabled = true
+		m.emission = Color(0.25, 0.28, 0.32)
+	elif kind != WOOD:
+		m.albedo_texture = Scenery.tex("rock_albedo")
+		m.normal_enabled = true
+		m.normal_texture = Scenery.tex("rock_normal")
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * 0.6
+		m.albedo_color = Color(2.0, 2.0, 2.0)
+	return m
 
 ## A plank, a splinter, or a lump: a ball cut flat on a few sides, about one unit across.
 func _shape(kind: int) -> ArrayMesh:

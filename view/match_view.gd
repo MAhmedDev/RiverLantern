@@ -156,6 +156,8 @@ func _ready() -> void:
 	elif City.natale() and world.t < 1.0:
 		hud.announce("Buon Natale! The whole city has dressed up for it", Color(1.0, 0.84, 0.45), 4.0)
 	sfx.begin(self)
+	if Scenery.plain and DisplayServer.get_name() != "headless":
+		add_child(Tour.new(self))
 
 func _terrain() -> void:
 	var map := world.map
@@ -232,6 +234,7 @@ func _process(dt: float) -> void:
 var pan_speed := Vector2.ZERO
 var jolt := Vector2.ZERO       # the camera's kick from a heavy hit, in units of ground
 var jolt_v := Vector2.ZERO
+var touring := false       # view/tour.gd is showing everything to the graphics card
 var intro := 0.0           # counts down while the camera settles at the start of a match
 
 func _camera(dt: float) -> void:
@@ -353,7 +356,7 @@ func _sync_units(alpha: float, dt: float) -> void:
 					v.bake(bakery.mouth(u.team, u.lane))
 			v.stun = u.stunned(world.t) and not over
 			v.party = 0 if world.winner < 0 or not over or u.kind == Unit.Kind.MONSTER else (1 if u.team == world.winner else -1)
-			v.sync(alpha, dt, shown(u) and u.pos.distance_squared_to(focus) < reach)
+			v.sync(alpha, dt, touring or shown(u) and u.pos.distance_squared_to(focus) < reach)
 			if u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE and v.visible:
 				var step := scenery.foot_y(u.pos)
 				if u.vel != Vector2.ZERO:                      # a foot goes up before the step, not on it

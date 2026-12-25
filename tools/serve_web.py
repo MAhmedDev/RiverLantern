@@ -33,8 +33,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+class Server(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client):      # a tab that is closed or reloaded while it loads drops what it was fetching: nothing to report
+        if not isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError)): super().handle_error(request, client)
+
 port = int(sys.argv[2]) if len(sys.argv) > 2 else 8060
 try:
-    http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Handler, directory=FOLDER)).serve_forever()
+    Server(("127.0.0.1", port), functools.partial(Handler, directory=FOLDER)).serve_forever()
 except KeyboardInterrupt:
     print("\nStopped. A game that is already open runs on in the browser until its tab is closed.")

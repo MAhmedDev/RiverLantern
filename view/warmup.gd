@@ -5,7 +5,15 @@ class_name Warmup
 const ONE_BY_ONE := ["terrain", "landmark", "water", "falls", "paving", "tracks", "den", "disc", "marker", "seen", "through", "bolt", "beam", "tell", "thread", "wisp"]
 const IN_SWARMS := ["leaf", "stone", "pigeon", "halo", "lantern", "lantern_glow", "leaf_fall", "rain"]
 const BOTH := ["city", "umbrella"]
-static var _kept: Array[Shader] = []
+static var _kept: Array[Material] = []
+static var _asked := false            # the page has been told everything a match needs
+
+## How much of it is translated, 0 to 1. A match that starts sooner stands still until the rest is done.
+static func done() -> float:
+	if not OS.has_feature("web"):
+		return 1.0
+	var part: Variant = JavaScriptBridge.eval("window.shadersDone ? shadersDone() : 1")
+	return float(part) if _asked else minf(float(part), 0.99) * 0.5
 
 static func run(host: Node) -> void:
 	if not OS.has_feature("web") or not _kept.is_empty():
@@ -29,16 +37,22 @@ static func run(host: Node) -> void:
 	JavaScriptBridge.eval("window.warming = true")
 	for use: Array in [["one", ONE_BY_ONE], ["many", IN_SWARMS], ["both", BOTH]]:
 		for n: String in use[1]:
-			await _wear(patch, load("res://view/%s.gdshader" % n), use[0])
-	await _wear(patch, Creatures.still("brick").shader, "one")
+			await _wear(patch, _dress(load("res://view/%s.gdshader" % n)), use[0])
+	await _wear(patch, _dress(Creatures.still("brick").shader), "one")
+	for m: Material in [Fx._spark_mat(Color.WHITE, true), Fx._spark_mat(Color.WHITE, false), Fx._scrap_mat("leaf"), Fx._streak_mat(Color.WHITE), Debris.stuff(Debris.STONE), Debris.stuff(Debris.WOOD), Debris.stuff(Debris.SHARD)]:
+		await _wear(patch, m, "many")
 	JavaScriptBridge.eval("window.warming = false")
 	hidden.queue_free()
+	_asked = true
 
-static func _wear(patch: MeshInstance3D, s: Shader, use: String) -> void:
-	_kept.append(s)
-	JavaScriptBridge.eval("window.shaderUse = '%s'" % use)
+static func _dress(s: Shader) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = s
+	return m
+
+static func _wear(patch: MeshInstance3D, m: Material, use: String) -> void:
+	_kept.append(m)
+	JavaScriptBridge.eval("window.shaderUse = '%s'" % use)
 	patch.material_override = m
 	await RenderingServer.frame_post_draw
 	JavaScriptBridge.eval("window.shaderUse = 'one'")

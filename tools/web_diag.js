@@ -17,8 +17,8 @@
     i.name = [...new Set([...all.matchAll(/\bm_([a-z]\w+)/g)].map(m => m[1]))].slice(0, 7).join(',') || (all.match(/uniform \w+ (?:sampler\w+ )?(\w+)/) || [, '?'])[1];
     info.set(a[0], i); return old.apply(this, a);
   });
-  wrap('getProgramParameter', function (old, a) {      // the first question about a program waits until it has been translated
-    const i = info.get(a[0]); if (!i || i.done) return old.apply(this, a);
+  wrap('getProgramParameter', function (old, a) {      // the first question about a program waits until it has been translated; COMPLETION_STATUS never does
+    const i = info.get(a[0]); if (!i || i.done || a[1] === 0x91B1) return old.apply(this, a);
     i.done = true; tell(`shader ${i.n} begins, ${i.size} characters: ${i.name}`);
     const t = performance.now(), r = old.apply(this, a), ms = performance.now() - t; spent += ms;
     tell(`shader ${i.n} done in ${ms.toFixed(0)} ms, all so far ${(spent / 1000).toFixed(1)} s`); return r;

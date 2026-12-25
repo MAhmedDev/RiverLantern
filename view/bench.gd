@@ -8,7 +8,7 @@ var main: Node
 var label := Label.new()
 var lines := PackedStringArray()
 var frames := PackedFloat32Array()    # seconds each frame took
-var busy := 0.0                       # milliseconds the processor worked on them, all together
+var settle := 12.0                    # longer before the first preset: a browser is still busy with the start of the match, and Low looked slowest
 var quality := 0
 var clock := 0.0
 var last := 0
@@ -39,7 +39,6 @@ func _ready() -> void:
 func _begin() -> void:
 	main.match_view.scenery.restyle(quality)
 	frames.clear()
-	busy = 0.0
 	clock = 0.0
 	last = Time.get_ticks_usec()
 	label.text = "\n".join(lines) + "\nMeasuring %s ..." % NAMES[quality]
@@ -49,17 +48,17 @@ func _process(_dt: float) -> void:
 	var dt := (now - last) / 1e6
 	last = now
 	clock += dt
-	if clock > SETTLE:
+	if clock > settle:
 		frames.append(dt)
-		busy += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
-	if clock < SETTLE + length:
+	if clock < settle + length:
 		return
+	settle = SETTLE
 	frames.sort()
 	var total := 0.0
 	for f in frames:
 		total += f
 	var slow := frames[mini(frames.size() - 1, int(frames.size() * 0.99))]
-	lines.append("%s: %.0f frames a second, slowest moments %.0f, processor %.1f ms" % [NAMES[quality], frames.size() / total, 1.0 / slow, busy / frames.size()])
+	lines.append("%s: %.0f frames a second, slowest moments %.0f" % [NAMES[quality], frames.size() / total, 1.0 / slow])
 	print("BENCH ", lines[-1])
 	quality += 1
 	if quality < NAMES.size():

@@ -24,6 +24,10 @@ static func warm() -> void:
 		if f.ends_with(".bin"):
 			_load(f.trim_suffix(".bin"))
 
+## Every model that warm() has read.
+static func keys() -> Array:
+	return _mesh.keys()
+
 static func _load(key: String) -> Dictionary:
 	if _mesh.has(key):
 		return _mesh[key]

@@ -27,6 +27,21 @@ func _process(dt: float) -> void:
 	spin += dt * 0.5
 	scene.show_hero(main.settings.hero)
 	queue_redraw()
+	if going >= 0:
+		ready_ = maxf(ready_, Warmup.done())
+		if ready_ >= 1.0 or Time.get_ticks_msec() > patience:
+			main.start(going == 1)
+
+var going := -1               # 0 a match, 1 watching one: chosen, and waiting until the browser is ready for it
+var ready_ := 0.0
+var patience := 0
+
+func _go(watch: bool) -> void:
+	if Warmup.done() >= 1.0:
+		main.start(watch)
+	elif going < 0:
+		going = int(watch)
+		patience = Time.get_ticks_msec() + 60000
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -46,8 +61,8 @@ func _draw() -> void:
 	_hero(Rect2(40, 100, 470, size.y - 344), s.hero, soft)
 	_match(Rect2(size.x - 432, 100, 392, 366), s, soft)
 	var px := size.x - 432.0
-	button(Rect2(px, 480, 392, 78), "PLAY", func() -> void: main.start(), true, 32)
-	button(Rect2(px, 568, 124, 38), "Watch bots", func() -> void: main.start(true))
+	button(Rect2(px, 480, 392, 78), "PLAY" if going < 0 or ready_ >= 1.0 else "%d %%" % (ready_ * 100.0), _go.bind(false), true, 32, going < 0)
+	button(Rect2(px, 568, 124, 38), "Watch bots", _go.bind(true), false, 15, going < 0)
 	button(Rect2(px + 134, 568, 124, 38), "The stall", _visit.bind(true))
 	if not OS.has_feature("web"):      # a browser tab closes itself
 		button(Rect2(px + 268, 568, 124, 38), "Quit", func() -> void: get_tree().quit())
