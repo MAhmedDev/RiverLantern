@@ -6,11 +6,12 @@ class_name Bot extends RefCounted
 ## No level gives bots extra stats, gold or vision. Only reactions, precision and judgement change.
 ## react: seconds before something new is acted on. tech: how often the hero's own combination is used when it fits.
 ## late: average delay before each attack while kiting; only bots below 0.2 step between attacks at all.
+## slip: how often a swing at a hero is broken off by moving too early, the classic beginner's mistake.
 const LEVELS := {
-	"easy":   {"tech": 0.0, "late": 0.30, "react": 0.60, "aim": 1.30, "farm": 0.45, "think": 0.32, "dodge": 0.10, "noise": 0.35, "gank": 0.12},
-	"normal": {"tech": 0.35, "late": 0.14, "react": 0.38, "aim": 0.70, "farm": 0.72, "think": 0.22, "dodge": 0.40, "noise": 0.18, "gank": 0.05},
-	"hard":   {"tech": 0.75, "late": 0.06, "react": 0.26, "aim": 0.32, "farm": 0.90, "think": 0.14, "dodge": 0.70, "noise": 0.08, "gank": 0.0},
-	"master": {"tech": 0.95, "late": 0.03, "react": 0.20, "aim": 0.10, "farm": 0.98, "think": 0.10, "dodge": 0.90, "noise": 0.03, "gank": 0.0},
+	"easy":   {"slip": 0.35, "tech": 0.0, "late": 0.30, "react": 0.60, "aim": 1.30, "farm": 0.45, "think": 0.32, "dodge": 0.10, "noise": 0.35, "gank": 0.12},
+	"normal": {"slip": 0.10, "tech": 0.35, "late": 0.14, "react": 0.38, "aim": 0.70, "farm": 0.72, "think": 0.22, "dodge": 0.40, "noise": 0.18, "gank": 0.05},
+	"hard":   {"slip": 0.02, "tech": 0.75, "late": 0.06, "react": 0.26, "aim": 0.32, "farm": 0.90, "think": 0.14, "dodge": 0.70, "noise": 0.08, "gank": 0.0},
+	"master": {"slip": 0.0, "tech": 0.95, "late": 0.03, "react": 0.20, "aim": 0.10, "farm": 0.98, "think": 0.10, "dodge": 0.90, "noise": 0.03, "gank": 0.0},
 }
 const SKILL_ORDER := {
 	"brannoc": [0, 1, 2], "ondra": [0, 1, 2], "kessa": [0, 2, 1], "hobb": [0, 1, 2], "iveth": [0, 1, 2],
@@ -110,6 +111,8 @@ func think() -> void:
 	_perceive()
 	_support_allies()
 	if me.windup_target != null:
+		if mode == "fight" and me.windup_target.kind == Unit.Kind.HERO and rng.randf() < skill.slip:
+			_go(me.pos + _home_dir().rotated(rng.randf_range(-1.0, 1.0)) * 1.5, false)
 		return
 	_decide()
 	match mode:

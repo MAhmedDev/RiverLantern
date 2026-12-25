@@ -309,6 +309,8 @@ func _sync_zones() -> void:
 				c = Fx.vivid(c.lerp(Heroes.DB[z.src.key].color, 0.45))
 			n = Fx.disc_mesh(z.radius, c, 0.16 if z.burst else 0.30, 0.03, 6.3, 1 if z.burst else 2)
 			n.position.y = 0.07
+			if z.burst and z.src.ability(z.slot).has("core"):      # standing inside this ring takes a direct hit
+				n.add_child(Fx.disc_mesh(z.radius * z.src.ability(z.slot).core[0], c, 0.10, 0.05))
 			add_child(n)
 			zone_views[z.id] = n
 		n.position.x = z.pos.x
