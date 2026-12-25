@@ -130,3 +130,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 4: the bell tower has a real clock on every side (twenty past seven), the quay's pots have lobsters in them.
 - Step 3 again, pages: `tools/look_text.gd` opens every page (menu, stall, match, shop, scores, pause, end) for every hero and reports texts that cover each other or leave their panel or the screen; part of `tools/test.sh`.
   It finds the two faults known so far when they are put back. Fixed: "Go home to buy" lay over the shop's title. The call about rain only comes while the shower begins.
+- Balance, two batches with the same rules (seeds 801-872 and 901-972, 144 matches): every hero between 45 and 56%, sides 70 to 74. Mimì had 64% in the first batch and 44% in the second: one batch of 72 is not
+  enough to judge a hero (about 7 points either way), so changes from now on only after two. No further changes.
+- Top bar: songs beside the ovens, everything that runs out (lava, quick hands, fear) under the panel from the middle outwards. `look_text.gd` now also shows a page with everything on.

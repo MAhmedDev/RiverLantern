@@ -61,6 +61,13 @@ func _initialize() -> void:
 			if u.items.size() < 6 and Items.DB[id].has("from") and not id.begins_with("boots"):
 				u.items.append(id)
 		v.world.recalc(u)
+		for team in 2:                                    # everything a team can have at once
+			v.world.siren_stacks[team] = 4
+			v.world.towers_down[team] = 9
+			v.world.team_kills[team] = 48
+			v.world.mountain_until[team] = v.world.t + 120.0
+			v.world.mad_until[team] = v.world.t + 45.0
+			v.world.fear_until[team] = v.world.t + 45.0
 		await _look(hud, "late, " + k)
 		hud.shop_open = true
 		for t in 6:
