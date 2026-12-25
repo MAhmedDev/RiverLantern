@@ -4,6 +4,7 @@ class_name Neighbours extends Node3D
 const STANDING := 20
 const NEAR := 26.0             # only those this close to the middle of the picture are kept moving
 var game: MatchView
+var umbrellas: MultiMesh
 var folk: Array[Dictionary] = []        # {at, kind, node, seed, cheer: when they were last given a reason}
 
 func _ready() -> void:
@@ -21,6 +22,7 @@ func _ready() -> void:
 		if _in_town(p) and folk.all(func(f: Dictionary) -> bool: return f.at.distance_squared_to(p) > 30.0):
 			_add(stands[n % 4], p, _to_street(p))
 			n += 1
+	_umbrellas()
 
 func _in_town(p: Vector2) -> bool:
 	return p.x > 2.0 and p.y > 2.0 and p.x < GameMap.W - 2.0 and p.y < 95.0 and not game.world.map.walkable(p)
@@ -52,8 +54,63 @@ func cheer(p: Vector2, far := 13.0) -> void:
 		if f.at.distance_to(p) < far:
 			f.cheer = game.world.t + f.seed * 0.5
 
+## One for everybody, folded away to nothing until it rains.
+func _umbrellas() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := [Vector2(0.0, 0.34), Vector2(0.30, 0.27), Vector2(0.52, 0.13), Vector2(0.64, -0.04)]          # radius, height
+	for s in 8:
+		var a := Vector2.from_angle(TAU * s / 8.0)
+		var b := Vector2.from_angle(TAU * (s + 1) / 8.0)
+		var out := (a + b).normalized()
+		st.set_color(Color.WHITE if s % 2 else Color(0.62, 0.62, 0.62))
+		for k in 3:
+			var hi: Vector2 = rows[k]
+			var lo: Vector2 = rows[k + 1]
+			st.set_normal(Vector3(out.x * (hi.y - lo.y), lo.x - hi.x, out.y * (hi.y - lo.y)).normalized())
+			var q: Array[Vector3] = [Vector3(a.x * hi.x, hi.y, a.y * hi.x), Vector3(b.x * hi.x, hi.y, b.y * hi.x), Vector3(b.x * lo.x, lo.y, b.y * lo.x), Vector3(a.x * lo.x, lo.y, a.y * lo.x)]
+			for i: int in ([0, 1, 2, 0, 2, 3] if k else [0, 2, 3]):
+				st.add_vertex(q[i])
+	st.set_color(Color(0.30, 0.22, 0.16))
+	for turn: Vector2 in [Vector2(0.018, 0.0), Vector2(0.0, 0.018)]:                                          # the stick: two crossed strips
+		st.set_normal(Vector3(turn.y, 0, turn.x).normalized())
+		for v: Vector2 in [Vector2(-1, 0.42), Vector2(1, 0.42), Vector2(1, -0.62), Vector2(-1, 0.42), Vector2(1, -0.62), Vector2(-1, -0.62)]:
+			st.add_vertex(Vector3(turn.x * v.x, v.y, turn.y * v.x))
+	umbrellas = MultiMesh.new()
+	umbrellas.transform_format = MultiMesh.TRANSFORM_3D
+	umbrellas.use_colors = true
+	umbrellas.mesh = st.commit()
+	umbrellas.instance_count = folk.size()
+	var paints := [Color(0.86, 0.12, 0.10), Color(0.10, 0.46, 0.28), Color(0.98, 0.74, 0.14), Color(0.14, 0.36, 0.72), Color(0.92, 0.40, 0.56), Color(0.90, 0.88, 0.82)]
+	for i in folk.size():
+		umbrellas.set_instance_color(i, paints[int(folk[i].seed * 97.0) % paints.size()])
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://view/umbrella.gdshader")
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "Umbrellas"
+	mi.multimesh = umbrellas
+	mi.material_override = sm
+	mi.custom_aabb = AABB(Vector3(-10, -2, -10), Vector3(180, 12, 120))
+	mi.visible = false
+	add_child(mi)
+
+## Up one after another when it starts, down again when it stops.
+func _shelter(since: float) -> void:
+	var out := since > 0.0 and since < Weather.STAYS + 12.0
+	get_node("Umbrellas").visible = out
+	if not out:
+		return
+	for i in folk.size():
+		var f := folk[i]
+		var s: float = f.seed
+		var open := smoothstep(0.0, 0.45, since - 2.0 - s * 6.0) * smoothstep(0.45, 0.0, since - Weather.STAYS - s * 8.0)
+		var high := 1.95 if f.kind == "player" else 2.12
+		var lean := Basis(Vector3(0, 0, 1), 0.12 * sin(s * 40.0) + 0.03 * sin(since * 1.7 + s * 9.0)) * Basis(Vector3.UP, s * 6.0)
+		umbrellas.set_instance_transform(i, Transform3D(lean.scaled(Vector3(0.12 + 0.88 * open, 1.0, 0.12 + 0.88 * open) * 1.25 * minf(1.0, open * 4.0) + Vector3.ONE * 0.0001), f.node.position + Vector3(0, high, 0)))
+
 func _process(_dt: float) -> void:
 	var t := game.world.t + game.acc
+	_shelter(t - game.weather.starts)
 	for f in folk:
 		if f.at.distance_squared_to(game.focus) > NEAR * NEAR:
 			continue
