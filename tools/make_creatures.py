@@ -387,6 +387,21 @@ def musician(_=0):
     for q, z in (("r", 1), ("l", -1)): s.slab(V(.185, .40, .172 * z), V(.086, .128, .034), bx, "arm_" + q, bevel=.016); s.slab(V(.185, .40, .150 * z), V(.090, .132, .006), br, "arm_" + q, bevel=.004)
     [s.slab(V(.274, .31 + .026 * i, .185), V(.012, .010, .024), ky if i % 3 else dk, "arm_r", bevel=.003) for i in range(8)]; [s.ball(V(.272, .32 + .036 * i, -.165 - .02 * j), .009, br, "arm_l") for i in range(5) for j in range(2)]; [s.limb(V(.10, .50, .085 * z), V(-.02, .55, .095 * z), .016, .016, dk, "chest") for z in (1, -1)]
     return s, dict(voxel=.0066, faces=3800)
+def zampognaro(_=0):
+    """Down from the hills for the feast with a sheep's worth of bagpipe. Two tunes, and everybody cries at both."""
+    t = dict(skin=(.78, .50, .37), hair=(.80, .78, .74), cloth=(.74, .10, .10), metal=(.86, .68, .30)); s = Creature({}); c, m = cook(s, t, .22, .36, .150, hr=.140, coat=(.24, .30, .20)); dk, felt, wool, skin, wd, red, gd, sock = s.mat((.24, .14, .08), LEATHER), s.mat((.30, .20, .13), CLOTH), s.mat((.93, .88, .76), CLOTH, rough=.95), s.mat((.86, .74, .54), CLOTH, rough=.8), s.mat((.40, .22, .10), WOOD, rough=.35), s.mat((.80, .12, .10), CLOTH), s.mat((.95, .74, .30), METAL, rough=.25), s.mat((.90, .87, .80), CLOTH); k = .140 / .150
+    limbs(s, m["ja"], m["sk"], dk, .22, .054, .070, (0, .50, .130), (.215, .33, .070), (.205, .30, -.075), ar=.040)
+    for q, z in (("r", 1), ("l", -1)): s.limb(V(0, .20, .071 * z), V(0, .075, .073 * z), .060, .052, sock, "leg_" + q, .004); [s.ring(V(0, y, .072 * z), .056, .009, dk, "leg_" + q, R=rot(X, 24 * w)) for y, w in ((.10, 1), (.14, -1), (.18, 1))]
+    g = np.random.default_rng(4)                                                                   # the fleece: worn with the wool out
+    s.lathe(V(0, .24, 0), [(0, .170), (.12, .172), (.25, .150), (.30, .110)], wool, "chest", thick=.012)
+    for i in range(90): a = i * 2.39996; y = .25 + .28 * i / 90; r = float(np.interp(y, [.24, .36, .49, .54], [.176, .178, .156, .116])); s.ball(V(np.cos(a) * r, y, np.sin(a) * r), V(.030, .026, .030) * g.uniform(.8, 1.15), wool, "chest", .006)
+    b = V(.175, .445, .0); s.ball(b, V(.092, .080, .135), skin, "chest", .02); s.ball(b + V(-.01, .02, -.10), V(.070, .070, .070), skin, "chest", .03); s.limb(b + V(.02, .03, .05), c + V(.150, -.066, .010) * k, .013, .010, wd, "chest")          # the bag, and the pipe he blows
+    s.ring(b + V(.055, -.050, .0), .030, .012, red, "chest", R=rot(Z, -50)); [s.limb(b + V(.045, -.045, .020 * z), b + V(.150, -.235, .062 * z), .015, .020, wd, "chest", .003) or s.limb(b + V(.150, -.235, .062 * z), b + V(.172, -.275, .070 * z), .022, .042, wd, "chest", .004) or s.ring(b + V(.100, -.145, .042 * z), .019, .007, gd, "chest", R=rot(Z, 28)) for z in (1, -1)]
+    s.limb(b + V(.04, .0, -.10), b + V(.10, -.13, -.170), .012, .017, wd, "chest", .003); s.limb(b + V(.10, -.13, -.170), b + V(.112, -.155, -.180), .018, .032, wd, "chest", .003)
+    T = c + V(-.012, .070, 0) * k; R = rot(Z, 7); s.lathe(T, [(-.010, .215 * k), (.010, .200 * k)], felt, "head", R=R); s.lathe(T, [(0, .142 * k), (.070, .120 * k), (.200, .055 * k), (.255, .018 * k)], felt, "head", R=R, k=.02); s.lathe(T, [(.012, .147 * k), (.044, .138 * k)], red, "head", R=R)          # a pointed hat with ribbons
+    [s.limb(T + V(-.10, .02, .06 * z), T + V(-.19, -.13, .085 * z), .020, .026, (red, gd)[z < 0], "head", .004, flat=(1, 1, .6)) for z in (1, -1)]
+    s.ball(c + V(.060, -.098, 0) * k, V(.092, .068, .104) * k, m["ha"], "head", .02); [s.ball(c + V(.112, -.034, .074 * z) * k, V(.042, .040, .042) * k, s.mat((.86, .44, .34), SKIN), "head", .015) for z in (1, -1)]          # a short beard, and cheeks full of air
+    return s, dict(voxel=.0066, faces=4200)
 def supporter(_=0):
     """There for the match, whichever match it is. Goes hoarse for anybody."""
     t = dict(skin=(.78, .54, .40), hair=(.20, .11, .07), cloth=(.88, .16, .10), metal=(.95, .92, .84)); s = Creature({}); c, m = cook(s, t, .22, .33, .145, hr=.142, mous=None, coat=(.98, .80, .22)); dk, wd, red, wh = s.mat((.90, .88, .84), LEATHER), s.mat((.66, .46, .26), WOOD), s.mat((.88, .16, .10), CLOTH), s.mat(CREAM, CLOTH)
@@ -505,7 +520,7 @@ def pot(_=0):
     r = np.random.default_rng(3); [s.ball(V(.26 * np.cos(a) * q, .55 + .22 * (1 - q) + .06 * np.sin(5 * a), .26 * np.sin(a) * q), V(.13, .05, .10), (l, l2)[i % 2], "root", .01, rot(Y, np.degrees(-a)) @ rot(Z, 24 * r.uniform(-1, 1.4))) for i, (a, q) in enumerate((x, q) for q, n in ((1.05, 9), (.55, 6), (.1, 2)) for x in np.linspace(0, 6.28, n + 1)[:-1])]; return s, dict(voxel=.013, faces=2200)
 
 ALL = {f"{f.__name__}{t}": (f, t) for f in (melee, ranged, siege, tower, core) for t in (0, 1)}
-ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, signora, panaro, player, musician, supporter, chandelier, drum, hoof, scooter, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ, p_keys, p_card, p_note, p_lemon, p_box, customer, piano, horn, haunt, pot)})
+ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, signora, panaro, player, musician, zampognaro, supporter, chandelier, drum, hoof, scooter, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ, p_keys, p_card, p_note, p_lemon, p_box, customer, piano, horn, haunt, pot)})
 ALL.update({f"{f.__name__}{t}{x}": (lambda t, f=f, who=who: f(t, who), t) for f, x, who in ((melee, "b", "zia"), (melee, "c", "nonno"), (ranged, "b", "ninnella"), (ranged, "c", "spilungone")) for t in (0, 1)})
 def job(k):
     f, t = ALL[k]; s, o = f() if t is None else f(t); o["voxel"] *= float(os.environ.get("COARSE", "1")); return k, s.build(f"{OUT}/{k}.bin", hi=False, **o)

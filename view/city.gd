@@ -26,6 +26,15 @@ var street: Callable                   # how far a place is from the nearest str
 var rng := RandomNumberGenerator.new()
 var leaf_rng := RandomNumberGenerator.new()      # apart from rng, so that leaves never move a house
 
+static var feast := -1                  # natale=1 or natale=0 on the command line; otherwise the calendar says
+
+## From the Immaculate Conception to the Epiphany the city is dressed up. For the eye only: the rules never ask.
+static func natale() -> bool:
+	if feast >= 0:
+		return feast == 1
+	var d := Time.get_date_dict_from_system()
+	return (d.month == 12 and d.day >= 8) or (d.month == 1 and d.day <= 6)
+
 func _init() -> void:
 	leaf_rng.seed = 7
 
@@ -544,6 +553,9 @@ func _table(p: Vector2, g: float) -> void:
 ## Strings of coloured bulbs across the lanes, clear of the ovens. The gaps between them follow the ovens' own places (World._build_structures).
 func _festoons() -> void:
 	var shades := [Color(1.0, 0.14, 0.06), Color(1.0, 0.80, 0.42), Color(0.10, 0.82, 0.22), Color(1.0, 0.58, 0.06), Color(0.14, 0.48, 1.0), Color(1.0, 0.24, 0.50)]
+	var xmas := natale()
+	if xmas:
+		shades = [Color(1.0, 0.74, 0.26), Color(1.0, 0.12, 0.06), Color(1.0, 0.92, 0.72), Color(0.08, 0.72, 0.20), Color(1.0, 0.74, 0.26), Color(1.0, 0.92, 0.72)]
 	var wood := Color(0.42, 0.29, 0.18)
 	var n := 0
 	for lane in 3:
@@ -570,6 +582,8 @@ func _festoons() -> void:
 					_bar(Vector3(e.x, g, e.y), Vector3(e.x, g + 3.5, e.y), 0.045, wood)
 					_turned(e, g + 3.5, [[0.0, 0.09], [0.10, 0.07], [0.16, 0.0]], 6, shades[n % 6])
 					tops.append(Vector3(e.x, g + 3.42, e.y))
+				if xmas:
+					_comet(tops[0] if tops[0].z < tops[1].z else tops[1], 1.0 if n % 2 else -1.0)
 				var many := int(tops[0].distance_to(tops[1]) / 0.62)
 				var last := tops[0]
 				for i in range(1, many + 1):
@@ -582,6 +596,35 @@ func _festoons() -> void:
 					last = q
 				lamps.append([p, 5.0, 0.55])
 				festoons.append(p)
+
+## The star of Bethlehem in light bulbs, on the pole at the far side of the street, leaning back to be seen from above.
+func _comet(top: Vector3, way: float) -> void:
+	var gold := Color(1.0, 0.80, 0.34)
+	var up := Vector3(0, 0.80, -0.60)
+	var mid := top + Vector3(0, 0.75, 0)
+	_bar(top, mid, 0.03, Color(0.12, 0.12, 0.12))
+	var at := func(v: Vector2) -> Vector3: return mid + Vector3(v.x, 0, 0) + up * v.y
+	var star: Array[Vector2] = []
+	for i in 10:
+		star.append(Vector2.from_angle(PI * 0.5 + TAU * i / 10.0) * (0.72 if i % 2 == 0 else 0.30))
+	for i in 10:                                       # lit tubes round the outline, and a bulb on every point
+		_bar(at.call(star[i]), at.call(star[(i + 1) % 10]), 0.045, gold, GLOW)
+	var bulbs: Array[Array] = [[Vector2.ZERO, 0.17, Color(1.0, 0.95, 0.85)]]
+	for i in 5:
+		bulbs.append([star[i * 2], 0.075, Color(1.0, 0.95, 0.85)])
+	for k: float in [-1.0, 0.0, 1.0]:                  # the tail: three streaks, thinner as they go
+		var last := Vector2(way * 0.42, 0.10 * k + 0.12)
+		for i in range(1, 6 if k == 0.0 else 5):
+			var f := i / 5.0
+			var v := Vector2(way * (0.42 + 1.75 * f), 0.12 + 0.55 * f * f + k * (0.10 + 0.16 * f))
+			_bar(at.call(last), at.call(v), 0.045 - 0.028 * f, gold.lerp(Color(1.0, 0.95, 0.85), f), GLOW)
+			last = v
+	for b in bulbs:
+		var q: Vector3 = at.call(b[0])
+		var r: float = b[1]
+		_turned(Vector2(q.x, q.z), q.y - r, [[0.0, r * 0.3], [r * 0.7, r], [r * 1.5, r * 0.8], [r * 2.0, 0.0]], 6, b[2], GLOW)
+	halos.append([mid, gold, 1.7, 0.9])
+	halos.append([mid + Vector3(way * 1.2, 0.3, -0.2), gold, 1.1, 0.4])
 
 func _washing_lines() -> void:
 	var all: Array = GameMap.REEDS_MID.duplicate()

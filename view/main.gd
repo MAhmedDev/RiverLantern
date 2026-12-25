@@ -1,7 +1,7 @@
 extends Node
 ## Entry point: menu, hero selection, starting and ending matches.
 ##
-## Test options (after --): pick=rosaria (menu only) quality=0-2 hero=carmela auto=1 enemy=hard ally=hard skip=120 shot=/path.png quit=1
+## Test options (after --): pick=rosaria (menu only) quality=0-2 hero=carmela auto=1 enemy=hard ally=hard skip=120 shot=/path.png quit=1 natale=0/1
 
 const SAVE := "user://settings.json"
 const HABITS := "user://how_you_dodge.json"
@@ -20,6 +20,8 @@ func _ready() -> void:
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			opts[kv[0]] = kv[1]
+	if opts.has("natale"):     # natale=1: dressed for Christmas on any day, natale=0: never
+		City.feast = int(opts.natale)
 	_load()
 	sfx = Sfx.new()
 	add_child(sfx)

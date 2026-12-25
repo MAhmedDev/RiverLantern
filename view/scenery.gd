@@ -454,6 +454,13 @@ func _plant() -> void:
 	paving.build(self)
 	add_child(paving)
 	plant_mats.append(paving.material_override)
+	var firs: Array[Vector2] = []                      # at Christmas some of the cypresses are dressed firs, spread over the whole city
+	if City.natale():
+		var some := city.trees.filter(func(t: Array) -> bool: return t[1] == "cypress" and Rect2(4, 4, GameMap.W - 8, 90).has_point(t[0]) and Landmarks.GARDEN.all(func(g: Array) -> bool: return g[1].distance_to(t[0]) > 3.5))
+		some.sort_custom(func(a: Array, b: Array) -> bool: return rng_free(a[0]) < rng_free(b[0]))
+		for t: Array in some:
+			if firs.size() < 11 and firs.all(func(q: Vector2) -> bool: return q.distance_to(t[0]) > 19.0):
+				firs.append(t[0])
 	for t: Array in city.trees:
 		var p: Vector2 = t[0]
 		var k: String = t[1]
@@ -463,6 +470,9 @@ func _plant() -> void:
 		var tree := [Transform3D(_spin(rng.randf_range(0.8, 1.15)), Vector3(p.x, height_at(p) - 0.05, p.y)), (tints[k] as Color).lightened(rng.randf() * 0.08).darkened(rng.randf() * 0.22)]
 		if World.BASKET_HOUSES.any(func(two: Array) -> bool: return two.any(func(p: Vector2) -> bool: return absf(p.x - t[0].x) < 2.3 and t[0].y > p.y - 0.5 and t[0].y < p.y + 3.5)):
 			continue                                   # nothing may hide the basket; after the dice, so that the other trees stay
+		if firs.has(p):
+			places.put("albero", p, height_at(p) - 0.03, rng_free(p) * 360.0)
+			continue
 		if not bins.has(key):
 			bins[key] = [k, []]
 		bins[key][1].append(tree)
@@ -482,6 +492,10 @@ func _plant() -> void:
 			n.multimesh = mm
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shade == 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(n)
+
+## A number from a place, without touching the dice.
+static func rng_free(p: Vector2) -> float:
+	return fposmod(p.x * 0.37 + p.y * 0.71, 1.0)
 
 ## A stone pine: bare trunk, then one wide flat cloud of needles.
 static func umbrella_mesh(seed_value: int, tall: float, wide: float, bark: Material, leaf: Material) -> ArrayMesh:

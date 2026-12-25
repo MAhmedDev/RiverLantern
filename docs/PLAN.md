@@ -161,3 +161,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   Concetta use them instead of cones and strings of balls. Triangle counts did not change, they are fixed per hero.
 - Texts: the honours on the end page ran out of their cards (seven of the ten could). `Ui.txt_fit` shrinks a line to its place, `Ui.card` draws a small box the text check knows about, and `tools/look_text.gd` now also
   measures buttons and tries every honour with the longest name. The top bar says "3 put out" instead of "3 ovens", and the score in the corner has a dark plate.
+- Natale: `City.natale()` is true from 8 December to 6 January (options natale=1 and natale=0). Garlands turn gold, red and green, the far pole of each carries a lit comet (`City._comet`), up to eleven cypresses become dressed firs
+  (landmark `albero`, spread over the city and kept off the quay pieces), and the accordion players are bagpipers (creature `zampognaro`). For the eye only; the dice that place everything else are not touched.

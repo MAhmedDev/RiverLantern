@@ -9,6 +9,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art", "lan
 CREAM = (1.0, .80, .48)      # lamplight
 FIRE = (1.0, .42, .10)
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+AROUND = lambda n, o=0.0: [(np.cos(o + i * 2 * np.pi / n), np.sin(o + i * 2 * np.pi / n)) for i in range(n)]
 
 def around(n, a0=0.0, arc=2 * np.pi): return [(np.cos(a0 + arc * i / n), np.sin(a0 + arc * i / n)) for i in range(n)]
 def turn(a, b): return rot((0, 1, 0), -np.degrees(np.arctan2(b, a)))
@@ -191,6 +192,28 @@ def lava(kind):
         def hexa(p, x=x, z=z, h=h, R=R, r=r, a0=a0): q = (p - V(x, 0, z)) @ R; a = np.arctan2(q[:, 2], q[:, 0]) + a0; w = np.pi / 3; l = np.hypot(q[:, 0], q[:, 2]) * np.cos((a % w) - w / 2); j = np.abs(q[:, 1] / .23 - np.rint(q[:, 1] / .23)) * .23; return np.maximum(l - r + .008 * np.clip(1 - j / .015, 0, 1), np.abs(q[:, 1] - h / 2 + .1) - h / 2 - .1)
         s.add(hexa, V(x - .55, -.12, z - .55), V(x + .55, h + .15, z + .55), st, "root", .003)
     [s.ball(V(np.cos(t) * r, .02, np.sin(t) * r), V(.15, .10, .13) * g.uniform(.5, 1.2), st, "root", .01) for t, r in zip(g.uniform(0, 6.28, 12), g.uniform(.35, .62, 12))]; s.lathe(V(0, -.05, 0), [(0, .40), (.30, .13)], hot, "root"); s.lit = [(V(0, .05, 0), .22, .8)]; return s, dict(voxel=.0098, faces=6000)
+def albero():
+    """The Christmas tree, dressed by two pizzerias who could not agree on anything else either."""
+    s = Prop(4.3); fir, fir2, pot, red, gold, ye, gr, bulb, star, dough, sauce, wh = s.mat((.07, .26, .12), CLOTH, rough=.9), s.mat((.10, .34, .15), CLOTH, rough=.9), s.mat((.70, .36, .22), STONE), glaze(s, (.86, .07, .05)), s.mat((.95, .72, .26), METAL, rough=.2), glaze(s, (.98, .80, .14)), s.mat((.14, .46, .16), CLOTH), s.mat((1.0, .80, .42), GLOW, glow=3.4), s.mat((1.0, .82, .34), GLOW, glow=4.2), s.mat((.88, .62, .32), CLOTH), glaze(s, (.82, .12, .06)), s.mat((.97, .94, .86), CLOTH)
+    s.lathe(V(0, 0, 0), [(-.03, .125), (.10, .165), (.115, .175), (.135, .172)], pot, "root"); s.ring(V(0, .105, 0), .172, .012, red, "root"); s.limb(V(0, .1, 0), V(0, .3, 0), .034, .030, s.mat((.30, .20, .12), WOOD), "root")
+    tiers = [(.17, .255, .20), (.315, .215, .19), (.45, .172, .175), (.575, .130, .16), (.69, .088, .15)]          # height of the hem, its radius, how far up it goes
+    for i, (y, r, h) in enumerate(tiers):
+        s.lathe(V(0, y, 0), [(0, r), (h * .35, r * .70), (h, r * .16)], fir if i % 2 else fir2, "root", folds=9 + i, amp=.020)
+        for a, b in AROUND(11 - i, i * .4): s.limb(V(a * r * .62, y + .055, b * r * .62), V(a * r * 1.06, y - .012, b * r * 1.06), .034 - .003 * i, .012, fir if i % 2 else fir2, "root", .012)
+    n = 0
+    for i, (y, r, h) in enumerate(tiers):
+        for j, (a, b) in enumerate(AROUND(8 - i, .25 + i * .7)):
+            q = V(a * r * 1.02, y + .030, b * r * 1.02); d = V(a, .25, b); d /= np.linalg.norm(d); w = np.cross(V(0, 1, 0), d); w /= np.linalg.norm(w); M = np.stack([w, d, np.cross(w, d)], 1); n += 1
+            if n % 4 == 0:                                                                             # a pizza, small
+                s.ball(q, V(.040, .012, .040), dough, "root", .002, M); s.ball(q + d * .007, V(.031, .010, .031), sauce, "root", .001, M); [s.ball(q + d * .015 + M @ V(e * .015, 0, f * .015), V(.008, .005, .008), wh if k else gr, "root", .001, M) for k, (e, f) in enumerate(AROUND(4))]
+            elif n % 4 == 1: s.limb(q, q + V(a * .008, -.040, b * .008), .019, .013, red, "root", .006); s.limb(q + V(a * .008, -.040, b * .008), q + V(a * .016 + b * .012, -.080, b * .016 - a * .012), .013, .003, red, "root", .006); s.ring(q + V(0, .012, 0), .013, .006, gold, "root")          # a horn, for luck
+            elif n % 4 == 2: lemon(s, q, .024, ye, gr)
+            else: s.ball(q, V(.028, .028, .028), gold if i % 2 else red, "root", .001)
+    for f in np.linspace(0, 1, 44): t = 6.283 * 5.2 * f; y = .20 + .56 * f; r = np.interp(y, [.17, .315, .45, .575, .69, .84], [.262, .222, .180, .138, .096, .03]); s.ball(V(np.cos(t) * r, y + .045, np.sin(t) * r), V(.0125, .0125, .0125), bulb, "root", .001)
+    c = V(0, .895, 0); s.ball(c, V(.030, .030, .030), star, "root", .004)
+    for M in (np.eye(3), rot(Y, 90)):
+        for i in range(5): t = np.pi / 2 + 6.283 * i / 5; s.limb(c, c + M @ V(np.cos(t) * .078, np.sin(t) * .078, 0), .022, .005, star, "root", .008)
+    return s, dict(voxel=.0058, faces=14000)
 def quay(kind):
     """Harbour clutter round the siren's bay: mooring posts and nets, or lobster pots and floats."""
     s = Prop(2.2); wd, rp, nt, red, ye, wh, tc = s.mat((.38, .27, .18), WOOD), s.mat((.72, .60, .40), CLOTH), s.mat((.14, .42, .46), CLOTH), glaze(s, (.86, .20, .12)), glaze(s, (.96, .70, .14)), glaze(s, (.94, .92, .86)), s.mat((.72, .40, .26), STONE); g = np.random.default_rng(kind)
@@ -298,7 +321,7 @@ def ruin(team):
     def soot(P, N, col, rough, glow, mi): r = np.hypot(P[:, 0], P[:, 2]); k = np.clip(1.15 - r / .62, 0, .8) * (glow <= 0 if np.ndim(glow) == 1 else 1); col[:, :3] *= (1 - k)[:, None]; return col, rough, glow
     return s, dict(voxel=.0088, faces=7000, extra=soot)
 
-ALL = {f.__name__: (f, None) for f in (funicular, friggitoria, majolica, limonata, castle, campanile, lighthouse, cornicello, presepe, source, kerb)}
+ALL = {f.__name__: (f, None) for f in (funicular, friggitoria, majolica, limonata, castle, campanile, lighthouse, cornicello, presepe, albero, source, kerb)}
 ALL.update({f"{n}{k}": (f, k) for n, f, c in (("lava", lava, 3), ("quay", quay, 2), ("boat", boat, 2), ("gate", gate, 2), ("wall", wall, 2), ("ruin", ruin, 2)) for k in range(c)})
 COARSE = float(os.environ.get("COARSE", 1))      # 1.6 makes a quick draft
 def job(k):

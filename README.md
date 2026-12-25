@@ -33,6 +33,8 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 | Mouse wheel | Zoom |
 | Esc | Pause, settings, leave |
 
+From 8 December to 6 January the city is dressed for Christmas: comets and garlands, trees hung with small pizzas, and bagpipers on the corners. Add `-- natale=1` to see it on any other day, `-- natale=0` to do without.
+
 Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High is the default.
 
 ## What is different here

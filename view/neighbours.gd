@@ -14,7 +14,7 @@ func _ready() -> void:
 		if i % 2 == 0 and _in_town(p):
 			for side: float in [-1.0, 1.0]:
 				_add("player", p + Vector2(0.62 * side, 0), PI if side > 0.0 else 0.0)
-	var stands := ["sweeper", "supporter", "musician", "supporter"]
+	var stands := ["sweeper", "supporter", "zampognaro" if City.natale() else "musician", "supporter"]      # the bagpipers come down from the hills for Christmas
 	var n := 0
 	for p: Vector2 in city.corners:
 		if n >= STANDING:
@@ -120,7 +120,7 @@ func _process(_dt: float) -> void:
 			"sweeper":
 				pose.x = t * 3.2 + s * 9.0
 				pose.y = 0.9 * smoothstep(-0.3, 0.2, sin(t * 0.35 + s * 6.0))       # and then a rest on the broom
-			"musician":
+			"musician", "zampognaro":
 				pose.x = t * 5.4
 				pose.y = 0.55
 			"player":                                    # a card goes down now and then
