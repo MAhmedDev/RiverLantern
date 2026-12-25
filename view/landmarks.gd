@@ -112,8 +112,10 @@ func build(ground: Callable) -> void:
 			var d := b - a
 			sides[team].append(put("wall%d" % team, (a + b) * 0.5, 0.0, 90.0 - rad_to_deg(d.angle()), Vector3(1, 1, d.length() / 3.2)))
 
-func _process(_dt: float) -> void:
-	var t := Time.get_ticks_msec() * 0.001
+var clock := 0.0
+func _process(dt: float) -> void:
+	clock += dt
+	var t := clock
 	for i in bobbing.size():
 		bobbing[i].position.y = -1.36 + 0.05 * sin(t * 1.1 + i * 2.0)
 		bobbing[i].rotation.x = 0.035 * sin(t * 0.9 + i * 1.3)

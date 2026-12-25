@@ -41,10 +41,13 @@ static func _load(key: String) -> Dictionary:
 	arr[Mesh.ARRAY_TEX_UV2] = f.get_buffer(n * 8).to_vector2_array()
 	arr[Mesh.ARRAY_CUSTOM1] = f.get_buffer(n * 16).to_float32_array()
 	arr[Mesh.ARRAY_INDEX] = f.get_buffer(int(head.tris) * 12).to_int32_array()
+	var burning: Array = []                  # [foot, height] of every fire that is drawn as a volume instead (view/fire.gdshader)
+	if key.begins_with("tower") or key.begins_with("core"):
+		burning = _put_out(arr, head.get("fires", []))
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 	m.custom_aabb = m.get_aabb().grow(0.6)   # limbs reach past the resting shape
-	_mesh[key] = {"mesh": m, "hip": head.hip, "top": head.top, "fires": head.get("fires", [])}
+	_mesh[key] = {"mesh": m, "hip": head.hip, "top": head.top, "fires": head.get("fires", []), "burning": burning}
 	return _mesh[key]
 
 static func material(key: String) -> ShaderMaterial:
@@ -70,7 +73,90 @@ static func spawn(key: String) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _load(key).mesh
 	mi.material_override = material(key)
+	for b: Array in _load(key).burning:
+		mi.add_child(_fire(b[0], b[1]))
 	return mi
+
+## Takes the solid tongues out of a model, and tells where they stood.
+static func _put_out(arr: Array, fires: Array) -> Array:
+	var limb: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM1]
+	var old: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var left := PackedInt32Array()
+	var feet := {}
+	for i in range(0, old.size(), 3):
+		var k := old[i] * 4
+		if floorf(limb[k + 3] + 0.005) == 7.0:
+			feet[Vector3(limb[k], limb[k + 1], limb[k + 2])] = true
+		else:
+			left.append_array([old[i], old[i + 1], old[i + 2]])
+	arr[Mesh.ARRAY_INDEX] = left
+	var out := []
+	for foot: Vector3 in feet:
+		for f: Array in fires:
+			if absf(f[0] - foot.x) + absf(f[1] - foot.z) < 0.01:
+				out.append([foot, float(f[2])])
+	return out
+
+static var _blaze: ShaderMaterial
+static var _box: BoxMesh
+static func _fire(foot: Vector3, high: float) -> MeshInstance3D:
+	if _blaze == null:
+		_blaze = ShaderMaterial.new()
+		_blaze.shader = load("res://view/fire.gdshader")
+		var pics: Array = []
+		for octaves: int in [2, 3]:
+			var n := FastNoiseLite.new()
+			n.seed = octaves * 7
+			n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+			n.frequency = 0.085
+			n.fractal_octaves = octaves
+			pics.append(n.get_seamless_image_3d(32, 32, 32))
+		var layers: Array[Image] = []
+		for z in 32:
+			var both := PackedByteArray()
+			both.resize(32 * 32 * 2)
+			var a: PackedByteArray = pics[0][z].get_data()
+			var b: PackedByteArray = pics[1][z].get_data()
+			for i in 32 * 32:
+				both[i * 2] = a[i]
+				both[i * 2 + 1] = b[i]
+			layers.append(Image.create_from_data(32, 32, false, Image.FORMAT_RG8, both))
+		var tex := ImageTexture3D.new()
+		tex.create(Image.FORMAT_RG8, 32, 32, 32, false, layers)
+		_blaze.set_shader_parameter("noise3", tex)
+		_box = BoxMesh.new()
+		_box.size = Vector3(0.92, 1.0, 0.92)
+	var mi := MeshInstance3D.new()
+	mi.name = "Fire%d" % roundi(foot.x * 10.0 + foot.z * 100.0)
+	mi.set_meta("fire", true)
+	mi.mesh = _raised(_box)
+	mi.material_override = _blaze
+	mi.position = foot - Vector3(0, high * 0.03, 0)
+	mi.scale = Vector3.ONE * high * 1.25
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_instance_shader_parameter("burn", Vector4(1.0, fposmod(foot.x * 0.37 + foot.z * 0.71, 1.0), high, 0.0))
+	return mi
+
+## The box with its foot at 0.
+static var _stood: ArrayMesh
+static func _raised(b: BoxMesh) -> ArrayMesh:
+	if _stood == null:
+		var arr := b.get_mesh_arrays()
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in v.size():
+			v[i].y += 0.5
+		arr[Mesh.ARRAY_VERTEX] = v
+		_stood = ArrayMesh.new()
+		_stood.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return _stood
+
+## How strongly the fires of an oven burn: 1 as usual, 0 out.
+static func burn(mi: MeshInstance3D, strength: float) -> void:
+	for c in mi.get_children():
+		if c.has_meta("fire"):
+			var p: Vector4 = c.get_instance_shader_parameter("burn")
+			c.visible = strength > 0.02
+			c.set_instance_shader_parameter("burn", Vector4(strength, p.y, p.z, p.w))
 
 ## How high its tallest fire burns.
 static func flame(key: String) -> float:

@@ -16,6 +16,8 @@ var rig: Rig
 var mob: MeshInstance3D          # sculpted minion, monster or building, moved by its shader
 var gait := 5.0
 var base_light := 0.0
+var flicker := 0.0
+var lit := 1.0                 # how far an oven's fire has caught; only the film changes it
 var stride := 0.0
 const WHIRL := 0.8
 var whirl := 0.0
@@ -250,6 +252,7 @@ func sync(alpha: float, dt: float, shown: bool, near := true) -> void:
 			body.position.y = -dying * dying * 1.9
 			body.position.x = sin(dying * 60.0) * 0.05
 			mob.set_instance_shader_parameter("state", Vector4(0, 0, maxf(0.0, 1.0 - dying * 3.0), 0))
+			Creatures.burn(mob, maxf(0.0, 1.0 - dying * 3.0))
 			air.visible = false
 		else:
 			mob.set_instance_shader_parameter("state", Vector4(0, clampf(dying / 1.5, 0.001, 1.0), maxf(0.0, 1.0 - dying * 2.5), 0))
@@ -272,8 +275,9 @@ func sync(alpha: float, dt: float, shown: bool, near := true) -> void:
 	if unit.kind == Unit.Kind.TOWER or unit.kind == Unit.Kind.CORE:
 		position = Vector3(unit.pos.x, position.y, unit.pos.y)
 		hurt = maxf(0.0, hurt - dt * 5.0)
-		mob.set_instance_shader_parameter("state", Vector4(hurt, 0, 1, 0))
-		light.light_energy = base_light * (1.0 + 0.10 * sin(Time.get_ticks_msec() * 0.011 + unit.id) + 0.06 * sin(Time.get_ticks_msec() * 0.023))
+		mob.set_instance_shader_parameter("state", Vector4(hurt, 0, lit, 0))
+		flicker += dt
+		light.light_energy = base_light * lit * (1.0 + 0.10 * sin(flicker * 11.0 + unit.id) + 0.06 * sin(flicker * 23.0))
 		return
 	if rig:
 		_sync_hero(alpha, dt)
@@ -422,3 +426,9 @@ func _sync_mob(alpha: float, dt: float) -> void:
 	swing = minf(1.0, swing + dt * (0.46 / strike_time if swing < 0.46 else 1.3))
 	mob.set_instance_shader_parameter("pose", Vector4(walk, stride, swing, fposmod(unit.id * 0.618, 1.0)))
 	mob.set_instance_shader_parameter("state", Vector4(hurt, 0, 1, 1 if stun else 0))
+
+## An oven lights up: 0 cold, 1 burning as usual, a little more for the moment it catches.
+func kindle(x: float) -> void:
+	lit = x
+	Creatures.burn(mob, x)
+	air.visible = x > 0.05

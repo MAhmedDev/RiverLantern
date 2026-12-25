@@ -242,7 +242,7 @@ func _props() -> void:
 	var vespa: MeshInstance3D = place.call("scooter", 2.75, -0.75, 2.5, 1.12)
 	vespa.set_instance_shader_parameter("pose", Vector4(0, 0, 1, 0))
 	place.call("gatto", 3.0, 0.55, 2.2, 0.55).set_instance_shader_parameter("pose", Vector4(0, 0, 1, 0.4))
-	place.call("gabbiano", -5.0, -7.2, -0.9, 0.55).position.y = 0.95
+	place.call("gabbiano", -4.5, -7.2, -0.9, 0.5).position.y = 0.76
 	for i in 7:
 		var m: MeshInstance3D = place.call(["melee0b", "ranged0c", "melee1c", "ranged1b"][i % 4], 0, 0, 0, 1.0)
 		marchers.append(m)

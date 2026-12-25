@@ -262,7 +262,12 @@ var jolt := Vector2.ZERO       # the camera's kick from a heavy hit, in units of
 var jolt_v := Vector2.ZERO
 var intro := 0.0           # counts down while the camera settles at the start of a match
 
+var filming := Callable()       # tools/film.gd moves the camera instead
+
 func _camera(dt: float) -> void:
+	if filming.is_valid():
+		filming.call(dt)
+		return
 	if intro > 0.0:
 		intro = maxf(0.0, intro - dt / 4.6)
 		if intro == 0.0 and me and me.is_player and world.t < 20.0:
@@ -578,7 +583,7 @@ func _sync_cafes(dt: float) -> void:
 		if l.team >= 0:
 			v.post.set_instance_shader_parameter("flame_tint", c)
 		v.post.set_instance_shader_parameter("state", Vector4(0, 0, v.lit, 0))
-		v.light.light_energy *= 1.0 + 0.02 * sin(Time.get_ticks_msec() * 0.013 + i)
+		v.light.light_energy *= 1.0 + 0.02 * sin(world.t * 13.0 + i)
 
 # ---------------------------------------------------------------- fog of war
 
