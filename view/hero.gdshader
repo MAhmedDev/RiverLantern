@@ -36,7 +36,13 @@ void fragment() {
 		c = mix(c, ink.rgb, smoothstep(petal + aa * 0.5, petal - aa * 0.5, r) * on); c = mix(c, vec3(0.95, 0.58, 0.04), smoothstep(0.10 + aa * 0.5, 0.10 - aa * 0.5, r) * on);
 	}
 	vec3 d = vec3(0.0); float k = 0.0;
-	if (kind == 1.0) { d = tri_n(cloth_n, rest * 1.6, w); k = 0.30; c *= 0.86 + 0.26 * grime; }
+	float crease = 0.0;
+	if (kind == 1.0) {               // cloth: a weave, and soft creases that hang and bunch
+		d = tri_n(cloth_n, rest * 1.6, w); k = 0.30; c *= 0.86 + 0.26 * grime;
+		vec3 q = rest + 0.035 * sin(rest.yzx * 9.0 + 1.3); float a_ = sin(q.y * 15.0 + q.x * 8.0 + 1.8 * sin(q.z * 9.0 + q.y * 4.0)); float b_ = sin(q.z * 21.0 - q.y * 10.0 + 1.5 * sin(q.x * 11.0 + q.y * 6.0));
+		a_ = 0.5 + 0.5 * a_; b_ = 0.5 + 0.5 * b_; crease = 1.0 - a_ * a_ * a_ * 0.65 - b_ * b_ * b_ * 0.35;      // broad swells with narrower valleys between
+		c *= 0.80 + 0.25 * crease;
+	}
 	else if (kind == 3.0) { d = tri_n(metal_n, rest * 1.3, w); k = 0.7; float o = texture(metal_o, rest.xy * 1.3).g; rough = clamp(rough * (0.62 + o * 0.95), 0.12, 0.9); c *= 0.78 + 0.34 * grime; }
 	else if (kind == 2.0 || kind == 7.0) { d = tri_n(metal_n, rest * 2.2, w); k = 0.45; rough = clamp(rough + (nz - 0.5) * 0.3, 0.2, 1.0); }
 	else if (kind == 4.0) {          // hair: strands that fall straight down and part at the crown, light catching some of them
@@ -48,10 +54,15 @@ void fragment() {
 	else if (kind == 0.0) { SSS_STRENGTH = 0.35; rough = clamp(rough + (nz - 0.5) * 0.12, 0.3, 0.8); c *= 0.95 + 0.10 * nz; }
 	if (!(dot(NORMAL, NORMAL) > 0.5)) { NORMAL = vec3(0.0, 0.0, 1.0); }   // a broken normal would bloom into a white blob
 	NORMAL = normalize(NORMAL + d * vec3(1.0, 1.0, 0.0) * k * 0.5);
+	if (kind == 1.0) {               // the creases lean the surface: slope of the crease height across the screen, turned into a tilt
+		vec3 px = dFdx(VERTEX); vec3 py = dFdy(VERTEX); vec3 r1 = cross(py, NORMAL); vec3 r2 = cross(NORMAL, px); float det = dot(px, r1);
+		vec3 g = sign(det) * (dFdx(crease) * r1 + dFdy(crease) * r2); NORMAL = normalize(max(abs(det), 1e-9) * NORMAL - g * 0.028);
+	}
 	if (kind == 8.0) { float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2); EMISSION = c * (0.18 + f * 1.5) * glow; c *= 0.55; rough = 0.06; SPECULAR = 0.8; }
 	if (kind == 6.0) { float fl = 0.85 + 0.15 * sin(TIME * 7.0 + rest.y * 9.0) * sin(TIME * 4.3 + rest.x * 5.0); EMISSION = c * glow * fl; }
 	if (kind == 9.0) { CLEARCOAT = 1.0; CLEARCOAT_ROUGHNESS = 0.05; }
-	ALBEDO = min(c * 1.14, vec3(1.0)); ROUGHNESS = rough; METALLIC = metal;
+	c *= 1.14; ALBEDO = min(c, 0.62 + (c - 0.62) * 0.35);       // white cloth keeps its shape in the sun
+	ROUGHNESS = rough; METALLIC = metal;
 	AO = COLOR.a; AO_LIGHT_AFFECT = 0.65;
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.2);
 	EMISSION += rim.rgb * edge * rim_power * (0.35 + 0.65 * COLOR.a) * (0.25 + c) + flash.rgb * flash.a * (0.25 + edge);

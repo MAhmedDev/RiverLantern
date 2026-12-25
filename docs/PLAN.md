@@ -106,3 +106,4 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   no nodes or resources. Too little to matter; not chased further.
 - Step 4, hair: `hero.gdshader` and `creature.gdshader` draw strands on everything of kind HAIR (straight down, parting at the crown); front locks and sideburns
   are flat (`flat=` in `make_heroes.py`) instead of round, and the donkey's coat is matt.
+- Step 4, cloth: soft folds on everything of kind CLOTH in `hero.gdshader`, made of a few warped waves (noise looked like bark), and whites no longer burn out.
