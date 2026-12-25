@@ -248,7 +248,7 @@ func _draw() -> void:
 		_board()
 	if hints.now != "" and not modal() and result < 0:
 		_hint()
-	if game.intro > 0.0:
+	if game.intro > 0.0 and not introduced:
 		_tonight()
 	if shop_open and game.me:
 		_shop()
@@ -261,6 +261,8 @@ func _draw() -> void:
 	game.cost["hud"] = lerpf(game.cost.get("hud", 0.0), Time.get_ticks_usec() - t0, 0.05)
 
 ## Who plays whom tonight, while the camera comes down: one row for each place in the team. A click or a key puts it away.
+var introduced := false             # the loading page has already said it
+
 func _tonight() -> void:
 	var p := 1.0 - game.intro
 	var a := clampf(minf(p * 7.0, (1.0 - p) * 7.0), 0.0, 1.0)

@@ -94,6 +94,11 @@ static func begin_early() -> void:
 			s.places.free()
 			s.free())
 
+## The same as settle(), but the loading page goes on moving meanwhile.
+static func ready() -> void:
+	while Loading.page and _early >= 0 and not WorkerThreadPool.is_task_completed(_early):
+		await Loading.page.get_tree().process_frame
+
 ## Waits for that. Call it before using anything the task writes, and before leaving the game.
 static func settle() -> void:
 	if _early >= 0:

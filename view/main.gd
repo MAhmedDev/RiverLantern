@@ -229,6 +229,35 @@ func show_menu() -> void:
 	add_child(layer)
 	layer.add_child(menu)
 
+## Starts a match behind the loading page.
+func play(watch := false) -> void:
+	if Loading.page:
+		return
+	menu.hide()
+	await RenderingServer.frame_post_draw
+	var page := Loading.new()
+	page.portraits = portraits
+	page.back = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	add_child(layer)
+	layer.add_child(page)
+	page.tree_exited.connect(layer.queue_free)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_viewport().disable_3d = true             # nothing to see behind the page, and more time for the building
+	await start(watch)
+	get_viewport().disable_3d = false
+	match_view._process(0.0)                     # puts everybody on the street
+	for i in 8:                                  # and the graphics card draws it all a few times before anybody looks
+		await get_tree().process_frame
+	page.share = 1.0
+	while not page.read():
+		await get_tree().process_frame
+	match_view.hud.introduced = true
+	match_view.process_mode = Node.PROCESS_MODE_INHERIT
+	page.leave()
+
 func start(watch := false) -> void:
 	_save()
 	counted = false
@@ -257,12 +286,21 @@ func start(watch := false) -> void:
 	if me and habits.has("k"):
 		# Enemy bots remember how you tended to dodge in earlier matches.
 		world.brains[1 - side].habits[me.id] = {"k": float(habits.k), "n": int(habits.n)}
+	if Loading.page:
+		Loading.page.me = me
+		Loading.page.world = world
+		await Loading.step(0.05)
+		await City.ready()
 	match_view = MatchView.new()
 	match_view.main = self
 	match_view.setup(world, me, settings, sfx)
-	if opts.is_empty() or opts.has("intro"):
+	if opts.is_empty() or opts.has("intro") or Loading.page:
 		match_view.intro = 1.0
+	if Loading.page:
+		match_view.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(match_view)
+	if not match_view.built:
+		await match_view.done
 	match_view.hud.portraits = portraits
 	match_view.hud.leave.connect(leave)
 	match_view.finished.connect(_remember)

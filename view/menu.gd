@@ -50,8 +50,8 @@ func _draw() -> void:
 	_hero(Rect2(40, 100, 470, size.y - 344), s.hero, soft)
 	_match(Rect2(size.x - 432, 100, 392, 366), s, soft)
 	var px := size.x - 432.0
-	button(Rect2(px, 480, 392, 78), "PLAY", func() -> void: main.start(), true, 32)
-	button(Rect2(px, 568, 124, 38), "Watch bots", func() -> void: main.start(true))
+	button(Rect2(px, 480, 392, 78), "PLAY", func() -> void: main.play(), true, 32)
+	button(Rect2(px, 568, 124, 38), "Watch bots", func() -> void: main.play(true))
 	button(Rect2(px + 134, 568, 124, 38), "The stall", _visit.bind(true))
 	button(Rect2(px + 268, 568, 124, 38), "Quit", func() -> void: get_tree().quit())
 	_gallery(s.hero)

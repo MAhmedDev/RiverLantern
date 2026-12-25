@@ -60,6 +60,9 @@ var lap := {}    # the same for the latest frame only, read by tools/cpu_profile
 const FW := 80
 const FH := 50
 
+signal done
+var built := false               # everything stands; with the loading page open that takes many frames
+
 func setup(world_: World, me_: Unit, settings_: Dictionary, sfx_: Sfx) -> void:
 	world = world_
 	me = me_
@@ -68,16 +71,20 @@ func setup(world_: World, me_: Unit, settings_: Dictionary, sfx_: Sfx) -> void:
 	sfx = sfx_
 
 func _ready() -> void:
-	Creatures.warm()
-	_terrain()
+	await Creatures.warm()
+	await Loading.step(0.25)
+	await _terrain()
 	fx = Fx.new()
 	add_child(fx)
+	await Loading.step(0.71)
 	debris = Debris.new(self)
 	add_child(debris)
+	await Loading.step(0.72)
 	cam = Camera3D.new()
 	cam.fov = 34
 	cam.far = 160
 	add_child(cam)
+	await Loading.step(0.74)
 	cam.make_current()
 	focus = me.pos if me else Vector2(80, 50)
 	fog_now.resize(FW * FH)
@@ -97,45 +104,59 @@ func _ready() -> void:
 	traffic = Traffic.new()
 	traffic.game = self
 	add_child(traffic)
+	await Loading.step(0.75)
 	lottery = Lottery.new()
 	lottery.game = self
 	add_child(lottery)
+	await Loading.step(0.76)
 	delivery = Delivery.new()
 	delivery.game = self
 	add_child(delivery)
+	await Loading.step(0.77)
 	taxi = Taxi.new()
 	taxi.game = self
 	add_child(taxi)
+	await Loading.step(0.78)
 	panaro = Panaro.new()
 	panaro.game = self
 	add_child(panaro)
+	await Loading.step(0.80)
 	weather = Weather.new()
 	weather.game = self
 	add_child(weather)
+	await Loading.step(0.81)
 	ruins = Ruins.new()
 	ruins.game = self
 	add_child(ruins)
+	await Loading.step(0.82)
 	neighbours = Neighbours.new()
 	neighbours.game = self
 	add_child(neighbours)
+	await Loading.step(0.83)
 	bakery = Bakery.new()
 	bakery.game = self
 	add_child(bakery)
+	await Loading.step(0.84)
 	dens = Dens.new()
 	dens.game = self
 	add_child(dens)
+	await Loading.step(0.86)
 	larder = Larder.new()
 	larder.game = self
 	add_child(larder)
+	await Loading.step(0.87)
 	homeward = Homeward.new()
 	homeward.game = self
 	add_child(homeward)
+	await Loading.step(0.88)
 	coat_man = CoatMan.new()
 	coat_man.game = self
 	add_child(coat_man)
+	await Loading.step(0.89)
 	var pigeons := Pigeons.new()
 	pigeons.game = self
 	add_child(pigeons)
+	await Loading.step(0.90)
 	aim_ring = Fx.disc_mesh(1.0, Color(0.7, 0.9, 1.0, 0.55), 0.03, 0.012)
 	aim_mark = Fx.disc_mesh(1.0, Color(0.7, 0.9, 1.0, 0.8), 0.20, 0.06)
 	for m: MeshInstance3D in [aim_ring, aim_mark]:
@@ -145,6 +166,7 @@ func _ready() -> void:
 	pointer = Pointer.new()
 	pointer.game = self
 	add_child(pointer)
+	await Loading.step(0.93)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = Hud.new()
@@ -160,6 +182,8 @@ func _ready() -> void:
 	elif City.natale() and world.t < 1.0:
 		hud.announce("Buon Natale! The whole city has dressed up for it", Color(1.0, 0.84, 0.45), 4.0)
 	sfx.begin(self)
+	built = true
+	done.emit()
 
 func _terrain() -> void:
 	var map := world.map
@@ -172,7 +196,7 @@ func _terrain() -> void:
 	scenery.world = world
 	add_child(scenery)
 	Scenery.view_quality(get_tree().root, int(settings.get("quality", 1)))
-	scenery.build(map, int(settings.get("quality", 1)), ImageTexture.create_from_image(img))
+	await scenery.build(map, int(settings.get("quality", 1)), ImageTexture.create_from_image(img))
 	scenery.plant_mats.append(UnitView.air_mat())
 	UnitView.air_mat().set_shader_parameter("dusk", maxf(scenery.dusk, 0.0))
 

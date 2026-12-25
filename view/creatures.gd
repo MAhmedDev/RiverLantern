@@ -20,9 +20,11 @@ static func exists(key: String) -> bool:
 
 ## Reads every model once (a tenth of a second), so that no first wave or boss makes a match stutter.
 static func warm() -> void:
-	for f: String in DirAccess.get_files_at("res://art/creatures"):
-		if f.ends_with(".bin"):
-			_load(f.trim_suffix(".bin"))
+	var files := DirAccess.get_files_at("res://art/creatures")
+	for i in files.size():
+		if files[i].ends_with(".bin"):
+			_load(files[i].trim_suffix(".bin"))
+			await Loading.step(0.05 + 0.2 * i / files.size())
 
 static func _load(key: String) -> Dictionary:
 	if _mesh.has(key):
