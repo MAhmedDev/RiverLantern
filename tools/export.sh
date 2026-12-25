@@ -13,7 +13,7 @@ godot --headless --path . --import > build/import.log 2>&1
 
 # starts the build on a virtual screen (the portraits need one to be drawn on), plays a few seconds of a match and looks for anything missing
 check() {
-  local d; d=$(mktemp -d); (cd "$d" && timeout 120 "$here/tools/screen.sh" "$@" --audio-driver Dummy --resolution 960x540 -- hero=carmela auto=1 seed=3 skip=30 wait=3 quit=1) > build/check.log 2>&1; local c=$?; rmdir "$d"
+  local d; d=$(mktemp -d); (cd "$d" && timeout 120 "$here/tools/screen.sh" "$@" --audio-driver Dummy --resolution 960x540 -- hero=carmela auto=1 seed=3 skip=30 wait=3 quit=1 shot="$d/seen.png") > build/check.log 2>&1; local c=$?; [ -s "$d/seen.png" ] || c=3; rm -f "$d/seen.png"; rmdir "$d"
   if [ $c -ne 0 ] || grep -qE 'SCRIPT ERROR|Cannot open file|Failed loading|No such file|Parse Error' build/check.log; then echo "The build does not run properly (exit $c):"; grep -E 'ERROR|Cannot|Failed' build/check.log | sort | uniq -c | head; return 1; fi
   echo "Check passed: a match starts and runs from a folder with no project in it."; }
 
