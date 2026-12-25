@@ -48,7 +48,7 @@ def glass(f, d=.3, T=.00008, eta=.0016): return ring(f * np.array([1, 2.32, 4.25
 def stone(f, d=.3, T=.0012, eta=.026, n=16): k = np.cumsum(np.r_[0, u(.25, .9, n - 1)]); return ring(f * (1 + k), (1 + k) ** -.6, d, eta, T, .02)
 def thump(f=95, d=.22, k=.06, drop=.45):
     """The weight of a blow. Overtones carry it on small speakers that cannot play the low note itself."""
-    y = sweep(f, f * drop, d, k, .6); return .34 * np.tanh(2.5 * y) + .30 * sweep(f * 2.03, f * 2 * drop, d, k * .7, .6) + .16 * sweep(f * 3.1, f * 3 * drop, d, k * .45, .6)
+    drop = max(drop, .55); y = sweep(f, f * drop, d, k * .85, .6); return .25 * np.tanh(2.5 * y) + .32 * sweep(f * 2.03, f * 2 * drop, d, k * .7, .6) + .19 * sweep(f * 3.1, f * 3 * drop, d, k * .45, .6)
 
 # ---------------------------------------------------------------- air
 def noise(d, lo, hi, k=None, a=.002): y = bp(rng.standard_normal(int(SR * d) + 400), lo, hi)[400:]; return unit(y) * (fade(d, a, k) if k else 1)
@@ -139,7 +139,8 @@ def level(name):
     return out, False
 def finish(y, name, take=""):
     """Trim, set the loudness, keep peaks under -1 dB"""
-    y = hp(y, 28) if y.ndim == 1 else np.stack([hp(c, 28) for c in y]); mono = np.abs(y if y.ndim == 1 else y.max(0)); on = np.nonzero(mono > mono.max() * .004)[0]; goal, avg = level(name)
+    deep = 30 if name.endswith("_r_hit") or name.split("_")[0] in ("tower", "core", "mire", "king", "death", "stem", "music") else 46      # only the biggest moments may use the lowest notes
+    y = hp(y, deep) if y.ndim == 1 else np.stack([hp(c, deep) for c in y]); mono = np.abs(y if y.ndim == 1 else y.max(0)); on = np.nonzero(mono > mono.max() * .004)[0]; goal, avg = level(name)
     y = y[..., max(0, on[0] - 20):on[-1] + 200] if not avg else y
     if not avg: n = min(y.shape[-1] // 3, int(.03 * SR)); y = y * np.r_[np.ones(y.shape[-1] - n), np.linspace(1, 0, n) ** 1.5]
     top = 10 ** ((-1.2 if y.shape[-1] < SR else -2.2) / 20)      # Ogg overshoots a little

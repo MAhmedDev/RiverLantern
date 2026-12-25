@@ -23,7 +23,7 @@ const RULES := {
 	"click": [4, 0.03, 2], "buy": [4, 0.05, 2], "sell": [4, 0.05, 2], "shop_": [4, 0.1, 1], "learn": [4, 0.05, 2], "denied": [4, 0.25, 1], "hero_pick": [4, 0.1, 1]}
 const RULE := [2, 0.06, 3]
 ## How far music and ambience drop (dB), and for how long at most, when one of these is heard
-const DIPS := {"core_fall": [30.0, 7.0], "death": [12.0, 2.5], "tower_fall": [8.0, 2.5], "kill": [6.0, 1.2], "mire_spawn": [9.0, 3.5], "king_spawn": [9.0, 3.5], "danger_": [4.0, 0.7], "match_start": [6.0, 2.6], "level": [3.0, 0.8]}
+const DIPS := {"core_fall": [30.0, 7.0], "death": [12.0, 2.5], "tower_fall": [8.0, 2.5], "kill": [6.0, 1.2], "mire_spawn": [9.0, 3.5], "king_spawn": [9.0, 3.5], "danger_": [6.0, 0.7], "match_start": [6.0, 2.6], "level": [3.0, 0.8]}
 ## Shots whose sound is the launch, not the flight: it stays where it was fired.
 const LAUNCH := ["tamsin_q_fly", "tamsin_r_fly", "quill_r_fly"]
 
