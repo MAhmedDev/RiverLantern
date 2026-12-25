@@ -74,7 +74,11 @@ void fragment() {
 	}
 	else if (kind == 1.0) { d = tri_n(cloth_n, p * 1.6, w); k = 0.30; c *= 0.84 + 0.30 * grime; }
 	else if (kind == 3.0) { d = tri_n(metal_n, p * 1.3, w); k = 0.7; rough = clamp(rough * (0.62 + texture(metal_o, p.xy * 1.3).g * 0.95), 0.12, 0.9); c *= 0.76 + 0.38 * grime; }
-	else if (kind == 2.0 || kind == 4.0 || kind == 7.0) { d = tri_n(metal_n, p * 2.2, w); k = 0.35; rough = clamp(rough + (nz - 0.5) * 0.3, 0.2, 1.0); c *= 0.86 + 0.26 * nz; }
+	else if (kind == 2.0 || kind == 7.0) { d = tri_n(metal_n, p * 2.2, w); k = 0.35; rough = clamp(rough + (nz - 0.5) * 0.3, 0.2, 1.0); c *= 0.86 + 0.26 * nz; }
+	else if (kind == 4.0) {          // hair and fur: strands, as on the heroes
+		float across = rest.z * w.x + rest.x * (w.z + w.y); float strand = texture(noise_tex, vec2(across * 6.0, rest.y * 0.5)).g * 0.6 + texture(noise_tex, vec2(across * 2.0 + 0.3, rest.y * 0.3)).r * 0.4;
+		strand = mix(strand, 0.5, clamp(fwidth(across) * 40.0, 0.0, 1.0) * 0.7); c *= 0.62 + 0.80 * strand; rough = clamp(rough + (0.5 - strand) * 0.5, 0.3, 0.95);
+	}
 	else if (kind == 10.0) { rough = clamp(rough + (nz - 0.5) * 0.25, 0.2, 0.8); c *= 0.94 + 0.12 * grime; }
 	if (!(dot(NORMAL, NORMAL) > 0.5)) { NORMAL = vec3(0.0, 0.0, 1.0); }
 	NORMAL = normalize(NORMAL + d * vec3(1.0, 1.0, 0.0) * k * 0.5);

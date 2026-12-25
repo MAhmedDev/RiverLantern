@@ -39,6 +39,12 @@ void fragment() {
 	if (kind == 1.0) { d = tri_n(cloth_n, rest * 1.6, w); k = 0.30; c *= 0.86 + 0.26 * grime; }
 	else if (kind == 3.0) { d = tri_n(metal_n, rest * 1.3, w); k = 0.7; float o = texture(metal_o, rest.xy * 1.3).g; rough = clamp(rough * (0.62 + o * 0.95), 0.12, 0.9); c *= 0.78 + 0.34 * grime; }
 	else if (kind == 2.0 || kind == 7.0) { d = tri_n(metal_n, rest * 2.2, w); k = 0.45; rough = clamp(rough + (nz - 0.5) * 0.3, 0.2, 1.0); }
+	else if (kind == 4.0) {          // hair: strands that fall straight down and part at the crown, light catching some of them
+		vec2 side = vec2(rest.z * w.x + rest.x * w.z, 0.0); vec2 crown = vec2(atan(rest.z, rest.x + 0.03) * 0.11, 0.0); float across = mix(side.x, crown.x, smoothstep(0.45, 0.75, w.y));
+		float fine_ = texture(noise_tex, vec2(across * 9.0, rest.y * 0.55)).g; float lock_ = texture(noise_tex, vec2(across * 2.6 + 0.3, rest.y * 0.35)).r; float strand = fine_ * 0.55 + lock_ * 0.45;
+		float far = clamp(fwidth(across) * 60.0, 0.0, 1.0); strand = mix(strand, 0.5, far * 0.7);
+		c *= 0.50 + 1.05 * strand; c += vec3(0.10, 0.075, 0.055) * smoothstep(0.52, 0.80, strand) * (1.0 - rough) * 1.8 * (0.3 + dot(c, vec3(0.6))); rough = clamp(rough + (0.5 - strand) * 0.6, 0.26, 0.95); d = vec3((fine_ - 0.5) * 2.2, 0.0, 0.0); k = 0.8;
+	}
 	else if (kind == 0.0) { SSS_STRENGTH = 0.35; rough = clamp(rough + (nz - 0.5) * 0.12, 0.3, 0.8); c *= 0.95 + 0.10 * nz; }
 	if (!(dot(NORMAL, NORMAL) > 0.5)) { NORMAL = vec3(0.0, 0.0, 1.0); }   // a broken normal would bloom into a white blob
 	NORMAL = normalize(NORMAL + d * vec3(1.0, 1.0, 0.0) * k * 0.5);

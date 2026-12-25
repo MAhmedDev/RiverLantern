@@ -104,3 +104,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - The sides of the three bridges stand 0.2 further in: a strip of water showed between them and the paving.
 - Leftovers after a shown match, measured headless: none for opening and leaving one; 8 to 13 small objects per four minutes of play once caches are filled, and
   no nodes or resources. Too little to matter; not chased further.
+- Step 4, hair: `hero.gdshader` and `creature.gdshader` draw strands on everything of kind HAIR (straight down, parting at the crown); front locks and sideburns
+  are flat (`flat=` in `make_heroes.py`) instead of round, and the donkey's coat is matt.
