@@ -56,7 +56,7 @@ def out(a, b): return rot(Y, -np.degrees(np.arctan2(b, a)))
 
 # ---------------------------------------------------------------- the kitchen staff
 def cook(s, t, y0, h, r, hr=.150, bone="chest", mous=True, seed=0, coat=CREAM):
-    """A small round cook: jacket, neckerchief, a head too big for the body. Returns the head's centre."""
+    """A small round cook: jacket, neckerchief, a head too big for the body. mous: moustache, False a plain mouth, None nothing (see lips). Returns the head's centre."""
     ja, sk, ha, cl, ey, bt = s.mat(coat, CLOTH), s.mat(t["skin"], SKIN), s.mat(t["hair"], HAIR), s.mat(t["cloth"], CLOTH), s.mat((.03, .02, .02), LEATHER, rough=.15), s.mat(t["metal"], METAL)
     s.lathe(V(0, y0, 0), [(-.02, r * .55), (h * .06, r * .92), (h * .32, r * 1.06), (h * .72, r * .88), (h, r * .50)], ja, bone, .02); [s.ball(V(r * (1.02 - .06 * i), y0 + h * (.40 + .17 * i), z * .042), .012, bt, bone, .002) for i in range(3) for z in (1, -1)]
     s.lathe(V(0, y0 + h * .90, 0), [(-.035, r * .80), (.0, r * .80), (.045, r * .52)], cl, bone, thick=.014, folds=6, amp=.008); s.limb(V(r * .72, y0 + h * .88, 0), V(r * 1.02, y0 + h * .60, .03), .034, .010, cl, bone, .01); s.limb(V(r * .72, y0 + h * .88, 0), V(r * 1.00, y0 + h * .66, -.05), .030, .010, cl, bone, .01)
@@ -65,7 +65,7 @@ def cook(s, t, y0, h, r, hr=.150, bone="chest", mous=True, seed=0, coat=CREAM):
     for z in (1, -1):
         s.ball(c + V(.118, .036, .050 * z) * k, V(.020, .026, .017) * k, ey, "head", .002); s.limb(c + V(.128, .082, .022 * z) * k, c + V(.108, .076, .088 * z) * k, .013 * k, .009 * k, ha, "head", .006); s.ball(c + V(.0, -.010, .138 * z) * k, V(.026, .036, .016) * k, sk, "head", .01)
         if mous: s.limb(c + V(.140, -.050, .008 * z) * k, c + V(.122, -.055, .066 * z) * k, .021 * k, .017 * k, ha, "head", .01); s.limb(c + V(.122, -.055, .066 * z) * k, c + V(.108, -.020, .108 * z) * k, .016 * k, .004 * k, ha, "head", .01)
-    if not mous: s.limb(c + V(.145, -.072, .034) * k, c + V(.145, -.072, -.034) * k, .009 * k, .009 * k, ey, "head", .003); [s.limb(c + V(.145, -.072, .034 * z) * k, c + V(.134, -.060, .052 * z) * k, .009 * k, .006 * k, ey, "head", .003) for z in (1, -1)]
+    if mous is False: s.limb(c + V(.145, -.072, .034) * k, c + V(.145, -.072, -.034) * k, .009 * k, .009 * k, ey, "head", .003); [s.limb(c + V(.145, -.072, .034 * z) * k, c + V(.134, -.060, .052 * z) * k, .009 * k, .006 * k, ey, "head", .003) for z in (1, -1)]
     return c, dict(ja=ja, sk=sk, ha=ha, cl=cl, bt=bt)
 def limbs(s, m, sk, dark, y, r, hip, sho, hand_r, hand_l, ar=.044):
     J = s.joints; J.update(hips=V(0, y, 0), leg_r=V(0, y, hip), leg_l=V(0, y, -hip), arm_r=V(*sho), arm_l=V(*sho) * V(1, 1, -1)); tr = s.mat((.24, .25, .31), CLOTH)
@@ -150,11 +150,18 @@ def gabbiano():
     """A gull with someone else's lunch."""
     s = Creature(dict(hips=(0, .4, 0), head=(.22, .90, 0), arm_r=(9, 0, 0), arm_l=(9, 0, 0), leg_r=(-.02, .40, .14), leg_l=(-.02, .40, -.14), skirt_b=(-.40, .72, 0), hair=(0, 9, 0)), BEAST)
     wh, gr, bk, bl, red, eye, leg, dough, sauce, chz = s.mat((.95, .95, .93), HAIR), s.mat((.50, .55, .62), HAIR), s.mat((.06, .06, .08), HAIR), s.mat((1.0, .66, .08), LEATHER, rough=.35), s.mat((.85, .12, .06), LEATHER), s.mat((.98, .86, .30), GLASS, glow=.5), s.mat((.98, .56, .34), LEATHER), s.mat((.88, .62, .32), CLOTH), s.mat(TOMATO, LEATHER, rough=.35, glow=.3), s.mat((.99, .95, .82), LEATHER, rough=.4)
+    gr2, gr3 = s.mat((.42, .47, .55), HAIR), s.mat((.60, .65, .71), HAIR)
     s.ball(V(-.04, .68, 0), V(.44, .31, .30), wh, "chest", .08, rot(Z, 14)); s.ball(V(.16, .74, 0), V(.25, .28, .26), wh, "chest", .08); s.limb(V(.18, .84, 0), V(.30, 1.16, 0), .165, .125, wh, "head", .07); H = V(.33, 1.23, 0); s.ball(H, V(.170, .150, .145), wh, "head", .05)
     s.limb(H + V(.12, -.005, 0), H + V(.33, -.010, 0), .058, .046, bl, "head", .01); s.limb(H + V(.33, -.010, 0), H + V(.375, -.085, 0), .044, .012, bl, "head", .01); s.limb(H + V(.11, -.075, 0), H + V(.30, -.105, 0), .040, .022, bl, "head", .01); s.ball(H + V(.300, -.108, 0), V(.030, .022, .026), red, "head")
     for z in (1, -1):
         s.ball(H + V(.085, .040, .105 * z), .034, eye, "head", .002); s.ball(H + V(.103, .040, .126 * z), .015, bk, "head", .001); s.limb(H + V(.135, .085, .070 * z), H + V(.045, .070, .135 * z), .022, .016, gr, "head", .01)
-        s.ball(V(-.08, .76, .235 * z), V(.42, .22, .095), gr, "chest", .03, rot(Z, 16) @ rot(X, 14 * z)); [s.limb(V(-.24 - i * .05, .66 - i * .035, (.262 - .012 * i) * z), V(-.66 - i * .015, .50 + .030 * i, (.13 - .01 * i) * z), .050, .018, bk if i > 1 else gr, "chest", .01, flat=(1, 1, 1.4)) for i in range(5)]; [s.ball(V(-.60 - i * .015, .515 + .030 * i, .150 * z), V(.022, .014, .014), wh, "chest", .002) for i in (2, 3, 4)]
+        s.ball(V(-.04, .81, .232 * z), V(.33, .15, .082), gr, "chest", .03, rot(Z, 16) @ rot(X, 14 * z)); [s.limb(V(-.24 - i * .05, .66 - i * .035, (.262 - .012 * i) * z), V(-.66 - i * .015, .50 + .030 * i, (.13 - .01 * i) * z), .050, .018, bk if i > 1 else gr, "chest", .01, flat=(1, 1, 1.4)) for i in range(5)]; [s.ball(V(-.60 - i * .015, .515 + .030 * i, .150 * z), V(.022, .014, .014), wh, "chest", .002) for i in (2, 3, 4)]
+        W = rot(Z, 16) @ rot(X, 14 * z)                                                                          # rows of feathers, each lying over the next
+        for y, x0, n, long, w in ((-.060, .20, 7, .270, .050), (.030, .24, 6, .210, .052)):                       # long ones below, shorter ones over them
+            for i in range(n):
+                a, b = V(x0 - i * .068, y, 0), V(x0 - i * .068 - long * .92, y - long * .30 + .012 * i, 0)
+                for e in (a, b): e[2] = .095 * max(.02, 1 - (e[0] / .47) ** 2 - (e[1] / .26) ** 2) ** .5 + (.010 if y < -.05 else .020) - .0022 * i
+                s.limb(V(-.08, .76, .235 * z) + W @ (a * V(1, 1, z)), V(-.08, .76, .235 * z) + W @ (b * V(1, 1, z)), w * .9, w * .62, (gr2 if i % 2 else gr3) if y < -.05 else (gr if i % 2 else gr3), "chest", .002, flat=(1, 1, 2.6))
         q = "r" if z > 0 else "l"; s.limb(V(-.02, .50, .14 * z), V(-.01, .34, .145 * z), .085, .040, wh, "leg_" + q, .03); s.limb(V(-.01, .36, .145 * z), V(0, .05, .150 * z), .026, .024, leg, "leg_" + q, .01); [s.limb(V(0, .035, .150 * z), V(.21 - .03 * abs(i), .022, (.150 + .085 * i) * z), .026, .018, leg, "leg_" + q, .01) for i in (-1, 0, 1)]; s.slab(V(.09, .020, .150 * z), V(.075, .008, .055), leg, "leg_" + q, .02)
     s.limb(V(-.34, .68, 0), V(-.72, .58, 0), .13, .06, wh, "skirt_b", .04, flat=(1, 1.8, 1))
     c = H + V(.40, -.10, 0); R = rot(Y, 12) @ rot(X, 22) @ rot(Z, -20)
@@ -315,14 +322,19 @@ def lotto(_=0):
     H = V(.52, .76, -.46); s.lathe(H, [(0, .10), (.02, .11), (.05, .05)], br, "root"); s.limb(H, H + V(0, .52, 0), .016, .014, br, "root"); s.limb(H + V(0, .52, 0), H + V(-.16, .50, .10), .013, .010, br, "root"); P = [H + V(-.16, .46, .10), H + V(-.15, .36, .10), H + V(-.18, .26, .11), H + V(-.25, .17, .13), H + V(-.33, .14, .16)]; [s.limb(P[i], P[i + 1], (.060, .056, .044, .026)[i], (.056, .044, .026, .006)[i], hn, "root", .012) for i in range(4)]; s.ring(H + V(-.16, .47, .10), .058, .014, br, "root")
     return s, dict(voxel=.0095, faces=15000)
 # ---------------------------------------------------------------- the neighbours. They take no part, but they live here
+def lips(s, c, k, wide=.030, col=(.70, .24, .20), shout=0.0):
+    """A mouth for somebody in the street. shout opens it."""
+    if shout: s.ball(c + V(.132, -.082, 0) * k, V(.020, .016 + .020 * shout, .034) * k, s.mat((.20, .04, .04), LEATHER, rough=.6), "head", .002); s.ball(c + V(.146, -.066, 0) * k, V(.008, .006, .024) * k, s.mat((.97, .95, .90), LEATHER, rough=.3), "head", .001); s.ball(c + V(.142, -.100, 0) * k, V(.010, .008, .018) * k, s.mat((.82, .30, .28), SKIN, rough=.4), "head", .002)
+    else: m = s.mat(col, SKIN, rough=.4); s.limb(c + V(.147, -.080, .4 * wide) * k, c + V(.147, -.080, -.4 * wide) * k, .0095 * k, .0095 * k, m, "head", .004); [s.limb(c + V(.147, -.080, .4 * wide * z) * k, c + V(.136, -.070, 1.25 * wide * z) * k, .0090 * k, .0045 * k, m, "head", .004) for z in (1, -1)]
 def flat_cap(s, c, m, k): s.ball(c + V(-.022, .100, 0) * k, V(.168, .072, .166) * k, m, "head", .02); s.ball(c + V(.125, .072, 0) * k, V(.080, .016, .104) * k, m, "head", .02); s.ball(c + V(-.02, .172, 0) * k, V(.018, .010, .018) * k, m, "head", .004)
 def sweeper(_=0):
     """Somebody's grandmother. The step in front of her door has been clean since 1961."""
-    t = dict(skin=(.80, .57, .43), hair=(.72, .71, .72), cloth=(.36, .16, .38), metal=(.30, .10, .10)); s = Creature({}); c, m = cook(s, t, .22, .34, .160, hr=.140, mous=False, coat=(.20, .30, .46)); dk, ap, wd, st, shawl = s.mat((.16, .11, .10), LEATHER), s.mat((.93, .88, .78), CLOTH), s.mat((.56, .36, .19), WOOD), s.mat((.86, .68, .34), HAIR), m["cl"]
+    t = dict(skin=(.80, .57, .43), hair=(.72, .71, .72), cloth=(.36, .16, .38), metal=(.30, .10, .10)); s = Creature({}); c, m = cook(s, t, .22, .34, .160, hr=.140, mous=None, coat=(.20, .30, .46)); dk, ap, wd, st, shawl = s.mat((.16, .11, .10), LEATHER), s.mat((.93, .88, .78), CLOTH), s.mat((.56, .36, .19), WOOD), s.mat((.86, .68, .34), HAIR), m["cl"]
     limbs(s, m["ja"], m["sk"], dk, .20, .050, .065, (0, .47, .135), (.24, .40, .10), (.20, .47, -.11), ar=.038); s.lathe(V(0, .06, 0), [(0, .225), (.12, .200), (.26, .150)], m["ja"], "root", thick=.012, folds=9, amp=.014); s.lathe(V(.012, .085, 0), [(0, .228), (.12, .204), (.25, .158)], ap, "root", thick=.010, folds=5, amp=.010, R=rot(Y, 180), open_front=2.2)
     s.lathe(V(0, .40, 0), [(0, .190), (.08, .165), (.16, .085)], shawl, "chest", thick=.014, folds=8, amp=.010); s.ball(c + V(-.118, .070, 0), V(.066, .062, .066), m["ha"], "head", .012); [s.ball(c + V(-.03 + .03 * i, .118 - .02 * i, 0), V(.10, .03, .11), m["ha"], "head", .02) for i in range(2)]
+    k = .140 / .150; gd = s.mat((.95, .70, .24), METAL, rough=.22); lips(s, c, k); [s.ring(c + V(.010, -.066, .150 * z) * k, .024 * k, .009 * k, gd, "head") or s.ring(c + V(.150, .030, .052 * z) * k, .038 * k, .0085 * k, gd, "head", R=rot(Z, -90)) for z in (1, -1)]; s.limb(c + V(.154, .032, .018) * k, c + V(.154, .032, -.018) * k, .0085 * k, .0085 * k, gd, "head", .002)
     a, b = V(.17, .66, .08), V(.36, .10, .13); s.limb(a, b, .014, .014, wd, "arm_r"); d = (b - a) / np.linalg.norm(b - a); s.limb(b - d * .05, b + d * .02, .026, .034, m["cl"], "arm_r"); [s.limb(b, b + d * .085 + V(0, 0, z), .022, .017, st, "arm_r", .01) for z in (-.055, -.028, 0, .028, .055)]
-    return s, dict(voxel=.0066, faces=3600)
+    return s, dict(voxel=.0054, faces=5600)
 def player(_=0):
     """Sits at every second cafe table with a hand of cards, losing since lunch. Needs a chair to sit on."""
     t = dict(skin=(.74, .50, .36), hair=(.62, .61, .62), cloth=(.62, .12, .10), metal=(.30, .22, .14)); s = Creature({}); c, m = cook(s, t, .24, .32, .140, hr=.130, coat=(.93, .92, .88)); tr, dk, ve, cp, cd, red = s.mat((.30, .27, .24), CLOTH), s.mat((.10, .08, .08), LEATHER), s.mat((.30, .20, .14), CLOTH), s.mat((.36, .33, .28), CLOTH), s.mat((.98, .97, .92), LEATHER, rough=.4), s.mat((.80, .10, .08), LEATHER, rough=.4); J = s.joints; J.update(hips=V(0, .26, 0), arm_r=V(0, .47, .125), arm_l=V(0, .47, -.125)); flat_cap(s, c, cp, .130 / .150)
@@ -341,9 +353,9 @@ def musician(_=0):
     return s, dict(voxel=.0066, faces=3800)
 def supporter(_=0):
     """There for the match, whichever match it is. Goes hoarse for anybody."""
-    t = dict(skin=(.78, .54, .40), hair=(.20, .11, .07), cloth=(.88, .16, .10), metal=(.95, .92, .84)); s = Creature({}); c, m = cook(s, t, .22, .33, .145, hr=.142, mous=False, coat=(.98, .80, .22)); dk, wd, red, wh = s.mat((.90, .88, .84), LEATHER), s.mat((.66, .46, .26), WOOD), s.mat((.88, .16, .10), CLOTH), s.mat(CREAM, CLOTH)
+    t = dict(skin=(.78, .54, .40), hair=(.20, .11, .07), cloth=(.88, .16, .10), metal=(.95, .92, .84)); s = Creature({}); c, m = cook(s, t, .22, .33, .145, hr=.142, mous=None, coat=(.98, .80, .22)); dk, wd, red, wh = s.mat((.90, .88, .84), LEATHER), s.mat((.66, .46, .26), WOOD), s.mat((.88, .16, .10), CLOTH), s.mat(CREAM, CLOTH)
     limbs(s, m["ja"], m["sk"], dk, .22, .054, .070, (0, .47, .130), (.17, .38, .215), (.10, .27, -.215), ar=.040); s.ring(V(.005, .545, 0), .090, .032, red, "chest", .01); s.limb(V(.085, .53, .04), V(.170, .32, .05), .030, .034, red, "cape1", .01, flat=(1, 1, 1.4)); [s.limb(V(.10 + .07 * q, .52 - .19 * q, .042 + .007 * q), V(.108 + .07 * q, .50 - .19 * q, .043 + .007 * q), .034, .035, wh, "cape1", .002, flat=(1, 1, 1.4)) for q in (.35, .75)]; s.joints["cape1"] = V(.06, .55, 0)
-    [s.ball(c + V(-.02 + a * .085, .10, b * .09), V(.060, .050, .060), m["ha"], "head", .02) for a, b in AROUND(6)]; s.ball(c + V(-.02, .135, 0), V(.09, .05, .09), m["ha"], "head", .02)
+    [s.ball(c + V(-.02 + a * .085, .10, b * .09), V(.060, .050, .060), m["ha"], "head", .02) for a, b in AROUND(6)]; s.ball(c + V(-.02, .135, 0), V(.09, .05, .09), m["ha"], "head", .02); lips(s, c, .142 / .150, shout=.7)
     h = V(.17, .38, .215); u = V(.10, 1, .02); u = u / np.linalg.norm(u); s.limb(h - u * .06, h + u * .46, .012, .012, wd, "arm_r"); f = h + u * .37; [s.slab(f + V(-.055 - .075 * i, .010 * np.sin(i * 1.7), .010 * np.cos(i * 1.4)), V(.040, .078, .005), (red, wh, m["ja"])[i], "arm_r", bevel=.003, R=rot(Y, 9 * (-1) ** i)) for i in range(3)]
     return s, dict(voxel=.0066, faces=3800)
 # ---------------------------------------------------------------- props for the big moments

@@ -123,3 +123,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Balance over 216 matches (seeds 501-572, 601-672, 701-772; 144 with deliveries): 42 to 61%. Pasquale beat both other mages 61% of the time and less damage changed nothing, so it is
   his two holds: root 1.3 → 1.0 s. Mimì 42%: each quick attack in a row gives 4% instead of 3%. Zia Assunta 42%: jinxed heroes deal 12% less instead of 10%. To be checked with seeds 801-872.
 - Step 4, umbrellas: when it rains the neighbours put them up one after another and fold them when it stops (`_umbrellas`, `_shelter` in `view/neighbours.gd`, `umbrella.gdshader`; one mesh, drawn only while it rains).
+- Step 4, townspeople and gull: the sweeper has glasses, earrings and lips, the supporter shouts (`lips` in `tools/make_creatures.py`; `mous=None` in `cook` leaves the shared mouth out), the gull's wing is two
+  layers of long feathers. The townspeople's models had not been rebuilt since mouths were moved: after changing `cook` or `face`, rebuild all creatures (40 s with `JOBS=5`).
