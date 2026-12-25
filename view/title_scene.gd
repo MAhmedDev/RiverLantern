@@ -12,6 +12,9 @@ var at_stall := false
 var swing := 0.0           # 0 on the terrace, 1 in front of the stall
 const STALL := Vector3(14.5, 0, 3.0)
 var kit: Scenery          # borrowed for its drifting leaves
+var fx: Fx                # on the last night of the year: rockets over the rooftops
+var piper: MeshInstance3D
+var next_rocket := 1.0
 
 ## The terrace, then the drop to the rooftops, which step down to the bay and rise again at both sides.
 static func hill(x: float, z: float) -> float:
@@ -31,6 +34,14 @@ func build(quality: int) -> void:
 	sun.light_color = Color(1.0, 0.62, 0.34)
 	sun.directional_shadow_max_distance = 40.0
 	sun.light_volumetric_fog_energy = 0.9
+	if City.capodanno():
+		((env.sky as Sky).sky_material as ShaderMaterial).set_shader_parameter("night", 1.0)
+		sun.light_energy = 0.55
+		sun.light_color = Color(0.55, 0.62, 1.0)
+		sun.light_volumetric_fog_energy = 0.3
+		env.ambient_light_energy = 0.62
+		fx = Fx.new()
+		add_child(fx)
 	kit = Scenery.new()
 	add_child(kit)
 	kit._air()
@@ -101,18 +112,21 @@ func _bay() -> void:
 		var old := 27.0 / (1.0 + pow(absf(x + 22.0) / 24.0, 2.0))
 		return maxf(cone, old) + rough.get_noise_1d(x * 2.0) * 2.2 - 6.5
 	var hills := func(x: float) -> float: return -9.0 + (rough.get_noise_1d(x * 0.6 + 400.0) + 0.55) * 17.0 * smoothstep(40.0, 120.0, absf(x))
-	_range(volcano, -215.0, 230.0, Color(0.27, 0.19, 0.31), Color(0.86, 0.50, 0.42), 0.55)
-	_range(hills, -150.0, 170.0, Color(0.15, 0.11, 0.20), Color(0.52, 0.32, 0.36), 1.0)
+	var dark := 0.22 if City.capodanno() else 1.0
+	_range(volcano, -215.0, 230.0, Color(0.27, 0.19, 0.31) * dark, Color(0.86, 0.50, 0.42).lerp(Color(0.13, 0.10, 0.20), 1.0 - dark), 0.55, City.natale())
+	_range(hills, -150.0, 170.0, Color(0.15, 0.11, 0.20) * dark, Color(0.52, 0.32, 0.36).lerp(Color(0.09, 0.07, 0.15), 1.0 - dark), 1.0)
 	var smoke := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(64, 40)
 	smoke.mesh = q
 	smoke.position = Vector3(-7.0, 41.0, -214.0)
-	smoke.material_override = Fx.shader_mat("plume")
+	var plume := Fx.shader_mat("plume")
+	plume.set_shader_parameter("night", 1.0 if City.capodanno() else 0.0)
+	smoke.material_override = plume
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(smoke)
 
-func _range(shape: Callable, z: float, wide: float, top: Color, mist: Color, lights: float) -> void:
+func _range(shape: Callable, z: float, wide: float, top: Color, mist: Color, lights: float, snow := false) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var seg := 260
@@ -133,6 +147,8 @@ func _range(shape: Callable, z: float, wide: float, top: Color, mist: Color, lig
 	sm.set_shader_parameter("top", top)
 	sm.set_shader_parameter("mist", mist)
 	sm.set_shader_parameter("lights", lights)
+	sm.set_shader_parameter("snow", 0.85 if snow else 0.0)
+	sm.set_shader_parameter("snow_light", 0.34 if City.capodanno() else 1.0)
 	sm.set_shader_parameter("wide", wide * 2.0)
 	mi.material_override = sm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -177,6 +193,7 @@ func _town() -> void:
 	c._table(Vector2(4.1, -4.9), 0.0)
 	c._line(Vector2(2.6, -5.9), Vector2(8.6, -5.6), 0.0, 1.75, City.CLOTH)
 	var poles := [Vector3(-8.0, 3.5, -4.6), Vector3(-2.6, 3.9, -6.6), Vector3(3.0, 3.7, -6.6), Vector3(8.4, 3.4, -4.8)]
+	var bulbs := [Color(1.0, 0.74, 0.26), Color(1.0, 0.12, 0.06), Color(1.0, 0.92, 0.72), Color(0.08, 0.72, 0.20)] if City.natale() else [Color(1.0, 0.74, 0.40)]
 	for p: Vector3 in poles:
 		c._bar(Vector3(p.x, 0, p.z), p, 0.04, Color(0.22, 0.20, 0.20), City.STEEL)
 	for k in 3:
@@ -188,7 +205,7 @@ func _town() -> void:
 			var q := a.lerp(b, t) - Vector3(0, 0.75 * sin(PI * t), 0)
 			c._bar(was, q, 0.008, Color(0.12, 0.11, 0.11))
 			if i < 14:
-				c._turned(Vector2(q.x, q.z), q.y - 0.13, [[0.0, 0.0], [0.04, 0.045], [0.09, 0.04], [0.13, 0.015]], 6, Color(1.0, 0.74, 0.40), City.GLOW)
+				c._turned(Vector2(q.x, q.z), q.y - 0.13, [[0.0, 0.0], [0.04, 0.045], [0.09, 0.04], [0.13, 0.015]], 6, bulbs[i % bulbs.size()], City.GLOW)
 			was = q
 	var sm := c.finish(self)
 	sm.set_shader_parameter("use_fog", false)
@@ -229,6 +246,14 @@ func _props() -> void:
 	for i in 7:
 		var m: MeshInstance3D = place.call(["melee0b", "ranged0c", "melee1c", "ranged1b"][i % 4], 0, 0, 0, 1.0)
 		marchers.append(m)
+	if City.natale():                  # a dressed tree by the balustrade, and somebody from the hills with bagpipes
+		var tree := MeshInstance3D.new()
+		tree.mesh = Landmarks.mesh("albero")
+		tree.material_override = Landmarks.material().duplicate()
+		tree.position = Vector3(-0.55, 0.12, -5.7)
+		tree.scale = Vector3.ONE * 0.78
+		add_child(tree)
+		piper = place.call("zampognaro", -1.0, -2.7, -0.95, 1.3)
 	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		if m.material_override is ShaderMaterial and (m.material_override as ShaderMaterial).get_shader_parameter("building"):
 			var sm: ShaderMaterial = m.material_override.duplicate()
@@ -275,6 +300,15 @@ func _process(dt: float) -> void:
 		hero.rotation.y = -1.12 + sin(clock * 0.31) * 0.20
 		hero.animate(dt)
 	flame.light_energy = 3.0 + 0.4 * sin(clock * 11.0) * sin(clock * 7.3)
+	if piper:
+		piper.set_instance_shader_parameter("pose", Vector4(clock * 5.4, 0.55, 1.0, 0.3))
+	if fx:
+		next_rocket -= dt
+		if next_rocket < 0.0:
+			next_rocket = randf_range(0.35, 1.5)
+			var deep := randf_range(-24.0, -13.0)
+			var far := cam.position.z - deep
+			fx.firework(Vector2(randf_range(-0.20, 0.20) * far - 0.5, deep), Botti.COLORS.pick_random(), 0.0, 1.4 + far * randf_range(0.13, 0.23), -2.5)
 	for i in marchers.size():      # the kitchens going home together, off duty
 		var x := fposmod(clock * 0.55 - i * 1.15 + 9.0, 26.0) - 13.0
 		var z := -4.5 - (i % 2) * 0.6

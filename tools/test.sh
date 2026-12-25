@@ -15,7 +15,7 @@ for s in 1 5 9 13; do timeout 200 $G --headless --path . -s tools/soak.gd -- n=1
 timeout 200 $G --headless --path . -s tools/soak.gd -- n=1 seed=${WILD:-1} quick=1 wild=1 > "$out/wild.log" 2>&1 &
 timeout 200 $G --headless --path . -s tools/soak.gd -- view=1 seed=2 speed=8 secs=20 > "$out/view.log" 2>&1 &
 timeout 200 $G --headless --path . -s tools/look_text.gd > "$out/text.log" 2>&1 &
-for shape in 2100x900 1600x1200; do timeout 200 $G --headless --path . -s tools/look_text.gd -- shape=$shape > "$out/text_$shape.log" 2>&1; done &          # ultrawide and 4:3, one after the other
+for shape in 2100x900 1600x1200; do timeout 200 $G --headless --path . -s tools/look_text.gd -- shape=$shape > "$out/text_$shape.log" 2>&1 & done          # ultrawide and 4:3
 timeout 200 $G --headless --path . -s tools/same_match.gd -- seed=1 n=1 minutes=5 > "$out/same.log" 2>&1 &
 wait
 echo "took $SECONDS s"

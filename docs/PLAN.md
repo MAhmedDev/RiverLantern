@@ -181,3 +181,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   `BIG=2 tools/preview.py` draws models at twice the size.
 - Colours: the tone curve (AgX) fades bright colours towards white, so reds came out salmon by day and pink at night. `deep()` in `hero.gdshader` and `creature.gdshader` makes strong colours darker and purer before
   they are lit; white, grey, skin and stone are left alone. The curve itself stays, because the whole city is balanced on it. Tall boots got a calf of their own (`Sculpt.boots`): the trousers used to come through at a deep knee bend.
+- Title screen: it now keeps the calendar like the city does (`City.natale()`, `City.capodanno()`). At Christmas a dressed tree, a piper, coloured bulbs and snow on the volcano; on New Year's Eve night falls over
+  the terrace and rockets go up behind the rooftops. `natale=0/1` and `capodanno=0/1` work there too. `tools/test.sh` checks its two extra screen shapes side by side: 97 s -> 80 s with the same checks.
