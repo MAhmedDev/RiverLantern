@@ -100,6 +100,9 @@ static func settle() -> void:
 		WorkerThreadPool.wait_for_task_completion(_early)
 		_early = -1
 
+var parked: Array[Array] = []           # scooters at the kerb: [place, turn, which paint]
+var busy: Array[Vector3] = []           # where something stands on the pavement: x, y, radius
+var bare: Array[Vector2] = []           # and where nothing does
 var _light: Image
 var _lamps_tex: Texture2D
 var _meshes: Array[Array] = []          # [mesh, whether it holds small things]
@@ -128,6 +131,12 @@ func _put(s: Scenery) -> void:
 		_lamps_tex = ImageTexture.create_from_image(_light)
 	s.plant_mats.append(finish(s, _lamps_tex, s.quality))
 	s.plant_mats.append(glows(s))
+	for v in parked:
+		var m := Creatures.spawn("parked%s" % ["", "_r", "_y"][v[2]])
+		m.position = Vector3(v[0].x, s.height_at(v[0]), v[0].y)
+		m.rotation = Vector3(0.13, v[1], 0)            # leaning on its stand
+		m.visibility_range_end = 58.0          # as far as a player can zoom out
+		s.add_child(m)
 	if s.ground:
 		s.ground.set_shader_parameter("lamp_tex", _lamps_tex)
 
@@ -584,28 +593,83 @@ func _street() -> void:
 			if d > 0.62 and d < 1.0 and p.y > -4.0 and lit.all(func(o: Vector2) -> bool: return o.distance_squared_to(p) > 72.0):
 				lit.append(p)
 				_lamp(p, g)
+				busy.append(Vector3(p.x, p.y, 0.15))
 				continue
 			var tall := cap[i] > 2.2
 			var t := rng.randf()
+			var room := 0.0                       # how much of the pavement it takes
 			if kept and tall and t < 0.30:
 				trees.append([p, "orange" if rng.randf() < 0.75 else "cypress"])
+				room = 0.3
 			elif kept and t < 0.40:
 				_pot(p, g, 0.26, 0.5)
+				room = 0.3
 			elif t < 0.045:
 				_pot(p, g, rng.randf_range(0.18, 0.28))
+				room = 0.3
 			elif t < 0.075:
 				_stall(p, g)
+				room = 0.9
 			elif t < 0.11:
 				_crates(p, g)
+				room = 0.7
 			elif t < 0.13:
 				_table(p, g, Color(0.10, 0.40, 0.16) if p.x < 80.0 else Color(0.76, 0.10, 0.06))      # each pizzeria lays its own cloth
 				tables.append(p)
+				room = 1.1
 			elif t < 0.17 and d < 1.1:                  # a stone post
 				_turned(p, g, [[0.0, 0.15], [0.42, 0.12], [0.52, 0.09], [0.56, 0.0]], 8, Color(0.58, 0.54, 0.50))
+				room = 0.15
 			elif t < 0.185:
 				_barrel(p, g)
+				room = 0.28
 			elif t < 0.205 and d < 1.6:
 				corners.append(p)
+				room = 0.4
+			elif d < 1.4 and p.y > 1.0 and p.y < 92.0 and p.x > 1.0 and p.x < GameMap.W - 1.0:
+				bare.append(p)
+			if room > 0.0:
+				busy.append(Vector3(p.x, p.y, room))
+	_park()
+
+## Scooters along the kerb, wherever one fits: clear of the street, the houses and everything else that stands about. The place decides, never the dice.
+func _park() -> void:
+	for p in bare:
+		if _luck(p, 1.0) > 0.36:
+			continue
+		var out := Vector2(scn.dist_at(p + Vector2(0.2, 0)) - scn.dist_at(p - Vector2(0.2, 0)), scn.dist_at(p + Vector2(0, 0.2)) - scn.dist_at(p - Vector2(0, 0.2)))
+		if out.length() < 0.2:                         # a corner: no kerb to stand along
+			continue
+		out = out.normalized()
+		var way := out.orthogonal() * (1.0 if _luck(p, 2.0) < 0.5 else -1.0)
+		var at := p + out * (0.80 - scn.dist_at(p))
+		for n in 1 + int(_luck(p, 3.0) * 2.6):         # where one stands, another follows
+			var q := at + way * (n * 1.62)
+			var turn := way.rotated((_luck(q, 4.0) - 0.5) * 0.30)
+			if not _fits(q, turn):
+				break
+			parked.append([q, -turn.angle(), int(_luck(q, 5.0) * 3.0)])
+			busy.append(Vector3(q.x, q.y, 0.55))
+
+func _luck(p: Vector2, n: float) -> float:
+	return fposmod(sin(p.x * 12.9898 + p.y * 78.233 + n * 37.719) * 43758.5453, 1.0)
+
+func _fits(q: Vector2, way: Vector2) -> bool:
+	for along: float in [-0.72, 0.0, 0.72]:
+		for side: float in [-0.26, 0.26]:
+			var c := q + way * along + way.orthogonal() * side
+			var d := scn.dist_at(c)
+			var x := floori(c.x + M)
+			var y := floori(c.y + M)
+			if x < 0 or y < 0 or x >= gw or y >= gh or d < 0.36 or not _allowed(c) or ground.call(c) < 0.02 or absf(ground.call(c) - ground.call(q)) > 0.12:
+				return false
+			if d > 1.35 and free[y * gw + x] == 0:        # somebody's wall
+				return false
+	for b in busy:
+		var rel := Vector2(b.x, b.y) - q
+		if (rel - way * clampf(rel.dot(way), -0.72, 0.72)).length() < b.z + 0.30:
+			return false
+	return true
 
 ## A wine barrel: staves of two tones, four iron hoops, a sunken lid with a bung.
 func _barrel(p: Vector2, g: float) -> void:
