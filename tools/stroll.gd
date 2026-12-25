@@ -61,7 +61,7 @@ func _walk(team: int, every: int) -> void:
 		var from := u.pos
 		w.cmd_move(u, goal)
 		w.step()
-		var due := map.toil(from, u.path) / maxf(0.1, u.ms_now)
+		var due := map.toil(from, u.path) / maxf(0.1, minf(u.ms_now, u.ms))      # not the quick feet from home, which wear off
 		var best := INF
 		var idle := 0.0
 		var t0 := w.t
