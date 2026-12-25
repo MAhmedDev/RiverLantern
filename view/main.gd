@@ -31,25 +31,113 @@ func _ready() -> void:
 		start(opts.has("watch"))
 		await _test_run()
 	else:
+		var curtain := await _raise_curtain()
 		show_menu()
-		_prepare()
-		await get_tree().process_frame      # the title first, then the faces, one by one
+		await RenderingServer.frame_post_draw      # the title first, then the faces, one by one
+		await RenderingServer.frame_post_draw
+		if curtain:
+			curtain.leaving = true
 		await _make_portraits()
 		if opts.has("shot"):
 			await get_tree().create_timer(1.0).timeout
 			await _snap(opts.shot)
 			get_tree().quit()
 
+# ---------------------------------------------------------------- loading behind the title screen
+
 var field: GameMap          # the battlefield grid, the same in every match, made while the title screen shows
 var _job := -1
+var _queue := PackedStringArray()      # files still to be read, most urgent first
+var _asked := PackedStringArray()      # those being read now
+var _kept: Dictionary = {}             # path -> resource. Holding them here means load() anywhere else returns at once
 
-## Does the slow, unseen half of building a match on another processor core.
+## Shows a loading picture until the shaders are ready, so that a first run does not look frozen. Returns it, still up.
+func _raise_curtain() -> Curtain:
+	if DisplayServer.get_name() == "headless":
+		return null
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var c := Curtain.new()
+	layer.add_child(c)
+	await RenderingServer.frame_post_draw
+	_prepare()
+	var began := Time.get_ticks_msec()
+	var total := _shaders_left()
+	while _shaders_left() > 0:
+		c.share = 0.9 * (1.0 - _shaders_left() / float(total))
+		if Time.get_ticks_msec() - began > 1200:
+			c.note = "Getting the lights ready. This takes a little longer the first time."
+		await get_tree().process_frame
+	c.share = 1.0
+	await RenderingServer.frame_post_draw
+	return c
+
+func _shaders_left() -> int:
+	return Array(_asked + _queue).filter(func(p: String) -> bool: return p.ends_with(".gdshader")).size()
+
+## Starts the slow, unseen half of building a match: the battlefield on another processor core, and every picture and model from the
+## disk. Models for the title screen come last, the chosen hero's first, and are dropped when a match starts.
 func _prepare() -> void:
 	if field == null and _job < 0:
 		_job = WorkerThreadPool.add_task(func() -> void:
 			var m := GameMap.new()
 			Scenery.prepare(m)
 			field = m, false, "prepare the battlefield")
+	var first := PackedStringArray()      # what the title screen is about to show
+	var late := PackedStringArray()
+	for d: String in ["res://art/heroes", "res://art/creatures", "res://art/landmarks", "res://art"]:
+		for f in ResourceLoader.list_directory(d):
+			var p := d + "/" + f
+			if f.get_extension() in ["glb", "png", "webp"] and not _kept.has(p):
+				if not _fine(p):
+					_queue.append(p)
+				elif f.begins_with(settings.hero):
+					first.append(p)
+				else:
+					late.append(p)
+	var shaders := PackedStringArray()
+	for f in ResourceLoader.list_directory("res://view"):
+		if f.ends_with(".gdshader") and not _kept.has("res://view/" + f):
+			shaders.append("res://view/" + f)
+	_queue = shaders + first + _queue + late
+
+## Close-up files, used only on the title screen: name_hi.*, or name.* where a smaller name_m.* for matches lies beside it.
+static func _fine(path: String) -> bool:
+	return path.get_file().get_basename().contains("_hi") or ResourceLoader.exists("%s_m.%s" % [path.get_basename(), path.get_extension()])
+
+## True once a hero's model for matches (or, with fine, for the title screen) can be shown without a pause.
+func hero_ready(key: String, fine := false) -> bool:
+	for p in _asked + _queue:
+		if p.get_file().begins_with(key) and _fine(p) == fine:
+			return false
+	return true
+
+func _process(_dt: float) -> void:
+	for i in range(_asked.size() - 1, -1, -1):
+		var state := ResourceLoader.load_threaded_get_status(_asked[i])
+		if state != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if state == ResourceLoader.THREAD_LOAD_LOADED:
+				_kept[_asked[i]] = ResourceLoader.load_threaded_get(_asked[i])
+			_asked.remove_at(i)
+	while _asked.size() < 6 and not _queue.is_empty():
+		if ResourceLoader.load_threaded_request(_queue[0]) == OK:
+			_asked.append(_queue[0])
+		_queue.remove_at(0)
+	if menu and not _warmed_up and _asked.is_empty() and _queue.is_empty() and portraits.size() == Heroes.DB.size():
+		_warmed_up = true
+		_warmed = WarmUp.new()
+		add_child(_warmed)
+
+var _warmed_up := false
+var _warmed: WarmUp
+
+## A match needs no close-up models: forget those already read and do not read more.
+func _drop_fine() -> void:
+	for p: String in _kept.keys():
+		if _fine(p):
+			_kept.erase(p)
+	_queue = PackedStringArray(Array(_queue).filter(func(p: String) -> bool: return not _fine(p)))
 
 func _exit_tree() -> void:
 	_finish_preparing()
@@ -59,8 +147,11 @@ func _finish_preparing() -> void:
 		WorkerThreadPool.wait_for_task_completion(_job)
 		_job = -1
 
+var first_start := false
+
 func _load() -> void:
-	if FileAccess.file_exists(SAVE):
+	first_start = not FileAccess.file_exists(SAVE)
+	if not first_start:
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if d is Dictionary:
 			settings.merge(d, true)
@@ -150,6 +241,52 @@ func apply_display(key := "") -> void:
 			w.size = Vector2i(settings.window_size[0], settings.window_size[1])
 			w.move_to_center()
 
+# ---------------------------------------------------------------- choosing a preset on the first start
+
+## A crowded fight takes this many times as long as the title screen, both on High. Measured with tools/preset_test.gd and
+## tools/frame_profile.gd; measure again after large changes to either picture.
+const FIGHT_OVER_TITLE := 1.0
+const ULTRA_OVER_HIGH := 1.5
+const LIMIT_MS := 14.0        # 60 frames a second in the worst fight, with something to spare
+
+static func quality_for(title_ms: float) -> int:
+	var fight := title_ms * FIGHT_OVER_TITLE
+	return 2 if fight * ULTRA_OVER_HIGH <= LIMIT_MS else (1 if fight <= LIMIT_MS else 0)
+
+## Graphics time of the title screen in milliseconds: the middle value of 60 frames. Vertical sync is off meanwhile, because a card
+## with little to do lowers its clock speed and would look slower than it is. Returns 0 if the player has already moved on.
+func measure_title() -> float:
+	var vp := get_tree().root.get_viewport_rid()
+	var sync := DisplayServer.window_get_vsync_mode()
+	var cap := Engine.max_fps
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var ms := PackedFloat32Array()
+	for i in 180:       # the first ones cover loading, shaders being built and the card speeding up
+		await RenderingServer.frame_post_draw
+		if menu == null:
+			break
+		if i >= 120:
+			ms.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+	RenderingServer.viewport_set_measure_render_time(vp, false)
+	DisplayServer.window_set_vsync_mode(sync)
+	Engine.max_fps = cap
+	if menu == null or ms.size() < 60:
+		return 0.0
+	ms.sort()
+	return ms[30]
+
+func _pick_quality() -> void:
+	var was: int = settings.quality
+	var ms := await measure_title()
+	if ms <= 0.0 or settings.quality != was:      # already playing, or already chosen by hand
+		return
+	settings.quality = quality_for(ms)
+	_save()
+	if settings.quality != was:
+		menu._set_scene()
+
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e.is_pressed() and not e.is_echo() and (e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed)):
 		toggle_fullscreen()
@@ -201,6 +338,7 @@ func show_menu() -> void:
 	layer.name = "MenuLayer"
 	add_child(layer)
 	layer.add_child(menu)
+	_prepare()      # again after a match, for the close-up models dropped at its start
 
 func start(watch := false) -> void:
 	_save()
@@ -208,6 +346,9 @@ func start(watch := false) -> void:
 		get_node("MenuLayer").queue_free()
 		menu = null
 	_finish_preparing()
+	_drop_fine()
+	if is_instance_valid(_warmed):
+		_warmed.queue_free()
 	var world := World.new(int(opts.get("seed", str(randi()))), field)
 	field = world.map
 	var side: int = settings.side
