@@ -275,8 +275,8 @@ func show_hero(k: String) -> void:
 func _aim() -> void:
 	var side := Vector3(sin(clock * 0.13) * 0.16 + nudge.x * 0.22, sin(clock * 0.17) * 0.05 - nudge.y * 0.10, 0)
 	var u := swing * swing * (3.0 - 2.0 * swing)
-	cam.position = (Vector3(-0.35, 1.62, 7.3) + side).lerp(STALL + Vector3(-0.62, 1.92, 6.0) + side * 0.6, u)
-	cam.look_at((Vector3(-0.62, 1.24, 0) + side * 0.35).lerp(STALL + Vector3(-0.62, 1.60, 0) + side * 0.2, u))
+	cam.position = (Vector3(0.10, 1.50, 6.5) + side).lerp(STALL + Vector3(-0.62, 1.92, 6.0) + side * 0.6, u)
+	cam.look_at((Vector3(0.10, 0.72, 0) + side * 0.35).lerp(STALL + Vector3(-0.62, 1.60, 0) + side * 0.2, u))
 
 func visit(yes: bool, won: Dictionary) -> void:
 	at_stall = yes

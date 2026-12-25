@@ -156,7 +156,8 @@ func _make_portraits() -> void:
 		return
 	for key: String in Heroes.DB:
 		var vp := SubViewport.new()
-		vp.size = Vector2i(160, 160)
+		vp.size = Vector2i(360, 360)
+		vp.msaa_3d = Viewport.MSAA_4X
 		vp.own_world_3d = true
 		vp.transparent_bg = true
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -174,15 +175,18 @@ func _make_portraits() -> void:
 		c.fov = {"ciuccio": 21.0, "gennaro": 16.0, "pulcinella": 14.0, "munaciello": 15.0}.get(key, 12.5)
 		c.position = at + Vector3(0, 0.35, 3.4)
 		c.look_at(at)
-		var l := DirectionalLight3D.new()
-		l.rotation_degrees = Vector3(-35, 30, 0)
-		l.light_energy = 1.6
-		vp.add_child(l)
+		for t: Array in [[Vector3(-32, 38, 0), 1.9, Color(1.0, 0.90, 0.78)], [Vector3(-12, -140, 0), 2.2, Color(0.50, 0.72, 1.0)], [Vector3(-20, 150, 0), 1.0, Color(1.0, 0.62, 0.36)]]:
+			var l := DirectionalLight3D.new()         # from the front, and an edge of light on either side
+			l.rotation_degrees = t[0]
+			l.light_energy = t[1]
+			l.light_color = t[2]
+			vp.add_child(l)
 		var env := WorldEnvironment.new()
 		env.environment = Environment.new()
 		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.environment.ambient_light_color = Color(0.7, 0.72, 0.9)
-		env.environment.ambient_light_energy = 0.7
+		env.environment.ambient_light_energy = 0.45
+		env.environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 		vp.add_child(env)
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
