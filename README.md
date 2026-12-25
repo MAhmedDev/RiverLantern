@@ -21,6 +21,7 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 | Space / Y | Centre on your hero / lock or free the camera |
 | Mouse wheel | Zoom |
 | Esc | Pause, settings, leave |
+| F11, or Alt + Enter | Fullscreen |
 
 Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High is the default.
 
@@ -49,4 +50,21 @@ Textures and sound: `tools/make_textures.py`, `tools/make_audio.py`.
 
     tools/review.sh <round-name> <output-dir>
 
-Runs the error check, 21 control tests, 8 bot matches and 8 screenshots in about 45 seconds, and adds a row to `review/history.csv`. `tools/frame_profile.gd` measures graphics cost; run it on its own, since anything else using the graphics card skews it.
+Runs the error check, 21 control tests, staged rule checks, a repeatability check, 8 bot matches and 8 screenshots in about a minute, and adds a row to `review/history.csv`.
+
+| Measurement or test | What it tells you |
+|---|---|
+| `tools/frame_profile.gd` | Graphics time per frame. Run it on its own: anything else using the graphics card skews it |
+| `tools/cpu_profile.gd` | Processor time per frame, by part, and the slowest frames with their cause |
+| `tools/load_time.gd` | Launch to title screen, and Play to match |
+| `tools/soak.gd` | Match after match: impossible states, script errors, memory growth |
+| `tools/motion_test.gd` | Evenness of motion at any frame rate |
+| `tools/settings_test.gd` | Display settings: applied, saved and read back |
+
+The usage is at the top of each file.
+
+## Making a build
+
+    tools/export.sh
+
+Makes `build/RiverLantern-linux.tar.gz`, which runs without Godot. It needs Godot's export templates for the same version.

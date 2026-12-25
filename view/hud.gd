@@ -151,10 +151,6 @@ func _draw() -> void:
 	begin()
 	hover_slot = -1
 	var t0 := Time.get_ticks_usec()
-	_bars()
-	for n in numbers:
-		var p: Vector2 = game.screen_of(n.pos, 1.8) + Vector2(n.dx, -46.0 * n.t - 8.0)
-		txt(p, n.s, n.z, Color(n.c.r, n.c.g, n.c.b, clampf(2.2 - n.t * 2.3, 0, 1)), 1)
 	_top()
 	_feed()
 	if game.me:
@@ -185,6 +181,13 @@ func _draw() -> void:
 	draw_tip()
 	game.lap["hud"] = Time.get_ticks_usec() - t0
 	game.cost["hud"] = lerpf(game.cost.get("hud", 0.0), Time.get_ticks_usec() - t0, 0.05)
+
+## The part that must follow the camera and the units every frame, drawn by HudBars. Everything in _draw() is redrawn less often.
+func _over(list: Array[Dictionary]) -> void:
+	_bars()
+	for n in list:
+		var p: Vector2 = game.screen_of(n.pos, 1.8) + Vector2(n.dx, -46.0 * n.t - 8.0)
+		txt(p, n.s, n.z, Color(n.c.r, n.c.g, n.c.b, clampf(2.2 - n.t * 2.3, 0, 1)), 1)
 
 func _hue(u: Unit) -> Color:
 	if u.team == 2:
@@ -220,7 +223,7 @@ func _lift_bars() -> void:
 				break
 		taken.append(r)
 		var id: int = e[1].id
-		lift[id] = lerpf(lift.get(id, 0.0), y0 - r.position.y, 0.18)
+		lift[id] = lerpf(lift.get(id, 0.0), y0 - r.position.y, 1.0 - exp(-get_process_delta_time() * 12.0))
 
 func _bars() -> void:
 	_lift_bars()
@@ -312,11 +315,11 @@ func _team() -> void:
 			var wait := h.cd[3] - w.t
 			var q := Vector2(56, y + 2)
 			if wait <= 0.0 and h.alive:
-				draw_circle(q, 9.0 + sin(clock * 5.0) * 1.0, Color(1.0, 0.75, 0.3, 0.30))
-				draw_circle(q, 6.0, Color(0.05, 0.05, 0.08, 0.95))
-				draw_circle(q, 4.5, Color(1.0, 0.82, 0.42))
+				dot(q, 9.0 + sin(clock * 5.0) * 1.0, Color(1.0, 0.75, 0.3, 0.30))
+				dot(q, 6.0, Color(0.05, 0.05, 0.08, 0.95))
+				dot(q, 4.5, Color(1.0, 0.82, 0.42))
 			elif wait > 0.0:
-				draw_circle(q, 9.0, Color(0.05, 0.05, 0.08, 0.9))
+				dot(q, 9.0, Color(0.05, 0.05, 0.08, 0.9))
 				txt(q + Vector2(0, 4), str(ceili(wait)), 10, DIM, 1, null, 0)
 		y += 70.0
 
@@ -360,7 +363,7 @@ func _dock() -> void:
 	var pr := Rect2(r.position + Vector2(10, 10), Vector2(86, 86))
 	_face(pr, u, not u.alive)
 	bar(Rect2(pr.position + Vector2(0, 90), Vector2(86, 6)), u.xp / w.xp_needed(u.level) if u.level < World.MAX_LEVEL else 1.0, Color(0.75, 0.55, 1.0))
-	draw_circle(pr.end - Vector2(8, 8), 14, INK)
+	dot(pr.end - Vector2(8, 8), 14, INK)
 	txt(pr.end - Vector2(8, 2), str(u.level), 15, PAPER, 1)
 	# stats
 	var st := [["Attack", roundi(u.ad)], ["Ability", roundi(u.ap)], ["Armor", roundi(u.armor)], ["Resist", roundi(u.mr)], ["Speed", roundi(u.ms_now * 100)], ["Rate", "%.2f" % u.aspd_now]]
@@ -380,7 +383,7 @@ func _dock() -> void:
 		var learned := u.rank(i) > 0
 		var left := u.cd[i] - w.t
 		var ok := learned and left <= 0.0 and u.mana >= u.mana_cost(i)
-		ability_icon(br, a, hc if i < 4 else Color(0.95, 0.85, 0.5), learned)
+		stamp(br, "ability_icon", [a, hc if i < 4 else Color(0.95, 0.85, 0.5), learned])
 		if learned and u.mana < u.mana_cost(i):
 			draw_rect(br, Color(0.1, 0.2, 0.6, 0.45))
 		if left > 0.0 and learned:
@@ -417,7 +420,7 @@ func _dock() -> void:
 		@warning_ignore("integer_division")
 		var ir := Rect2(r.position + Vector2(616 + (i % 3) * 42, 10 + (i / 3) * 42), Vector2(38, 38))
 		if i < u.items.size():
-			item_icon(ir, u.items[i])
+			stamp(ir, "item_icon", [u.items[i]])
 			if ir.has_point(mouse()):
 				tip = {"title": Items.DB[u.items[i]].name, "body": Items.describe(u.items[i]), "pos": Vector2(ir.get_center().x, r.position.y)}
 		else:
@@ -452,28 +455,17 @@ func _minimap() -> void:
 	panel(map_rect.grow(4))
 	draw_texture_rect(map_tex, map_rect, false)
 	if game.me:
-		# Fog as coarse dark tiles
-		var cs := ms / Vector2(MatchView.FW, MatchView.FH)
-		for y in MatchView.FH:
-			var x := 0
-			while x < MatchView.FW:
-				if game.fog_goal[y * MatchView.FW + x] < 0.5:
-					var x0 := x
-					while x < MatchView.FW and game.fog_goal[y * MatchView.FW + x] < 0.5:
-						x += 1
-					draw_rect(Rect2(map_rect.position + Vector2(x0, y) * cs, Vector2((x - x0) * cs.x, cs.y)), Color(0.02, 0.03, 0.07, 0.52))
-				else:
-					x += 1
+		draw_texture_rect(game.fog_map, map_rect, false)
 	var k := ms / Vector2(GameMap.W, GameMap.H)
 	for l in w.lanterns:
 		var p: Vector2 = map_rect.position + l.pos * k
-		draw_circle(p, 3.6, Color(0, 0, 0, 0.7))
-		draw_circle(p, 2.6, Game.TEAM_COLOR[l.team] if l.team >= 0 else Color(0.45, 0.45, 0.48))
+		dot(p, 3.6, Color(0, 0, 0, 0.7))
+		dot(p, 2.6, Game.TEAM_COLOR[l.team] if l.team >= 0 else Color(0.45, 0.45, 0.48))
 	for c in w.camps:
 		if w.t >= c.at and c.unit != null:
 			var p: Vector2 = map_rect.position + c.pos * k
 			var boss: bool = c.side == 2
-			draw_circle(p, 5.0 if boss else 2.0, Color(0.55, 1.0, 0.7) if c.type == "mire" else (Color(0.6, 0.8, 1.0) if c.type == "king" else Color(0.85, 0.75, 0.4)))
+			dot(p, 5.0 if boss else 2.0, Color(0.55, 1.0, 0.7) if c.type == "mire" else (Color(0.6, 0.8, 1.0) if c.type == "king" else Color(0.85, 0.75, 0.4)))
 	for c in w.camps:      # when each boss is due
 		if c.side == 2 and c.unit == null and c.at - w.t < 600.0:
 			var left: float = maxf(0.0, c.at - w.t)
@@ -525,7 +517,7 @@ func _board() -> void:
 			txt(Vector2(r.position.x + 490, y + 21), str(int(h.gold_earned)) if game.me == null or team == game.my_team or result >= 0 else "-", 14, PAPER, 1)
 			txt(Vector2(r.position.x + 570, y + 21), str(int(h.dmg_heroes)), 14, PAPER, 1)
 			for i in h.items.size():
-				item_icon(Rect2(r.position.x + 660 + i * 31, y + 2, 28, 28), h.items[i])
+				stamp(Rect2(r.position.x + 660 + i * 31, y + 2, 28, 28), "item_icon", [h.items[i]])
 			y += 33
 	if result >= 0:
 		button(Rect2(r.position + Vector2(330, 398), Vector2(200, 32)), "Back to menu", func() -> void: leave.emit(), true)
@@ -574,7 +566,7 @@ func _shop() -> void:
 		var hov := ir.has_point(mouse())
 		draw_rect(ir, Color(0.22, 0.18, 0.14) if hov else Color(0.12, 0.12, 0.15))
 		draw_rect(ir, BRASS if afford else Color(0.28, 0.27, 0.28), false, 1.2)
-		item_icon(Rect2(q + Vector2(4, 4), Vector2(37, 37)), id, afford or u.items.has(id))
+		stamp(Rect2(q + Vector2(4, 4), Vector2(37, 37)), "item_icon", [id, afford or u.items.has(id)])
 		txt(q + Vector2(50, 19), Items.DB[id].name + ("  (owned)" if u.items.has(id) else ""), 14, PAPER if afford else DIM)
 		txt(q + Vector2(50, 37), str(cost), 13, Color(1, 0.85, 0.4) if u.gold >= cost else Color(0.8, 0.45, 0.4))
 		if hov:
@@ -586,7 +578,7 @@ func _shop() -> void:
 	txt(Vector2(r.position.x + 20, r.end.y - 14), "Click to buy.  Right-click an item below to sell it for 70%.", 12, DIM)
 	for i in u.items.size():
 		var ir := Rect2(r.position.x + 366 + i * 43, r.end.y - 46, 38, 38)
-		item_icon(ir, u.items[i])
+		stamp(ir, "item_icon", [u.items[i]])
 		draw_rect(ir, BRASS, false, 1.0)
 		if ir.has_point(mouse()):
 			tip = {"title": Items.DB[u.items[i]].name, "body": Items.describe(u.items[i]), "pos": ir.position, "right": "sell %d" % int(Items.DB[u.items[i]].cost * 0.7)}

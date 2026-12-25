@@ -39,8 +39,15 @@ func build(map_: GameMap, quality_: int, mask: Texture2D) -> void:
 	light(self, quality)
 	sun = get_node("Sun")
 	places = Landmarks.new()
-	places.plan(map)
-	_sculpt()
+	if _heights.is_empty():
+		places.plan(map)
+		_sculpt()
+		_heights = [height, wall_dist, hw, hh, places.clearings]
+	height = _heights[0].duplicate()
+	wall_dist = _heights[1].duplicate()
+	hw = _heights[2]
+	hh = _heights[3]
+	places.clearings = _heights[4].duplicate()
 	_ground(mask)
 	add_child(places)
 	places.build(height_at)
@@ -51,14 +58,30 @@ func build(map_: GameMap, quality_: int, mask: Texture2D) -> void:
 	_air()
 	_hour(0.0)
 
+static var _heights: Array = []      # the ground is the same in every match, so it is worked out once
+
+## Works out the ground ahead of time. Safe on another thread: it touches nothing on screen.
+static func prepare(map_: GameMap) -> void:
+	if _heights.is_empty():
+		var s := Scenery.new()
+		s.map = map_
+		s.places = Landmarks.new()
+		s.places.plan(map_)
+		s._sculpt()
+		_heights = [s.height, s.wall_dist, s.hw, s.hh, s.places.clearings]
+		s.places.free()
+		s.free()
+
 # ---------------------------------------------------------------- light and sky
+
+static var render_scale := 1.0        # the player's 3D resolution setting; main.gd sets it
 
 ## Edge smoothing and render scale for a preset.
 static func view_quality(vp: Viewport, q: int) -> void:
 	vp.msaa_3d = Viewport.MSAA_2X if q > 1 else Viewport.MSAA_DISABLED
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if q > 1 else (Viewport.SCREEN_SPACE_AA_SMAA if q == 1 else Viewport.SCREEN_SPACE_AA_FXAA)
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q == 0 else Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = 0.77 if q == 0 else 1.0
+	vp.scaling_3d_scale = (0.77 if q == 0 else 1.0) * render_scale
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if vp.scaling_3d_scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 
 ## The parts of the lighting that depend on the preset.
 static func _preset(env: Environment, sun: DirectionalLight3D, q: int) -> void:
@@ -623,13 +646,25 @@ func _plant() -> void:
 		mm.use_colors = true
 		mm.mesh = kinds[k]
 		mm.instance_count = items.size()
-		for j in items.size():
-			mm.set_instance_transform(j, items[j][0])
-			mm.set_instance_color(j, items[j][1])
+		var buf := PackedFloat32Array()      # filled in one go: per-instance calls, and copying a finished one, wait for the graphics card
+		buf.resize(items.size() * 16)
+		var o := 0
+		for it: Array in items:
+			var x: Transform3D = it[0]
+			var c: Color = it[1]
+			var row := [x.basis.x.x, x.basis.y.x, x.basis.z.x, x.origin.x, x.basis.x.y, x.basis.y.y, x.basis.z.y, x.origin.y, x.basis.x.z, x.basis.y.z, x.basis.z.z, x.origin.z, c.r, c.g, c.b, c.a]
+			for j in 16:
+				buf[o + j] = row[j]
+			o += 16
+		mm.buffer = buf
 		if shades.has(k):
 			var low := MultiMeshInstance3D.new()
-			low.multimesh = mm.duplicate()
+			low.multimesh = MultiMesh.new()
+			low.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			low.multimesh.use_colors = true
 			low.multimesh.mesh = shades[k]
+			low.multimesh.instance_count = items.size()
+			low.multimesh.buffer = buf
 			low.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			add_child(low)
 		var n := MultiMeshInstance3D.new()

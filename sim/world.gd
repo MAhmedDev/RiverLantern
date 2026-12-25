@@ -433,6 +433,12 @@ func step() -> void:
 		_spawn_wave()
 		next_wave += WAVE_EVERY
 	_update_camps()
+	for team in 2:
+		if king_until[team] > 0.0 and t >= king_until[team]:      # his strength leaves with him, not at the next level or purchase
+			king_until[team] = -1.0
+			for h in heroes:
+				if h.team == team:
+					recalc(h)
 	if tick % 6 == 0:
 		_update_vision(0)
 	elif tick % 6 == 3:
@@ -1126,7 +1132,7 @@ func _update_zones() -> void:
 				any_dead = true
 				_burst(z.src, z.slot, z.pos, z.radius)
 		else:
-			if t >= z.next_tick:
+			if t >= z.next_tick and t < z.at - DT * 0.5:      # not once more at the very end
 				z.next_tick += 0.5
 				var dps := _ability_power(z.src, z.slot, "dps")
 				for v in _hittable(z.team, z.pos, z.radius):
@@ -1176,7 +1182,7 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 			if dst.kind == Unit.Kind.MINION:
 				amount = dst.max_hp * {"melee": 0.45, "ranged": 0.7, "siege": 0.14}[dst.key]
 			elif dst.kind == Unit.Kind.HERO:
-				amount *= 1.0 + 0.4 * minf(src.heat, 3)
+				amount *= 1.0 + 0.4 * clampf(src.heat - 1, 0, 3)      # the shot landing now has already been counted
 	# Shields soak first
 	var left := amount
 	if dst.shield > 0.0:
