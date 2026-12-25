@@ -113,3 +113,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 4, a summer shower in about half of the matches (`view/weather.gd`, `rain.gdshader`, global shader value `rained`, sound `rain`): 50 seconds of rain and grey
   light, then two minutes of wet streets with puddles. Decided by the match's seed, never seen by the rules. Test option `rain=20` (seconds since it began).
   Running `make_audio.py` also changes `sea.wav` and `street.wav` slightly; those two were put back.
+- Step 4, clothes that lie on the body: new `Sculpt.sheet` in `tools/sculpt_lib.py` moves the body's own surface out a little and cuts it to an outline. Used for the
+  bibs and straps of Gennaro, Totonno and Sasà and Rosaria's shirt front, which were lumps before. Gennaro has slimmer rolled sleeves (`arms(upper=False)` leaves out
+  an arm nobody sees), Carmela a fitted football shirt, Pulcinella a belt clear of the smock. Sailor's stripes run square to the sleeve instead of in rings at the shoulder.

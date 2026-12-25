@@ -67,6 +67,16 @@ class Sculpt:
             d = np.maximum(d, np.maximum(ys[0] - h, h - ys[-1]))
             return np.maximum(d, (open_front - np.abs(t)) * np.maximum(l, .05)) if open_front else d
         s.add(fn, c - e, c + e, m, bone, k, False, bone2, (base + M @ V(0, y.max(), 0), base + M @ V(0, y.min(), 0)))
+    def sheet(s, base, prof, m, bone, over, off=.014, thick=.010, k=.008, back=False):
+        """A piece of cloth lying on the body: the surface of material `over` (as sculpted so far, arms left out) moved out by `off` and cut to the outline
+        prof = [(height, half width), ...] as seen from the front (or the back)."""
+        base = np.array(base, float); y = np.array([q[0] for q in prof], float); w = np.array([q[1] for q in prof], float); z = -1 if back else 1
+        under = [p for p in s.parts if p["m"] == over and p["b"] in ("chest", "spine", "hips") and not p["cut"]]
+        def fn(p):
+            f = np.full(len(p), 1.0)
+            for u in under: d = u["fn"](p); q = max(u["k"], 1e-4); h = np.clip(.5 + .5 * (f - d) / q, 0, 1); f = f + (d - f) * h - q * h * (1 - h)
+            q = p - base; edge = np.maximum(np.abs(q[:, 2]) - np.interp(q[:, 1], y, w), np.maximum(y[0] - q[:, 1], q[:, 1] - y[-1])); return np.maximum(np.maximum(np.abs(f - off) - thick, edge), -q[:, 0] * z)
+        s.add(fn, base + V(-.6 if back else 0, y[0], -w.max()), base + V(0 if back else .6, y[-1], w.max()), m, bone, k)
     # ---- skeleton and base body
     def body(s, height=1.9, shoulder=.215, hip=.10, arm=1.0, leg=1.0, legs=1.0, head=1.0, spread=40):
         k = height / 1.9; J = s.joints; lift = legs; a = np.radians(spread)
@@ -77,11 +87,12 @@ class Sculpt:
         J.update(cape1=V(-.13, sy + .02, 0), cape2=V(-.20, sy - .38, 0), cape3=V(-.26, sy - .78, 0), skirt_f=V(.08, J["hips"][1], 0), skirt_b=V(-.08, J["hips"][1], 0), hair=J["head"] + V(-.08, .16, 0), prop=wr + V(.03, -.08, .04), float=V(0, 1.2, 0))
         for n in J: J[n] = J[n] * k
         s.k, s.ta, s.tl, s.hd = k, arm, leg, head
-    def arms(s, m, r=(.062, .048, .044, .034), sides="rl", to=1.0):
+    def arms(s, m, r=(.062, .048, .044, .034), sides="rl", to=1.0, upper=True):
         for q in sides:
             a, e, w = (s.joints[n + "_" + q] for n in ("arm", "fore", "hand")); t = s.ta * s.k
-            s.limb(a, e, r[0] * t, r[1] * t, m, "arm_" + q, .035); s.limb(e, e + (w - e) * to, r[2] * t, (r[2] + (r[3] - r[2]) * to) * t, m, "fore_" + q, .035); s.ball(e + (w - e) * .28, V(.046, .07, .046) * t, m, "fore_" + q, .04)
-            if to >= 1: s.ball(a + (e - a) * .42, V(.060, .10, .062) * t, m, "arm_" + q, .04)
+            if upper: s.limb(a, e, r[0] * t, r[1] * t, m, "arm_" + q, .035)          # leave it out under a long sleeve
+            s.limb(e, e + (w - e) * to, r[2] * t, (r[2] + (r[3] - r[2]) * to) * t, m, "fore_" + q, .035); s.ball(e + (w - e) * .28, V(.046, .07, .046) * t, m, "fore_" + q, .04)
+            if to >= 1 and upper: s.ball(a + (e - a) * .42, V(.060, .10, .062) * t, m, "arm_" + q, .04)
     def hand(s, q, m, grip=True):
         w, e = s.joints["hand_" + q], s.joints["fore_" + q]; d = (w - e) / np.linalg.norm(w - e); z = 1 if q == "r" else -1; k = s.k * (s.ta * .5 + .5); u = V(1, 0, 0) - d * d[0]; u /= np.linalg.norm(u); v = np.cross(d, u); B = "hand_" + q
         s.ball(w + d * .050 * k, V(.040, .048, .024) * k, m, B, .02, np.stack([u, d, v], 1))
