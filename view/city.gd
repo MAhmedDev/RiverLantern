@@ -292,11 +292,17 @@ func _house(r: Rect2, low: float) -> void:
 	var col := _pick(PLASTER).lerp(Color(0.80, 0.66, 0.48), rng.randf() * 0.25).darkened(rng.randf() * 0.12)
 	var rnd := rng.randf()
 	var big := minf(r.size.x, r.size.y) >= 4.0
+	_detail(true)
+	var little := buf
+	var little_from := little.v.size()
+	_detail(false)
+	var large := buf
+	var large_from := large.v.size()
 	# foundation, then the walls the windows are painted on
 	_box(c, half + Vector2(0.03, 0.03), y0, g + 0.10, Color(0.30, 0.28, 0.28))
 	var tiled := rng.randf() < 0.42 or not big and rng.randf() < 0.4
 	_box(c, half, g + 0.10, g + h, col, WALL, TERRACE, Color(0.62, 0.42, 0.32) if rng.randf() < 0.6 else Color(0.60, 0.58, 0.55), 0.0, rnd)
-	_box(c, half + Vector2(0.09, 0.09), g + h - 0.10, g + h, col.lightened(0.35))
+	_box(c, half + Vector2(0.09, 0.09), g + h - 0.14, g + h - 0.04, col.lightened(0.35))      # lower than the roof: at the same height the two flicker
 	if big and n >= 3 and rng.randf() < 0.13:
 		_dome(c, minf(half.x, half.y) * 0.80, g + h, col)
 	elif tiled and g + h + 0.8 < g + low + 0.8:
@@ -307,8 +313,28 @@ func _house(r: Rect2, low: float) -> void:
 		_detail(false)
 	_detail(true)
 	_front(c, half, g, n, h, rnd, col)
-	fronts.append([Vector2(c.x, c.y + half.y), half.x, g, h])
 	_detail(false)
+	# Roofs and fronts of houses that touch must not lie in one plane, or they flicker there: the later one moves up or back a little.
+	# It is moved when it is finished, because every roll of the dice counts: one more or fewer and the rest of the city looks different.
+	var off := Vector3.ZERO
+	for t in 6:
+		var clear := true
+		for f: Array in fronts:
+			if absf(f[0].x - c.x) < f[1] + half.x + 0.3 and absf(f[0].y - c.y - half.y) < 6.5:
+				if absf(f[2] + f[3] - g - h - off.y) < 0.012:
+					off.y += 0.024
+					clear = false
+				if absf(f[0].y - c.y - half.y - off.z) < 0.012:
+					off.z -= 0.024
+					clear = false
+		if clear:
+			break
+	if off != Vector3.ZERO:
+		for k in range(large_from, large.v.size()):
+			large.v[k] += off
+		for k in range(little_from, little.v.size()):
+			little.v[k] += off
+	fronts.append([Vector2(c.x, c.y + half.y + off.z), half.x, g, h + off.y])
 
 ## Pantiles on two slopes, ridge along the longer side.
 func _pitched(c: Vector2, half: Vector2, y: float) -> void:
@@ -331,7 +357,7 @@ func _pitched(c: Vector2, half: Vector2, y: float) -> void:
 		_ridge(p.call(0.0, -e.y, up), p.call(0.0, e.y, up), col)
 	var q := c + Vector2(rng.randf_range(-0.5, 0.5) * half.x, rng.randf_range(-0.5, 0.5) * half.y)
 	var brick := Color(0.60, 0.33, 0.22)
-	_box(q, Vector2(0.14, 0.20), y, y + up + 0.30, Color(0.80, 0.66, 0.50))          # plastered, with a brick crown and two clay pots
+	_box(q, Vector2(0.14, 0.20), y, y + up + 0.27, Color(0.80, 0.66, 0.50))          # plastered, with a brick crown and two clay pots
 	_box(q, Vector2(0.175, 0.235), y + up + 0.24, y + up + 0.30, brick)
 	_box(q, Vector2(0.20, 0.26), y + up + 0.30, y + up + 0.36, brick.lightened(0.14))
 	for s: float in [-0.12, 0.12]:
@@ -747,7 +773,7 @@ func _stall(p: Vector2, g: float) -> void:
 		var q := p + u * s.x + w * s.y
 		_bar(Vector3(q.x, g, q.y), Vector3(q.x, g + (0.42 if s.y > 0.0 else 1.42), q.y), 0.028, wood.darkened(0.3))
 	_box(p, Vector2(0.68, 0.34), g + 0.36, g + 0.42, wood, PLAIN, -1, Color.BLACK, yaw)
-	_box(p + w * 0.33, Vector2(0.68, 0.012), g + 0.10, g + 0.42, _pick([Color(0.66, 0.15, 0.12), Color(0.16, 0.36, 0.24), Color(0.20, 0.34, 0.52), Color(0.86, 0.80, 0.66)]), PLAIN, -1, Color.BLACK, yaw)
+	_box(p + w * 0.35, Vector2(0.685, 0.012), g + 0.10, g + 0.43, _pick([Color(0.66, 0.15, 0.12), Color(0.16, 0.36, 0.24), Color(0.20, 0.34, 0.52), Color(0.86, 0.80, 0.66)]), PLAIN, -1, Color.BLACK, yaw)
 	var goods := [Color(0.88, 0.14, 0.08), Color(1.0, 0.82, 0.12), Color(0.98, 0.52, 0.10), Color(0.24, 0.52, 0.16), Color(0.46, 0.12, 0.34), Color(0.70, 0.78, 0.84), Color(0.92, 0.88, 0.74)]
 	for k in 3:
 		var c := _pick(goods)
@@ -775,7 +801,7 @@ func _stall(p: Vector2, g: float) -> void:
 func _crates(p: Vector2, g: float) -> void:
 	for k in rng.randi_range(1, 3):
 		var q := p + Vector2(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.25, 0.25)) if k < 2 else p
-		var y := g + (0.28 if k == 2 else 0.0)
+		var y := g + (0.28 if k == 2 else 0.007 * k)
 		var wood := Color(0.70, 0.52, 0.30).darkened(rng.randf() * 0.2)
 		var full := rng.randf() < 0.6
 		var goods := _pick([Color(0.88, 0.14, 0.08), Color(0.98, 0.78, 0.12), Color(0.30, 0.54, 0.16)])

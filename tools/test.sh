@@ -3,7 +3,7 @@
 #   tools/test.sh [folder for the logs]
 # Checks that the project imports, that every control works, that whole matches finish without script errors or impossible
 # states, that five players pressing everything at random break nothing, that the drawing code survives
-# matches, that no text on any page covers another or leaves its panel on three shapes of screen, and that one seed always plays out the same way.
+# matches, that no two surfaces of the city lie in one plane and flicker, that no text on any page covers another or leaves its panel on three shapes of screen, and that one seed always plays out the same way.
 set -u
 cd "$(dirname "$0")/.."
 out=${1:-$(mktemp -d)}; mkdir -p "$out"
@@ -17,6 +17,7 @@ timeout 200 $G --headless --path . -s tools/soak.gd -- view=1 seed=2 speed=8 sec
 timeout 200 $G --headless --path . -s tools/look_text.gd > "$out/text.log" 2>&1 &
 for shape in 2100x900 1600x1200; do timeout 200 $G --headless --path . -s tools/look_text.gd -- shape=$shape > "$out/text_$shape.log" 2>&1 & done          # ultrawide and 4:3
 timeout 200 $G --headless --path . -s tools/rules_test.gd > "$out/rules.log" 2>&1 &
+timeout 200 $G --headless --path . -s tools/overlap_test.gd > "$out/overlap.log" 2>&1 &
 timeout 200 $G --headless --path . -s tools/power_table.gd > "$out/power.log" 2>&1 &
 timeout 200 $G --headless --path . -s tools/same_match.gd -- seed=1 n=1 minutes=5 > "$out/same.log" 2>&1 &
 wait
@@ -32,6 +33,7 @@ grep -q '^MATCH' "$out/wild.log" || { bad=1; echo "the match with random players
 grep -hE 'SAME|DIFF' "$out/same.log" | tail -1; grep -q 'SAME' "$out/same.log" || bad=1
 for f in "$out"/text.log "$out"/text_2100x900.log "$out"/text_1600x1200.log; do grep -h '^TEXT' "$f"; grep -q '^TEXT good' "$f" || { bad=1; echo "texts overlap or stick out: $f"; }; done
 grep -h '^FAIL' "$out/rules.log" && bad=1; echo "rules: $(grep -c '^PASS' "$out/rules.log") pass"; [ "$(grep -c '^PASS' "$out/rules.log")" -ge 32 ] || bad=1
+grep -hE '^(PASS|FAIL)' "$out/overlap.log"; grep -q '^PASS' "$out/overlap.log" || bad=1
 grep -h '^BAD' "$out/power.log" && { bad=1; echo "a price or an upgrade in the shop makes no sense"; }; grep -q 'thermos' "$out/power.log" || bad=1
 if grep -lE 'SCRIPT ERROR|Parse Error' "$out"/*.log; then grep -hE -A4 'SCRIPT ERROR|Parse Error' "$out"/*.log | sort | uniq -c | sort -rn | head -20; bad=1; fi
 [ $bad = 0 ] && echo "ALL GOOD" || echo "SOMETHING IS WRONG, logs in $out"
