@@ -154,3 +154,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   the finished skin and `Sculpt.mask` lays a stiff film over it: Nunzia's freckles, Carmela's match-day stripes, Rosaria's beauty mark, and Pulcinella's half mask, which now fits the face and leaves both eyes and the mouth free.
 - Front-line minions carry a tray with their own side's pizza instead of a grey pot lid (`pizza()` in `tools/make_creatures.py`): mozzarella and basil for Margherita, garlic and oregano for Marinara. About 100 triangles more
   each. Very flat shapes there must be flattened balls: a `lathe` that is nearly flat falls apart. The tray leans back so the pizza shows from the camera; held upright only its edge did.
+- Quay: the blue puddle that was meant to be a fishing net is now a heap with a visible mesh and floats, next to a bucket whose octopus is leaving (`quay(0)` in `tools/make_landmarks.py`, two on the map, 13,000 triangles each).
+- Balance with baskets, 72 matches (seeds 1201-1272): sides 36 to 36, median 22.6 minutes. With the four batches before it, 360 matches: every hero 45 to 56%, sides 181 to 179. Rosaria 65% and Assunta 38% in this batch
+  alone, but 52% and 46% over all five, so no hero was changed.

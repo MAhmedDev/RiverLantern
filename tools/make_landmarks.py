@@ -196,7 +196,24 @@ def quay(kind):
     s = Prop(2.2); wd, rp, nt, red, ye, wh, tc = s.mat((.38, .27, .18), WOOD), s.mat((.72, .60, .40), CLOTH), s.mat((.14, .42, .46), CLOTH), glaze(s, (.86, .20, .12)), glaze(s, (.96, .70, .14)), glaze(s, (.94, .92, .86)), s.mat((.72, .40, .26), STONE); g = np.random.default_rng(kind)
     if kind == 0:
         for x, z, h in ((0, 0, 1.0), (.26, .20, .78), (-.12, .34, .62)): R = rot(g.normal(size=3), 5); s.limb(V(x, -.1, z), V(x, 0, z) + R @ V(0, h, 0), .095, .085, wd, "root", .004); s.lathe(V(x, 0, z) + R @ V(0, h, 0), [(0, .092), (.04, .085), (.05, .04)], wh, "root", R=R); [s.ring(V(x, 0, z) + R @ V(0, h * .62 + .035 * k, 0), .098, .020, rp, "root", R=R) for k in range(3)]
-        [s.ball(V(-.30 + .16 * np.cos(t) * k, .05 + .05 * (3 - k), -.30 + .20 * np.sin(t) * k), V(.13, .07, .12), nt, "root", .05) for k in range(1, 4) for t in np.linspace(0, 6.28, 7)]; [s.ball(V(-.30, .14, -.30) + V(*(g.uniform(-1, 1, 3) * (.38, .05, .42))), .050, (red, ye)[i % 2], "root", .004) for i in range(9)]
+        # the net, thrown down in a heap: a dark mound with the mesh laid over it knot by knot, a line of floats round the edge
+        dn, ln = s.mat((.05, .20, .24), CLOTH), s.mat((.20, .62, .62), CLOTH); o = V(-.36, 0, -.34)
+        lumps = [(V(0, -.02, 0), V(.46, .22, .50)), (V(-.10, .06, .12), V(.24, .22, .22)), (V(.10, .04, -.14), V(.22, .20, .24)), (V(.16, .0, .18), V(.20, .17, .18))]
+        [s.ball(o + a, r, dn, "root", .05) for a, r in lumps]
+        def top(x, z): return max([a[1] + r[1] * np.sqrt(q) for a, r in lumps for q in [1 - ((x - a[0]) / r[0]) ** 2 - ((z - a[2]) / r[2]) ** 2] if q > 0], default=-1.0)
+        for sg in (1, -1):
+            for d in np.arange(-.66, .67, .094):
+                run = [V((d + w) * .7071, 0, sg * (w - d) * .7071) for w in np.arange(-.70, .71, .047)]; run = [q + V(0, top(q[0], q[2]) + .012, 0) for q in run]
+                [s.limb(o + a, o + b, .0125, .0125, ln, "root", .004) for a, b in zip(run, run[1:]) if min(a[1], b[1]) > .0]
+        [s.ball(o + V(np.cos(t) * .49, .045, np.sin(t) * .53), V(.052, .046, .052), (red, ye, wh)[i % 3], "root", .003) for i, t in enumerate(np.linspace(0, 6.28, 14)[:-1])]
+        # a bucket, and an octopus who has read the menu and is leaving
+        zn, oc, wt, ey = s.mat((.62, .66, .70), METAL, rough=.35), glaze(s, (.74, .30, .36)), glaze(s, (.20, .50, .56)), glaze(s, (.96, .94, .86)); b = V(.40, 0, -.34)
+        s.lathe(b, [(0, .125), (.27, .175)], zn, "root", thick=.012); s.ball(b + V(0, .01, 0), V(.125, .014, .125), zn, "root"); s.ball(b + V(0, .215, 0), V(.155, .014, .155), wt, "root"); s.ring(b + V(0, .27, 0), .176, .015, zn, "root")
+        s.ball(b + V(-.02, .37, .01), V(.088, .110, .092), oc, "root", .03); s.ball(b + V(.03, .285, 0), V(.092, .060, .092), oc, "root", .03)
+        for z in (1, -1): s.ball(b + V(.100, .325, .050 * z), .036, ey, "root", .002); s.ball(b + V(.130, .327, .054 * z), .017, wd, "root", .001)
+        for i, t in enumerate(np.linspace(.35, 6.63, 8)[:-1]):
+            c, z = np.cos(t), np.sin(t); arm = [(.05, .27), (.14, .295), (.195, .275), (.215, .19), (.225 + .02 * (i % 2), .11 - .03 * (i % 3)), (.265 + .02 * (i % 2), .075 - .03 * (i % 3))]; rr = (.034, .031, .027, .022, .017, .011)
+            [s.limb(b + V(c * a[0], a[1], z * a[0]), b + V(c * e[0], e[1], z * e[0]), rr[k], rr[k + 1], oc, "root", .008) for k, (a, e) in enumerate(zip(arm, arm[1:]))]
     else:
         for x, y, z, a in ((0, .15, 0, 10), (.10, .44, .04, -20), (-.40, .15, .30, 50)):
             R = rot(Y, a); c = V(x, y, z); [s.limb(c + R @ V(sx * .20, sy * .13, -.27), c + R @ V(sx * .20, sy * .13, .27), .016, .016, wd, "root") for sx in (1, -1) for sy in (1, -1)]; [s.limb(c + R @ V(sx * .20, -.13, dz), c + R @ V(sx * .20, .13, dz), .016, .016, wd, "root") for sx in (1, -1) for dz in (-.27, -.09, .09, .27)]; [s.limb(c + R @ V(-.20, sy * .13, dz), c + R @ V(.20, sy * .13, dz), .016, .016, wd, "root") for sy in (1, -1) for dz in (-.27, -.09, .09, .27)]; s.slab(c - V(0, .055, 0), V(.170, .050, .245), nt, "root", R=R, bevel=.02)
@@ -205,7 +222,7 @@ def quay(kind):
                 for sg in (1, -1): s.limb(q + L @ V(.07, 0, .03 * sg), q + L @ V(.13, .02, .07 * sg), .012, .014, red, "root", .004); s.ball(q + L @ V(.16, .025, .075 * sg), V(.042, .020, .026), red, "root", .004, L)
         for x, z, k in ((.44, -.20, 1), (.50, .24, .8)): s.lathe(V(x, -.04, z), [(0, .06 * k), (.20 * k, .16 * k), (.38 * k, .13 * k), (.46 * k, .055 * k), (.56 * k, .075 * k)], tc, "root"); [s.ring(V(x, .40 * k, z + sg * .10 * k), .06 * k, .016, tc, "root", R=rot(X, 90)) for sg in (1, -1)]
         [s.ball(V(-.20 + .12 * i, .06, -.44 + .03 * (i % 2)), .062, (red, wh, ye)[i % 3], "root", .003) for i in range(5)]
-    return s, dict(voxel=.0098, faces=8000)
+    return s, dict(voxel=.0098, faces=8000 if kind else 13000)
 def boat(kind):
     """A gozzo pulled up on the quay to be painted. Again."""
     s = Prop(3.0); hl, tr, wd, cl, ir, fl, rp = s.mat(((.12, .40, .66), (.84, .22, .14))[kind], WOOD), s.mat((.95, .92, .84), WOOD), s.mat((.38, .26, .16), WOOD), s.mat(((.92, .34, .20), (.96, .80, .30))[kind], CLOTH), s.mat((.28, .26, .26), METAL), s.mat(CREAM, GLOW, glow=4.0), s.mat((.55, .44, .28), CLOTH)
