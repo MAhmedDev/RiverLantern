@@ -94,13 +94,27 @@ def face(s, who, c, m, k):
         s.ball(c + V(.062, -.105, 0) * k, V(.090, .070, .102) * k, ha, "head", .02); s.limb(c + V(.085, -.130, 0) * k, c + V(.105, -.225, 0) * k, .060 * k, .014 * k, ha, "head", .02); s.ball(c + V(.146, -.068, 0) * k, V(.012, .011, .030) * k, s.mat((.55, .20, .16), SKIN), "head", .003)
         for z in (1, -1): s.limb(c + V(.142, -.046, .006 * z) * k, c + V(.118, -.052, .078 * z) * k, .019 * k, .008 * k, ha, "head", .008); s.limb(c + V(.02, .02, .132 * z) * k, c + V(.050, -.085, .105 * z) * k, .022 * k, .030 * k, ha, "head", .02)
 
+def pizza(s, c, R, r, team, bone):
+    """What the whole quarrel is about, lying with its face along R's Y: mozzarella and basil for Margherita, garlic and oregano for Marinara."""
+    at = lambda a, d, y: c + R @ V(np.cos(a) * d * r, y, np.sin(a) * d * r); dough = s.mat((.88, .62, .32), CLOTH, rough=.75)
+    s.ball(c, V(r * .96, .016, r * .96), dough, bone, .004, R); s.ring(c + R @ V(0, .008, 0), r * .92, r * .105, dough, bone, R=R)
+    for a, w in ((.4, .15), (1.7, .13), (2.6, .16), (4.1, .14), (5.3, .15)): s.ball(at(a, .92, .017), V(r * w, r * .11, r * w), dough, bone, .01, R)      # the bubbles in the rim
+    sauce = s.mat((.80, .10, .05) if team == 0 else (.86, .20, .05), LEATHER, rough=.35); s.ball(c + R @ V(0, .010, 0), V(r * .87, .016, r * .87), sauce, bone, .002, R)
+    if team == 0:
+        cheese, leaf = s.mat((.98, .95, .86), LEATHER, rough=.4), s.mat(BASIL, CLOTH)
+        for a, d, w in ((.2, .45, .23), (1.5, .52, .20), (2.7, .46, .24), (3.9, .54, .19), (5.2, .50, .22)): s.ball(at(a, d, .023), V(r * w, .009, r * w * .85), cheese, bone, .004, R)
+        for i in range(3): s.ball(at(i * 2.094 + .6, .13, .032), V(r * .20, .007, r * .11), leaf, bone, .001, R @ rot(Y, -np.degrees(i * 2.094 + .6)))
+    else:
+        garlic, herb = s.mat((.98, .93, .78), LEATHER, rough=.5), s.mat((.20, .36, .12), CLOTH)
+        for a, d in ((.3, .52), (1.4, .30), (2.3, .60), (3.4, .36), (4.4, .60), (5.4, .40)): s.ball(at(a, d, .025), V(r * .115, .008, r * .070), garlic, bone, .001, R @ rot(Y, a * 97))
+        for a, d in ((.9, .56), (1.9, .55), (2.9, .20), (3.9, .62), (4.9, .44), (5.9, .62), (.1, .22)): s.ball(at(a, d, .025), V(r * .062, .007, r * .062), herb, bone, .001, R)
 def melee(team, who=""):
-    """Rolling pin in one hand, the lid of the big pot in the other."""
+    """Rolling pin in one hand, a pizza on its tray in the other. Nobody would dare hit it."""
     t = dict(T[team], **CREW.get(who, {})); s = Creature({}); c, m = cook(s, t, .19, .32, .178, mous=not who, seed=team); face(s, who, c, m, 1.0); dk, ir, wd = s.mat((.12, .10, .10), LEATHER), s.mat((.66, .66, .70), METAL, rough=.28), s.mat((.68, .47, .26), WOOD); wh = s.mat(CREAM, CLOTH)
     if who != "zia": toque(s, c, wh, m["cl"], tall=.075 if who else .13)
     limbs(s, m["ja"], m["sk"], dk, .20, .062, .085, (0, .43, .150), (.22, .36, .260), (.22, .35, -.235)); s.joints["skirt_f"] = V(0, .33, 0); s.lathe(V(.0, .13, 0), [(0, .215), (.14, .205), (.22, .195)], m["cl"], "chest", thick=.011, folds=5, amp=.014, R=rot(Y, 180), open_front=1.75, bone2=["skirt_f"])
     h = V(.22, .36, .260); u = rot(Z, -20) @ V(0, 1, 0); s.limb(h - u * .06, h + u * .06, .017, .017, m["cl"], "arm_r"); s.limb(h + u * .09, h + u * .40, .056, .056, wd, "arm_r", 0); s.limb(h + u * .42, h + u * .50, .019, .015, m["cl"], "arm_r")
-    c = V(.285, .35, -.225); R = rot(Z, -90) @ rot(X, 8); s.lathe(c, [(-.018, .205), (.000, .190), (.028, .11), (.040, .04)], ir, "arm_l", R=R, thick=.009); s.ring(c - V(.016, 0, 0), .204, .015, m["bt"], "arm_l", R=R); s.ball(c + V(.060, 0, 0), V(.026, .034, .034), dk, "arm_l"); s.ring(c + V(.012, 0, 0), .115, .013, m["cl"], "arm_l", R=R)
+    c = V(.315, .41, -.215); R = rot(Z, -38) @ rot(X, -10); up = R @ V(0, 1, 0); s.ball(c - up * .014, V(.212, .015, .212), ir, "arm_l", .003, R); s.ring(c - up * .018, .205, .016, m["cl"], "arm_l", R=R); pizza(s, c + up * .004, R, .186, team, "arm_l")          # leaning back like a waiter's, so the street can see what it is
     return s, dict(voxel=.0066, faces=3600)
 def ranged(team, who=""):
     """The thrower: a crate of tomatoes past their best."""
