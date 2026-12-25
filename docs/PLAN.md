@@ -94,3 +94,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   straight wall instead of a sloping bank. `hour=0..1` in the game's test options shows any time of day.
 - Step 4, the seafront and the night: a lido of striped parasols and sunbeds along the bay (`City._lido`), and street lamps, corner lamps and coloured bulbs that
   visibly glow after dark (`City.glows`, `halo.gdshader`: one draw call, no cost by day).
+- Step 4, printed cloth: stripes, flowers, lemons, moons and stars are drawn by `hero.gdshader` from a number per vertex (`paint` in `make_heroes.py`), so they are sharp
+  instead of as coarse as the mesh. Long skirts follow the knee further, so that legs no longer come through (Zia Assunta, Munaciello).

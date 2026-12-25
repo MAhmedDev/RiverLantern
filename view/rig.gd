@@ -20,7 +20,7 @@ const STYLE := {
 	"ciuccio": {"hold": "beast", "stride": 2.55, "duty": 0.46, "bounce": 0.035, "sway": 0.0, "lean": 0.0, "twist": 0.0, "lift": 0.24, "wide": 1.0, "toe": 0.0, "front": 0.0, "back": 0.0, "crouch": 0.0, "fall": "side", "dash": "gallop"},
 	"totonno": {"hold": "heavy", "stride": 2.30, "duty": 0.50, "bounce": 0.055, "sway": 0.065, "lean": 14.0, "twist": 9.0, "lift": 0.26, "wide": 1.25, "toe": 20.0, "front": 0.14, "back": -0.14, "crouch": 0.05, "fall": "front", "dash": "charge"},
 	"munaciello": {"hold": "knives", "stride": 2.70, "duty": 0.36, "bounce": 0.060, "sway": 0.030, "lean": 26.0, "twist": 16.0, "lift": 0.34, "wide": 1.35, "toe": 24.0, "front": 0.12, "back": -0.12, "crouch": 0.05, "fall": "sink", "dash": "pounce"},
-	"assunta": {"hold": "staff", "stride": 1.75, "duty": 0.52, "bounce": 0.022, "sway": 0.045, "lean": 8.0, "twist": 12.0, "lift": 0.14, "wide": 1.05, "toe": 12.0, "front": 0.08, "back": -0.08, "crouch": 0.02, "fall": "kneel", "dash": "glide"},
+	"assunta": {"hold": "staff", "stride": 1.60, "duty": 0.52, "bounce": 0.022, "sway": 0.045, "lean": 8.0, "twist": 12.0, "lift": 0.09, "wide": 1.05, "toe": 12.0, "front": 0.05, "back": -0.08, "crouch": 0.02, "fall": "kneel", "dash": "glide"},
 	"mimi": {"hold": "aim", "stride": 2.55, "duty": 0.42, "bounce": 0.050, "sway": 0.022, "lean": 12.0, "twist": 14.0, "lift": 0.30, "wide": 1.15, "toe": 20.0, "front": 0.14, "back": -0.12, "crouch": 0.02, "fall": "back", "dash": "hop"},
 	"sasa": {"hold": "staff", "stride": 2.15, "duty": 0.46, "bounce": 0.048, "sway": 0.040, "lean": 9.0, "twist": 10.0, "lift": 0.24, "wide": 1.10, "toe": 18.0, "front": 0.10, "back": -0.10, "crouch": 0.03, "fall": "sit", "dash": "glide"},
 }
@@ -710,7 +710,7 @@ func _skirts(dt: float) -> void:
 	var most := maxf(0.0, maxf(feet[0].thigh, feet[1].thigh) - hips - 10.0)
 	var least := minf(0.0, minf(feet[0].thigh, feet[1].thigh) - hips + 6.0)
 	var blow := maxf(-46.0, _spring("s2", -minf(speed, 9.0) * 5.0, dt, 60.0, 6.0)) + sin(clock * 9.0) * 2.5 * moving
-	var push: float = {"fiammetta": 0.16, "rosaria": 0.52, "assunta": 0.22, "munaciello": 0.42, "sasa": 0.70}.get(key, 0.80)                  # long robes hang from the knee, not the thigh
+	var push: float = {"fiammetta": 0.16, "rosaria": 0.52, "assunta": 0.80, "munaciello": 0.70, "sasa": 0.70}.get(key, 0.80)                  # long robes hang from the knee, not the thigh
 	var f := maxf(most * push, _spring("s1", -speed * 1.5, dt, 70.0, 7.0))
 	var b := minf(least * push + 4.0, blow)
 	if dead_t >= 0.0:

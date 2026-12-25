@@ -217,8 +217,8 @@ class Sculpt:
                 SF = np.concatenate([SF, np.tile([.10, 0.], (k, 1))]); KG = np.concatenate([KG, np.tile([float(EYE), 0.], (k, 1))]); top = np.concatenate([top, np.tile([BONES.index("head"), 0, 0, 0], (k, 1))]); tw = np.concatenate([tw, np.tile([1., 0, 0, 0], (k, 1))]); t = np.concatenate([t, ft + o])
         return s.write(path, P, N, C, SF, KG, top, tw, t)
     def write(s, path, P, N, C, SF, KG, top, tw, t):
-        head = json.dumps(dict(bones=[dict(name=b, parent=BONES.index(PARENT[b]) if PARENT[b] else -1, at=[round(float(x), 5) for x in s.joints[b]]) for b in BONES], verts=len(P), tris=len(t))).encode()
+        head = json.dumps(dict(bones=[dict(name=b, parent=BONES.index(PARENT[b]) if PARENT[b] else -1, at=[round(float(x), 5) for x in s.joints[b]]) for b in BONES], verts=len(P), tris=len(t), **({"ink": [float(x) for x in s.ink]} if hasattr(s, "ink") else {}))).encode(); pr = np.zeros(len(P)); q = getattr(s, "print", pr); pr[:len(q)] = q
         with open(path, "wb") as f:
             f.write(struct.pack("<I", len(head))); f.write(head)
-            for a, ty in ((P, "<f4"), (N, "<f4"), (C, "<f4"), (SF, "<f4"), (KG, "<f4"), (np.concatenate([P, np.zeros((len(P), 1))], 1), "<f4"), (top, "<i4"), (tw, "<f4"), (t, "<i4")): f.write(np.ascontiguousarray(a).astype(ty).tobytes())
+            for a, ty in ((P, "<f4"), (N, "<f4"), (C, "<f4"), (SF, "<f4"), (KG, "<f4"), (np.concatenate([P, pr[:, None]], 1), "<f4"), (top, "<i4"), (tw, "<f4"), (t, "<i4")): f.write(np.ascontiguousarray(a).astype(ty).tobytes())
         return len(P), len(t)

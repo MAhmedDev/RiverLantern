@@ -50,7 +50,7 @@ static func data(key: String) -> Dictionary:
 	arr[Mesh.ARRAY_INDEX] = f.get_buffer(int(head.tris) * 12).to_int32_array()
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	_cache[key] = {"mesh": m, "bones": head.bones}
+	_cache[key] = {"mesh": m, "bones": head.bones, "ink": head.get("ink", [])}
 	return _cache[key]
 
 static func _v3(a: PackedFloat32Array) -> PackedVector3Array:
@@ -87,6 +87,8 @@ static func spawn(key: String, fine := false) -> Skeleton3D:
 	mi.name = "mesh"
 	mi.mesh = d.mesh
 	mi.material_override = material(fine).duplicate()
+	if d.ink:
+		(mi.material_override as ShaderMaterial).set_shader_parameter("ink", Color(d.ink[0], d.ink[1], d.ink[2]))
 	sk.add_child(mi)
 	mi.skin = sk.create_skin_from_rest_transforms()
 	mi.skeleton = NodePath("..")
