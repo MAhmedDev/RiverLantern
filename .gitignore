@@ -6,3 +6,7 @@
 tmp/
 review/*.mp4
 __pycache__/
+
+# Generated speech: not shared until its terms are settled. Originals of generated clips are large.
+audio/voice/
+audio/originals/
