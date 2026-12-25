@@ -199,6 +199,7 @@ func _test_run() -> void:
 	var until := float(opts.get("skip", "0"))
 	while w.t < until and w.winner < 0:
 		w.step()
+		match_view.paper.listen(w)
 		if w.t < until - 1.0:
 			w.events.clear()
 	match_view.focus = match_view.me.pos if match_view.me else Vector2(80, 50)
@@ -235,9 +236,19 @@ func _test_run() -> void:
 			get_tree().quit()
 
 func _seek(w: World, what: String) -> Vector2:
+	if what == "fall":              # until=fall: Marinara's oven goes out here and now, with whoever is near
+		for s in w.structures:
+			if s.team == 1 and s.kind == Unit.Kind.TOWER:
+				s.alive = false
+		for h in w.heroes:
+			if h.team == 0 and h.alive:
+				h.pos = w.cores[1].pos + Vector2(-5.5, h.id % 5 * 2.0 - 4.0)
+		w.damage(w.heroes[0], w.cores[1], 99999.0, "true", {})
+		return w.cores[1].pos
 	var stop := w.t + (900.0 if what != "win" else 3600.0)
 	while w.t < stop and w.winner < 0:
 		w.step()
+		match_view.paper.listen(w)
 		if w.winner >= 0:           # until=win: the last moment of the match
 			return w.cores[1 - w.winner].pos
 		w.events.clear()

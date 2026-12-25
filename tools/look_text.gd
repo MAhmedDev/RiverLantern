@@ -95,7 +95,28 @@ func _initialize() -> void:
 			v.world.winner = 0 if won else 1
 			hud.show_result(won)
 			hud.curtain = 0.0
+			v.paper.write(v.world)
+			hud.scores = false
+			await _look(hud, "paper, %s, %s" % [k, "won" if won else "lost"])
+			hud.scores = true
 			await _look(hud, "end, %s, %s" % [k, "won" if won else "lost"])
+		if k == "concetta":                               # a very eventful evening, in sixteen editions
+			for many: Dictionary in [v.paper.runs, v.paper.bumps, v.paper.cups]:
+				many[u.id] = 28
+			v.paper.cold.assign([{"t": 3599.0, "team": 0, "name": "kitchen oven"}])
+			v.paper.draws.assign([22])
+			v.paper.first = {"u": u, "v": u, "t": 3599.0}
+			v.paper.songs = [28, 0]
+			v.paper.mountains = [28, 0]
+			hud.painted = true
+			hud.scores = false
+			for i in 16:
+				v.world.tick += 1
+				v.paper.purse.assign([0.0, [-88888.0, 0.0][i % 2], 500.0 * i])
+				v.paper.write(v.world)
+				await _look(hud, "paper, edition %d" % i)
+			hud.painted = false
+			hud.scores = true
 		if k == "concetta":                               # every honour there is, with the longest name and a long evening behind it
 			for i in range(0, Hud.PRIZES.size(), 3):
 				hud.prizes.assign(Hud.PRIZES.slice(i, i + 3).map(func(q: Array) -> Dictionary: return {"u": u, "title": q[0], "why": u.name + ": " + q[1] % (88888 if q[2] == "dmg_heroes" else 288)}))

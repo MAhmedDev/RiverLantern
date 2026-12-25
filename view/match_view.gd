@@ -42,6 +42,7 @@ var aim_ring: MeshInstance3D
 var aim_mark: MeshInstance3D
 var hold_move_at := 0.0
 var over := false
+var paper := Gazette.new()
 var drag_from := Vector2.ZERO
 var dragging := false
 var cost := {}   # smoothed microseconds per stage, printed by the test run
@@ -159,6 +160,7 @@ func _process(dt: float) -> void:
 			acc -= World.DT
 			guard += 1
 			world.step()
+			paper.listen(world)
 			_consume_events()
 			if world.winner >= 0:
 				break
@@ -748,9 +750,23 @@ func _consume_events() -> void:
 				for i in 16:
 					fx.firework(oven + Vector2.from_angle(i * 2.4) * (2.5 + fposmod(i * 1.7, 4.0)), Game.TEAM_COLOR[e.team] if i % 3 else Color(1.0, 0.85, 0.45), 0.3 + i * 0.33, 4.5 + fposmod(i * 0.9, 2.0))
 				hud.show_result(e.team == my_team)
+				_photograph()
 				sfx.play("win" if e.team == my_team else "lose", 0.9)
 				finished.emit(world)
 	world.events.clear()
+
+## For tomorrow's paper: two seconds into the fireworks, without the writing on the glass. The flash hides the one picture in which it is gone.
+func _photograph() -> void:
+	paper.write(world)
+	if DisplayServer.get_name() == "headless":
+		return
+	await get_tree().create_timer(2.2).timeout
+	hud.visible = false
+	await RenderingServer.frame_post_draw
+	paper.snap(get_viewport().get_texture().get_image())
+	hud.visible = true
+	hud.flash = 1.0
+	sfx.play("click", 0.8)
 
 func _count(what: String, u: Unit) -> void:
 	tally[what][u.id] = int(tally[what].get(u.id, 0)) + 1

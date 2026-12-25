@@ -160,6 +160,9 @@ func chat(u: Unit, s: String) -> void:
 func ping(p: Vector2) -> void:
 	pings.append({"pos": p, "t": 0.0})
 
+var flash := 0.0            # the photographer's
+var scores := false         # at the end: the board instead of the paper
+
 func show_result(won: bool) -> void:
 	result = 1 if won else 0
 	curtain = Time.get_ticks_msec() * 0.001 + 5.0
@@ -196,6 +199,7 @@ func _input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	clock += dt
+	flash = maxf(flash - dt * 2.5, 0.0)
 	for l: Array in [numbers, feed, chat_lines, pings]:
 		for n: Dictionary in l:
 			n.t += dt
@@ -214,6 +218,9 @@ func _draw() -> void:
 	begin()
 	hover_slot = -1
 	var t0 := Time.get_ticks_usec()
+	if result >= 0 and Time.get_ticks_msec() * 0.001 >= curtain and not scores and not show_board and not menu_open:
+		_paper()
+		return
 	_top()
 	_feed()
 	if game.me:
@@ -247,6 +254,8 @@ func _draw() -> void:
 	if menu_open:
 		_menu()
 	draw_tip()
+	if flash > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.98, 0.92, flash * flash * 0.85))
 	game.lap["hud"] = Time.get_ticks_usec() - t0
 	game.cost["hud"] = lerpf(game.cost.get("hud", 0.0), Time.get_ticks_usec() - t0, 0.05)
 
@@ -548,6 +557,22 @@ func _verdict() -> String:
 func _verdict_hue() -> Color:
 	return Color(1.0, 0.85, 0.45) if result == 1 or game.me == null else Color(0.75, 0.65, 0.95)
 
+## Tomorrow's paper: it comes spinning in, then lies still.
+func _paper() -> void:
+	var f := clampf((Time.get_ticks_msec() * 0.001 - curtain) / 0.7, 0.0, 1.0)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.06, 0.62 * f))
+	var p := Vector2(size.x * 0.5 - 400, size.y * 0.5 - 430).round()
+	var late := "LATE NEWS: a painted figure of %s is on the stall from today." % game.me.name if painted else ""
+	if f < 1.0:
+		var k := 1.0 - pow(1.0 - f, 3.0)
+		draw_set_transform(size * 0.5, (1.0 - k) * -7.0, Vector2.ONE * maxf(k, 0.02))
+		game.paper.draw(self, p - size * 0.5, maxi(1, int(game.settings.get("played", 1))), late)
+		draw_set_transform(Vector2.ZERO)
+		return
+	game.paper.draw(self, p, maxi(1, int(game.settings.get("played", 1))), late)
+	button(Rect2(p + Vector2(190, 818), Vector2(200, 34)), "The scores", func() -> void: scores = true)
+	button(Rect2(p + Vector2(410, 818), Vector2(200, 34)), "Back to menu", func() -> void: leave.emit(), true)
+
 func _board() -> void:
 	var w := game.world
 	var r := Rect2(size.x * 0.5 - 430, size.y * 0.5 - 235 - (30 if result >= 0 else 0), 860, 456 if result < 0 else 536)
@@ -587,6 +612,7 @@ func _board() -> void:
 		if painted:
 			txt(r.position + Vector2(20, 511), "New on the stall: %s, painted" % game.me.name, 15, Color(1.0, 0.85, 0.45), 0, serif)
 		button(Rect2(r.position + Vector2(330, 490), Vector2(200, 32)), "Back to menu", func() -> void: leave.emit(), true)
+		button(Rect2(r.position + Vector2(640, 490), Vector2(200, 32)), "Tomorrow's paper", func() -> void: scores = false)
 
 var prizes: Array[Dictionary] = []
 var painted := false          # first win with this hero: their figure on the stall gets its paint

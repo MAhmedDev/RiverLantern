@@ -161,6 +161,13 @@ func _run() -> void:
 	w.damage(me, w.cores[1], 5000.0, "true", {})
 	await wait(0.5)
 	check("destroying the Great Oven wins", hud.result == 1 and g.over)
+	hud.curtain = 0.0
+	await wait(0.3)
+	var on_paper: Array = hud.buttons.duplicate()
+	check("the paper is out and says who won", on_paper.size() == 2 and "Marinara" in str(g.paper.page.lead))
+	on_paper[0].cb.call()
+	await wait(0.2)
+	check("the scores are behind it", hud.scores and hud.prizes.size() > 0)
 	hud.leave.emit()
 	await wait(0.5)
 	check("returns to menu", main.menu != null and main.match_view == null)
