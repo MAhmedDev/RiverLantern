@@ -1,73 +1,279 @@
-"""Synthesizes every sound in the game (original, no samples). Usage: uv run --with numpy tools/make_audio.py"""
-import os, wave
+"""Makes every built-in effect and the ambience. Nothing is recorded or downloaded: tools/sound_lib.py models struck, burning, breaking and moving things.
+uv run --with numpy --with scipy python tools/make_audio.py [name-prefix ...]       (music: tools/make_music.py)
+
+R[name] = (takes, recipe). Each hero is one material, so they can be told apart with closed eyes:
+Brannoc cast iron and furnace fire, Ondra granite, Kessa thorns and thin blades, Hobb hollow wood and breath, Iveth glass, Quill paper and static,
+Tamsin string, stock and steel, Fenwick black powder and rope, Maren soft flame and chimes, Osk bronze."""
+import os, sys
+from multiprocessing import Pool
 import numpy as np
+import sound_lib as L
+from sound_lib import *
 
-SR = 44100
-OUT = os.path.join(os.path.dirname(__file__), "..", "audio")
-rng = np.random.default_rng(7)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "audio")
+R = {}
+def rise(a, b): return lambda q: a * (b / a) ** q
+def z(o, y, a=1.0): y = np.array(y) * a; n = min(len(y) // 4, 330); y[len(y) - n:] *= np.linspace(1, 0, n); return (o, y)      # start, sound, loudness; the end is rounded off so it cannot click
+def every(times, make): return mix(*[(o, make()) for o in times])
 
-def t(d): return np.arange(int(SR * d)) / SR
-def env(x, a, d): return np.minimum(1, x / max(a, 1e-4)) * np.exp(-x / d)
-def tone(f, d, a=0.005, k=0.15, harm=(1, .3, .12)):
-    x = t(d); return sum(h * np.sin(2 * np.pi * f * (i + 1) * x) for i, h in enumerate(harm)) * env(x, a, k)
-def sweep(f0, f1, d, k):
-    x = t(d); f = f0 * (f1 / f0) ** (x / d); return np.sin(2 * np.pi * np.cumsum(f) / SR) * env(x, .003, k)
-def noise(d, k, lo=0.0, hi=1.0):
-    n = np.fft.rfft(rng.standard_normal(int(SR * d))); f = np.linspace(0, 1, len(n))
-    n[(f < lo) | (f > hi)] = 0
-    y = np.fft.irfft(n, int(SR * d)); return y / np.abs(y).max() * env(t(d), .002, k)
-def bell(f, d, k):
-    x = t(d); return sum(a * np.sin(2 * np.pi * f * r * x) * np.exp(-x * (1 + i) / k) for i, (r, a) in enumerate([(1, 1), (2.0, .5), (2.76, .4), (5.4, .2)]))
-def mix(*parts):
-    n = max(int(o * SR) + len(p) for o, p in parts); y = np.zeros(n)
-    for o, p in parts: i = int(o * SR); y[i:i + len(p)] += p
-    return y
-def save(name, y, vol=.8):
-    y = y / max(1e-6, np.abs(y).max()) * vol
-    fade = min(len(y), 400); y[-fade:] *= np.linspace(1, 0, fade)
-    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype("<i2").tobytes())
+# ---------------------------------------------------------------- one brush per hero
+def grit(d, f=180, rate=700): return unit(fftconvolve(ticks(d, rate, 250, 3200, .003), stone(f, .08))[:int(SR * d)])
+def dust(d=.35, k=.09): return noise(d, 2200, 9000, k, .02)
+def embers(d=.5, rate=45): return ticks(d, lambda q: rate * (1 - q), 1200, 9000, .0025) * .12
+def slash(d=.26, f=5200): return unit(whoosh(d, (1300, f), .42, .4, 3, .2))
+def twig(f=1400): return wood(f * u(.8, 1.25), .06, .00025, .05)
+def leaves(d, rate=260, lo=1800): return unit(ticks(d, rate, lo, 9500, .0016, 2.2) + .35 * noise(d, lo, 9000))
+def wail(d, f, width=.10): return unit(moving(d, f, width) + .45 * moving(d, lambda q: f(q) * 2.02, width) + .25 * moving(d, lambda q: f(q) * 3.1, width))
+def shatter(n, d, f, crack=1.0): return mix(z(0, noise(.06, 2500, 16000, .009), crack), z(0, glass(f, .3, .0001, .003), .8), z(0, unit(scatter(n, d, lambda: glass(u(f * 1.2, 9000), u(.06, .22)), 2.2)), .9))
+def zap(d=.2, k=.05, hum=125): return unit(sparks(d, 2400, hum)) * fade(d, .0008, k)
+def bolt(size=1.0, d=1.2): return mix(z(0, unit(ticks(.16 * size, 7000, 700, 14000, .0008, 1.4)) * fade(.16 * size, .0008, .07 * size), 1.1), z(.012, powder(size, d), 1.0), z(.1, unit(ticks(d * .7, lambda q: 500 * (1 - q) ** 2, 1200, 11000, .001)), .3))
+def shoot(f=170, w=1.0): return mix(z(0, noise(.03, 1400, 9000, .005), .6), z(0, string(f, .22, .5, .93), .7), z(0, unit(wood(430 / w ** .5, .15, .0006)), .8), z(0, thump(135 / w, .14 * w, .03 * w), .9), z(.012, flight(.36, 3600 / w ** .4, .3, 0, 0), .3))
+def fuse(d): return noise(d, 3500, 12000) * (1 + .5 * np.sin(2 * np.pi * 23 * t(d) + 3 * np.sin(2 * np.pi * 5 * t(d)))) * .5 + unit(ticks(d, 160, 2500, 11000, .001)) * .5
+def chime(f, d=.6, T=.0011): return ring(f * np.array([1, 2.76, 5.4]), [1, .3, .1], d, .0013, T, .001, .0016)
+def warm(fs, d, peak=.35): x = t(d); return unit(sum(np.sin(2 * np.pi * f * x + u(0, 6)) + .3 * np.sin(4 * np.pi * f * x) for f in fs)) * swell(d, peak, 1.4, 1.5)
+def ratchet(times, f=1800): return every(times, lambda: mix(z(0, iron(f * u(.93, 1.07), .04, .0002, .02, 10), .5), z(0, wood(f * .42, .04, .0004, .04), .6)))
+def plate(f=300, d=.3, eta=.02): return unit(iron(f, d, .0007, eta))
 
-os.makedirs(OUT, exist_ok=True)
-save("hit", mix((0, noise(.12, .025, .02, .35)), (0, sweep(190, 80, .12, .04))), .6)
-save("hit_big", mix((0, noise(.3, .06, 0, .25)), (0, sweep(150, 45, .3, .1))), .8)
-save("shoot", mix((0, noise(.12, .02, .1, .6) * .6), (0, sweep(900, 300, .12, .03))), .4)
-save("tower_shot", mix((0, sweep(320, 90, .4, .13)), (0, noise(.3, .06, .05, .3) * .5)), .6)
-save("cast_magic", mix((0, sweep(420, 980, .3, .12)), (.03, bell(1180, .4, .12) * .35)), .5)
-save("cast_phys", mix((0, noise(.22, .05, .04, .3)), (0, sweep(260, 120, .2, .07))), .6)
-save("dash", noise(.28, .09, .03, .25), .5)
-save("burst", mix((0, noise(.7, .16, 0, .16)), (0, sweep(130, 32, .6, .2))), .85)
-save("ult", mix((0, sweep(90, 340, .5, .4)), (.1, bell(294, 1.0, .5) * .5), (.1, noise(.6, .2, 0, .1))), .8)
-save("heal", mix(*[(i * .06, tone(f, .5, .01, .16)) for i, f in enumerate((523, 659, 784))]), .45)
-save("gold", mix((0, bell(1568, .3, .08)), (.05, bell(2093, .3, .09))), .3)
-save("level", mix(*[(i * .08, bell(f, .8, .3)) for i, f in enumerate((392, 494, 587, 784))]), .55)
-save("kill", mix((0, bell(330, 1.2, .5)), (.12, bell(494, 1.2, .5)), (0, noise(.2, .05, 0, .2) * .5)), .7)
-save("death", mix((0, bell(220, 1.6, .7)), (.2, bell(165, 1.6, .8))), .7)
-save("tower_fall", mix((0, noise(1.8, .5, 0, .09)), (.1, sweep(80, 26, 1.5, .6)), (.35, noise(1.0, .3, .02, .2) * .4)), .95)
-save("lantern", mix((0, noise(.2, .05, .1, .5) * .4), (.06, bell(880, .9, .35))), .5)
-save("boss", mix((0, sweep(60, 44, 2.0, 1.0)), (0, bell(110, 2.0, 1.0) * .6)), .9)
-save("recall", mix(*[(i * .5, tone(f, 1.4, .2, .6)) for i, f in enumerate((262, 330, 392))]), .3)
-save("click", tone(740, .06, .001, .015), .3)
-save("buy", mix((0, noise(.08, .015, .1, .5) * .6), (.05, bell(1318, .4, .12))), .45)
-save("horn", mix((0, tone(147, 1.4, .08, .7, (1, .6, .4, .25))), (0, tone(220, 1.4, .1, .7, (1, .5, .3)))), .6)
-save("win", mix(*[(i * .18, bell(f, 2.0, .8)) for i, f in enumerate((392, 494, 587, 784, 988))]), .7)
-save("lose", mix(*[(i * .3, bell(f, 2.0, .8)) for i, f in enumerate((330, 294, 247, 196))]), .7)
+R["atk_brannoc"] = 3, lambda: mix(z(0, whoosh(.55, (85, 430), .58, .8)), z(0, plate(620, .16, .02), .30), z(.09, plate(780, .12, .02), .18), z(.1, fire(.42, .6, 70, 1.6) * swell(.42, .6), .5))
+R["hit_brannoc"] = 3, lambda: mix(z(0, plate(u(140, 165), .42, .018), .9), z(0, plate(u(560, 640), .3, .012), .45), z(0, thump(66, .3, .08), 1.2), z(0, noise(.05, 300, 3500, .011), .4), z(.03, embers(.45, 110), 2.2))
+R["brannoc_q"] = 1, lambda: mix(z(0, flare(.55, .7, (90, 560))), z(0, creak(.34, 95, plate(520, .1)), .3), z(.05, unit(bubbles(16, .4, (8, 17))), .5))
+R["brannoc_q_hit"] = 2, lambda: mix(z(0, noise(.5, 160, 3800, .09), .9), z(0, thump(88, .35, .09), 1.2), z(.02, noise(1.0, 3200, 11000, .26, .02), .35), z(.03, unit(ticks(.9, lambda q: 130 * (1 - q), 900, 8000, .003)), .4), z(0, fire(.8, 1, 10) * fade(.8, .01, .3), .5))
+R["brannoc_w"] = 1, lambda: mix(z(0, unit(moving(.42, lambda q: 180 + 420 * np.sin(np.pi * q), .7)) * swell(.42, .5), .6), z(.26, flare(.8, .35, (80, 640)), 1.0), z(.52, plate(205, .5, .010), .7), z(.52, thump(95, .2, .05), .8), z(.62, plate(820, .1, .02), .35))
+R["brannoc_e"] = 1, lambda: mix(z(0, flare(.9, .6, (80, 620)), .8), *[z(o, mix(z(0, plate(u(160, 190), .16, .03), .6), z(0, thump(74, .16, .05), 1.0)), .5 + .5 * i / 5) for i, o in enumerate((0, .13, .25, .36, .46, .55))])
+R["brannoc_e_hit"] = 1, lambda: mix(z(0, plate(112, .8, .009), 1.0), z(0, plate(310, .4, .015), .5), z(0, thump(64, .45, .12), 1.7), z(0, noise(.16, 200, 6000, .03), .8), z(.05, embers(.6, 110), 1.5))
+R["brannoc_r"] = 1, lambda: mix(z(0, creak(.3, rise(45, 190), plate(640, .08)), .55), z(.14, flare(.75, .3, (90, 980)), 1.1), z(.16, thump(60, .4, .13), .9))
+def meltdown(): d = 5.0; x = t(d); return mix(z(0, fire(d, 1, 55, .75) * np.minimum(1, x / .12) * np.minimum(1, (d - x) / .6)), z(0, flare(.9, .12, (80, 1100)), 1.0), z(0, thump(55, .7, .2), 1.0), z(.4, unit(scatter(13, 4.0, lambda: iron(u(900, 1700), .14, .0002, .008, 8), 1.0, .1)), .16))
+R["brannoc_r_fly"] = 1, meltdown
+R["brannoc_p"] = 1, lambda: mix(z(0, flare(.95, .3, (65, 560))), z(0, iron(178, 1.0, .003, .004) * swell(1.0, .4), .25), z(.02, thump(62, .4, .12), .8))
 
-# Background music: a slow original progression in D dorian with a wandering bell line. Loops cleanly.
-beat, chords = 60 / 66, [(146.8, 220, 261.6, 329.6), (130.8, 196, 246.9, 329.6), (174.6, 220, 261.6, 392), (98, 196, 246.9, 293.7),
-                         (146.8, 220, 293.7, 349.2), (110, 196, 261.6, 329.6), (174.6, 261.6, 329.6, 440), (130.8, 196, 293.7, 329.6)]
-bar = beat * 4; total = int(SR * bar * len(chords)); music = np.zeros(total + SR * 6)
-scale = [587.3, 659.3, 698.5, 784, 880, 987.8, 1046.5]
-note = 3
-for i, ch in enumerate(chords):
-    x = t(bar + 2.0); sw = np.minimum(1, x / 1.6) * np.minimum(1, (bar + 2.0 - x) / 2.0); s = int(i * bar * SR)
-    for j, f in enumerate(ch):
-        for det in (.998, 1.002):
-            music[s:s + len(x)] += (np.sin(2 * np.pi * f * det * x) + .25 * np.sin(4 * np.pi * f * det * x)) * sw * (.09 if j else .15)
-    for b in (0, 1.5, 2, 3):
-        if rng.random() < .75:
-            note = int(np.clip(note + rng.integers(-2, 3), 0, 6)); y = bell(scale[note] * (.5 if rng.random() < .4 else 1), 2.5, .9) * .07
-            o = s + int(b * beat * SR); music[o:o + len(y)] += y
-music[:SR * 6] += music[total:total + SR * 6]
-save("music", music[:total], .5)
-print("wrote", len(os.listdir(OUT)), "files")
+R["atk_ondra"] = 3, lambda: mix(z(0, whoosh(.62, (70, 300), .60, .8), .75), z(.02, grit(.55, 430, 1300) * swell(.55, .62), .95), z(0, creak(.34, 46, wood(480, .08)), .5))
+R["hit_ondra"] = 3, lambda: mix(z(0, unit(stone(u(190, 230), .25)), 1.0), z(0, thump(86, .24, .06), .9), z(.03, grit(.3, 420, 1300) * swell(.3, .2, .6, 1.5), .75), z(.04, dust(.4, .12), .22))
+R["ondra_p"] = 2, lambda: mix(z(0, unit(stone(105, .4)), 1.0), z(0, thump(60, .4, .11), 1.5), z(.09, grit(.7, 130, 1100) * swell(.7, .25, .8, 1.4), .9), z(.05, dust(.6, .16), .14))
+R["ondra_q"] = 1, lambda: mix(z(0, creak(.32, 55, wood(420, .1)), .6), z(.05, grit(.36, 380, 1200) * swell(.36), 1.0), z(.05, whoosh(.45, (70, 300), .75, .8), .45))
+def rolling(d, f, knocks, weight=1.0): x = t(d); e = np.minimum(1, x / .06) * np.minimum(1, (d - x) / .25); return mix(z(0, noise(d, 32, 190 / weight ** .5) * (1 + .5 * np.sin(2 * np.pi * 8.5 / weight ** .5 * x)) * e, 1.0), z(0, grit(d, f, 900) * e, .5), z(.02, unit(every(np.sort(u(0, d - .25, knocks)), lambda: stone(f * u(.8, 1.5), .16) * u(.4, 1))), .7))
+R["ondra_q_fly"] = 1, lambda: rolling(1.2, 150, 11)
+R["ondra_q_hit"] = 1, lambda: mix(z(0, unit(stone(165, .3)), 1.0), z(0, thump(84, .25, .07), 1.2), z(.04, unit(scatter(14, .4, lambda: stone(u(700, 1700), .05, .0004, .03, 6))), .4))
+R["ondra_w"] = 1, lambda: mix(z(0, creak(.42, rise(30, 75), wood(210, .12)), .5), z(0, unit(moving(.5, rise(80, 330), .8)) * swell(.5, .92), .9))
+R["ondra_w_hit"] = 1, lambda: mix(z(0, whoosh(.95, (55, 400), .14, .95, 1.4, .22), 1.2), z(.0, grit(.8, 330, 1000) * swell(.8, .2), .55), z(.05, dust(.7, .2), .2), z(.03, thump(62, .5, .15), 1.0), z(.03, unit(stone(170, .3)), .6))
+R["ondra_e"] = 1, lambda: mix(*[z(o, mix(z(0, thump(92, .14, .04), 1.0), z(0, noise(.06, 300, 2500, .012), .4)), .7) for o in (0, .11, .22, .32)], z(0, whoosh(.5, (180, 620), .6, .8), .6), z(.3, dust(.4, .1), .25))
+R["ondra_e_hit"] = 1, lambda: mix(z(0, thump(78, .35, .1), 1.5), z(0, wood(230, .2), .4), z(0, noise(.08, 200, 2200, .02), .7), z(.01, unit(stone(150, .2)), .4), z(.02, dust(), .16))
+R["ondra_r"] = 1, lambda: mix(z(0, noise(.03, 600, 7000, .006), .7), z(0, unit(wood(340, .2, .0004)), .8), z(.06, creak(.85, rise(16, 42), mix(z(0, wood(135, .25)), z(0, hollow(95, .25), .6))), .8), z(.25, grit(.65, 110, 500) * swell(.65, .9), .5), z(.3, noise(.6, 35, 160) * swell(.6, .92), .7))
+R["ondra_r_fly"] = 1, lambda: mix(z(0, rolling(2.0, 95, 24, 2.2), 1.0), z(.05, unit(scatter(16, 1.6, lambda: wood(u(380, 1100), .10, .0003, .04), 1.0, .1)), .30), z(0, thump(48, .5, .16), 1.0))
+R["ondra_r_hit"] = 1, lambda: mix(z(0, thump(52, .6, .17), 1.8), z(0, unit(stone(100, .4)), .9), z(.01, plate(215, .4, .03), .6), z(.02, grit(.45, 120, 1500) * fade(.45, .003, .13), .9), z(.12, unit(scatter(18, .55, lambda: stone(u(500, 1400), .07, .0005, .03, 6))), .4))
+
+R["atk_kessa"] = 3, lambda: mix(z(0, slash(.24, u(4700, 5600)), .8), z(.055, slash(.24, u(5600, 6800)), .7), z(0, leaves(.25) * fade(.25, .01, .08), .12))
+R["hit_kessa"] = 3, lambda: mix(z(0, noise(.07, 1500, 10000, .011), .9), z(.005, noise(.13, 900, 5000, .028), .5), z(0, thump(155, .12, .03), .8), z(.02, twig(1500), .45))
+R["kessa_q"] = 1, lambda: mix(z(0, leaves(.2, 420) * fade(.2, .01, .06), .5), z(.02, twig(1200), .4), z(.09, slash(.2, 4200), .8))
+R["kessa_q_fly"] = 1, lambda: flight(.5, 3100, .2, 38, .6, .3)
+R["kessa_q_hit"] = 1, lambda: mix(z(0, twig(1250), .9), z(0, noise(.03, 1500, 9000, .006), .7), z(0, thump(145, .14, .035), .8), z(.05, creak(.42, lambda q: 95 - 65 * q, wood(720, .05, .0006, .05)) * fade(.42, .02, .2), .45))
+R["kessa_w"] = 1, lambda: mix(z(0, unit(moving(.9, rise(1500, 420), .8)) * swell(.9, .22, 1, 1.4), .8), z(0, leaves(.9, 420, 1400) * swell(.9, .2, 1, 1.6), .55))
+R["kessa_w_hit"] = 1, lambda: mix(z(0, noise(.1, 700, 10000, .018), 1.0), z(0, thump(104, .28, .075), 1.3), z(.004, unit(scatter(7, .13, lambda: twig(1300))), .6), z(0, slash(.2, 3800), .5))
+R["kessa_e"] = 1, lambda: mix(z(0, leaves(.16, 600) * fade(.16, .003, .05), .7), z(0, thump(130, .1, .03), .5), z(.03, whoosh(.35, (450, 2500), .4, .5), .9))
+R["kessa_e_hit"] = 1, lambda: mix(z(0, slash(.18, 5200), .7), z(.045, slash(.18, 6600), .6), z(.02, noise(.12, 1000, 9000, .02), .9), z(.02, thump(140, .16, .04), 1.0))
+R["kessa_r"] = 1, lambda: mix(z(0, creak(.36, rise(38, 260), wood(950, .04, .0005, .05)) * swell(.36, .95), .8), z(0, leaves(.36, 500) * swell(.36, .95), .6))
+R["kessa_r_hit"] = 1, lambda: mix(z(0, noise(.16, 250, 10000, .024), 1.3), z(0, unit(wood(480, .22, .0003)), .8), z(0, thump(78, .45, .11), 1.4), z(.01, unit(scatter(85, .55, lambda: mix(z(0, twig(u(900, 2400)), 1), z(0, thump(u(150, 260), .06, .018), .6)), 1.4, .5)), 1.0), z(0, whoosh(.6, (500, 3600), .15, .9, 1.5, .2), .5), z(.35, leaves(1.1, 300) * fade(1.1, .1, .35), .28))
+
+R["atk_hobb"] = 3, lambda: mix(z(0, whoosh(.55, (180, 640), .58, .7), .7), z(.03, wail(.5, lambda q: 380 + 240 * np.sin(np.pi * q)) * swell(.5, .58), .75), z(.27, unit(hollow(u(330, 390), .2)), .45))
+R["hit_hobb"] = 3, lambda: mix(z(0, unit(hollow(u(290, 330), .4, .0006)), 1.1), z(.028, unit(hollow(u(400, 450), .3, .0005)), .7), z(0, unit(wood(u(760, 880), .1, .0003)), .5), z(0, thump(110, .2, .05), .7), z(.05, wail(.35, lambda q: 460 - 150 * q) * fade(.35, .03, .12), .35))
+R["hobb_q"] = 1, lambda: mix(z(0, creak(.36, rise(26, 52), hollow(175, .16)), .8), z(0, wail(.42, rise(190, 420)) * swell(.42, .9), .7))
+R["hobb_q_hit"] = 2, lambda: mix(z(0, wail(.85, lambda q: 260 + 380 * np.sin(np.pi * np.minimum(1, q * 1.3)) ** 2 * (1 - .3 * q)) * swell(.85, .22, .8, 1.4), 1.0), z(.02, unit(scatter(11, .36, lambda: wood(u(480, 1150), .08, .0004), 1.2)), .75), z(.02, thump(86, .3, .08), .9), z(0, whoosh(.5, (120, 620), .3), .6))
+R["hobb_w"] = 1, lambda: mix(z(0, unit(bubbles(34, .9, (5, 14), 1.0)), .5), z(0, unit(moving(1.0, rise(420, 170), .7)) * swell(1.0, .4), .5), z(.05, creak(.8, lambda q: 34 - 14 * q, wood(240, .12)) * swell(.8, .4), .5), z(.1, wail(1.0, lambda q: 196 + 0 * q, .05) * swell(1.0, .55), .7))
+R["hobb_e"] = 1, lambda: mix(*[z(o, mix(z(0, thump(84, .13, .042), 1.2), z(0, unit(hollow(u(200, 240), .1)), .5), z(0, grit(.06, 240) * fade(.06, .001, .02), .3)), .6 + .5 * i / 9) for i, o in enumerate((0, .08, .17, .22, .33, .41, .50, .55, .66, .74))], z(.02, noise(.22, 500, 3200, .06, .03), .45), z(.42, noise(.2, 500, 3000, .06, .03), .35), z(0, leaves(.8, 200) * swell(.8, .4), .14))
+R["hobb_e_hit"] = 1, lambda: mix(z(0, unit(wood(250, .3, .0003)), 1.0), z(0, unit(hollow(135, .45)), .9), z(0, thump(60, .48, .13), 1.7), z(0, noise(.1, 300, 5000, .02), .6), z(.03, unit(scatter(12, .4, lambda: twig(u(500, 1300)))), .4))
+R["hobb_r"] = 1, lambda: mix(z(0, thump(62, .6, .17), 1.2), z(.01, unit(hollow(148, .55)), 1.1), z(0, noise(.4, 50, 420, .1), .7), z(.02, grit(.25, 130) * fade(.25, .002, .08), .3))
+R["hobb_r_fly"] = 1, lambda: mix(z(0, noise(.85, 36, 210) * swell(.85, .96, 1.5), 1.0), z(0, creak(.85, rise(14, 130), mix(z(0, hollow(150, .12)), z(0, wood(310, .1), .7))) * swell(.85, .96, 1.2), .9), z(0, grit(.85, 160, 600) * swell(.85, .97, 2), .5))
+R["hobb_r_hit"] = 1, lambda: mix(z(0, noise(.5, 70, 3200, .11), 1.1), z(0, thump(48, .75, .21), 1.8), z(.06, creak(.95, lambda q: 150 * (1 - q) ** 1.6 + 14, mix(z(0, hollow(125, .22)), z(0, wood(260, .15), .8))) * fade(.95, .01, .42), 1.0), z(.01, unit(scatter(9, .3, lambda: wood(u(300, 800), .14, .0003))), .6), z(.25, unit(scatter(26, .9, lambda: mix(z(0, thump(u(110, 210), .07, .022)), z(0, noise(.05, 200, 2500, .012), .5)), 1.3)), .45))
+
+R["atk_iveth"] = 3, lambda: mix(z(0, unit(glass(u(4100, 5200), .22)), .6), z(.01, flight(.36, 5400, .14, 0, 0, .25), .4))
+R["hit_iveth"] = 3, lambda: mix(z(0, unit(glass(u(3000, 3700), .22, .0001, .0022)), .8), z(0, noise(.03, 4000, 16000, .005), .6), z(.015, unit(scatter(6, .24, lambda: glass(u(4600, 8800), .12))), .55), z(0, thump(175, .09, .022), .45))
+def finger(d, f0, f1): x = t(d); f = f0 * (f1 / f0) ** (x / d); ph = 2 * np.pi * np.cumsum(f) / SR; return (np.sin(ph) + .4 * np.sin(2.32 * ph + 1) + .15 * np.sin(4.25 * ph)) * (1 + .25 * np.sin(2 * np.pi * 31 * x))
+R["iveth_q"] = 1, lambda: mix(z(0, finger(.38, 880, 1900) * swell(.38, .88), .7), z(.02, unit(moving(.36, rise(2500, 6000), .3)) * swell(.36, .9), .4), z(0, unit(glass(2350, .3)), .35))
+R["iveth_q_fly"] = 1, lambda: mix(z(0, flight(.7, 4300, .13, 13, .3, .25), 1.0), z(0, finger(.7, 3100, 2800) * swell(.7, .3), .16))
+R["iveth_q_hit"] = 2, lambda: mix(z(0, shatter(20, .42, u(2300, 2800)), 1.0), z(0, thump(150, .14, .035), .7))
+R["iveth_w"] = 1, lambda: unit(glass(2093, .45, .0002, .0009))
+R["iveth_w_fly"] = 1, lambda: mix(*[z(.86 * (i / 30) ** .62, unit(glass(2300 * 2.7 ** (i / 30) * u(.96, 1.04), .1)), .15 + .5 * i / 30) for i in range(30)], z(0, finger(.9, 700, 1750) * swell(.9, .97, 2.2), .45))
+R["iveth_w_hit"] = 1, lambda: mix(z(0, shatter(42, .8, 1900), 1.1), z(0, thump(118, .3, .075), .9), z(0, ring([1568, 2349, 3136], [1, .7, .5], .9, .0012, .0002), .25))
+R["iveth_e"] = 1, lambda: mix(z(0, (unit(glass(1760, .32, .0002, .0011)) + .5 * unit(glass(2637, .32, .0002, .0011)))[::-1], .5), z(0, unit(moving(.42, lambda q: 1400 + 2600 * np.sin(np.pi * q), .35)) * swell(.42, .5), .55), z(0, unit(bubbles(10, .35, (1.2, 3))), .2), z(.38, unit(glass(5200, .12)), .3))
+R["iveth_r"] = 1, lambda: mix(z(0, creak(.55, lambda q: 42 - 25 * q, plate(255, .16)), .7), z(.04, unit(glass(690, .7, .0009, .0022)), .7), z(.1, unit(moving(.5, rise(200, 520), .7)) * swell(.5, .9), .5))
+R["iveth_r_fly"] = 1, lambda: mix(z(0, unit(moving(1.0, rise(260, 1700), .75)) * swell(1.0, .97, 2.2), 1.0), z(0, finger(1.0, 370, 300) * (1 + .7 * np.sin(2 * np.pi * 13 * t(1.0))) * swell(1.0, .95, 1.4), .3))
+R["iveth_r_hit"] = 1, lambda: room(mix(z(0, noise(.3, 250, 15000, .04), 1.3), z(0, thump(50, .9, .24), 1.7), z(0, unit(glass(820, .8, .0002, .0035)), .8), z(.0, shatter(70, .6, 1700), 1.0), z(.16, shatter(40, .5, 2300), .8), z(.17, thump(75, .4, .1), .8), z(.1, unit(scatter(150, 1.9, lambda: glass(u(1700, 9500), u(.06, .3)), 1.9, .8)), 1.0)), .8, .16, 6000)
+
+R["atk_quill"] = 3, lambda: mix(z(0, unit(ticks(.07, 1700, 3000, 10000, .0007)), .35), z(.05, zap(.2, .04), .8), z(.05, sweep(2600, 900, .09, .03), .3), z(.05, flight(.28, 2600, .4, 60, .6, .2), .2))
+R["hit_quill"] = 3, lambda: mix(z(0, zap(.18, .035, u(115, 145)), 1.0), z(0, noise(.03, 700, 7000, .006), .7), z(0, thump(175, .1, .026), .6), z(.02, paper(.24, 30, .07), .30))
+R["quill_q"] = 1, lambda: mix(z(0, unit(ticks(.07, 1900, 2800, 9500, .0007)), .5), z(.1, unit(ticks(.06, 1900, 2800, 9500, .0007)), .5), z(.17, noise(.17, 1500, 11000) * swell(.17, .8), .7), z(.05, sparks(.32, 700, 100) * swell(.32, .95), .3))
+R["quill_q_fly"] = 1, lambda: mix(z(0, paper(.9, 19) * swell(.9, .15, .5, 1), .7), z(0, sparks(.9, 380, 100) * swell(.9, .15, .5, 1), .55))
+R["quill_q_hit"] = 1, lambda: mix(z(0, noise(.06, 600, 7000, .012), 1.0), z(0, zap(.32, .07), .9), z(0, thump(138, .16, .04), .9), z(.03, paper(.3, 26, .09), .25))
+R["quill_w"] = 1, lambda: mix(z(0, thump(128, .16, .045), 1.2), z(0, unit(wood(410, .12, .0007)), .8), z(0, noise(.08, 800, 6000, .018), .5), z(.09, zap(.14, .03), .3))
+def charge(d, f0, f1): x = t(d); ph = 2 * np.pi * np.cumsum(f0 * (f1 / f0) ** (x / d)) / SR; return unit(lp(np.sign(np.sin(ph)) * .5 + np.sin(ph) + .5 * np.sin(3.01 * ph), 3500))
+R["quill_w_fly"] = 1, lambda: mix(z(0, charge(.88, 88, 420) * swell(.88, .97, 1.6), .55), z(0, unit(ticks(.88, lambda q: 60 + 1500 * q ** 2, 1800, 12000, .0008)) * swell(.88, .97, 1), .7))
+R["quill_w_hit"] = 1, lambda: bolt(.8, 1.1)
+R["quill_e"] = 1, lambda: mix(z(0, unit(moving(.34, rise(1100, 5200), .5)) * swell(.34, .7), .8), z(0, creak(.3, rise(40, 170), wood(900, .03, .0004, .05)), .4))
+R["quill_e_fly"] = 1, lambda: unit(noise(.7, 450, 4200) * np.abs(np.sin(np.pi * 27 * t(.7) + 1.5 * np.sin(2 * np.pi * 4 * t(.7)))) ** 1.5) * swell(.7, .15, .5, 1)
+R["quill_e_hit"] = 1, lambda: mix(*[z(o, whoosh(.13, (600, 3000), .3, .5), 1.0) for o in (0, .08, .15)], z(.21, thump(118, .2, .05), 1.0), z(.21, noise(.05, 400, 4000, .012), .6), z(.23, creak(.22, 95, wood(420, .05)) * fade(.22, .005, .08), .5))
+R["quill_r"] = 1, lambda: mix(z(0, thump(108, .22, .06), 1.0), z(0, noise(.06, 300, 5000, .014), .7), z(.05, paper(.7, 31) * swell(.7, .5), .4), z(.05, charge(.72, 120, 1500) * swell(.72, .97, 1.8), .6), z(.05, unit(ticks(.72, lambda q: 100 + 2600 * q ** 2, 1500, 12000, .0008)) * swell(.72, .97), .7))
+R["quill_r_fly"] = 1, lambda: room(mix(z(0, bolt(2.4, 1.8), 1.3), z(.0, unit(ticks(.35, 9000, 500, 14000, .001, 1.3)) * fade(.35, .001, .12), 1.0), z(.1, noise(1.9, 30, 170, .5, .05), .6)), .9, .14)
+R["quill_r_hit"] = 1, lambda: mix(z(0, zap(.5, .12, 95), 1.1), z(0, thump(64, .42, .12), 1.6), z(0, noise(.1, 300, 9000, .02), .9), z(.1, unit(ticks(.6, lambda q: 160 * (1 - q), 900, 7000, .003)), .3), z(.12, paper(.6, 14, .2), .2))
+
+R["atk_tamsin"] = 3, lambda: shoot(u(160, 180))
+R["hit_tamsin"] = 3, lambda: mix(z(0, noise(.03, 900, 8000, .005), .8), z(0, unit(wood(u(560, 680), .1, .0003, .04)), .8), z(0, thump(150, .13, .034), 1.1), z(.01, string(u(80, 92), .2, .3, .96), .22))
+R["tamsin_q"] = 1, lambda: mix(z(0, iron(2300, .06, .0002, .012, 10), .3), z(.0, unit(wood(700, .06)), .4), z(.09, ratchet((0, .05, .10), 1500), .4), z(.1, creak(.26, rise(60, 150), wood(380, .07)) * swell(.26, .9), .5))
+R["tamsin_q_fly"] = 1, lambda: mix(z(0, shoot(92, 1.7), 1.2), z(0, thump(84, .3, .075), 1.0), z(.015, flight(.75, 2500, .42, 0, 0, .6), .75))
+R["tamsin_q_hit"] = 1, lambda: mix(z(0, iron(880, .22, .0002, .014), .35), z(0, noise(.16, 900, 7000, .032), .9), z(0, thump(118, .2, .055), 1.1), z(0, unit(wood(480, .1, .0003)), .5))
+R["tamsin_w"] = 1, lambda: mix(z(0, ratchet([.74 * (i / 17) ** .72 for i in range(18)], 1900), .7), z(0, creak(.74, rise(30, 90), wood(330, .06)) * swell(.74, .95), .25), z(.79, plate(560, .2, .016), .6), z(.79, thump(120, .14, .035), .9))
+R["tamsin_e"] = 1, lambda: mix(z(0, noise(.13, 900, 6000, .035), .7), z(.04, whoosh(.24, (250, 1100), .5, .6), .6), z(.1, noise(.12, 160, 1000, .035), .5), z(.27, thump(125, .1, .03), .7), z(.27, noise(.05, 700, 5000, .012), .4))
+R["tamsin_r"] = 1, lambda: mix(z(0, every(np.linspace(0, .30, 7), lambda: mix(z(0, unit(wood(u(700, 1000), .05, .0003, .04)), .8), z(0, iron(u(1800, 2600), .05, .0002, .014, 8), .25))), .8), z(.26, creak(.3, rise(50, 180), wood(330, .08)) * swell(.3, .92), .8), z(.3, plate(520, .1, .02), .3))
+R["tamsin_r_fly"] = 1, lambda: mix(*[z(.036 * i + u(0, .008), shoot(u(125, 180), 1.3), 1.0 - .04 * i) for i in range(7)], *[z(.04 + .03 * i, flight(.9, 2100 * 1.12 ** i, .25, 0, 0, .3), .28) for i in range(7)], z(0, thump(68, .5, .13), 1.4))
+R["tamsin_r_hit"] = 1, lambda: mix(*[z(o, mix(z(0, noise(.03, 900, 8000, .005), .8), z(0, unit(wood(u(480, 760), .1, .0003, .04)), .8), z(0, thump(u(115, 150), .13, .036), 1.0))) for o in (0, .022, .05, .085)], z(0, iron(980, .2, .0002, .014), .15))
+
+R["atk_fenwick"] = 3, lambda: mix(z(0, iron(2700, .03, .0001, .02, 8), .12), z(.012, powder(.34, .45), 1.0), z(.05, unit(ticks(.45, lambda q: 300 * (1 - q) ** 2, 2500, 11000, .0014)), .16))
+R["hit_fenwick"] = 3, lambda: mix(z(0, noise(.07, 280, 2600, .018), 1.0), z(0, thump(122, .15, .038), .9), z(.015, unit(ticks(.45, lambda q: 480 * (1 - q) ** 1.3, 3200, 12000, .0013, 2.2)), .75), z(.02, noise(.4, 4000, 12000, .11), .22))
+R["fenwick_q"] = 1, lambda: mix(z(0, unit(ticks(.12, 1500, 2500, 11000, .001)), .5), z(.03, fuse(.36) * swell(.36, .3), .4), z(.05, unit(scatter(5, .26, lambda: hollow(u(420, 560), .1, .0007), 1.0)), .6), z(.05, whoosh(.35, (150, 600), .6), .6))
+R["fenwick_q_fly"] = 1, lambda: mix(z(0, fuse(.7) * swell(.7, .7, .5, .6), .8), z(0, every(np.arange(0, .62, .085), lambda: hollow(u(430, 520), .08, .0009) * u(.4, 1)), .35))
+R["fenwick_q_hit"] = 2, lambda: mix(z(0, powder(.95, .9), 1.2), z(.13, unit(scatter(12, .75, lambda: wood(u(330, 950), .12, .0005), 1.2)), .28))
+R["fenwick_w"] = 1, lambda: mix(z(0, ratchet([.36 * (i / 15) ** 1.35 for i in range(16)], 2300), .5), z(0, unit(moving(.38, rise(700, 3400), .5)) * swell(.38, .6), .8))
+R["fenwick_w_fly"] = 1, lambda: mix(z(0, flight(.7, 1500, .3, 17, .4), .9), z(0, creak(.65, 62, lp(noise(.02, 300, 3000, .004), 2500)), .4))
+R["fenwick_w_hit"] = 1, lambda: mix(z(0, thump(108, .2, .05), 1.2), z(0, plate(720, .16, .02), .5), z(.03, creak(.26, lambda q: 140 - 80 * q, wood(290, .06)) * fade(.26, .004, .1), .6), z(.05, string(112, .4, .6, .975), .6))
+R["fenwick_e"] = 1, lambda: mix(z(0, splash(1.3, .6), .9), z(.2, unit(moving(.5, lambda q: 700 + 800 * np.sin(np.pi * q) ** 2, .07)) * swell(.5, .5), .4), z(.1, noise(.55, 400, 3000) * swell(.55, .4), .3))
+R["fenwick_r"] = 1, lambda: mix(z(0, thump(72, .55, .13), 1.7), z(0, ring([112, 231, 352], [1, .5, .3], .5, .05, .002), .9), z(0, powder(.7, .6), .6), z(.05, noise(.6, 300, 3500, .15, .03), .3))
+R["fenwick_r_fly"] = 1, lambda: mix(z(0, sweep(1650, 480, 1.0, 9.0) * swell(1.0, .8, 1.5, .8), .35), z(0, unit(moving(1.0, rise(1650, 480), .10)) * swell(1.0, .85, 1.5), .5), z(0, fuse(1.0) * swell(1.0, .95, 1.6), .45))
+R["fenwick_r_hit"] = 1, lambda: room(mix(z(0, powder(3.2, 1.9), 1.5), z(0, thump(44, 1.1, .32), 1.2), z(.05, noise(1.5, 220, 6500) * swell(1.5, .2, 1.2, 1.7), .55), z(.55, unit(bubbles(150, 1.3, (1.5, 9), 1.0)), .35), z(.6, splash(2.0, .9), .25), z(.5, unit(scatter(7, 1.0, lambda: wood(u(240, 600), .16, .0007), 1.0)), .22)), .9, .14)
+
+R["atk_maren"] = 3, lambda: mix(z(0, flare(.34, .2, (230, 1150)), 1.0), z(0, unit(chime(u(1150, 1200), .3)), .16), z(.01, sweep(2100, 2500, .06, .03), .08))
+R["hit_maren"] = 3, lambda: mix(z(0, flare(.36, .1, (170, 900)), 1.0), z(0, thump(138, .13, .036), .8), z(.02, unit(ticks(.3, 90, 1200, 7000, .003)), .16), z(.01, unit(chime(u(870, 890), .4)), .22))
+R["maren_q"] = 1, lambda: mix(z(0, noise(.09, 2500, 10000, .022), .5), z(.04, flare(.4, .3, (200, 1300)), 1.0), z(.05, unit(chime(1175, .3)), .15))
+R["maren_q_fly"] = 1, lambda: mix(z(0, unit(moving(.6, lambda q: 620 - 160 * q, .7)) * (1 + .5 * np.sin(2 * np.pi * 17 * t(.6))) * swell(.6, .2, .6, 1), 1.0), z(0, warm((1175, 1760), .6), .12))
+R["maren_q_hit"] = 1, lambda: mix(z(0, flare(.55, .08, (150, 1100)), 1.1), z(0, thump(118, .2, .055), 1.0), z(.03, unit(ticks(.45, 110, 1000, 7000, .003)), .18), z(.01, unit(chime(587, .55)), .35))
+R["maren_w"] = 1, lambda: mix(z(0, flare(1.1, .35, (160, 700)), .45), z(0, warm((293.7, 440, 587.3), 1.2), .45), *[z(.10 * i, unit(chime(f, .9)), .42) for i, f in enumerate((587.3, 880, 1174.7))])
+R["maren_e"] = 1, lambda: mix(z(0, iron(1500, .16, .0003, .006, 9), .14), z(.03, warm((220, 330, 440, 660), 1.0, .4), .7), z(.05, flare(.7, .3, (150, 600)), .4), z(.03, unit(chime(440, .8, .002)), .35))
+R["maren_r"] = 1, lambda: mix(z(0, flare(.42, .12, (150, 1400))[::-1], 1.0), z(0, (unit(chime(587.3, .42)) + unit(chime(880, .42)))[::-1], .25))
+D5 = (293.7, 440, 587.3, 659.3, 880, 987.8, 1174.7, 1318.5, 1760)
+R["maren_r_hit"] = 1, lambda: room(mix(z(0, flare(1.5, .16, (260, 2600)), .8), z(0, thump(98, .4, .10), .6), z(0, every((0, .02, .05), lambda: chime(1174.7, 1.4, .0004)), .3), z(.01, unit(scatter(44, 1.4, lambda: chime(D5[int(u(1, 9))], 1.1, .0006), 1.2, .3)), 1.2), z(0, warm((293.7, 440, 587.3, 880), 2.3, .12), .8)), .9, .16, 5000)
+
+R["atk_osk"] = 3, lambda: mix(z(0, whoosh(.55, (85, 410), .58, .75), .8), z(.03, unit(chain(9, .4)), .40), z(0, unit(bronze(330, .65, .0012, .0015)) * swell(.65, .5), .55))
+R["hit_osk"] = 3, lambda: mix(z(0, unit(bronze(u(318, 342), .85, .0007, .0026)), 1.1), z(0, thump(74, .26, .07), 1.0), z(0, noise(.04, 400, 5000, .009), .5))
+R["osk_q"] = 1, lambda: mix(z(0, unit(chain(6, .3, 1500)), .3), z(0, unit(moving(.5, rise(110, 520), .7)) * (.6 + .4 * np.sin(2 * np.pi * 6 * t(.5))) * swell(.5, .9), .9))
+R["osk_q_fly"] = 1, lambda: mix(z(0, unit(moving(.8, lambda q: 390 - 60 * q, .7)) * np.abs(np.sin(np.pi * 11 * t(.8))) ** 1.5 * swell(.8, .15, .5, 1), 1.0), z(0, unit(chain(12, .7, 1700)), .18))
+R["osk_q_hit"] = 1, lambda: mix(z(0, plate(330, .32, .02), .9), z(0, thump(94, .26, .07), 1.3), z(.01, unit(bronze(415, .8, .0008, .002)) * (1 + .5 * np.sin(2 * np.pi * 7 * t(.8))), .4))
+R["osk_w"] = 1, lambda: mix(z(0, unit(bronze(293.7, 1.4, .0035, .0012)), .9), z(.05, warm((146.8, 220, 293.7), 1.25, .3), .5))
+R["osk_e"] = 1, lambda: mix(z(0, creak(.36, rise(22, 60), wood(190, .14)), .8), z(0, warm((147, 176), .4, .8), .5), z(0, unit(moving(.4, rise(90, 330), .8)) * swell(.4, .92), .6))
+R["osk_e_hit"] = 1, lambda: mix(z(0, unit(bronze(196, 1.7, .0006, .0012)), 1.1), z(0, thump(70, .5, .14), 1.1), z(0, noise(.04, 400, 6000, .008), .5), z(0, whoosh(.7, (90, 420), .15, .9, 1.4, .2), .5))
+R["osk_r"] = 1, lambda: mix(z(0, creak(.72, lambda q: 11 + 13 * q, mix(z(0, wood(115, .3)), z(0, hollow(78, .3), .8))), .9), z(0, unit(moving(.75, rise(60, 380), .9)) * swell(.75, .95, 1.6), 1.0), z(0, warm((82.4, 98), .75, .9), .4))
+R["osk_r_hit"] = 1, lambda: room(drive(mix(z(0, unit(bronze(110, 3.6, .0004, .0009)), 1.1), z(0, unit(bronze(221, 2.8, .0003, .0009)), .9), z(0, unit(bronze(439, 1.8, .0002, .0010)), .45), z(0, plate(620, .5, .010), .35), z(0, thump(56, .9, .26), 1.3), z(0, noise(.07, 300, 9000, .012), .9), z(.01, noise(.7, 900, 5000, .2) * np.abs(np.sin(2 * np.pi * 41 * t(.7))), .12)), 1.6), 1.2, .16)
+
+# ---------------------------------------------------------------- shared by all heroes, and general sounds for heroes who have none yet
+R["blink"] = 1, lambda: mix(z(0, flare(.16, .1, (200, 1500))[::-1], .8), z(.21, flare(.36, .08, (250, 2200)), 1.0), z(.21, unit(chime(1760, .4, .0005)), .35), z(.21, thump(150, .1, .03), .4))
+R["mend"] = 1, lambda: mix(z(0, unit(bubbles(40, .9, (1.5, 7), 1.2)), .4), z(0, noise(1.0, 400, 2500) * swell(1.0, .25), .16), *[z(.14 * i, unit(bronze(f, .9, .003, .002)), .45) for i, f in enumerate((293.7, 349.2, 440))])
+R["heal"] = 1, lambda: mix(z(0, unit(chime(659.3, .7)), .6), z(.11, unit(chime(987.8, .7)), .6), z(0, flare(.6, .3, (200, 800)), .35))
+R["shield_break"] = 1, lambda: mix(z(0, shatter(9, .25, 1700, .6), .7), z(0, unit(bronze(520, .4, .0006, .006)), .6), z(0, noise(.05, 500, 6000, .01), .5))
+R["stun"] = 1, lambda: mix(z(0, lp(thump(90, .3, .08), 500), 1.3), z(.03, (np.sin(2 * np.pi * 1320 * t(.85)) + .6 * np.sin(2 * np.pi * 1347 * t(.85))) * (1 + .5 * np.sin(2 * np.pi * 6.5 * t(.85))) * fade(.85, .04, .3), .22), z(.03, unit(bronze(660, .8, .002, .002)), .25))
+R["root"] = 1, lambda: mix(z(0, creak(.34, rise(45, 160), wood(310, .07)) * swell(.34, .9), .8), z(.32, thump(105, .2, .05), 1.2), z(.32, unit(wood(260, .15)), .6))
+R["atk_melee"] = 3, lambda: whoosh(.42, (150, 900), .55, .7)
+R["atk_ranged"] = 3, lambda: shoot(u(185, 215))
+R["hit_melee"] = 3, lambda: mix(z(0, thump(92, .22, .06), 1.2), z(0, noise(.06, 400, 5000, .012), .8), z(0, unit(wood(300, .12)), .4))
+R["hit_ranged"] = 3, lambda: mix(z(0, thump(140, .14, .036), 1.0), z(0, noise(.04, 900, 7000, .007), .9))
+R["hit_crit"] = 2, lambda: mix(z(0, noise(.05, 1200, 13000, .007), 1.1), z(0, unit(wood(u(620, 760), .16, .0002, .03)), .9), z(0, iron(2400, .25, .0001, .007, 14), .16), z(0, thump(96, .26, .07), 1.2))
+R["cast_phys"] = 1, lambda: whoosh(.35, (200, 1100), .6, .7)
+R["cast_magic"] = 1, lambda: mix(z(0, warm((440, 660), .35, .7), .5), z(0, unit(moving(.35, rise(500, 2200), .5)) * swell(.35, .85), .8))
+R["cast_dash"] = 1, lambda: whoosh(.4, (200, 1300), .35, .8)
+R["cast_ult"] = 1, lambda: mix(z(0, unit(moving(.7, rise(120, 900), .8)) * swell(.7, .92, 1.6), 1.0), z(0, warm((110, 164.8, 220), .7, .85), .7))
+R["burst"] = 1, lambda: mix(z(0, noise(.5, 150, 5000, .09), 1.0), z(0, thump(88, .4, .1), 1.3))
+R["burst_ult"] = 1, lambda: mix(z(0, powder(1.6, 1.4), 1.0), z(0, unit(bronze(110, 1.4, .001, .003)), .4))
+R["mat_armor"] = 3, lambda: mix(z(0, plate(u(420, 560), .10, .05), .8), z(0, thump(130, .1, .028), .7))
+R["mat_cloth"] = 3, lambda: mix(z(0, noise(.09, 180, 1700, .02), 1.0), z(0, thump(140, .1, .03), .8))
+R["mat_wax"] = 3, lambda: mix(z(0, thump(u(210, 260), .08, .022), 1.0), z(0, noise(.03, 700, 4000, .005), .5), z(.004, wood(u(900, 1100), .04, .0006, .08), .3))
+R["mat_hide"] = 3, lambda: mix(z(0, thump(u(95, 120), .16, .045), 1.2), z(0, noise(.09, 150, 1200, .024), .9))
+R["mat_stone"] = 3, lambda: mix(z(0, unit(stone(u(260, 330), .16, .0005)), .9), z(0, noise(.03, 1500, 8000, .005), .6), z(.03, unit(scatter(6, .2, lambda: stone(u(1500, 3000), .03, .0002, .04, 5))), .25))
+# ---------------------------------------------------------------- footsteps
+def step(heel, body): return mix(z(0, body), z(0, thump(heel, .1, .026), .8))
+R["step_stone"] = 4, lambda: step(u(120, 150), mix(z(0, noise(.035, 700, 5000, .007), .7), z(0, unit(stone(u(420, 560), .07, .0008, .05, 8)), .5), z(.05, noise(.07, 1500, 7000, .018, .01), .14)))
+R["step_dirt"] = 4, lambda: step(u(100, 125), mix(z(0, noise(.09, 250, 2500, .02), .6), z(.0, unit(scatter(9, .11, lambda: noise(.02, 1500, 8000, .003))), .4)))
+R["step_mud"] = 4, lambda: step(u(80, 100), mix(z(0, noise(.12, 120, 900, .035, .008), .8), z(.02, unit(bubbles(7, .1, (5, 12))), .55), z(.13, unit(bubbles(5, .06, (3, 7))), .3)))
+R["step_water"] = 4, lambda: step(u(110, 140), mix(z(0, noise(.2, 700, 7500, .045, .006), .6), z(.01, unit(bubbles(18, .22, (1.4, 6), 1.5)), .7)))
+R["step_leaves"] = 4, lambda: step(u(120, 150), leaves(.2, 500, 1500) * swell(.2, .3) * 1.6)
+# ---------------------------------------------------------------- lane
+R["minion_atk"] = 4, lambda: mix(z(0, unit(wood(u(850, 1150), .07, .0004, .04)), .8), z(0, iron(u(2300, 2900), .12, .0002, .006, 7), .22), z(0, thump(210, .05, .015), .4))
+R["minion_shoot"] = 4, lambda: flare(.22, .16, (300 * u(.9, 1.1), 1400 * u(.85, 1.2)))
+R["minion_cannon"] = 3, lambda: mix(z(0, powder(.42, .5), 1.0), z(0, ring([235, 470], [1, .4], .2, .05, .001), .6), z(.05, unit(scatter(7, .25, lambda: wood(u(500, 900), .06))), .25))
+R["minion_die"] = 4, lambda: mix(z(0, flare(.09, .2, (400, 1800)), .5), z(.02, noise(.35, 3000, 10000, .08, .01), .35), z(.05, unit(moving(.4, rise(900, 350), .5)) * swell(.4, .15), .3), z(.16, thump(u(180, 230), .1, .028), .6))
+def coin(f): return ring(f * np.array([.62, 1, 1.52, 2.31, 3.05]), [.5, 1, .8, .6, .4], .32, .0016, .00006, .004, .003)
+R["last_hit"] = 2, lambda: mix(z(0, unit(coin(u(3300, 3500))), .8), z(.055, unit(coin(u(4200, 4500))), .9), z(.06, noise(.06, 250, 1800, .016), .25))
+R["wave"] = 1, lambda: mix(z(0, every(np.arange(0, 1.4, .062) + u(0, .02, 23), lambda: thump(u(190, 260), .05, .014) * u(.3, .9)), .5), z(0, unit(scatter(9, 1.3, lambda: iron(u(1500, 2600), .16, .0003, .006, 7), 1.0, .1)), .25), *[z(o, mix(z(0, thump(165, .2, .05)), z(0, noise(.03, 500, 4000, .006), .3)), .9) for o in (.1, .4, .7)])
+R["tower_shot"] = 2, lambda: mix(z(0, thump(74, .4, .1), 1.5), z(0, flare(.75, .1, (140, 1500)), 1.0), z(.03, unit(moving(.7, rise(1500, 420), .6)) * swell(.7, .1, .6, 1.6), .6), z(0, unit(glass(900, .4, .0008, .003)), .14))
+R["tower_hit"] = 2, lambda: mix(z(0, thump(66, .4, .11), 1.6), z(0, noise(.35, 150, 4500, .06), .9), z(.01, flare(.5, .1, (140, 900)), .6), z(.05, unit(scatter(10, .35, lambda: stone(u(600, 1500), .05, .0005, .03, 6))), .3))
+R["tower_fall"] = 1, lambda: room(mix(z(0, noise(.12, 200, 8000, .02), 1.0), z(0, unit(stone(90, .5)), 1.0), z(0, thump(52, .9, .25), 1.5), z(.35, unit(scatter(60, 2.1, lambda: mix(z(0, unit(stone(u(70, 260), .3))), z(0, thump(u(55, 110), .25, .07), 1.0)) * u(.3, 1), 1.0, .4)), 1.6), z(.3, noise(2.6, 40, 900) * swell(2.6, .3, 1, 1.4), .8), z(1.75, shatter(60, 1.0, 1500), .7), z(1.75, thump(48, .9, .25), 1.6), z(1.9, noise(1.8, 300, 5000, .5, .1), .28)), 1.3, .16)
+R["core_hurt"] = 1, lambda: mix(z(0, unit(glass(340, 1.0, .0012, .004)), .9), z(0, thump(62, .5, .14), 1.4), z(0, plate(180, .7, .008), .5), z(.03, fire(.9, 1, 12) * fade(.9, .02, .3), .5))
+def lights_out(): d = 2.7; return room(mix(z(0, unit(scatter(16, 2.0, lambda: glass(u(900, 3200), .3, .0002, .003), .6, 0)), .45), z(0, unit(glass(420, 1.6, .0012, .003)), .5), z(0, thump(50, 1.0, .3), 1.3), z(.2, unit(moving(d, rise(110, 950), .9)) * swell(d, .93, 2.0, .6), 1.5), z(.2, fire(d, 1, 60) * swell(d, .93, 1.6, .6), .9), z(2.75, flare(.5, .1, (150, 2600))[::-1] * .8, 1.2), z(3.3, shatter(90, 1.3, 1100), .55), z(3.3, thump(38, 1.6, .5), 2.0), z(3.32, unit(bronze(55, 3.4, .002, .0016)), .9), z(3.9, creak(2.2, lambda q: 9 - 5 * q, plate(120, .5, .01)) * swell(2.2, .2), .28)), 1.8, .2)
+R["core_fall"] = 1, lights_out
+# ---------------------------------------------------------------- lanterns, home, gold
+R["lantern_lit"] = 1, lambda: mix(z(0, iron(1700, .08, .0002, .01, 8), .14), z(.05, flare(.9, .15, (130, 1200)), 1.0), z(.05, thump(92, .3, .08), .8), z(.08, unit(bronze(440, 1.5, .002, .0013)), .5), z(.1, warm((220, 440), 1.4, .3), .3))
+R["lantern_out"] = 1, lambda: mix(z(0, unit(moving(.75, rise(700, 260), .7)) * (.4 + .6 * np.abs(np.sin(2 * np.pi * 5 * t(.75) ** 1.4))) * swell(.75, .15), .9), z(.6, noise(.25, 2500, 9000, .05), .22), z(.95, iron(1900, .14, .0002, .009, 7), .15))
+def homeward(): d = 7.0; n = [146.8, 174.6, 220, 261.6, 293.7, 349.2, 440, 523.3, 587.3, 659.3, 698.5, 880]; return mix(*[z(.05 + 6.2 * i / 12, mix(z(0, flare(.5, .15, (180, 900)), .5), z(0, unit(chime(f * 2, 1.6)), .35)), .45 + .5 * i / 12) for i, f in enumerate(n)], z(0, warm((146.8, 220, 293.7), d, .97), .5), z(0, unit(moving(d, rise(180, 900), .8)) * swell(d, .97, 1.5), .35))
+R["recall"] = 1, homeward
+R["recall_done"] = 1, lambda: mix(z(0, flare(.9, .08, (150, 1400)), 1.0), z(0, unit(bronze(220, 1.3, .003, .0014)), .7), z(0, thump(70, .4, .11), .9), z(.03, unit(chime(880, 1.0)), .25))
+R["respawn"] = 1, lambda: mix(z(0, unit(ticks(.12, 900, 2500, 10000, .001)), .3), z(.1, flare(.9, .2, (150, 1500)), .9), z(.1, warm((146.8, 220, 293.7, 440), 1.4, .5), .7), z(.45, unit(chime(587.3, 1.0)), .3))
+R["level"] = 1, lambda: mix(z(0, flare(.9, .3, (180, 1200)), .5), *[z(.085 * i, unit(bronze(f, 1.2, .0015, .0012)), .5 + .12 * i) for i, f in enumerate((293.7, 440, 587.3, 880))])
+R["kill"] = 1, lambda: mix(z(0, unit(bronze(146.8, 1.7, .001, .0012)), .8), z(.03, unit(bronze(587.3, 1.5, .0008, .0012)), .5), z(.12, unit(bronze(880, 1.3, .0008, .0012)), .4), z(0, thump(62, .5, .13), 1.7), z(0, noise(.05, 300, 6000, .01), .7), z(.12, thump(80, .3, .08), .8))
+R["kill_ally"] = 1, lambda: mix(z(0, unit(bronze(207.7, 1.3, .0022, .0028)), .8), z(0, unit(bronze(196, 1.3, .0022, .0028)), .5), z(0, thump(66, .3, .09), .6), z(.05, unit(moving(.9, rise(600, 180), .7)) * swell(.9, .2), .3))
+R["kill_enemy"] = 1, lambda: mix(z(0, unit(bronze(440, 1.3, .0012, .0015)), .8), z(0, thump(88, .3, .08), 1.0))
+R["death"] = 1, lambda: mix(z(0, thump(48, .9, .25), 1.8), z(0, noise(.3, 60, 900, .07), .8), z(.02, flare(.8, .08, (120, 1300)), .6), z(.1, unit(moving(1.6, rise(900, 90), .8)) * swell(1.6, .1), .6), z(.35, lp(unit(bronze(110, 2.3, .004, .0016)), 900), 1.0))
+# ---------------------------------------------------------------- danger: these must cut through a fight, so each keeps to a band the fight leaves free
+def beat(f): return mix(z(0, thump(f, .24, .07, .7), 1.0), z(0, ring([f * 3, f * 4.4, f * 6.1], [1, .8, .5], .22, .09, .002, .004), .55), z(0, noise(.03, 300, 1400, .008), .35))
+R["danger_low"] = 1, lambda: mix(z(0, beat(78)), z(.26, beat(68), .8), z(0, unit(moving(.7, rise(520, 300), .3)) * swell(.7, .3), .16))
+R["danger_tower"] = 1, lambda: mix(z(0, creak(.34, rise(70, 420), plate(1050, .05, .02)) * swell(.34, .95, 1), .8), z(0, sweep(900, 2100, .36, 9) * swell(.36, .95, 1.2), .45), z(.36, plate(1250, .3, .007), 1.0), z(.36, plate(2300, .2, .008), .6), z(.36, thump(130, .12, .035), .6))
+R["danger_ult"] = 1, lambda: mix(*[z(.46 * (i / 9) ** .7, unit(wood(1500 * 1.05 ** i, .06, .0002, .03)), .4 + .06 * i) for i in range(10)], z(.5, unit(wood(1050, .2, .0002, .014)), 1.2), z(.5, thump(140, .1, .03), .5))
+R["danger_near"] = 1, lambda: mix(z(0, unit(sum(a * np.sin(2 * np.pi * f * t(1.0) + 1.5 * np.sin(2 * np.pi * 5 * t(1.0))) for f, a in ((466, 1), (494, .9), (1397, .5), (1480, .5), (2794, .25)))) * swell(1.0, .45, 1.5, 1.5), 1.0), z(.40, twig(1500), .8), z(.44, twig(2100), .6))
+R["ping"] = 1, lambda: mix(z(0, unit(bronze(880, .4, .0007, .002)), .8), z(.13, unit(bronze(1174.7, .7, .0007, .0016)), 1.0))
+# ---------------------------------------------------------------- monsters and bosses
+R["boar_atk"] = 2, lambda: mix(z(0, voice(.32, lambda q: 88 - 30 * q, [(320, 1), (780, .7), (1900, .3)], .08, .5) * swell(.32, .2), .8), z(.1, whoosh(.35, (200, 1000), .5), .6), z(.2, embers(.35, 90), 1.5))
+R["boar_die"] = 1, lambda: mix(z(0, voice(.7, lambda q: 120 - 75 * q, [(300, 1), (700, .7), (1700, .25)], .08, .5) * swell(.7, .15), .9), z(.55, thump(62, .4, .11), 1.4), z(.6, noise(.7, 2500, 9000, .2, .03), .25))
+R["toad_atk"] = 2, lambda: mix(z(0, voice(.34, lambda q: 46 + 14 * q, [(260, 1), (620, .8), (1300, .3)], .04, .2) * swell(.34, .3), .9), z(.24, splash(.8, .3), .6), z(.24, noise(.05, 400, 3500, .01), .7))
+R["toad_die"] = 1, lambda: mix(z(0, voice(1.0, lambda q: 60 - 34 * q, [(240, 1), (560, .8), (1200, .25)], .04, .2) * swell(1.0, .1), .9), z(.75, splash(1.6, .5), .7))
+R["shell_atk"] = 2, lambda: mix(z(0, grit(.22, 170) * swell(.22, .7), .4), z(.16, unit(hollow(u(330, 390), .2, .0004)), 1.0), z(.16, noise(.03, 900, 7000, .005), .6), z(.2, unit(stone(150, .25)), .5))
+R["shell_die"] = 1, lambda: mix(z(0, unit(moving(.8, rise(420, 150), .6)) * swell(.8, .2), .6), z(.35, unit(stone(105, .4)), 1.0), z(.35, thump(64, .4, .11), 1.2), z(.4, unit(scatter(12, .8, lambda: stone(u(300, 900), .12))), .5), z(.8, every((0, .13, .23, .31), lambda: bronze(1175, .5, .0005, .002)), .10))
+def moan(d, f, forms): return voice(d, f, forms, .05, .35) * swell(d, .35, 1.2, 1.3)
+R["mire_spawn"] = 1, lambda: room(mix(z(0, unit(bubbles(90, 2.2, (10, 30), .8)), .7), z(.4, noise(2.6, 60, 1400) * swell(2.6, .5), .7), z(.5, creak(2.2, lambda q: 10 + 14 * q, hollow(90, .3)) * swell(2.2, .5), .6), z(.9, moan(2.9, lambda q: 44 + 16 * np.sin(np.pi * q), [(170, 1), (390, .9), (820, .4)]), 1.3), z(1.1, splash(3.5, 1.6), .7), z(1.1, thump(42, 1.2, .35), 1.6)), 1.4, .18)
+R["mire_atk"] = 2, lambda: mix(z(0, whoosh(.4, (70, 400), .7, .9), .5), z(.24, thump(52, .6, .17), 1.8), z(.24, splash(2.6, .8), 1.0), z(.24, noise(.12, 150, 3500, .03), .8), z(.27, creak(.5, lambda q: 60 - 40 * q, hollow(140, .15)) * fade(.5, .01, .2), .4))
+R["mire_die"] = 1, lambda: room(mix(z(0, moan(2.2, lambda q: 62 - 34 * q, [(180, 1), (400, .9), (800, .4)]), 1.3), z(.9, noise(1.8, 60, 1200) * swell(1.8, .3), .7), z(1.0, unit(bubbles(120, 2.2, (6, 28), 1.4)), .9), z(.9, thump(42, 1.0, .3), 1.4)), 1.2, .16)
+R["king_spawn"] = 1, lambda: room(mix(z(0, unit(chain(46, 2.6, 900)), .4), *[z(o, mix(z(0, plate(88, 1.2, .006), 1.0), z(0, thump(44, .8, .24), 1.8), z(0, noise(.06, 200, 4000, .012), .5)), g) for o, g in ((.25, .7), (1.35, .85), (2.45, 1.0))], z(.2, unit(scatter(22, 1.8, lambda: wood(u(700, 1600), .05, .0003, .06), 1.0, .1)), .3), z(.6, unit(moving(2.6, lambda q: 420 + 500 * np.sin(np.pi * q), .5)) * swell(2.6, .55), .7)), 1.6, .2)
+R["king_atk"] = 2, lambda: mix(z(0, whoosh(.45, (60, 340), .7, .9), .5), z(.26, plate(98, 1.0, .006), 1.1), z(.26, plate(330, .4, .012), .35), z(.26, thump(46, .8, .22), 1.9), z(.26, noise(.08, 200, 6000, .015), .8), z(.3, unit(moving(.8, rise(1500, 300), .6)) * swell(.8, .12), .5))
+R["king_die"] = 1, lambda: room(mix(z(0, unit(scatter(50, 1.4, lambda: wood(u(350, 1300), .09, .0003, .05), 1.0, .2)), .8), z(.5, plate(80, 1.4, .005), 1.0), z(.5, thump(42, 1.0, .3), 1.8), z(1.0, every(1.0 * np.r_[0, .32, .58, .79, .96, 1.10, 1.21, 1.30, 1.37], lambda: plate(420, .3, .006) * u(.5, 1)), .35), z(1.9, flare(1.3, .35, (120, 700)), .7)), 1.4, .18)
+# ---------------------------------------------------------------- shop and menus
+R["click"] = 2, lambda: mix(z(0, unit(wood(u(1250, 1450), .05, .0004, .05)), .8), z(0, iron(3200, .05, .0001, .012, 6), .12))
+R["shop_open"] = 1, lambda: mix(z(0, creak(.22, rise(50, 95), wood(420, .06)), .4), z(.2, unit(wood(300, .14)), .7), z(.26, unit(bronze(1320, .5, .0006, .0018)), .35))
+R["shop_close"] = 1, lambda: mix(z(0, creak(.14, lambda q: 95 - 40 * q, wood(420, .06)), .3), z(.13, unit(wood(230, .2)), .9), z(.13, thump(120, .12, .035), .8))
+R["buy"] = 1, lambda: mix(z(0, unit(coin(3100)), .5), z(.06, unit(coin(3700)), .5), z(.115, unit(coin(3300)), .5), z(.12, unit(wood(420, .1)), .35), z(.25, plate(760, .35, .007), .45))
+R["sell"] = 1, lambda: mix(z(0, unit(wood(340, .14)), .7), z(0, thump(130, .1, .03), .6), z(.14, unit(coin(3600)), .45), z(.20, unit(coin(3000)), .45))
+R["learn"] = 1, lambda: mix(z(0, noise(.18, 1500, 9000) * swell(.18, .6), .3), z(.12, flare(.5, .2, (200, 1400)), .6), z(.14, unit(bronze(880, .8, .0009, .0014)), .55))
+R["denied"] = 1, lambda: mix(z(0, unit(wood(260, .1, .0016, .04)), .9), z(.095, unit(wood(220, .12, .0016, .04)), .9))
+R["ready"] = 1, lambda: mix(z(0, warm((440, 659.3), .7, .4), .3), z(.02, unit(bronze(659.3, .8, .0012, .0014)), .5), z(.12, unit(bronze(880, .8, .0012, .0014)), .4))
+R["hero_pick"] = 1, lambda: mix(z(0, noise(.3, 300, 2200) * swell(.3, .3), .3), z(.05, flare(.8, .18, (140, 1200)), .9), z(.05, unit(bronze(146.8, 1.3, .003, .0016)), .6), z(.05, thump(76, .3, .09), .7))
+R["match_start"] = 1, lambda: room(mix(z(0, horn(146.8, 2.6, .28, 6), 1.0), z(.02, horn(220, 2.5, .34, 4), .55), z(0, thump(50, 1.0, .28), 1.6), z(0, noise(.05, 150, 2500, .012), .3)), 1.6, .24)
+
+# ---------------------------------------------------------------- ambience: stereo loops, joined where the end runs under the start
+def loop(make, d=32.0, x=2.5):
+    y = np.stack([make(d + x), make(d + x)]); n = int(SR * d); m = int(SR * x); w = np.sin(np.linspace(0, np.pi / 2, m)); y = y[:, :n + m]; out = y[:, :n].copy(); out[:, :m] = y[:, :m] * w + y[:, n:n + m] * np.sqrt(1 - w ** 2); return out
+def slow(d, period, depth=.5): n = int(SR * d); k = max(4, int(d / period) + 4); return np.interp(np.arange(n) / SR, np.arange(k) * period, 1 + depth * (2 * L.rng.random(k) - 1))
+def both(o, y, d, side): out = np.zeros((2, int(SR * d))); i = int(o * SR); y = y[:out.shape[1] - i]; out[0, i:i + len(y)] = y * np.sqrt((1 - side) / 2); out[1, i:i + len(y)] = y * np.sqrt((1 + side) / 2); return out
+def calls(make, n, d=32.0): return sum(both(o, make(), d, u(-.8, .8)) for o in np.sort(u(.5, d - 3.5, n)))
+def cricket(f=4300, reps=3, rate=31): d = reps / rate + .01; x = t(d); return np.sin(2 * np.pi * f * x) * np.maximum(0, np.sin(2 * np.pi * rate * x)) ** 2 * np.minimum(1, x * 200)
+def chirps(f, d=32.0, gap=.42): return sum(both(o, cricket(f), d, s) * a for s, a, ph in [(u(-.9, .9), u(.4, 1), u(0, .4))] for o in np.arange(ph, d - .3, gap) + u(-.02, .02))
+def frog(): d = u(.16, .26); return voice(d, u(95, 150), [(520, 1), (1150, .7), (2300, .2)], .02, .1) * swell(d, .25)
+def owl(f=392): x = lambda d, a: np.sin(2 * np.pi * f * a * t(d) + .25 * np.sin(2 * np.pi * 5.2 * t(d))) * swell(d, .4) + .10 * unit(moving(d, lambda q: f * a + 0 * q, .06)) * swell(d, .4); return mix(z(0, x(.34, 1.0), .7), z(.55, x(.16, 1.02), .5), z(.78, x(.75, .97), 1.0))
+def songbird(): f = u(2300, 3400); return mix(*[z(i * .13 + u(0, .02), np.sin(2 * np.pi * np.cumsum(f * (1 + u(-.12, .16) * np.linspace(0, 1, int(SR * .09)))) / SR) * swell(.09, .4), u(.4, 1)) for i in range(int(u(2, 5)))])
+R["amb_river"] = 1, lambda: loop(lambda d: mix(z(0, noise(d, 70, 520) * slow(d, 2.3, .35)), z(0, noise(d, 500, 2600) * slow(d, 1.3, .55), .5), z(0, unit(bubbles(int(d * 34), d * .97, (2, 11), 1.0)), .9), z(0, lp(noise(d, 90, 700) * np.maximum(0, slow(d, .8, 1.0) - 1.1), 900), .9)))
+R["amb_ridge"] = 1, lambda: loop(lambda d: (lambda g: unit(moving(d, lambda q: 230 + 330 * np.interp(q * d, np.arange(len(g)) * 3.1, g), .45)) * np.interp(t(d), np.arange(len(g)) * 3.1, .35 + g))(L.rng.random(int(d / 3.1) + 3)) + .16 * noise(d, 2600, 8000) * slow(d, 1.7, .8)) + calls(lambda: unit(scatter(4, .5, lambda: stone(u(900, 1900), .06, .0003, .03, 6))) * .22, 4)
+R["amb_marsh"] = 1, lambda: loop(lambda d: .5 * noise(d, 150, 800) * slow(d, 2.6, .4) + .30 * noise(d, 2500, 8500) * slow(d, 1.9, .6)) + .16 * (chirps(4250) + chirps(4550, gap=.47) + chirps(3900, gap=.55)) + calls(lambda: every((0, u(.28, .4)), frog) * u(.15, .5), 22) + calls(lambda: bubble(u(4, 9)) * u(.4, 1.4), 26)
+R["amb_dusk"] = 1, lambda: loop(lambda d: .55 * noise(d, 110, 650) * slow(d, 3.1, .5) + .34 * noise(d, 1600, 7000) * slow(d, 2.2, .7)) + .10 * (chirps(4800, gap=.6) + chirps(3500, gap=.8)) + calls(lambda: lp(songbird(), 5000) * u(.05, .16), 9)
+R["amb_frog"] = 3, lambda: every((0, u(.3, .42)), frog)
+R["amb_owl"] = 2, lambda: room(owl(u(370, 410)), 1.4, .35, 2500)
+R["amb_bird"] = 2, lambda: mix(z(0, splash(.8, .4), .4), *[z(.12 + .19 * i * (1 + .06 * i), unit(moving(.2, lambda q: 260 + 240 * np.sin(np.pi * q), .7)) * swell(.2, .45), 1 - .11 * i) for i in range(7)], z(.5, unit(bubbles(9, .8, (1.5, 4))), .16))
+R["amb_gust"] = 2, lambda: unit(moving(3.2, lambda q: 220 + u(300, 480) * np.sin(np.pi * q) ** 1.5, .4)) * swell(3.2, .45, 1.6, 1.4) + .15 * noise(3.2, 2500, 8000) * swell(3.2, .5, 2, 1.6)
+R["amb_creak"] = 2, lambda: creak(1.5, lambda q: 14 + 22 * np.sin(np.pi * q), hollow(u(170, 230), .16)) * swell(1.5, .45)
+
+def make(job):
+    name, take = job; n, recipe = R[name]; f = name + (f"_{take}" if n > 1 else ""); seed(f); return os.path.basename(write(os.path.join(OUT, f), finish(recipe(), name)))
+if __name__ == "__main__":
+    want = sys.argv[1:]; os.makedirs(OUT, exist_ok=True)
+    jobs = [(k, i + 1) for k, (n, _) in R.items() for i in range(n) if not want or any(k.startswith(w) for w in want)]
+    with Pool(int(os.environ.get("JOBS", "6"))) as p: done = p.map(make, jobs, 2)
+    print("wrote", len(done), "files for", len({j[0] for j in jobs}), "sounds")
