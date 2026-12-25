@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of short-lived things in a real match: impacts with their debris, bubbles, a falling oven, the end.
-## -- out=/dir only=scraps|bubble|tower|end|birds|ride|quay|boats|lotto|folk|bulbs|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
+## -- out=/dir only=scraps|bubble|tower|end|birds|ride|quay|boats|lotto|folk|bulbs|ults|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
 func _initialize() -> void:
 	var o := {"out": "", "skip": "0", "only": "scraps"}
 	for a in OS.get_cmdline_user_args():
@@ -105,6 +105,23 @@ func _initialize() -> void:
 			await _shot(0.3, "%s/bulbs0.png" % o.out)
 			g.focus = g.scenery.city.festoons[int(o.get("who", "2")) + 9]
 			await _on(0.3, "%s/bulbs1.png" % o.out)
+		"ults":                                  # five heroes use their fourth ability on empty ground; who=1 for the other five
+			g.zoom = 24.0
+			g.focus = Vector2(float(o.get("mid", "80")), 50)
+			var first := int(o.get("who", "0")) * 5
+			var keys: Array = Heroes.DB.keys().slice(first, first + 5)
+			for u in w.heroes:
+				var i := keys.find(u.key)
+				u.pos = Vector2(66.5 + i * 6.4, 50.0) if i >= 0 else Vector2(8, 50)
+				u.prev = u.pos
+				if i >= 0:
+					u.level = 11
+					u.ranks[3] = 2
+					u.mana = 900.0
+					u.team = 0
+					w.cast(u, 3, u.pos + Vector2(3.4, 2.0))
+			await _shot(float(o.get("late", "0.55")), "%s/ults0.png" % o.out)
+			await _on(0.6, "%s/ults1.png" % o.out)
 		"hint":
 			g.locked = true
 			g.hud.shop_open = false

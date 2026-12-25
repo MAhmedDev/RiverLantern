@@ -157,6 +157,10 @@ func sparks(p: Vector2, c: Color, n := 6, speed := 3.5, h := 0.9) -> void:
 
 # What flies up when a hero's ability lands: [shape, colours]
 const SCRAPS := {
+	"glass": ["shard", [Color(0.86, 0.96, 1.0), Color(0.70, 0.88, 1.0), Color(1.0, 1.0, 1.0)]],
+	"gold": ["bean", [Color(1.0, 0.80, 0.30), Color(0.92, 0.64, 0.20)]],
+	"stone": ["shard", [Color(0.50, 0.46, 0.43), Color(0.38, 0.35, 0.34), Color(0.62, 0.57, 0.52)]],
+	"coffee": ["drop", [Color(0.36, 0.19, 0.09), Color(0.52, 0.31, 0.16), Color(0.93, 0.85, 0.72)]],
 	"sea": ["drop", [Color(0.80, 0.94, 1.0), Color(0.52, 0.80, 0.96), Color(0.97, 1.0, 1.0)]],
 	"gennaro": ["leaf", [Color(0.30, 0.62, 0.20), Color(0.96, 0.94, 0.88), Color(0.96, 0.94, 0.88)]],
 	"concetta": ["wedge", [Color(1.0, 0.80, 0.32), Color(1.0, 0.88, 0.52), Color(0.94, 0.68, 0.22)]],
@@ -187,6 +191,8 @@ static func _scrap_mat(shape: String) -> StandardMaterial3D:
 					if absf(y) < 0.52 * (1.0 - x * x): c = Color.WHITE.darkened(0.25 if absf(y) < 0.05 else 0.0)
 				"drop":
 					if Vector2(x + 0.3, y).length() < 0.42 or (x > -0.3 and absf(y) < 0.42 * (0.8 - x) / 1.1): c = Color.WHITE.darkened(0.0 if Vector2(x + 0.4, y - 0.12).length() < 0.16 else 0.14)
+				"shard":
+					if absf(x) * 0.9 + absf(y - x * 0.35) * 1.5 < 0.72: c = Color.WHITE.darkened(0.0 if y > x * 0.35 else 0.22)
 				"wedge":
 					if absf(y) < 0.42 * (x + 0.9) and x < 0.72: c = Color.WHITE.darkened(0.22 if Vector2(x - 0.3, y + 0.2).length() < 0.15 or Vector2(x - 0.05, y - 0.1).length() < 0.11 else (0.30 if x > 0.56 else 0.0))
 				"slice":
@@ -293,6 +299,34 @@ func dust(p: Vector2, r: float) -> void:
 	e.scale_amount_min = 0.7
 	e.scale_amount_max = 1.5
 	_puff(e, p, 0.3, _spark_mat(Color(0.42, 0.35, 0.29, 0.34), false), 1.1, [Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
+
+## Sparks that keep rising from a burning floor.
+static func embers(r: float) -> CPUParticles3D:
+	var e := CPUParticles3D.new()
+	e.amount = 46
+	e.lifetime = 0.9
+	e.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	e.emission_ring_axis = Vector3.UP
+	e.emission_ring_radius = r * 0.92
+	e.emission_ring_inner_radius = 0.4
+	e.emission_ring_height = 0.1
+	e.direction = Vector3.UP
+	e.spread = 14.0
+	e.gravity = Vector3(0, 2.4, 0)
+	e.initial_velocity_min = 0.8
+	e.initial_velocity_max = 2.2
+	e.scale_amount_min = 0.4
+	e.scale_amount_max = 1.3
+	var q := QuadMesh.new()
+	q.size = Vector2(0.30, 0.30)
+	q.material = _spark_mat(Color(1.0, 0.46, 0.10), true)
+	e.mesh = q
+	var g := Gradient.new()
+	g.set_color(0, Color.WHITE)
+	g.set_color(1, Color(1.0, 0.3, 0.1, 0.0))
+	e.color_ramp = g
+	e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return e
 
 func pillar(p: Vector2, c: Color, h := 5.0, dur := 0.7) -> void:
 	c = vivid(c)

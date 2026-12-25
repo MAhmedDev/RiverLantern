@@ -373,6 +373,14 @@ func _sync_zones() -> void:
 			n.position.y = 0.07
 			add_child(n)
 			zone_views[z.id] = n
+			if Showpiece.fits(z):
+				var show := Showpiece.new()
+				show.game = self
+				show.zone = z
+				add_child(show)
+			if z.src.key == "gennaro" and not z.burst:
+				n.material_override.set_shader_parameter("style", 5.0)
+				n.add_child(Fx.embers(z.radius))
 		n.position.x = z.pos.x
 		n.position.z = z.pos.y
 		n.visible = z.team == my_team or fog_at_point(z.pos) > 0.3
@@ -567,6 +575,11 @@ func _consume_events() -> void:
 				if _seen(e.pos):
 					fx.burst(e.pos, e.r, Heroes.DB[e.u.key].color)
 					fx.scraps(e.pos, e.u.key, int(6 + e.r * 3.0), 4.5 + e.r * 0.6, e.r * 0.5)
+					if e.slot == 3 and e.u.key == "nunzia" and views.has(e.u.id):
+						views[e.u.id].whirl = UnitView.WHIRL
+						sfx.at("scooter", e.pos, 0.7, 1.25)
+					if e.slot == 3 and e.u.key == "rosaria":
+						fx.scraps(e.pos, "coffee", 34, 7.5, 2.2)
 					if e.slot == 3 and e.u.key == "gaetano":
 						for i in 4:
 							fx.firework(e.pos + Vector2.from_angle(i * 1.7) * 1.6, [Color(1, 0.3, 0.2), Color(1, 0.8, 0.3), Color(0.3, 0.8, 1), Color(0.5, 1, 0.5)][i], i * 0.12, 4.5)

@@ -106,6 +106,9 @@ save("bell", mix(*[(i * .21, bell(1180 if i % 2 else 1240, .5, .16)) for i in ra
 save("rattle", mix(*[(i * .055 + .012 * (i % 4), noise(.05, .008, .25, .8) + tone(900 + 170 * (i * 5 % 7), .05, .001, .012) * .5) for i in range(14)]), .45)      # wooden tiles in a basket
 save("jackpot", mix(*[p for i, n in enumerate("A4 C#5 E5 A5 E5 A5".split()) for p in ((i * .085, pluck(hz(n), .7, .6)), (i * .085, bell(hz(n) * 2, .5, .12) * .25))]), .5)
 
+save("drum", mix((0, sweep(105, 46, 1.1, .32)), (0, noise(.10, .02, .02, .3) * .5), (.02, tone(62, 1.0, .004, .35) * .5)), .95)      # once is enough
+save("shatter", mix((0, noise(.5, .06, .3, 1.0)), *[(rng.uniform(0, .5), bell(rng.uniform(1900, 5200), .5, rng.uniform(.03, .12)) * rng.uniform(.1, .4)) for i in range(34)], (0, sweep(170, 60, .3, .08) * .8)), .6)
+
 # Two quiet beds that never stop: the sea by the quay, and the street. Low rate, and the end is laid over the beginning so that they loop.
 def loop(y, over): n = len(y) - over; k = np.linspace(0, 1, over); z = y[:n].copy(); z[:over] = z[:over] * np.sqrt(k) + y[n:] * np.sqrt(1 - k); return z
 def slow(d, every, lo, hi): n = int(d / every) + 3; return np.interp(np.arange(int(SR * d)) / SR, np.arange(n) * every, rng.uniform(lo, hi, n))      # something that wanders

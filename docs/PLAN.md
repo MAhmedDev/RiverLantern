@@ -71,3 +71,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 4, strings of coloured bulbs across the lanes (`City._festoons`), between the ovens, thin enough not to hide anybody; they glow after dark.
 - Step 4, two quiet sound beds (`Sfx.surround`): the sea near the quay and the channel, and the street (voices without words, cups, a far-off
   scooter), which thins out at night. They follow the sound volume, not the music's. Checked by level and loop only: nobody has listened to them yet.
+- Step 4, the fourth abilities are staged (`view/showpiece.gd`): a chandelier, a rocket and one enormous hoof come down, a bass drum is struck,
+  Nunzia spins on the scooter, Gennaro's floor burns. Each prop lands exactly when its warning circle is full. No camera shake, on purpose.

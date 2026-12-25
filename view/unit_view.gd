@@ -15,6 +15,8 @@ var mob: MeshInstance3D          # sculpted minion, monster or building, moved b
 var gait := 5.0
 var base_light := 0.0
 var stride := 0.0
+const WHIRL := 0.8
+var whirl := 0.0
 var hurt := 0.0
 var strike_time := 0.3
 var stun := false
@@ -191,13 +193,17 @@ func _sync_hero(alpha: float, dt: float) -> void:
 		rig.dash_u = clampf(1.0 - (u.dash_left - v.length() * alpha * World.DT) / dash_len, 0.0, 1.0)
 	else:
 		backwards = false
+		if whirl > 0.0:                 # spinning on the spot, on the scooter
+			whirl = maxf(0.0, whirl - dt)
+			rig.dashing = whirl > 0.0
+			rig.dash_u = 0.5
 	# Turning: the head and shoulders go first, the hips follow
 	var face := v.normalized() if v.length() > 0.3 and (dash or u.windup_target == null) else u.facing
 	var aim := -face.angle() + (PI if backwards else 0.0)
 	var old := yaw
 	var off := wrapf(aim - yaw, -PI, PI)
 	yaw = wrapf(yaw + clampf(off * (1.0 - exp(-dt * 19.0)), -dt * 17.0, dt * 17.0), -PI, PI)
-	body.rotation.y = yaw
+	body.rotation.y = yaw + (TAU * 2.0 * pow(whirl / WHIRL, 1.6) if whirl > 0.0 else 0.0)
 	rig.turn = lerpf(rig.turn, wrapf(yaw - old, -PI, PI) / maxf(dt, 0.001), 1.0 - exp(-dt * 14.0))
 	rig.look = lerp_angle(rig.look, _gaze(aim, dt), 1.0 - exp(-dt * 12.0))
 	rig.channeling = u.recall_end > 0.0

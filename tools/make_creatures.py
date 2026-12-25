@@ -325,6 +325,29 @@ def supporter(_=0):
     [s.ball(c + V(-.02 + a * .085, .10, b * .09), V(.060, .050, .060), m["ha"], "head", .02) for a, b in AROUND(6)]; s.ball(c + V(-.02, .135, 0), V(.09, .05, .09), m["ha"], "head", .02)
     h = V(.17, .38, .215); u = V(.10, 1, .02); u = u / np.linalg.norm(u); s.limb(h - u * .06, h + u * .46, .012, .012, wd, "arm_r"); f = h + u * .37; [s.slab(f + V(-.055 - .075 * i, .010 * np.sin(i * 1.7), .010 * np.cos(i * 1.4)), V(.040, .078, .005), (red, wh, m["ja"])[i], "arm_r", bevel=.003, R=rot(Y, 9 * (-1) ** i)) for i in range(3)]
     return s, dict(voxel=.0066, faces=3800)
+# ---------------------------------------------------------------- props for the big moments
+def chandelier(_=0):
+    """Two tiers, forty drops, and it was only rented."""
+    s = Creature(dict(hips=(0, 9, 0), hair=(0, 9, 0)), floor=-9); g, cr, cd, fl = s.mat((.96, .72, .26), METAL, rough=.2, glow=.15), s.mat((.80, .93, 1.0), LEATHER, rough=.05, glow=.35), s.mat(CREAM, LEATHER, rough=.4), s.mat(HOT, GLOW, glow=4.0)
+    s.lathe(V(0, 0, 0), [(-.10, .02), (-.04, .10), (.06, .15), (.16, .08), (.34, .06), (.44, .13), (.54, .06), (.90, .035), (1.0, .06)], g, "root", .01); [s.limb(V(0, 1.0 + .13 * i, 0), V(0, 1.09 + .13 * i, 0), .026, .026, g, "root", 0) for i in range(6)]
+    for r, y, n, o in ((.92, .10, 8, 0), (.52, .52, 6, .4)):
+        s.ring(V(0, y, 0), r * .70, .018, g, "root")
+        for a, b in AROUND(n, o):
+            P = [V(a * r * f, y + d, b * r * f) for f, d in ((.10, .04), (.35, -.10), (.70, -.13), (.95, -.02), (1.0, .08))]; [s.limb(P[i], P[i + 1], .028 - .002 * i, .026 - .002 * i, g, "root", .01) for i in range(4)]; c = P[-1]; s.lathe(c, [(-.02, .03), (.02, .085), (.04, .08)], g, "root", .004); s.limb(c + V(0, .04, 0), c + V(0, .17, 0), .028, .026, cd, "root", 0); s.ball(c + V(0, .225, 0), V(.032, .058, .032), fl, "root", .004)
+            for f, d in ((.52, -.24), (.98, -.10)): s.ball(V(a * r * f, y + d, b * r * f), V(.030, .062, .030), cr, "root", 0)
+            a2, b2 = np.cos(np.arctan2(b, a) + np.pi / n), np.sin(np.arctan2(b, a) + np.pi / n); [s.ball(V(a2 * r * .70, y - .06 - .07 * j, b2 * r * .70), V(.022, .030, .022), cr, "root", 0) for j in range(3)]
+    s.ball(V(0, -.18, 0), V(.07, .10, .07), cr, "root", 0); return s, dict(voxel=.0095, faces=9000)
+def drum(_=0):
+    """The big one, that is only brought out for the end."""
+    s = Creature(dict(hips=(0, 9, 0), hair=(0, 9, 0)), floor=-.02); r, sk, br, wh, wd = s.mat((.80, .09, .08), LEATHER, rough=.2), s.mat((.97, .92, .80), LEATHER, rough=.6), s.mat((.95, .72, .28), METAL, rough=.22), s.mat(CREAM, CLOTH), s.mat((.55, .34, .17), WOOD)
+    s.lathe(V(0, .10, 0), [(0, .72), (.33, .75), (.64, .72)], r, "root"); s.lathe(V(0, .80, 0), [(-.02, .70), (.015, .69), (.02, .02)], sk, "root"); [s.ring(V(0, y, 0), .735, .040, br, "root") for y in (.12, .80)]
+    A = AROUND(12); [s.limb(V(A[i][0] * .765, .78 if i % 2 else .14, A[i][1] * .765), V(A[(i + 1) % 12][0] * .765, .14 if i % 2 else .78, A[(i + 1) % 12][1] * .765), .016, .016, wh, "root", 0) for i in range(12)]; [s.slab(V(a * .755, .46, b * .755), V(.012, .09, .09), br, "root", R=out(a, b) @ rot(X, 45), bevel=.004) for a, b in AROUND(6, .26)]; [s.ball(V(a * .62, .05, b * .62), V(.10, .07, .10), wd, "root", 0) for a, b in AROUND(4, .785)]
+    return s, dict(voxel=.0095, faces=6000)
+def hoof(_=0):
+    """One leg of a donkey who has been asked once too often. Sole at the origin."""
+    s = Creature(dict(hips=(0, 9, 0), hair=(0, 9, 0)), floor=-.02); f, h, w, ir = s.mat((.52, .46, .42), FUR if "FUR" in globals() else HAIR), s.mat((.17, .13, .12), LEATHER, rough=.45), s.mat((.94, .90, .84), HAIR), s.mat((.72, .73, .77), METAL, rough=.25)
+    s.lathe(V(0, .05, 0), [(0, .50), (.10, .49), (.30, .41), (.46, .35)], h, "root", .02); s.ring(V(0, .035, 0), .43, .055, ir, "root"); s.lathe(V(0, .46, 0), [(0, .37), (.10, .40), (.22, .34), (.40, .27)], w, "root", .05); [s.limb(V(a * .33, .66, b * .33), V(a * .42, .40, b * .42), .07, .02, w, "root", .03) for a, b in AROUND(14)]
+    s.limb(V(0, .80, 0), V(.03, 1.60, 0), .27, .25, f, "root", .08); s.ball(V(.05, 1.75, 0), V(.33, .30, .31), f, "root", .12); s.limb(V(.05, 1.8, 0), V(-.05, 3.4, 0), .30, .44, f, "root", .12); return s, dict(voxel=.014, faces=5000)
 def scooter(_=0):
     """Wheels turn with the walk phase. Pointing along +X, seat at about 0.75."""
     s = Creature(dict(hips=(0, 5, 0), cape1=(.62, .21, 0), cape2=(-.52, .21, 0), hair=(0, 9, 0)), dict(PEOPLE, cape1=WHEEL, cape2=WHEEL), floor=-.02); pa, tyre, ch, blk, lamp, tail, cr = s.mat((.05, .62, .58), LEATHER, rough=.16), s.mat((.05, .05, .055), LEATHER, rough=.8), s.mat((.82, .83, .86), METAL, rough=.14), s.mat((.13, .08, .06), LEATHER, rough=.5), s.mat((1.0, .92, .70), GLOW, glow=4.0), s.mat((1.0, .15, .06), GLOW, glow=3.0), s.mat(CREAM, LEATHER, rough=.25); R9 = rot(X, 90)
@@ -355,7 +378,7 @@ def p_writ(_=0):
     s = Creature({}, floor=-9); p, w, r, i = s.mat((.97, .93, .80), CLOTH, glow=.25), s.mat((.72, .08, .09), LEATHER, rough=.35, glow=.4), s.mat((.72, .08, .09), CLOTH), s.mat((.08, .08, .14), CLOTH); s.slab(V(0, 0, 0), V(.32, .014, .22), p, "root", bevel=.008); [s.limb(V(x, .01, -.22), V(x, .01, .22), .048, .048, p, "root", .004) for x in (-.32, .32)]; [s.slab(V(x, .018, -.02), V(.012, .004, .13), i, "root", bevel=.002) for x in (-.20, -.13, -.06, .01)]; s.ball(V(.17, .026, .08), V(.075, .022, .075), w, "root"); [s.limb(V(.17, .02, .08), V(.05, .02, .22 + z), .026, .020, r, "root", .004, flat=(1, 3, 1)) for z in (0, .06)]; return s, dict(voxel=.013, faces=1400)
 
 ALL = {f"{f.__name__}{t}": (f, t) for f in (melee, ranged, siege, tower, core) for t in (0, 1)}
-ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, player, musician, supporter, scooter, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ)})
+ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, player, musician, supporter, chandelier, drum, hoof, scooter, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ)})
 def job(k):
     f, t = ALL[k]; s, o = f() if t is None else f(t); o["voxel"] *= float(os.environ.get("COARSE", "1")); return k, s.build(f"{OUT}/{k}.bin", hi=False, **o)
 if __name__ == "__main__":
