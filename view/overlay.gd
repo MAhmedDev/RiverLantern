@@ -16,12 +16,42 @@ func _draw() -> void:
 	_balconies()
 	_lotto()
 	_order()
+	_dens()
 	_bars()
 	for n in hud.numbers:
 		var p: Vector2 = hud.game.screen_of(n.pos, 1.8) + Vector2(n.dx, -46.0 * n.t - 8.0)
 		txt(p, n.s, n.z, Color(n.c.r, n.c.g, n.c.b, clampf(2.2 - n.t * 2.3, 0, 1)), 1)
 	hud.game.lap["bars"] = Time.get_ticks_usec() - t0
 	hud.game.cost["bars"] = lerpf(hud.game.cost.get("bars", 0.0), Time.get_ticks_usec() - t0, 0.05)
+
+## Over each den: who lives there and what it pays, or how long until it is back.
+func _dens() -> void:
+	var game := hud.game
+	if game.world.camps.is_empty():
+		return
+	for d in game.dens.list:
+		var c := game.world.camps[d.i]
+		if c.unit != null and game.shown(c.unit) and c.unit.hp < c.unit.max_hp:
+			continue                                   # its health bar is there now
+		var wait := game.dens.due(d.i) - game.world.t
+		var p := game.screen_of(d.at, 3.9 if wait <= 0.0 else 0.4)
+		if not Rect2(Vector2(-40, -40), size + Vector2(80, 80)).has_point(p):
+			continue
+		if wait <= 0.0:
+			p.y += 2.0 * sin(game.world.t * 2.0 + d.i)
+			hud_face(p, 19.0, c.type)
+			if d.times > 0:                            # how often it has been beaten: it comes back stronger
+				dot(p + Vector2(15, -13), 10.0, Dens.HUE[c.type].darkened(0.55))
+				txt(p + Vector2(15, -8), str(d.times + 1), 13, PAPER, 1)
+			slab(Rect2(p + Vector2(-33, 21), Vector2(66, 19)), Color(0.03, 0.06, 0.15, 0.88), Dens.HUE[c.type].darkened(0.2), 1.0, 9.0)
+			txt(p + Vector2(0, 35), "%d gold" % game.dens.worth(d), 13, Color(1.0, 0.88, 0.5), 1)
+		elif wait < World.CAMP_RESPAWN:
+			hud_face(p, 15.0, c.type, true)
+			slab(Rect2(p + Vector2(-20, 17), Vector2(40, 19)), Color(0.03, 0.06, 0.15, 0.88), Color(0.4, 0.4, 0.45), 1.0, 9.0)
+			txt(p + Vector2(0, 31), "%d" % ceili(wait), 13, PAPER, 1)
+
+func hud_face(p: Vector2, r: float, kind: String, gray := false) -> void:
+	round_face(p, r, hud.portraits.get(kind), Dens.HUE[kind].darkened(0.62), Dens.HUE[kind].lightened(0.15) if not gray else Color(0.45, 0.45, 0.5), Color(0.5, 0.5, 0.55) if gray else Color.WHITE)
 
 var lift: Dictionary = {}      # how far each hero's bar is raised to clear the ones in front
 
@@ -60,7 +90,7 @@ func _bars() -> void:
 			var hero := u.kind == Unit.Kind.HERO
 			if not hero and u.kind != Unit.Kind.MINION and u.hp >= u.max_hp and u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE:
 				continue
-			var h := 2.8 if hero else (1.5 if u.kind == Unit.Kind.MINION else (7.0 if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE else (4.6 if u.radius > 1.4 else 1.9)))
+			var h := 2.8 if hero else (1.5 if u.kind == Unit.Kind.MINION else (7.0 if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE else (4.6 if u.radius > 1.4 else 3.9)))
 			if u.kind == Unit.Kind.MINION:
 				var v: UnitView = hud.game.views.get(u.id)
 				if v and v.baked < UnitView.FLY:                  # still in the air on its way from the oven
@@ -74,6 +104,15 @@ func _bars() -> void:
 				var w := 34.0 if u.kind == Unit.Kind.MINION else 92.0
 				var r := Rect2(p - Vector2(w * 0.5, 3), Vector2(w, 4.5 if u.kind == Unit.Kind.MINION else 7.0))
 				bar(r, u.hp_frac(), c.darkened(0.1))
+				var hunter := hud.game.me
+				if u.kind == Unit.Kind.MONSTER and hunter and hunter.role == "alleys":      # up to here the slipper finishes it
+					var blow := Heroes.slipper(hunter.level)
+					var now := hunter.ready(5, hud.game.world.t)
+					var x := r.position.x + r.size.x * minf(1.0, blow / u.max_hp)
+					draw_line(Vector2(x, r.position.y - 3), Vector2(x, r.end.y + 3), Color(1.0, 0.86, 0.40) if now else Color(0.6, 0.6, 0.6), 2.0)
+					if now and u.hp <= blow:
+						draw_rect(r.grow(2.5), Color(1.0, 0.86, 0.40), false, 2.0)
+						txt(p - Vector2(0, 24 if u.name != "" else 10), "F", 17, Color(1.0, 0.90, 0.5), 1)
 				if u.kind == Unit.Kind.MINION and hud.game.me and u.team != hud.game.my_team and u.hp <= hud.game.me.ad * 100.0 / (100.0 + u.armor):
 					draw_rect(r.grow(1.5), Color(1, 0.95, 0.7), false, 1.5)   # one hit will finish it
 				if u.name != "" and u.kind == Unit.Kind.MONSTER:

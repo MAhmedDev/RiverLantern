@@ -25,9 +25,51 @@ func _init() -> void:
 	_steps()
 	_taxi()
 	_wade()
+	_hunt()
 	for n in 3:                                      # the first, second and third hero of every place
 		_dash(n)
 	quit(bad)
+
+## The slipper is for those who work the alleys, hits animals and never heroes, and an animal comes back stronger and pays guests less.
+func _hunt() -> void:
+	var w := world()
+	var pro: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.role == "alleys" and h.team == 0)[0]
+	var guest: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.role == "carry" and h.team == 0)[0]
+	var foe: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == 1)[0]
+	ok("only the alleys get the slipper", pro.ability(5).kind == "smite" and guest.ability(5).kind == "mend")
+	while w.t < World.CAMP_FIRST + 2.0:
+		w.step()
+	var first: Array[float] = []
+	var got := {}
+	for n in 3:
+		var c := w.camps[0]
+		while c.unit == null:
+			w.step()
+		var m: Unit = c.unit
+		first.append(m.max_hp)
+		var who: Unit = [pro, guest, pro][n]
+		for h in w.heroes:
+			h.pos = GameMap.FOUNTAIN[h.team]
+		who.pos = m.pos + Vector2(2, 0)
+		foe.pos = m.pos + Vector2(2.5, 0.5)
+		for i in 15:                              # long enough to be seen
+			w.step()
+		var gold := who.gold
+		var xp := who.xp
+		var level := who.level
+		if n == 0:
+			var before := foe.hp
+			who.cd[5] = 0.0
+			var hp := m.hp
+			ok("the slipper takes the animal, not the hero beside it", w.cast(who, 5, foe.pos) and foe.hp == before and absf(hp - m.hp - Heroes.slipper(who.level)) < 1.0, "%.0f off" % (hp - m.hp))
+			who.cd[5] = 0.0
+			w.monsters.map(func(o: Unit) -> void: if o != m: o.alive = false)
+			ok("the slipper needs something to hit", not w.cast(guest, 5, m.pos) or guest.ability(5).kind == "mend")
+		w.damage(who, m, 99999.0, "true", {})
+		got[n] = [who.gold - gold, who.xp - xp if who.level == level else -1.0, m.bounty]
+	ok("an animal comes back stronger each time", first[1] > first[0] * 1.08 and first[2] > first[1] * 1.05, "%.0f, %.0f, %.0f" % first)
+	ok("those who work the alleys are paid more", absf(got[0][0] / got[0][2] - 1.0) < 0.02 and absf(got[1][0] / got[1][2] - World.GUEST) < 0.02, "%.0f and %.0f gold" % [got[0][0], got[1][0]])
+	w.dispose()
 
 ## From the water beside each bridge a hero climbs straight onto it, wherever they stand.
 func _steps() -> void:

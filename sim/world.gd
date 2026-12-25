@@ -68,6 +68,11 @@ const MOUNTAIN_RESPAWN := 330.0
 const MOUNTAIN_BUFF := 150.0
 const CAMP_FIRST := 35.0
 const CAMP_RESPAWN := 95.0
+const GUEST := 0.55             # those who do not work the alleys get this much of what an animal is worth
+const TOUGHER := 0.11           # an animal comes back this much stronger every time it has been beaten
+const RICHER := 0.04            # and is worth this much more
+const TOUGHEST := 10
+const BOUNTY := {"gatto": 92.0, "gabbiano": 80.0, "granchio": 86.0}
 ## Timing rules, the same for the player and the bots.
 const EARLY := 0.30            # a key pressed this much too early still counts
 const SWING_GRACE := 0.07      # an order this close to the end of a wind-up lets the blow land first
@@ -126,9 +131,9 @@ func _init(seed_value: int = 1, shared_map: GameMap = null) -> void:
 	for i in 6:
 		for side in 2:
 			var p: Vector2 = GameMap.CAMPS_WEST[i]
-			camps.append({"pos": p if side == 0 else GameMap.mirror(p), "type": ["gatto", "gabbiano", "granchio"][i % 3], "at": CAMP_FIRST, "side": side, "unit": null, "idx": i})
-	camps.append({"pos": GameMap.SIREN_PIT, "type": "siren", "at": SIREN_FIRST, "side": 2, "unit": null, "idx": 6})
-	camps.append({"pos": GameMap.MOUNTAIN_PIT, "type": "mountain", "at": MOUNTAIN_FIRST, "side": 2, "unit": null, "idx": 7})
+			camps.append({"pos": p if side == 0 else GameMap.mirror(p), "type": ["gatto", "gabbiano", "granchio"][i % 3], "at": CAMP_FIRST, "side": side, "unit": null, "idx": i, "beaten": 0})
+	camps.append({"pos": GameMap.SIREN_PIT, "type": "siren", "at": SIREN_FIRST, "side": 2, "unit": null, "idx": 6, "beaten": 0})
+	camps.append({"pos": GameMap.MOUNTAIN_PIT, "type": "mountain", "at": MOUNTAIN_FIRST, "side": 2, "unit": null, "idx": 7, "beaten": 0})
 	for p: Vector2 in GameMap.CAFES:
 		cafes.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1, "cups": 0, "brewed": 0.0, "paid": -1})
 		bars.append(_body(p, CAFE_BODY))
@@ -540,7 +545,7 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 	var a := u.ability(slot)
 	var kind: String = a.kind
 	var ct: float = a.get("cast", 0.0)
-	var breaks: bool = ct > 0.0 or a.has("reset") or not kind in ["buff", "ally", "mend"]   # instant blessings do not interrupt a swing
+	var breaks: bool = ct > 0.0 or a.has("reset") or not kind in ["buff", "ally", "mend", "smite"]   # instant blessings do not interrupt a swing
 	if not _can_start(u, a) or (breaks and _swing_lands(u)):
 		return false
 	if (kind == "dash" or kind == "blink") and u.rooted(t):
@@ -548,6 +553,11 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 	if kind == "ally":
 		if tgt == null or not tgt.alive or tgt.team != u.team or tgt.pos.distance_to(u.pos) > a.range + 0.5:
 			tgt = _pick_ally(u, aim, a.range)
+	if kind == "smite":
+		tgt = smite_target(u, aim, tgt)
+		if tgt == null:
+			return false
+		aim = tgt.pos
 	u.recall_end = -1.0
 	if breaks:
 		_cancel_windup(u)
@@ -575,6 +585,21 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 		u.cast_aim = aim
 		u.cast_target = tgt
 	return true
+
+## Whom the slipper would hit: the one pointed at, or else the biggest near the pointer. Never a hero, never an oven.
+func smite_target(u: Unit, aim: Vector2, want: Unit = null) -> Unit:
+	var a: Dictionary = Heroes.SLIPPER
+	var best: Unit = null
+	var bs := 0.0
+	for l: Array in [monsters, minions]:
+		for v: Unit in l:
+			if not v.alive or v.team == u.team or v.pos.distance_to(u.pos) > a.range + v.radius or not sees(u.team, v):
+				continue
+			var s := v.max_hp / (1.0 + v.pos.distance_to(aim)) if v != want else INF
+			if s > bs:
+				bs = s
+				best = v
+	return best
 
 func _pick_ally(u: Unit, aim: Vector2, r: float) -> Unit:
 	var best := u
@@ -1082,6 +1107,11 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			if u.order != Unit.Order.ATTACK:
 				u.order = Unit.Order.IDLE
 			emit({"t": "blink", "u": u, "from": from, "to": u.pos})
+		"smite":
+			if tgt and tgt.alive:
+				emit({"t": "smite", "u": u, "v": tgt})
+				heal(u, u, u.max_hp * 0.10, false)
+				damage(u, tgt, Heroes.slipper(u.level), "true", {"slot": slot, "smite": true})
 		"mend":
 			var low: Unit = null
 			for h in allies_of(u.team, u.pos, a.range):
@@ -1478,7 +1508,7 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 				amount *= 0.88
 			if src.passive() == "execute" and dst.hp_frac() < 0.45:
 				amount *= 1.14
-			if dst.kind == Unit.Kind.MONSTER and src.role == "alleys":
+			if dst.kind == Unit.Kind.MONSTER and src.role == "alleys" and not info.has("smite"):
 				amount *= 1.35
 			if structure and not _minions_near(src.team, dst.pos, TOWER_RANGE + 1.0):
 				amount *= 0.35
@@ -1689,6 +1719,7 @@ func _hero_down(killer: Unit, v: Unit) -> void:
 func _monster_down(killer: Unit, v: Unit) -> void:
 	var c := camps[v.camp]
 	c.unit = null
+	c.beaten += 1
 	var team := killer.team if killer and killer.team < 2 else -1
 	if v.key == "siren":
 		c.at = t + SIREN_RESPAWN * (0.6 if quick else 1.0)
@@ -1711,10 +1742,11 @@ func _monster_down(killer: Unit, v: Unit) -> void:
 		emit({"t": "objective", "key": v.key, "team": team, "u": killer})
 	else:
 		if killer.kind == Unit.Kind.HERO:
+			var pay := v.bounty * (1.0 if killer.role == "alleys" else GUEST)
 			killer.cs += 3
-			_gain_gold(killer, v.bounty)
-			emit({"t": "gold", "u": killer, "amount": v.bounty * gain, "pos": v.pos})
-		_share_xp(team, v.pos, v.xp_value)
+			_gain_gold(killer, pay)
+			emit({"t": "gold", "u": killer, "amount": pay * gain, "pos": v.pos})
+		_share_xp(team, v.pos, v.xp_value * (1.0 if killer.role == "alleys" else GUEST))
 
 func _respawn(u: Unit) -> void:
 	u.alive = true
@@ -2065,24 +2097,34 @@ func _update_camps() -> void:
 					m.mr = 50
 					m.atk_range = 3.0
 				"gatto":
-					m.max_hp = 1050 + 70 * age
-					m.ad = 58 + 3.2 * age
-					m.bounty = 92 + age
+					m.max_hp = 1050 + 35 * age
+					m.ad = 58 + 1.6 * age
+					m.bounty = BOUNTY.gatto + age
 					m.xp_value = 235 + 7 * age
 					m.radius = 0.9
 				"gabbiano":
-					m.max_hp = 900 + 60 * age
-					m.ad = 50 + 2.8 * age
-					m.bounty = 80 + age
+					m.max_hp = 900 + 30 * age
+					m.ad = 50 + 1.4 * age
+					m.bounty = BOUNTY.gabbiano + age
 					m.xp_value = 205 + 7 * age
 					m.radius = 0.8
 				"granchio":
-					m.max_hp = 1150 + 75 * age
-					m.ad = 42 + 2.5 * age
+					m.max_hp = 1150 + 37 * age
+					m.ad = 42 + 1.25 * age
 					m.armor = 30
-					m.bounty = 86 + age
+					m.bounty = BOUNTY.granchio + age
 					m.xp_value = 220 + 7 * age
 					m.radius = 0.9
+			var times := mini(c.beaten, TOUGHEST)
+			m.level = 1 + times
+			if c.side != 2:
+				m.max_hp *= 1.0 + TOUGHER * times
+				m.ad *= 1.0 + TOUGHER * times
+				m.bounty *= 1.0 + RICHER * times
+				m.xp_value *= 1.0 + RICHER * times
+			else:                                    # the bosses have their own growth; each defeat adds a little
+				m.max_hp *= 1.0 + 0.08 * times
+				m.ad *= 1.0 + 0.05 * times
 			m.hp = m.max_hp
 			m.aspd = 0.65
 			m.aspd_now = 0.65

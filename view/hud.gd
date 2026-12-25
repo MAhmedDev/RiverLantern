@@ -521,11 +521,17 @@ func _minimap() -> void:
 		var p: Vector2 = map_rect.position + l.pos * k
 		dot(p, 3.6, Color(0, 0, 0, 0.7))
 		dot(p, 2.6, Game.TEAM_COLOR[l.team] if l.team >= 0 else Color(0.45, 0.45, 0.48))
-	for c in w.camps:
-		if w.t >= c.at and c.unit != null:
-			var p: Vector2 = map_rect.position + c.pos * k
-			var boss: bool = c.side == 2
-			draw_circle(p, 5.0 if boss else 2.0, Color(0.55, 1.0, 0.7) if c.type == "siren" else (Color(0.6, 0.8, 1.0) if c.type == "mountain" else Color(0.85, 0.75, 0.4)))
+	for i in w.camps.size():
+		var c: Dictionary = w.camps[i]
+		var p: Vector2 = map_rect.position + c.pos * k
+		if c.side == 2:
+			if w.t >= c.at and c.unit != null:
+				draw_circle(p, 5.0, Color(0.55, 1.0, 0.7) if c.type == "siren" else Color(0.6, 0.8, 1.0))
+		elif game.dens.due(i) <= w.t:
+			round_face(p, 7.5, portraits.get(c.type), Dens.HUE[c.type].darkened(0.62), Dens.HUE[c.type].lightened(0.15), Color.WHITE, 0.16)
+		else:
+			dot(p, 3.2, Color(0, 0, 0, 0.7))
+			dot(p, 2.2, Color(Dens.HUE[c.type].darkened(0.45), 0.9))
 	if w.lotto.lane >= 0:
 		tile(map_rect.position + World.LOTTO_SPOTS[w.lotto.lane] * k, 9.0 + 1.5 * sin(w.t * 6.0) * float(not w.lotto.open), w.lotto.n)
 	for side in 2:
@@ -1033,7 +1039,7 @@ func _menu() -> void:
 	panel(r, Color(0.07, 0.07, 0.1, 0.98))
 	awning(r)
 	txt(r.position + Vector2(330, 58), "Paused", 28, BRASS, 1, serif)
-	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "blink / mend"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
+	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "shortcut / espresso or slipper"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
 	for i in keys.size():
 		txt(r.position + Vector2(40, 96 + i * 22), keys[i][0], 14, BRASS)
 		txt(r.position + Vector2(180, 96 + i * 22), keys[i][1], 14)

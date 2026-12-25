@@ -249,6 +249,8 @@ func edge(r: Rect2, c := Color.WHITE) -> void:
 	skin("slot", r.grow(r.size.x * 0.055), c)
 
 func ability_icon(r: Rect2, hero: String, slot: int, _c: Color, lit := true) -> void:
+	if slot == 5 and Heroes.DB[hero].role == "alleys":
+		slot = 6                       # the slipper comes after the espresso
 	_picture(r, ABILITIES, Heroes.DB.size() * 4 + slot - 4 if slot > 3 else Heroes.DB.keys().find(hero) * 4 + slot, lit)
 
 const SIGNS := preload("res://art/signs.png")
@@ -302,6 +304,8 @@ func item_icon(r: Rect2, id: String, lit := true) -> void:
 static func ability_text(hero: String, slot: int, u: Unit = null) -> String:
 	var a := Heroes.ability(hero, slot)
 	var s: String = a.desc
+	if a.kind == "smite":
+		s += "\n%d damage, 40 more with every level." % int(Heroes.slipper(u.level if u else 1))
 	var rk := maxi(1, u.rank(slot) if u else 1)
 	var bits: Array[String] = []
 	for f: String in ["dmg", "dps", "heal", "shield", "ally_heal", "empower"]:

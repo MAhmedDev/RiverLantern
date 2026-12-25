@@ -424,6 +424,9 @@ func hear(e: Dictionary) -> void:
 					_start("mend", e.u.pos, _gain(e.u), 1.0, _rank(e.u, 0))
 				else:
 					_ability(e.u, e.slot, "", e.v.pos, e.v, e.v)
+		"smite":
+			if view._seen(e.v.pos):
+				_start("slam_wall" if bank.has("slam_wall") else "mat_stone", e.v.pos, _gain(e.u), 1.35, 3 if e.u == me else 2)
 		"dmg":
 			_hurt(e)
 		"blink":

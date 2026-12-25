@@ -1,5 +1,5 @@
 """Paints the item pictures and the ability pictures (original, no samples) into art/items.png and art/abilities.png, eight to a row, in the
-order of ITEMS (as in data/items.gd) and ABILITIES (as in data/heroes.gd: each hero's four, then Shortcut and Emergency Espresso).
+order of ITEMS (as in data/items.gd) and ABILITIES (as in data/heroes.gd: each hero's four, then Shortcut, Emergency Espresso and Nonna's Slipper).
 Usage: uv run --no-project --with numpy --with pillow python tools/make_icons.py
 Each picture is built from flat shapes given by their distance field, lit from the upper left. x goes right, y goes up, both -1 to 1."""
 import os
@@ -184,6 +184,11 @@ def curtain_call(s): s.put(any_(box(0, -.24, .74, .34, .04), ball(0, -.56, .74, 
 def shortcut(s): s.put(box(.02, .02, .58, .88, .05), (.86, .76, .58), .06); s.flat(box(.02, -.02, .44, .78, .02), (1, .90, .56)); s.flat(poly((-.42, -.80), (.46, -.80), (.80, -.98), (-.70, -.98)), (1, .90, .56), .5); s.put(poly((-.42, .76), (.08, .58), (.08, -.92), (-.42, -.80)), (.16, .46, .36), .06, .03); [s.flat(np.abs(poly((-.34, b + .24), (.0, b + .17), (.0, b - .24), (-.34, b - .20))) - .012, (.06, .24, .18)) for b in (.32, -.34)]; s.put(ball(-.01, -.10, .055), GOLD, .04, .02)
 def emergency(s): cup(s, -.05, -.22, 1.24); s.put(poly((.18, .98), (-.30, .36), (-.04, .36), (-.20, -.06), (.34, .54), (.06, .54)), (1, .84, .20), .06); [s.flat(rod(z * .62, .42, z * .84, .62, .02, .04), (1, 1, 1), .8) for z in (-1, 1)]
 
+def slipper(s):
+    swoosh(s, .10, -.10, 1.02, 100, 175, .09); a = 38; s.put(any_(ball(-.34, -.30, .30, .25, a), ball(.34, .24, .36, .29, a), rod(-.34, -.30, .34, .24, .23)), (.62, .38, .20), .10)
+    s.put(any_(ball(-.32, -.26, .23, .18, a), ball(.32, .28, .28, .21, a), rod(-.32, -.26, .32, .28, .16)), (.95, .84, .66), .05, .03)
+    s.put(both(any_(ball(.36, .30, .40, .34, a), rod(.10, .10, .40, .32, .30)), -turn(a, .04, .04)[0]), (.86, .16, .14), .20, .04, .5); s.put(ball(.40, .40, .15, .15), CREAM, .14); [s.flat(rod(x0, y0, x0 + .20, y0 + .16, .022, .040), (1, .90, .56), .9) for x0, y0 in ((-.92, -.10), (-.86, .22), (-.56, .48))]
+
 # ---- the second company: Totonno, the Munaciello, Zia Assunta, Mimi, Sasa
 def key(s, ax, ay, bx, by, c=STEEL, k=1.0):
     dx, dy = bx - ax, by - ay; L = np.hypot(dx, dy); dx, dy = dx / L, dy / L; s.put(any_(ring(ax, ay, .19 * k, .060 * k), rod(ax + dx * .19 * k, ay + dy * .19 * k, bx, by, .060 * k), *[rod(bx - dx * o, by - dy * o, bx - dx * o - dy * .24 * k, by - dy * o + dx * .24 * k, .050 * k) for o in (.02, .20 * k)]), c, .06)
@@ -212,7 +217,7 @@ def year(s): lemon(s, -.02, -.04, 1.06); s.put(poly((-.46, -.30), (-.20, -.24), 
 
 ABILITIES = [peel_slap, calzone, hot_tray, four_hundred, provolone, out_of_kitchen, queue, good_cheese, loose_cutter, wrong_way, wheelie, rush_hour, hooves, thick_skin, downhill, not_moving, high_c, crescendo, stage_left, chandelier,
              letter, objection, red_tape, closing_argument, through_legs, keepy, step_over, seven, crate, hook, wet_deck, midnight, hot_splash, one_sugar, extra_foam, on_the_house, ladle, laugh, tarantella, curtain_call,
-             carpet, fingers, coming_down, the_piano, keys_, only_wind, through_wall, haunted, cards, salt, horns_up, big_horn, broken_string, flowerpot, window, balcony, squirt, ice_slice, peel, year, shortcut, emergency]
+             carpet, fingers, coming_down, the_piano, keys_, only_wind, through_wall, haunted, cards, salt, horns_up, big_horn, broken_string, flowerpot, window, balcony, squirt, ice_slice, peel, year, shortcut, emergency, slipper]
 # ---- hands: what the heroes say with them (view/match_view.gd, GESTURES), in the order of the keys 1 to 4
 FLESH, SHADE = (.93, .69, .51), (.80, .55, .39)
 def cuff(s, cx, cy, a=0): s.put(box(cx, cy, .30, .17, .05, a), (.16, .30, .54), .06); u, v = turn(a, cx, cy); s.flat(both(np.abs(v - .10) - .025, np.abs(u) - .28), (.97, .94, .86))

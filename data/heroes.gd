@@ -243,6 +243,13 @@ const DB := {
 const BLINK := {"name": "Shortcut", "kind": "blink", "desc": "There is a door here if you know the family. Instantly appear a short distance away, even in the middle of a cast.", "anytime": true, "range": 4.2, "cd": [240, 0], "mana": [0, 0]}
 const MEND := {"name": "Emergency Espresso", "kind": "mend", "desc": "One for you, one for the most wounded ally nearby: heal both and move faster briefly.", "range": 8.0, "cd": [200, 0], "mana": [0, 0]}
 
+## Only for those who work the alleys, in place of the espresso.
+const SLIPPER := {"name": "Nonna's Slipper", "kind": "smite", "desc": "It never misses. Hits one animal, boss or kitchen hand for heavy damage that nothing softens, and gives you back a tenth of your health. Finish an animal with it and nobody can steal it.", "anytime": true, "range": 6.5, "cd": [55, 0], "mana": [0, 0]}
+
+## What the slipper takes off, by level.
+static func slipper(level: int) -> float:
+	return 460.0 + 40.0 * level
+
 static func val(a: Variant, rank: int) -> float:
 	if a is Array:
 		return a[0] + a[1] * maxi(0, rank - 1)
@@ -256,7 +263,7 @@ static func ability(hero: String, slot: int) -> Dictionary:
 	if slot == 4:
 		return BLINK
 	if slot == 5:
-		return MEND
+		return SLIPPER if DB[hero].role == "alleys" else MEND
 	return DB[hero].abilities[slot]
 
 ## Two heroes for one place in the match, one for each side, drawn with the match's own dice. `want` are chosen first.

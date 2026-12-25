@@ -34,6 +34,7 @@ var weather: Weather
 var tally := {"coffee": {}, "basket": {}, "paid": {}, "bonk": {}, "lotto": {}, "order": {}}      # hero id -> how often, for the prizes at the end
 var neighbours: Neighbours
 var bakery: Bakery
+var dens: Dens
 var ruins: Ruins
 var traffic: Traffic
 var fog_now := PackedFloat32Array()
@@ -117,6 +118,9 @@ func _ready() -> void:
 	bakery = Bakery.new()
 	bakery.game = self
 	add_child(bakery)
+	dens = Dens.new()
+	dens.game = self
+	add_child(dens)
 	var pigeons := Pigeons.new()
 	pigeons.game = self
 	add_child(pigeons)
@@ -688,6 +692,13 @@ func _consume_events() -> void:
 			"step":
 				if e.u == me:
 					fx.ring(e.u.pos, 0.9, Color(1.0, 0.85, 0.5), 0.25)
+			"smite":
+				if shown(e.v) or _seen(e.v.pos):
+					var gold := Color(1.0, 0.84, 0.36)
+					fx.pillar(e.v.pos, gold, 7.0, 0.45)
+					fx.burst(e.v.pos, 1.5, gold)
+					fx.sparks(e.v.pos, gold, 16, 5.0, 1.2)
+					hud.numbers.append({"pos": e.v.pos, "s": "SMACK!", "c": gold, "t": -0.25, "z": 24, "dx": 0.0})
 			"refract":
 				if _seen(e.pos):
 					fx.ring(e.pos, 2.2, Heroes.DB[e.u.key].accent, 0.4)
@@ -1009,6 +1020,11 @@ func _cast(slot: int) -> void:
 		var u := unit_under(mp, false)
 		if u and u.team == me.team and u.kind == Unit.Kind.HERO:
 			tgt = u
+	elif me.ability(slot).kind == "smite":
+		tgt = unit_under(mp)
+		if world.t >= me.cd[slot] and world.smite_target(me, aim_at(mp), tgt) == null:
+			hud.note("No animal within reach", Color(1, 0.8, 0.6), 0.8)
+			return
 	if world.cmd_cast(me, slot, aim_at(mp), tgt) or not me.alive:
 		return
 	if me.rank(slot) == 0:

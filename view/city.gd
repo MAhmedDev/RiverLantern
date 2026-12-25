@@ -600,6 +600,8 @@ func _street() -> void:
 				_lamp(p, g)
 				busy.append(Vector3(p.x, p.y, 0.15))
 				continue
+			if in_den(p):                              # nothing stands about where an animal lives, so that it is seen
+				continue
 			var tall := cap[i] > 2.2
 			var t := rng.randf()
 			var room := 0.0                       # how much of the pavement it takes
@@ -635,6 +637,9 @@ func _street() -> void:
 				bare.append(p)
 			if room > 0.0:
 				busy.append(Vector3(p.x, p.y, room))
+
+static func in_den(p: Vector2) -> bool:
+	return GameMap.CAMPS_WEST.any(func(c: Vector2) -> bool: return minf(p.distance_to(c), p.distance_to(GameMap.mirror(c))) < 7.0)
 
 ## Children play where there is room for a pass, and not two games in one street.
 func _pitches() -> void:

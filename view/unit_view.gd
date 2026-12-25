@@ -71,6 +71,8 @@ func setup(u: Unit, my_team: int) -> void:
 			mob.scale = Vector3.ONE * (1.28 if u.empowered else 1.06)
 		Unit.Kind.MONSTER:
 			mob = Creatures.spawn(u.key)
+			if u.key in Dens.KINDS:
+				mob.scale = Vector3.ONE * Dens.size_of(u.key, u.level - 1)
 		Unit.Kind.TOWER:
 			mob = Creatures.spawn("tower%d" % u.team)
 			mob.scale = Vector3.ONE * (0.94 + u.tier * 0.06)

@@ -154,7 +154,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _make_portraits() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	for key: String in Heroes.DB:
+	for key: String in Heroes.DB.keys() + Dens.KINDS:
 		var vp := SubViewport.new()
 		vp.size = Vector2i(360, 360)
 		vp.msaa_3d = Viewport.MSAA_4X
@@ -162,17 +162,24 @@ func _make_portraits() -> void:
 		vp.transparent_bg = true
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		add_child(vp)
-		var m := Rig.make(key)
-		vp.add_child(m)
-		for i in 40:
-			m.animate(0.03)
-		m.rotation_degrees.y = -58
 		var c := Camera3D.new()
 		vp.add_child(c)
 		var at := Vector3(0, 1.62, 0)
-		m.force_update_transform()
-		at = m.transform * (m.sk.get_bone_global_pose(m.id.head).origin + Vector3(0.03, 0.05, 0))
-		c.fov = {"ciuccio": 21.0, "gennaro": 16.0, "pulcinella": 14.0, "munaciello": 15.0}.get(key, 12.5)
+		if key in Dens.KINDS:
+			var b := Creatures.spawn(key)
+			b.rotation_degrees.y = -62
+			vp.add_child(b)
+			at = {"gatto": Vector3(0.25, 1.05, 0.40), "gabbiano": Vector3(0.12, 1.0, 0.25), "granchio": Vector3(0.0, 0.50, 0.0)}[key]
+			c.fov = {"gatto": 24.0, "gabbiano": 26.0, "granchio": 34.0}[key]
+		else:
+			var m := Rig.make(key)
+			vp.add_child(m)
+			for i in 40:
+				m.animate(0.03)
+			m.rotation_degrees.y = -58
+			m.force_update_transform()
+			at = m.transform * (m.sk.get_bone_global_pose(m.id.head).origin + Vector3(0.03, 0.05, 0))
+			c.fov = {"ciuccio": 21.0, "gennaro": 16.0, "pulcinella": 14.0, "munaciello": 15.0}.get(key, 12.5)
 		c.position = at + Vector3(0, 0.35, 3.4)
 		c.look_at(at)
 		for t: Array in [[Vector3(-32, 38, 0), 1.9, Color(1.0, 0.90, 0.78)], [Vector3(-12, -140, 0), 2.2, Color(0.50, 0.72, 1.0)], [Vector3(-20, 150, 0), 1.0, Color(1.0, 0.62, 0.36)]]:
@@ -339,7 +346,11 @@ func _seek(w: World, what: String) -> Vector2:
 		w.events.clear()
 		if what == "win":
 			continue
-		if what == "tower":
+		if what == "camp":           # until=camp: somebody who works the alleys has an animal half beaten
+			for m in w.monsters:
+				if m.alive and m.camp < 12 and m.level > 2 and m.hp_frac() < 0.55 and m.target and m.target.role == "alleys" and m.target.team == match_view.my_team:
+					return m.pos
+		elif what == "tower":
 			for s in w.structures:
 				if s.alive and s.kind == Unit.Kind.TOWER and s.target and s.target.kind == Unit.Kind.HERO and s.target.hp_frac() > 0.5:
 					return (s.pos + s.target.pos) * 0.5

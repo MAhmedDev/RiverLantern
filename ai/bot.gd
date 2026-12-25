@@ -343,7 +343,7 @@ func _fight() -> void:
 	var d := target.pos.distance_to(me.pos)
 	if _use_abilities(target, d):
 		return
-	if me.hp_frac() < 0.35 and me.ready(5, world.t) and d < 9.0:
+	if role != "alleys" and me.hp_frac() < 0.35 and me.ready(5, world.t) and d < 9.0:
 		world.cast(me, 5, me.pos)
 	if ranged():
 		_kite(target, d)
@@ -847,7 +847,7 @@ func _retreat() -> void:
 			elif a.kind == "nova" and cd < a.radius * 0.8 and (slot != 3 or me.hp_frac() < 0.35):
 				if world.cast(me, slot, chaser.pos):
 					return
-		if me.hp_frac() < 0.4 and me.ready(5, t):
+		if role != "alleys" and me.hp_frac() < 0.4 and me.ready(5, t):
 			world.cast(me, 5, me.pos)
 		if me.hp_frac() < 0.24 and cd < 5.0 and me.ready(4, t) and me.hp_frac() > 0.02:
 			if world.cast(me, 4, me.pos + run * 4.2):
@@ -1215,6 +1215,8 @@ func _attack_camp(i: int) -> void:
 	if m == null or not world.sees(me.team, m):
 		_go(c.pos + Vector2(1.5 if me.team == 1 else -1.5, 0))
 		return
+	if role == "alleys":
+		_slipper(m)
 	var d := m.pos.distance_to(me.pos)
 	var stingy := 0.25 if i < 12 else 0.4
 	if d < 6.0 and me.mana > me.max_mana * stingy:
@@ -1228,6 +1230,25 @@ func _attack_camp(i: int) -> void:
 			if fits and world.cast(me, slot, m.pos):
 				return
 	world.cmd_attack(me, m)
+
+## The slipper: a boss is kept for the last blow, and anybody who works the alleys may try to steal it. An ordinary animal gets
+## it when it is dear or hurts, but never when a boss is due and it would be missed.
+func _slipper(m: Unit) -> void:
+	if not me.ready(5, world.t) or m.pos.distance_to(me.pos) > Heroes.SLIPPER.range + m.radius:
+		return
+	var blow := Heroes.slipper(me.level)
+	if m.camp >= 12:
+		# Nobody hits the exact moment: the level of play decides how well the last sliver is judged.
+		var judged: float = m.hp * (1.0 + skill.noise * sin(world.t * 3.0 + me.id))
+		if judged <= blow:
+			world.cast(me, 5, m.pos, m)
+		return
+	for i in [12, 13]:
+		var due := brain.camp_eta[i] - world.t
+		if me.level >= 6 and due < 25.0 and job.type == "boss":
+			return
+	if m.hp <= blow or (m.hp > blow * 1.5 and me.hp_frac() < 0.6):
+		world.cast(me, 5, m.pos, m)
 
 func _boss() -> void:
 	var i: int = job.camp
