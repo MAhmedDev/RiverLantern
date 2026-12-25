@@ -7,6 +7,7 @@ uniform sampler2D tex_o : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float scale = 2.6;
 uniform float moss = 0.75;
 uniform bool use_fog = true;
+uniform float dusk = 0.0;
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 varying vec3 wp; varying vec3 wn; varying vec3 tint; varying vec3 base;
 void vertex() {
@@ -26,7 +27,7 @@ void fragment() {
 	vec2 uv = base.xz / vec2(160.0, 100.0);
 	float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
 	float fog = use_fog ? mix(0.35, texture(fog_tex, uv).r, inside) : 1.0;
-	ALBEDO = a * mix(vec3(0.20, 0.24, 0.36), vec3(1.0), fog);
+	ALBEDO = a * mix(vec3(0.20, 0.24, 0.36), vec3(1.0), fog) * mix(vec3(1.0), vec3(0.64, 0.68, 0.78), dusk);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	AO = o.r; AO_LIGHT_AFFECT = 0.5; ROUGHNESS = mix(o.g, 0.95, mo);
 }

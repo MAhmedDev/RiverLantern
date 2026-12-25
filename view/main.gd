@@ -232,6 +232,7 @@ func start(watch := false) -> void:
 		# Enemy bots remember how you tended to dodge in earlier matches.
 		world.brains[1 - side].habits[me.id] = {"k": float(habits.k), "n": int(habits.n)}
 	match_view = MatchView.new()
+	match_view.main = self
 	match_view.setup(world, me, settings, sfx)
 	if opts.is_empty() or opts.has("intro"):
 		match_view.intro = 1.0

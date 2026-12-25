@@ -16,6 +16,15 @@ uniform sampler2D marsh_o : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_n : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_o : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D slab_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D slab_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D slab_o : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D plank_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D plank_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D plank_o : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D plan : filter_linear, repeat_disable;      // distance along the lane, distance from its middle, distance into blocked ground, lane heading
+uniform float dusk = 0.0;
+uniform vec2 hearth = vec2(1.0);                                // each side's Great Lantern: 0 once it is out
 uniform vec2 area = vec2(240.0, 180.0);
 uniform vec2 margin = vec2(40.0, 40.0);
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
@@ -32,6 +41,12 @@ void vertex() {
 	NORMAL = normalize(vec3(h_at(wp.xz - vec2(e, 0.0)) - h_at(wp.xz + vec2(e, 0.0)), 2.0 * e, h_at(wp.xz - vec2(0.0, e)) - h_at(wp.xz + vec2(0.0, e))));
 }
 vec3 bend(vec3 n, vec3 t, float k) { vec2 d = (t.xy * 2.0 - 1.0) * k; return normalize(n + vec3(d.x, 0.0, -d.y)); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// Rings of cut stone round a centre. Returns joint (0 in the gap, 1 on the stone) and a random number per stone.
+vec2 rings(vec2 q, float w, float len) {
+	float r = length(q); float i = floor(r / w); float n = max(5.0, floor(6.2832 * (i + 0.5) * w / len)); float a = atan(q.y, q.x) / 6.2832 * n + i * 0.37; float f = fract(a); float g = fract(r / w);
+	float gap = min(min(g, 1.0 - g) * w, min(f, 1.0 - f) * 6.2832 * r / n); float aa = fwidth(r) * 0.8; return vec2(smoothstep(0.025 - aa, 0.055 + aa, gap), hash(vec2(floor(a), i)));
+}
 void fragment() {
 	vec2 p = wp.xz;
 	float e = 0.2;
@@ -55,21 +70,62 @@ void fragment() {
 	cn = mix(cn, vec3(0.5, 0.5, 1.0), trod * 0.35);
 	float bald = smoothstep(0.55, 0.8, mid.b) * 0.45 + trod * smoothstep(0.45, 0.75, big.g) * 0.25;
 	ca = mix(ca, vec3(0.16, 0.115, 0.07) * (0.7 + mid.r * 0.6), bald);
-	// Old road: stones win where they stand proud of the litter
-	vec2 r = (p + vec2(sin(p.y * 0.23 + 1.3) + 0.5 * sin(p.y * 0.51 + p.x * 0.17), sin(p.x * 0.19) + 0.5 * sin(p.x * 0.43 - p.y * 0.21)) * 0.55) / 4.8;
-	vec3 ra = vec3(0.0); vec3 rn = vec3(0.5, 0.5, 1.0); vec3 ro = vec3(1.0, 0.9, 0.0); vec2 rx = dFdx(r); vec2 ry = dFdy(r);
-	if (m.g > 0.01) { ra = textureGrad(cobble_a, r, rx, ry).rgb; rn = textureGrad(cobble_n, r, rx, ry).rgb; ro = textureGrad(cobble_o, r, rx, ry).rgb;
-		// Joints packed with earth and moss instead of black gaps; some stretches have sunk almost out of sight
-		vec3 fill = mix(vec3(0.150, 0.118, 0.080), vec3(0.085, 0.120, 0.050), south * 0.6 + 0.4 * smoothstep(0.5, 0.7, mid.r)) * (0.75 + 0.5 * mid.g);
-		float sunk = smoothstep(0.50, 0.74, big.b * 0.55 + mid.b * 0.45);
-		float joint = smoothstep(0.52 + sunk * 0.22, 0.20 + sunk * 0.22, ro.b);
-		ra = mix(ra, vec3(dot(ra, vec3(0.3, 0.55, 0.15))) * vec3(1.02, 0.98, 0.92), 0.35);
-		ra = mix(ra, fill, joint * 0.72); ro.r = mix(ro.r, 1.0, joint * 0.55); rn = mix(rn, vec3(0.5, 0.5, 1.0), 0.12 + 0.35 * sunk);
+	// Three roads, laid along their lanes: worn cobbles on the ridge, dressed flagstones on the causeway, boards over the marsh
+	vec4 pl = texture(plan, (p + margin) / area); float s = pl.r; float t = pl.g; float land = pl.b; vec2 go = vec2(cos(pl.a), sin(pl.a)); vec2 across = vec2(-go.y, go.x);
+	vec3 ra = vec3(0.0); vec3 rn = vec3(0.5, 0.5, 1.0); vec3 ro = vec3(1.0, 0.9, 0.0); float road = 0.0; float firm = 1.15;
+	if (m.g > 0.01) {
+		float zone = p.y + (mid.r - 0.5) * 3.0;
+		vec2 r = vec2(t + 0.35 * sin(s * 0.37), s) / 4.8; vec2 rx = dFdx(r); vec2 ry = dFdy(r);
+		if (zone < 37.0) {
+			ra = textureGrad(cobble_a, r, rx, ry).rgb; rn = textureGrad(cobble_n, r, rx, ry).rgb; ro = textureGrad(cobble_o, r, rx, ry).rgb;
+			// Joints packed with earth instead of black gaps; some stretches have sunk almost out of sight; two wheel ruts run through it
+			vec3 fill = vec3(0.135, 0.112, 0.086) * (0.75 + 0.5 * mid.g); float rut = exp(-pow((abs(t) - 1.05) * 3.2, 2.0)) * smoothstep(0.35, 0.6, big.g);
+			float sunk = smoothstep(0.50, 0.74, big.b * 0.55 + mid.b * 0.45 + rut * 0.22); float joint = smoothstep(0.52 + sunk * 0.22, 0.20 + sunk * 0.22, ro.b);
+			ra = mix(ra, vec3(dot(ra, vec3(0.3, 0.55, 0.15))) * vec3(1.05, 0.97, 0.88), 0.35); ra = mix(ra, fill, joint * 0.62) * (0.90 - rut * 0.14); ro.r = mix(ro.r, 1.0, joint * 0.55); rn = mix(rn, vec3(0.5, 0.5, 1.0), 0.12 + 0.35 * sunk);
+			road = clamp((m.g * 1.7 - 0.55 + (ro.b - co.b) * 0.75 + (big.g - 0.5) * 0.5) * 2.6, 0.0, 1.0);
+		} else if (zone < 63.0) {
+			r = vec2(t, s) / 6.4; rx = dFdx(r); ry = dFdy(r); ra = textureGrad(slab_a, r, rx, ry).rgb; rn = textureGrad(slab_n, r, rx, ry).rgb; ro = textureGrad(slab_o, r, rx, ry).rgb;
+			ra = mix(ra, vec3(dot(ra, vec3(0.3, 0.55, 0.15))) * vec3(1.02, 0.98, 0.93), 0.45); ra = mix(vec3(0.115, 0.100, 0.082), ra * 0.74, 0.78); float at = abs(t); float aa = fwidth(t);
+			float spine = smoothstep(0.44 + aa, 0.44 - aa, at); float kerb = smoothstep(2.72 - aa, 2.72 + aa, at); float cut = kerb * smoothstep(0.05, 0.02, abs(fract(s / 1.7) - 0.5) * 1.7) + smoothstep(0.045, 0.015, abs(at - 0.46)) + smoothstep(0.05, 0.02, abs(at - 2.70)) + spine * smoothstep(0.04, 0.015, abs(fract(s / 1.25) - 0.5) * 1.25);
+			ra = mix(ra, mix(vec3(0.175, 0.152, 0.120), vec3(0.128, 0.118, 0.108), kerb) * (0.80 + 0.35 * hash(vec2(floor(s / mix(1.25, 1.7, kerb) + 0.5), kerb))) * (0.85 + 0.3 * mid.g), max(spine, kerb) * 0.85); rn = mix(rn, vec3(0.5, 0.5, 1.0), max(spine, kerb) * 0.7);
+			ra = mix(ra, vec3(0.075, 0.066, 0.050), clamp(cut, 0.0, 1.0) * 0.7); road = clamp((m.g * 1.7 - 0.50 + (ro.b - co.b) * 0.35 + (big.g - 0.5) * 0.35) * 3.2, 0.0, 1.0); firm = 0.85;
+		} else {
+			r = vec2(t, s) / 6.8 + vec2(0.5, 0.0); rx = dFdx(r); ry = dFdy(r); ra = textureGrad(plank_a, r, rx, ry).rgb; rn = textureGrad(plank_n, r, rx, ry).rgb; ro = textureGrad(plank_o, r, rx, ry).rgb;
+			float id = floor(r.y * 12.0); float reach = 2.95 + 0.55 * hash(vec2(id, t > 0.0 ? 1.0 : 2.0)); float gone = step(0.965, hash(vec2(id, 5.0))); float aa = fwidth(t);
+			ra = mix(ra, vec3(dot(ra, vec3(0.3, 0.55, 0.15))) * vec3(1.0, 0.98, 0.92), 0.45) * (0.76 + 0.24 * hash(vec2(id, 9.0))); ra = mix(vec3(0.040, 0.040, 0.026), ra, smoothstep(0.05, 0.30, ro.b));
+			road = smoothstep(reach + aa, reach - aa, abs(t)) * smoothstep(0.05, 0.25, m.g) * (1.0 - gone * 0.85); firm = 0.8;
+			float lip = smoothstep(reach + 0.30, reach, abs(t)) * (1.0 - road); ca *= 1.0 - lip * 0.55;      // the shadow under the board ends
+		}
 	}
-	float road = clamp((m.g * 1.7 - 0.55 + (ro.b - co.b) * 0.75 + (big.g - 0.5) * 0.5) * 2.6, 0.0, 1.0);
+	vec3 lay = rn * 2.0 - 1.0; vec2 tilt = across * lay.x - go * lay.y; rn = vec3(tilt.x * 0.5 + 0.5, 0.5 - tilt.y * 0.5, 1.0);      // from the road's own axes to the world's
+	vec3 glow = vec3(0.0);
+	// Round each Great Lantern the ground is paved in rings, with that side's emblem set into it
+	float team = step(80.0, p.x); vec2 core = vec2(mix(16.0, 144.0, team), 50.0); vec2 q = p - core; float far = length(q);
+	if (far < 16.0) {
+		vec2 st = rings(q, 1.30, 1.75); float kept = clamp((13.2 - far + (mid.g - 0.5) * 7.0 + (st.y - 0.5) * 3.0) * 1.4, 0.0, 1.0) * smoothstep(0.55, 0.05, land);
+		vec3 pv = mix(vec3(0.205, 0.165, 0.116), vec3(0.108, 0.106, 0.146), team) * (0.74 + 0.42 * st.y) * (0.72 + 0.50 * mid.g); float an = atan(q.y, q.x); float inlay = 0.0; float aa = fwidth(far) + 0.02;
+		if (team < 0.5) { float k = 6.2832 / 16.0; float da = abs(mod(an + k * 0.5, k) - k * 0.5) * far; float even = mod(floor((an + k * 0.5) / k), 2.0); float end = mix(9.4, 7.6, even); inlay = smoothstep(aa, -aa, da - 0.62 * (end - far) / (end - 4.4)) * step(4.4, far); inlay = max(inlay, smoothstep(0.16 + aa, 0.16 - aa, abs(far - 4.1))); inlay = max(inlay, smoothstep(0.12 + aa, 0.12 - aa, abs(far - 10.1))); }
+		else { float k = 6.2832 / 8.0; float w = floor(an / k) * k + k * 0.5; vec2 c = q - vec2(cos(w), sin(w)) * 7.1; vec2 out_ = vec2(cos(w), sin(w)); inlay = smoothstep(aa, -aa, max(length(c) - 1.05, 0.86 - length(c - out_ * 0.45))); float da = abs(mod(an + k, k) - 0.0); da = min(da, k - da) * far; inlay = max(inlay, smoothstep(aa, -aa, da - 0.30 * (9.6 - far) / 5.0) * step(4.6, far) * step(far, 9.6)); inlay = max(inlay, smoothstep(0.12 + aa, 0.12 - aa, abs(far - 4.1))); inlay = max(inlay, smoothstep(0.12 + aa, 0.12 - aa, abs(far - 10.1))); }
+		vec3 metal = mix(vec3(0.36, 0.215, 0.066), vec3(0.185, 0.165, 0.300), team); pv = mix(pv, metal * (0.75 + 0.5 * mid.r), inlay * 0.80); pv = mix(vec3(0.060, 0.052, 0.040), pv, mix(st.x, 1.0, inlay * 0.7));
+		ra = mix(ra, pv, kept); road = max(road, kept); rn = mix(rn, vec3(0.5, 0.5, 1.0), kept * 0.8); ro = mix(ro, vec3(0.75 + 0.25 * st.x, mix(0.78, 0.45, inlay), 0.6), kept);
+		vec3 fire = team < 0.5 ? vec3(1.0, 0.52, 0.14) : vec3(0.42, 0.26, 1.0); float alive = team < 0.5 ? hearth.x : hearth.y; glow = fire * kept * inlay * 0.10 * mix(0.3, 1.0, dusk) * alive;
+		// the well where heroes come back: rings of light spreading over still water
+		float well = distance(p, vec2(mix(6.0, 154.0, team), 50.0)); if (well < 3.4) { float rim = smoothstep(0.10 + aa, 0.10 - aa, abs(well - 2.75)) + smoothstep(0.32, 0.26, abs(well - 2.95)) * 0.0; float wave = pow(0.5 + 0.5 * sin(well * 5.0 - TIME * 1.6 + mid.r * 3.0), 3.0); float in_ = smoothstep(2.66 + aa, 2.66 - aa, well); ra = mix(ra, fire * 0.03, in_); ra = mix(ra, metal * 1.3, clamp(rim, 0.0, 1.0)); ro = mix(ro, vec3(1.0, 0.12, 0.5), in_); glow += fire * fire * in_ * (0.16 + 0.75 * wave) * (1.0 - well / 3.4 * 0.5) * mix(0.8, 1.4, dusk) * alive; road = max(road, max(in_, clamp(rim, 0.0, 1.0))); }
+	}
+	// The drowned court: the Unlit King's floor, sunk under a hand of water. A put-out sun is carved in the middle.
+	vec2 kq = p - vec2(80.0, 30.0); float kr = length(kq);
+	if (kr < 9.0) {
+		vec2 st = rings(kq, 1.45, 1.9); float kept = clamp((7.9 - kr + (mid.g - 0.5) * 3.4 + (st.y - 0.5) * 2.2) * 1.5, 0.0, 1.0) * smoothstep(0.6, 0.1, land); float an = atan(kq.y, kq.x); float k = 6.2832 / 12.0; float da = abs(mod(an + k * 0.5, k) - k * 0.5) * kr;
+		float sun = max(smoothstep(0.05, -0.05, da - 0.42 * (6.6 - kr) / 3.6) * step(3.0, kr), smoothstep(0.24, 0.16, abs(kr - 2.65))); vec3 pv = vec3(0.036, 0.042, 0.054) * (0.62 + 0.5 * st.y) * (0.75 + 0.45 * mid.g); pv = mix(pv, vec3(0.010, 0.011, 0.016), sun * 0.85); pv = mix(pv, vec3(0.008, 0.009, 0.013), smoothstep(2.45, 2.35, kr) * 0.8); pv = mix(vec3(0.014, 0.018, 0.020), pv, st.x);
+		ra = mix(ra, pv * 1.5, kept); road = max(road, kept); rn = mix(rn, vec3(0.5, 0.5, 1.0), kept); ro = mix(ro, vec3(1.0, 0.7, 0.6), kept);
+	}
+	// Four quarters: honey litter in the west, plum in the east
+	float east = smoothstep(56.0, 104.0, p.x + (big.g - 0.5) * 26.0); vec3 quarter = mix(mix(vec3(1.10, 1.00, 0.74), vec3(0.86, 0.72, 0.96), east), mix(vec3(1.06, 1.04, 0.84), vec3(0.76, 0.88, 1.12), east), south); ca *= quarter;
+	// Nobody walks here: thickets are darker and mossier than the paths, with a shadow along the foot of the bank
+	float thick = smoothstep(0.25, 1.5, land); ca = mix(ca, ca * vec3(0.60, 0.66, 0.60), thick); ca *= 1.0 - 0.34 * exp(-pow((land - 0.55) * 3.0, 2.0));
 	vec3 a = mix(ca, ra * 1.25, road);
 	vec3 o = mix(co, ro, road);
-	vec3 n = bend(n0, mix(cn, rn, road), mix(0.75, 1.15, road));
+	vec3 n = bend(n0, mix(cn, rn, road), mix(0.75, firm, road));
 	// Cliffs: rock projected from the side
 	float cliff = smoothstep(0.86, 0.66, n0.y + (co.b - 0.5) * 0.18);
 	if (cliff > 0.001) {
@@ -84,13 +140,13 @@ void fragment() {
 	}
 	// Damp banks and river bed
 	float wet = smoothstep(0.10, -0.12, wp.y) * inside;
-	a = mix(a, vec3(0.105, 0.095, 0.070) * (0.7 + 0.6 * mid.g), wet * 0.62);
-	a *= mix(1.0, 0.50, wet);
+	float paved = road * smoothstep(9.0, 7.0, kr); a = mix(a, vec3(0.105, 0.095, 0.070) * (0.7 + 0.6 * mid.g), wet * 0.62 * (1.0 - paved));
+	a *= mix(1.0, 0.50, wet * (1.0 - paved));
 	float rough = mix(o.g, 0.22, wet * 0.8);
 	a *= 0.72 + 0.36 * big.b;
 	a = mix(vec3(dot(a, vec3(0.3, 0.55, 0.15))), a, 0.82) * vec3(0.94, 0.98, 1.06);
 	float fog = mix(0.35, texture(fog_tex, p / vec2(160.0, 100.0)).r, inside);
-	ALBEDO = a * mix(vec3(0.20, 0.24, 0.36), vec3(1.0), fog);
+	ALBEDO = a * mix(vec3(0.20, 0.24, 0.36), vec3(1.0), fog) * mix(vec3(1.0), vec3(0.60, 0.64, 0.74), dusk); EMISSION = glow * mix(0.4, 1.0, fog);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	AO = o.r * hollow; AO_LIGHT_AFFECT = 0.6;
 	ROUGHNESS = rough; SPECULAR = 0.4;

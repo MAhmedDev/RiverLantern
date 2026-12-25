@@ -10,7 +10,7 @@ class_name Heroes extends RefCounted
 ##   buff  - empowers the caster
 ##   ally  - heals or shields a friendly hero
 ##   zone  - lingering area
-## on-hit effects: slow [amount, seconds], stun seconds, root seconds
+## on-hit effects: slow [amount, seconds], stun seconds, root seconds, push [distance, seconds] (negative pulls)
 
 const ROLES := ["ridge", "jungle", "mid", "carry", "support"]
 const ROLE_NAMES := {"ridge": "Ridge Road", "jungle": "Jungle", "mid": "Causeway", "carry": "Marsh Walk - Carry", "support": "Marsh Walk - Support"}
@@ -40,7 +40,7 @@ const DB := {
 		"abilities": [
 			{"name": "Rolling Stone", "kind": "line", "desc": "Bowl a grindstone that tears through everything in a line.", "range": 9, "width": 0.9, "speed": 13, "pierce": true, "cast": 0.25, "cd": [9, -0.7], "mana": [45, 3], "dmg": [70, 40], "ad": 0.75, "type": "phys", "slow": [0.3, 1.5]},
 			{"name": "Full Turn", "kind": "nova", "desc": "Swing the millstone in a full circle and heal for each hero hit.", "radius": 3.4, "cast": 0.3, "cd": [9, -0.8], "mana": [45, 3], "dmg": [60, 35], "ad": 0.8, "type": "phys", "heal_per": [45, 25]},
-			{"name": "Shoulder Through", "kind": "dash", "desc": "Barge forward, damaging enemies in the way.", "range": 5, "speed": 14, "width": 1.0, "cd": [14, -1.2], "mana": [45, 0], "dmg": [50, 30], "ad": 0.5, "type": "phys"},
+			{"name": "Shoulder Through", "kind": "dash", "desc": "Barge forward, damaging enemies and knocking them aside.", "push": [1.4, 0.3], "range": 5, "speed": 14, "width": 1.0, "cd": [14, -1.2], "mana": [45, 0], "dmg": [50, 30], "ad": 0.5, "type": "phys"},
 			{"name": "Runaway Wheel", "kind": "line", "desc": "Release the great wheel. It stuns every enemy it rolls over.", "range": 17, "width": 1.7, "speed": 14, "pierce": true, "cast": 0.5, "cd": [110, -15], "mana": [100, 0], "dmg": [180, 110], "ad": 0.9, "type": "phys", "stun": 1.25},
 		]},
 	"kessa": {
@@ -132,7 +132,7 @@ const DB := {
 			{"name": "Flicker", "kind": "line", "desc": "Throw a spark that slows the first enemy hit.", "range": 9.5, "width": 0.65, "speed": 18, "cast": 0.25, "cd": [8, -0.6], "mana": [45, 4], "dmg": [70, 38], "ap": 0.55, "type": "magic", "slow": [0.35, 1.75]},
 			{"name": "Warm Glow", "kind": "ally", "desc": "Heal an allied hero.", "range": 8, "cast": 0.15, "cd": [10, -0.6], "mana": [65, 6], "heal": [70, 34], "ap": 0.45},
 			{"name": "Hooded Lamp", "kind": "ally", "desc": "Shield an allied hero.", "range": 8, "cast": 0.0, "cd": [11, -0.8], "mana": [55, 4], "shield": [70, 38], "ap": 0.45, "dur": 2.5},
-			{"name": "Daybreak", "kind": "nova", "desc": "Flare brightly: heal nearby allies and slow enemies.", "radius": 7.0, "cast": 0.25, "cd": [120, -16], "mana": [100, 0], "dmg": [120, 70], "ap": 0.5, "type": "magic", "slow": [0.45, 2.0], "ally_heal": [160, 100]},
+			{"name": "Daybreak", "kind": "nova", "desc": "Flare brightly: heal nearby allies, push enemies back and slow them.", "push": [2.4, 0.4], "radius": 7.0, "cast": 0.25, "cd": [120, -16], "mana": [100, 0], "dmg": [120, 70], "ap": 0.5, "type": "magic", "slow": [0.45, 2.0], "ally_heal": [160, 100]},
 		]},
 	"osk": {
 		"name": "Osk", "title": "the Bellringer", "role": "support", "style": "tank",

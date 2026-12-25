@@ -1,6 +1,8 @@
 class_name UnitView extends Node3D
-## Shows one Unit: picks the model, smooths movement between simulation steps, animates limbs.
+## Shows one Unit: picks the model, works out where it is right now between two simulation steps, animates limbs.
+## Heroes are drawn where their orders are taking them this instant, not where they were a step ago, so a click shows at once.
 var unit: Unit
+var world: World
 var body: Node3D
 var yaw := 0.0
 var walk := 0.0
@@ -16,6 +18,13 @@ var stride := 0.0
 var hurt := 0.0
 var strike_time := 0.3
 var stun := false
+var spot := Vector2.INF          # where the unit is drawn, on the ground
+var pace := Vector2.ZERO         # how fast it is drawn moving
+var dash_len := 0.0
+var backwards := false           # hopping away while still facing the enemy
+var gaze_at := 0.0
+var gaze: Unit
+var trot := Vector2(5.0, 0.6)    # minions and monsters: strides per unit of ground
 
 func setup(u: Unit, my_team: int) -> void:
 	unit = u
@@ -59,22 +68,76 @@ func setup(u: Unit, my_team: int) -> void:
 		add_child(light)
 	position = Vector3(u.pos.x, 0, u.pos.y)
 
+## The meshes that make up this unit, for outlines.
+func skins() -> Array[MeshInstance3D]:
+	return rig.skins if rig else ([mob] as Array[MeshInstance3D])
+
 func attack_anim() -> void:
 	swing = 0.0
-	strike_time = clampf(0.28 / maxf(0.1, unit.aspd_now), 0.16, 0.42)
+	var wind := minf(0.32, 0.24 / maxf(0.1, unit.aspd_now))
+	if world and unit.windup_end > world.t:
+		wind = unit.windup_end - world.t
+	strike_time = maxf(0.05, wind)
 	if rig:
-		rig.attack(minf(0.32, 0.24 / maxf(0.1, unit.aspd_now)))
+		rig.attack(wind, 1.0 / maxf(0.1, unit.aspd_now))
 
 func cast_anim(slot := 0, length := 0.25) -> void:
 	if rig:
-		rig.cast(slot, length)
+		if world and unit.casting() and unit.cast_end > world.t:
+			length = unit.cast_end - world.t
+		rig.cast(slot, length, unit.ability(slot).get("kind", "line"))
+
+## A hero is hit: rock away from the blow, harder for a bigger one.
+func hurt_anim(e: Dictionary) -> void:
+	if rig == null:
+		return
+	var from: Vector2 = unit.pos - e.u.pos if e.get("u") else -unit.facing
+	var push := from.normalized().rotated(yaw)
+	rig.hurt(push, clampf(0.12 + float(e.amount) / unit.max_hp * 6.0, 0.18, 1.3))
+
+## How fast and which way the rules are carrying this unit at this moment.
+func _heading() -> Vector2:
+	var u := unit
+	if u.dash_left > 0.0:
+		return u.dash_dir * float(u.ability(u.dash_slot).get("speed", 14.0))
+	if u.stunned(world.t) or u.rooted(world.t) or u.casting() or u.windup_target != null or u.recall_end > 0.0 or u.order == Unit.Order.IDLE:
+		return Vector2.ZERO
+	if u.target != null and u.order != Unit.Order.MOVE:
+		var to := u.target.pos - u.pos
+		if to.length() <= world.attack_reach(u, u.target):
+			return Vector2.ZERO
+		if u.path_i >= u.path.size() or u.repath_at == 0.0:
+			return to.normalized() * u.ms_now
+	if u.path_i >= u.path.size():
+		return Vector2.ZERO
+	return (u.path[u.path_i] - u.pos).normalized() * u.ms_now
+
+## Where the unit will be `ahead` seconds from now if nothing interrupts it. Never more than one step ahead.
+func _soon(ahead: float, v: Vector2) -> Vector2:
+	var u := unit
+	var left := v.length() * ahead
+	if u.dash_left > 0.0:
+		return u.pos + u.dash_dir * minf(left, u.dash_left)
+	var p := u.pos
+	if left <= 0.0 or u.path_i >= u.path.size():
+		return p + v * ahead
+	if u.target != null and u.order != Unit.Order.MOVE:
+		left = minf(left, maxf(0.0, p.distance_to(u.target.pos) - world.attack_reach(u, u.target)))
+	for i in range(u.path_i, u.path.size()):
+		var d := u.path[i] - p
+		var l := d.length()
+		if l > left:
+			return p + d / l * left
+		p = u.path[i]
+		left -= l
+	return p
 
 func sync(alpha: float, dt: float, shown: bool) -> void:
 	if dying >= 0.0:
 		dying += dt
 		if rig:
 			rig.dead_t = maxf(rig.dead_t, 0.0)
-			rig.speed = 0.0
+			rig.place(spot if spot != Vector2.INF else unit.pos, yaw, Vector2.ZERO, body.scale.x)
 			rig.animate(dt)
 			rig.mat.set_shader_parameter("dissolve", clampf((dying - 1.1) / 1.1, 0.0, 1.0))
 			return
@@ -87,33 +150,96 @@ func sync(alpha: float, dt: float, shown: bool) -> void:
 			mob.set_instance_shader_parameter("state", Vector4(0, clampf(dying / 1.5, 0.001, 1.0), maxf(0.0, 1.0 - dying * 2.5), 0))
 			visible = visible and dying < 1.5
 		return
+	if shown and not visible:
+		spot = Vector2.INF
 	visible = shown
 	if not shown:
 		return
-	var p := unit.prev.lerp(unit.pos, alpha)
-	position = Vector3(p.x, position.y, p.y)
 	if unit.kind == Unit.Kind.TOWER or unit.kind == Unit.Kind.CORE:
+		position = Vector3(unit.pos.x, position.y, unit.pos.y)
 		hurt = maxf(0.0, hurt - dt * 5.0)
 		mob.set_instance_shader_parameter("state", Vector4(hurt, 0, 1, 0))
 		light.light_energy = base_light * (1.0 + 0.10 * sin(Time.get_ticks_msec() * 0.011 + unit.id) + 0.06 * sin(Time.get_ticks_msec() * 0.023))
 		return
-	var old := yaw
-	yaw = lerp_angle(yaw, -unit.facing.angle(), minf(1.0, dt * 14.0))
-	body.rotation.y = yaw
-	var speed := (unit.pos - unit.prev).length() / World.DT
 	if rig:
-		rig.dashing = unit.dash_left > 0.0
-		rig.speed = 0.0 if rig.dashing else minf(speed, 7.0)
-		rig.turn = lerpf(rig.turn, wrapf(yaw - old, -PI, PI) / maxf(dt, 0.001), 0.2)
-		rig.channeling = unit.recall_end > 0.0
-		rig.stunned = stun
-		rig.animate(dt)
-		return
-	if mob:
-		walk = fposmod(walk + speed * dt * gait, TAU * 100.0)
-		stride = lerpf(stride, clampf(speed / 2.4, 0.0, 1.0), minf(1.0, dt * 10.0))
-		hurt = maxf(0.0, hurt - dt * 6.0)
-		swing = minf(1.0, swing + dt * (0.46 / strike_time if swing < 0.46 else 1.3))
-		mob.set_instance_shader_parameter("pose", Vector4(walk, stride, swing, fposmod(unit.id * 0.618, 1.0)))
-		mob.set_instance_shader_parameter("state", Vector4(hurt, 0, 1, 1 if stun else 0))
-		return
+		_sync_hero(alpha, dt)
+	else:
+		_sync_mob(alpha, dt)
+
+func _glide(goal: Vector2, v: Vector2, dt: float, grip: float) -> void:
+	if spot == Vector2.INF or spot.distance_to(goal) > 1.5:
+		spot = goal
+	spot = (spot + v * dt).lerp(goal, 1.0 - exp(-dt * grip))
+	position = Vector3(spot.x, position.y, spot.y)
+
+func _sync_hero(alpha: float, dt: float) -> void:
+	var u := unit
+	var v := _heading() if world else (u.pos - u.prev) / World.DT
+	var goal := _soon(alpha * World.DT, v) if world else u.prev.lerp(u.pos, alpha)
+	var shoved := (u.pos - u.prev) / World.DT
+	if v == Vector2.ZERO and shoved.length() > 5.0:       # thrown by someone else
+		v = shoved
+		goal = u.prev.lerp(u.pos, alpha)
+	_glide(goal, v, dt, 20.0)
+	# Dashing
+	var dash := u.dash_left > 0.0
+	if dash and not rig.dashing:
+		dash_len = maxf(0.1, u.dash_left)
+		backwards = rig.st.dash == "hop" and u.dash_dir.dot(Vector2(cos(yaw), -sin(yaw))) < 0.25
+	rig.dashing = dash
+	if dash:
+		rig.dash_u = clampf(1.0 - (u.dash_left - v.length() * alpha * World.DT) / dash_len, 0.0, 1.0)
+	else:
+		backwards = false
+	# Turning: the head and shoulders go first, the hips follow
+	var face := v.normalized() if v.length() > 0.3 and (dash or u.windup_target == null) else u.facing
+	var aim := -face.angle() + (PI if backwards else 0.0)
+	var old := yaw
+	var off := wrapf(aim - yaw, -PI, PI)
+	yaw = wrapf(yaw + clampf(off * (1.0 - exp(-dt * 19.0)), -dt * 17.0, dt * 17.0), -PI, PI)
+	body.rotation.y = yaw
+	rig.turn = lerpf(rig.turn, wrapf(yaw - old, -PI, PI) / maxf(dt, 0.001), 1.0 - exp(-dt * 14.0))
+	rig.look = lerp_angle(rig.look, _gaze(aim, dt), 1.0 - exp(-dt * 12.0))
+	rig.channeling = u.recall_end > 0.0
+	rig.stunned = stun
+	if rig.swing_t < rig.swing_wind - World.DT and u.windup_target == null:
+		rig.call_off()
+	if stun:
+		rig.interrupt()
+	rig.place(spot, yaw, v, body.scale.x)
+	rig.animate(dt)
+
+## Heroes watch what matters to them: whoever they are attacking, or the nearest enemy hero.
+func _gaze(aim: float, dt: float) -> float:
+	var ahead := wrapf(aim - yaw, -PI, PI)
+	gaze_at -= dt
+	if gaze_at <= 0.0 and world:
+		gaze_at = 0.2
+		gaze = unit.target if unit.target and unit.target.alive else null
+		if gaze == null:
+			var best := 9.0
+			for h in world.heroes:
+				if h.alive and h.team != unit.team and world.sees(unit.team, h) and h.pos.distance_to(unit.pos) < best:
+					best = h.pos.distance_to(unit.pos)
+					gaze = h
+	if gaze and gaze.alive and absf(ahead) < 0.6:
+		var to := wrapf(-(gaze.pos - spot).angle() - yaw, -PI, PI)
+		if absf(to) < 2.0:
+			return clampf(to, -1.2, 1.2) * 0.8
+	return clampf(ahead, -1.3, 1.3)
+
+func _sync_mob(alpha: float, dt: float) -> void:
+	var goal := unit.prev.lerp(unit.pos, alpha)
+	var v := (unit.pos - unit.prev) / World.DT
+	pace = pace.lerp(v, 1.0 - exp(-dt * 12.0))
+	var was := spot
+	_glide(goal, pace, dt, 16.0)
+	yaw = lerp_angle(yaw, -unit.facing.angle(), 1.0 - exp(-dt * 12.0))
+	body.rotation.y = yaw
+	var speed := pace.length() if was == Vector2.INF or dt <= 0.0 else was.distance_to(spot) / dt
+	walk = fposmod(walk + speed * dt * gait, TAU * 100.0)
+	stride = lerpf(stride, clampf(speed / 2.4, 0.0, 1.0), 1.0 - exp(-dt * 10.0))
+	hurt = maxf(0.0, hurt - dt * 6.0)
+	swing = minf(1.0, swing + dt * (0.46 / strike_time if swing < 0.46 else 1.3))
+	mob.set_instance_shader_parameter("pose", Vector4(walk, stride, swing, fposmod(unit.id * 0.618, 1.0)))
+	mob.set_instance_shader_parameter("state", Vector4(hurt, 0, 1, 1 if stun else 0))
