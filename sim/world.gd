@@ -1739,7 +1739,7 @@ func _notice(u: Unit) -> void:
 			var d := at.distance_to(p) - v.radius
 			if d < 2.4:
 				u.near.append(v)
-				if d < u.radius + (0.3 if v.kind != Unit.Kind.HERO else 1.2) and not (hero and v.kind == Unit.Kind.MINION):
+				if d < u.radius + (0.3 if v.kind != Unit.Kind.HERO else 1.7) and not (hero and v.kind == Unit.Kind.MINION):
 					u.touch.append(v)      # minions make room for heroes, not the other way round
 
 ## Bends a walk around bodies in the way, along the edge of their circle, so nobody walks through anybody.
@@ -1841,7 +1841,7 @@ func _make_room(u: Unit) -> void:
 	for v in u.touch:
 		if v.kind != Unit.Kind.HERO or v.team != u.team or not v.alive or v.dash_left > 0.0 or v.vel.distance_squared_to(u.vel) > 6.0:
 			continue
-		var o := u.pos - v.pos
+		var o := (u.pos - v.pos) * Vector2(1.0, 0.7)      # whoever stands behind is hidden from farther away than whoever stands beside
 		var d := o.length()
 		if d < ROOM:
 			drift += (o / d if d > 0.01 else Vector2.RIGHT.rotated(u.id * 2.4)) * (ROOM - d) * (2.0 if v.is_player else 1.0)

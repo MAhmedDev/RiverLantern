@@ -102,7 +102,7 @@ func _overlaps(w: World, c: Dictionary, dt: float) -> void:
 		if w.t - a.last_hero_hit < 2.0:
 			c.fight_s += dt
 			for b: Unit in heroes:
-				if b != a and b.team == a.team and a.pos.distance_to(b.pos) < 1.3:
+				if b != a and b.team == a.team and ((a.pos - b.pos) * Vector2(1.0, 0.7)).length() < 1.3:
 					c.crowded += dt
 					break
 		hit = false
