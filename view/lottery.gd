@@ -58,6 +58,7 @@ func news(e: Dictionary) -> void:
 			game.sfx.play("jackpot", 0.75 if e.team == game.my_team else 0.45, 1.0 if e.team == game.my_team else 0.84)
 			game.say(e.u, "lotto", 1.0)
 			if game._seen(p):
+				game.neighbours.cheer(p, 16.0)
 				game.fx.scraps(p, "pasquale", 14, 6.0, 0.6)
 				game.fx.firework(p, Game.TEAM_COLOR[e.team], 0.1, 4.0)
 				game.fx.firework(p + Vector2(1.2, 0.4), gold, 0.35, 5.0)

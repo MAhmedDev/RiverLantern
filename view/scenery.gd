@@ -6,6 +6,7 @@ const RES := 2                 # height samples per world unit
 const CHUNK := 20.0
 
 static var _tex: Dictionary = {}
+var city: City
 var map: GameMap
 var quality := 1               # 0 low, 1 high, 2 ultra
 var hw := 0
@@ -433,7 +434,7 @@ func _plant() -> void:
 	var shades := {"orange": tree_mesh(2, 2.7, 1.15, bark, leaf_shade, true), "pine": umbrella_mesh(3, 5.6, 2.5, bark, leaf_shade), "cypress": cypress_mesh(4, 4.6, 0.62, bark, leaf_shade)}
 	var tints := {"orange": Color(0.20, 0.42, 0.10), "pine": Color(0.17, 0.32, 0.12), "cypress": Color(0.10, 0.24, 0.11)}
 	var bins := {}
-	var city := City.new()
+	city = City.new()
 	city.build(self)
 	for t: Array in city.trees:
 		var p: Vector2 = t[0]

@@ -34,6 +34,8 @@ var gw := GameMap.W + M * 2
 var gh := GameMap.H + M * 2
 var lots := 0
 var lamps: Array = []                  # [place, reach, strength]: light on the ground and walls once it is dark
+var tables: Array[Vector2] = []        # cafe tables, for people to sit at
+var corners: Array[Vector2] = []       # empty bits of pavement by a street, for people to stand on
 var trees: Array = []                  # [place, kind]: planted by Scenery
 
 func build(s: Scenery) -> void:
@@ -417,10 +419,13 @@ func _street() -> void:
 				_crates(p, g)
 			elif t < 0.13:
 				_table(p, g)
+				tables.append(p)
 			elif t < 0.17 and d < 1.1:                  # a stone post
 				_turned(p, g, [[0.0, 0.15], [0.42, 0.12], [0.52, 0.09], [0.56, 0.0]], 8, Color(0.58, 0.54, 0.50))
 			elif t < 0.185:
 				_turned(p, g, [[0.0, 0.19], [0.22, 0.24], [0.44, 0.19], [0.44, 0.0]], 9, Color(0.48, 0.30, 0.17))
+			elif t < 0.205 and d < 1.6:
+				corners.append(p)
 
 ## A cast-iron street lamp with two globes.
 func _lamp(p: Vector2, g: float) -> void:
@@ -451,13 +456,14 @@ func _crates(p: Vector2, g: float) -> void:
 		_box(q, Vector2(0.24, 0.18), g + (0.28 if k == 2 else 0.0), g + (0.54 if k == 2 else 0.26), Color(0.70, 0.52, 0.30).darkened(rng.randf() * 0.2), PLAIN, LEAF if rng.randf() < 0.6 else -1, _pick([Color(0.88, 0.14, 0.08), Color(0.98, 0.78, 0.12), Color(0.30, 0.54, 0.16)]), rng.randf() * 0.8)
 
 func _table(p: Vector2, g: float) -> void:
-	_bar(Vector3(p.x, g, p.y), Vector3(p.x, g + 0.44, p.y), 0.03, Color(0.16, 0.16, 0.17), STEEL)
-	_turned(p, g + 0.43, [[0.0, 0.30], [0.035, 0.30], [0.036, 0.0]], 10, Color(0.92, 0.90, 0.86))
+	const K := 1.4
+	_bar(Vector3(p.x, g, p.y), Vector3(p.x, g + 0.44 * K, p.y), 0.04, Color(0.16, 0.16, 0.17), STEEL)
+	_turned(p, g + 0.43 * K, [[0.0, 0.30 * K], [0.035 * K, 0.30 * K], [0.036 * K, 0.0]], 12, Color(0.92, 0.90, 0.86))
 	for k in 2:
-		var q := p + Vector2(0.42 if k == 0 else -0.42, rng.randf_range(-0.1, 0.1))
-		_box(q, Vector2(0.12, 0.12), g + 0.22, g + 0.26, Color(0.74, 0.20, 0.14))
-		_box(q + Vector2(0.11 if k == 0 else -0.11, 0), Vector2(0.015, 0.12), g + 0.26, g + 0.52, Color(0.74, 0.20, 0.14))
-	_turned(p + Vector2(0.08, 0.05), g + 0.466, [[0.0, 0.04], [0.05, 0.05], [0.05, 0.0]], 6, Color(0.98, 0.97, 0.94))
+		var q := p + Vector2(0.44 * K if k == 0 else -0.44 * K, rng.randf_range(-0.1, 0.1) * 0.3)
+		_box(q, Vector2(0.12, 0.12) * K, g + 0.20 * K, g + 0.24 * K, Color(0.74, 0.20, 0.14))
+		_box(q + Vector2(0.13 * K if k == 0 else -0.13 * K, 0), Vector2(0.015, 0.12) * K, g + 0.24 * K, g + 0.54 * K, Color(0.74, 0.20, 0.14))
+	_turned(p + Vector2(0.08, 0.05), g + 0.466 * K, [[0.0, 0.05], [0.06, 0.065], [0.06, 0.0]], 7, Color(0.98, 0.97, 0.94))
 
 ## The hiding places: rows of sheets hung out to dry across the way. They thin out round whoever stands among them.
 func _washing_lines() -> void:

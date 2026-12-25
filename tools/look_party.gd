@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of short-lived things in a real match: impacts with their debris, bubbles, a falling oven, the end.
-## -- out=/dir only=scraps|bubble|tower|end|birds|ride|quay|boats|lotto|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
+## -- out=/dir only=scraps|bubble|tower|end|birds|ride|quay|boats|lotto|folk|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
 func _initialize() -> void:
 	var o := {"out": "", "skip": "0", "only": "scraps"}
 	for a in OS.get_cmdline_user_args():
@@ -90,6 +90,14 @@ func _initialize() -> void:
 			g.focus = World.LOTTO_SPOTS[w.lotto.lane]
 			await _shot(1.0, "%s/lotto0.png" % o.out)
 			await _on(1.4, "%s/lotto1.png" % o.out)
+		"folk":                                  # the neighbours, at rest and cheering
+			g.zoom = 14.0
+			var f: Dictionary = g.neighbours.folk[int(o.get("who", "0"))]
+			print("FOLK ", g.neighbours.folk.size(), " ", g.neighbours.folk.map(func(q: Dictionary) -> String: return "%s(%d,%d)" % [q.kind, q.at.x, q.at.y]))
+			g.focus = f.at
+			await _shot(0.5, "%s/folk0.png" % o.out)
+			g.neighbours.cheer(f.at)
+			await _on(1.0, "%s/folk1.png" % o.out)
 		"hint":
 			g.locked = true
 			g.hud.shop_open = false

@@ -24,6 +24,7 @@ var shot_views: Dictionary = {}
 var zone_views: Dictionary = {}
 var cafe_views: Array = []
 var lottery: Lottery
+var neighbours: Neighbours
 var traffic: Traffic
 var fog_now := PackedFloat32Array()
 var fog_goal := PackedFloat32Array()
@@ -80,6 +81,9 @@ func _ready() -> void:
 	lottery = Lottery.new()
 	lottery.game = self
 	add_child(lottery)
+	neighbours = Neighbours.new()
+	neighbours.game = self
+	add_child(neighbours)
 	var pigeons := Pigeons.new()
 	pigeons.game = self
 	add_child(pigeons)
@@ -611,6 +615,7 @@ func _consume_events() -> void:
 					say(e.u, "kill", 0.85)
 				if shown(e.v):
 					fx.pillar(e.v.pos, Game.TEAM_COLOR[1 - e.v.team], 5.0, 0.9)
+					neighbours.cheer(e.v.pos)
 				if e.v == me:
 					sfx.play("death", 0.9)
 				else:
@@ -622,6 +627,7 @@ func _consume_events() -> void:
 					fx.firework(e.v.pos + Vector2.from_angle(i * 2.1) * 2.5, Game.TEAM_COLOR[1 - e.v.team] if i != 1 else Color(1.0, 0.85, 0.45), 0.5 + i * 0.35)
 				if e.u and e.u.kind == Unit.Kind.HERO:
 					say(e.u, "oven", 1.0)
+				neighbours.cheer(e.v.pos, 18.0)
 				sfx.play("tower_fall", 0.8)
 			"spawn":
 				hud.announce("%s is singing in the harbour" % Game.SIREN if e.key == "siren" else "%s has woken up" % Game.MOUNTAIN, Color(0.6, 1.0, 0.7) if e.key == "siren" else Color(0.6, 0.8, 1.0))

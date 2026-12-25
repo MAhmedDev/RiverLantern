@@ -63,3 +63,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   moored boats moved out of the scooters' way. Balance: every role has two heroes, so win rates are duels. After the second round the
   marksmen stand at 52-48 and the supports at 54-46; Concetta still beat Gennaro 2 to 1, so her third hit went from 5% to 4% and his
   last crust from 18% to 22%.
+- Step 4, neighbours (`view/neighbours.gd`): card players at every second cafe table, and on the corners people sweeping, playing the squeezebox
+  or waving a flag, on pavements no hero can reach. They cheer when somebody falls, an oven goes out or a number is drawn, only where the
+  player can see it. Tables made larger to fit them. `play.sh` says when an update brought models that are not built yet.
