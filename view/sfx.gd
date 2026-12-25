@@ -6,7 +6,10 @@ var music: AudioStreamPlayer
 var focus := Vector2.ZERO
 var volume := 0.8
 var last: Dictionary = {}
-var beds: Dictionary = {}       # name -> [player, how loud now, how loud it should be]: the sea and the street, which never stop
+var beds: Dictionary = {}       # name -> [player, how loud now, how loud it should be]: the sea and the street, which never stop, and the corner musicians
+var music_vol := 0.4
+var duck := 0.0                 # how far the music steps back for a corner musician, 0 to 1
+var duck_to := 0.0
 
 func _ready() -> void:
 	for f: String in ["hit", "hit_big", "shoot", "tower_shot", "cast_magic", "cast_phys", "dash", "burst", "ult", "heal", "gold", "level", "kill", "death", "tower_fall", "cafe", "kick", "splat", "scooter", "miao", "squawk", "flutter", "bell", "rattle", "jackpot", "shatter", "drum", "piano", "boss", "recall", "click", "buy", "horn", "win", "lose"]:
@@ -21,7 +24,7 @@ func _ready() -> void:
 	m.loop_end = int(m.get_length() * m.mix_rate)
 	music.stream = m
 	add_child(music)
-	for f: String in ["sea", "street", "rain"]:
+	for f: String in ["sea", "street", "rain", "zampogna", "organetto"]:
 		var s: AudioStreamWAV = load("res://audio/%s.wav" % f)
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_end = int(s.get_length() * s.mix_rate)
@@ -37,6 +40,12 @@ func surround(sea: float, street: float) -> void:
 	beds.sea[2] = sea * 0.34
 	beds.street[2] = street * 0.30
 
+## Somebody is playing near here: the bagpipes or the squeezebox, k is how near, 0 to 1.
+func corner(tune: String, k: float) -> void:
+	for f: String in ["zampogna", "organetto"]:
+		beds[f][2] = k * 0.30 if f == tune else 0.0
+	duck_to = k
+
 func rain(k: float) -> void:
 	beds.rain[2] = k * 0.42
 
@@ -51,10 +60,17 @@ func _process(dt: float) -> void:
 				p.play()
 		elif p.playing:
 			p.stop()
+	if not is_equal_approx(duck, duck_to):
+		duck = move_toward(lerpf(duck, duck_to, 1.0 - exp(-dt * 1.5)), duck_to, 0.0005)
+		_music_level()
 
-func set_levels(master: float, music_vol: float) -> void:
+func _music_level() -> void:
+	music.volume_db = linear_to_db(maxf(0.0001, music_vol * 0.5 * (1.0 - 0.8 * duck * minf(1.0, volume * 4.0))))
+
+func set_levels(master: float, music_vol_: float) -> void:
 	volume = master
-	music.volume_db = linear_to_db(maxf(0.0001, music_vol * 0.5))
+	music_vol = music_vol_
+	_music_level()
 	if music_vol > 0.01 and not music.playing:
 		music.play()
 	elif music_vol <= 0.01:

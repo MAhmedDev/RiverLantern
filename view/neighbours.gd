@@ -2,6 +2,7 @@ class_name Neighbours extends Node3D
 ## People who live here: card players at the cafe tables, and somebody sweeping, playing or shouting on the corners. They stand on
 ## the pavements, where no hero can walk, and only cheer at what the player can see for themselves.
 const STANDING := 20
+const PLAYS := 45.0            # seconds a musician plays, and then rests
 const NEAR := 26.0             # only those this close to the middle of the picture are kept moving
 var game: MatchView
 var umbrellas: MultiMesh
@@ -111,6 +112,8 @@ func _shelter(since: float) -> void:
 func _process(_dt: float) -> void:
 	var t := game.world.t + game.acc
 	_shelter(t - game.weather.starts)
+	var tune := ""
+	var near := 0.0
 	for f in folk:
 		if f.at.distance_squared_to(game.focus) > NEAR * NEAR:
 			continue
@@ -121,8 +124,15 @@ func _process(_dt: float) -> void:
 				pose.x = t * 3.2 + s * 9.0
 				pose.y = 0.9 * smoothstep(-0.3, 0.2, sin(t * 0.35 + s * 6.0))       # and then a rest on the broom
 			"musician", "zampognaro":
-				pose.x = t * 5.4
-				pose.y = 0.55
+				if fposmod(t / PLAYS + s * 2.0, 2.0) < 1.0:
+					pose.x = t * 5.4
+					pose.y = 0.55
+					var k := clampf(1.2 - f.at.distance_to(game.focus) / 14.0, 0.0, 1.0)
+					if k > near:
+						near = k
+						tune = "zampogna" if f.kind == "zampognaro" else "organetto"
+				else:                                    # out of breath
+					pose.y = 0.06
 			"player":                                    # a card goes down now and then
 				pose.z = clampf(fposmod(t * 0.9 + s * 11.0, 7.0), 0.3, 1.0)
 		var since: float = t - f.cheer
@@ -131,3 +141,4 @@ func _process(_dt: float) -> void:
 			pose.x = since * 12.0
 			pose.y = 0.35
 		f.node.set_instance_shader_parameter("pose", pose)
+	game.sfx.corner(tune, near)

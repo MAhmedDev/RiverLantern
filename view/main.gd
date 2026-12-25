@@ -110,6 +110,7 @@ func _make_portraits() -> void:
 
 func show_menu() -> void:
 	sfx.surround(0.6, 0.25)
+	sfx.corner("", 0.0)
 	menu = Menu.new()
 	menu.main = self
 	var layer := CanvasLayer.new()

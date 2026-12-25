@@ -137,3 +137,42 @@ print("wrote", len(os.listdir(OUT)), "files")
 D = 12.0; wet = hiss(D, 700, 5200) * .55 * slow(D, .5, .75, 1) + hiss(D, 200, 800) * .22 * slow(D, .8, .5, 1)
 for i in range(420): at = int(rng.uniform(0, D - .1) * SR); p = noise(.02, .003, .06, .5) * rng.uniform(.05, .35) ** 1.5 * 1.6; wet[at:at + len(p)] += p
 save("rain", half(loop(wet, int(SR * 1.5))), .5, SR // 2)
+
+# The corner musicians: two tunes of our own, each a loop. One breath from beginning to end, so the notes are one line with a moving pitch, not separate sounds.
+def reed(notes, eighth, amps, wobble=.003, grace=1.12, glide=.012):
+    """notes: [(name or '-' for a rest, eighths)]. A bagpipe cannot stop between two equal notes, so a flick of a higher one parts them."""
+    f, a, last, at, done = [], [], None, 0.0, 0
+    for n, e in notes:
+        at += e; L = int(round(at * eighth * SR)) - done; done += L; p = np.full(L, hz(n) if n != "-" else (f[-1][-1] if f else 440.0)); v = np.full(L, 0.0 if n == "-" else 1.0)
+        if n == last: p[:int(.045 * SR)] *= grace
+        f.append(p); a.append(v); last = n
+    f, a = np.concatenate(f), np.concatenate(a); w = int(glide * SR); box = np.ones(w) / w
+    f = np.convolve(np.pad(f, w, "edge"), box, "same")[w:-w]; a = np.convolve(np.pad(a, w, "edge"), box, "same")[w:-w]
+    x = np.arange(len(f)) / SR; ph = 2 * np.pi * np.cumsum(f * (1 + wobble * np.sin(2 * np.pi * 5.1 * x))) / SR
+    return a * sum(k * np.sin((i + 1) * ph + i * i * .7) for i, k in enumerate(amps))
+def line(s): return [(q.split(":")[0], float(q.split(":")[1])) for q in s.split()]
+# Pastorale for the bagpipes, 12/8, slow: two pipes a third or a sixth apart over a drone on A and E
+HI = line("E5:3 C#5:2 D5:1 E5:3 A5:3  F#5:2 E5:1 D5:2 E5:1 C#5:6  D5:2 E5:1 F#5:2 D5:1 E5:3 C#5:3  B4:2 C#5:1 D5:2 B4:1 A4:6  C#5:2 C#5:1 D5:2 E5:1 F#5:3 A5:3  G5:2 F#5:1 E5:2 D5:1 C#5:2 B4:1 A4:3")
+LO = line("C#5:3 A4:2 B4:1 C#5:3 E5:3  D5:2 C#5:1 B4:2 C#5:1 A4:6  B4:2 C#5:1 D5:2 B4:1 C#5:3 A4:3  G#4:2 A4:1 B4:2 G#4:1 E4:6  A4:2 A4:1 B4:2 C#5:1 D5:3 F#5:3  E5:2 D5:1 C#5:2 B4:1 A4:2 G#4:1 E4:3")
+def around(notes, more):                      # a little of the beginning again, for loop() to lay over the start
+    out, left = list(notes), more
+    for n, e in notes:
+        if left <= 0: break
+        out.append((n, min(e, left))); left -= e
+    return out
+EI = .335; nasal = [.55, .9, 1.0, .8, .75, .5, .42, .30, .24, .16, .12, .08]; hum = [1.0, .7, .6, .45, .35, .25, .16, .10, .07]
+y = reed(around(HI, 2), EI, nasal) * .30 + reed(around(LO, 2), EI * 1.0, nasal[:9], .002) * .22; beats = sum(e for n, e in HI) + 2
+for n, k in (("A2", .24), ("E3", .15), ("A3", .13)): y = y + (reed([(n, beats)], EI, hum, .0012) * k)[:len(y)] * (1 + .06 * np.sin(2 * np.pi * .9 * np.arange(len(y)) / SR))
+save("zampogna", half(loop(np.tanh(y * .9), int(2 * EI * SR))), .5, SR // 2)
+# A jig for the squeezebox, 6/8, quick: melody in thirds, bellows that lean on the beat, bass and chord in turn
+EI = .158; P1 = "A4:1 C5:1 E5:1 A5:2 G5:1  F5:1 E5:1 D5:1 E5:3  D5:1 E5:1 F5:1 G5:2 E5:1  C5:1 D5:1 B4:1 A4:2 E4:1  "; P2 = "A4:1 C5:1 E5:1 A5:2 B5:1  C6:1 B5:1 A5:1 G5:3  F5:1 A5:1 F5:1 E5:1 C5:1 A4:1  B4:1 C5:1 G#4:1 A4:3  "; P3 = "C5:2 E5:1 G5:2 E5:1  F5:1 G5:1 A5:1 G5:3  E5:2 G5:1 F5:1 E5:1 D5:1  E5:1 D5:1 B4:1 C5:3  D5:1 F5:1 A5:1 F5:2 D5:1  C5:1 E5:1 A5:1 E5:2 C5:1  B4:1 D5:1 F5:1 E5:1 D5:1 B4:1  A4:2 A4:1 A4:3  "
+J1 = line(P1 + P2 + P3); under = {"A4": "E4", "B4": "G#4", "C5": "A4", "D5": "B4", "E5": "C5", "F5": "D5", "G5": "E5", "A5": "C5", "B5": "G5", "C6": "E5", "E4": "C4", "G#4": "E4"}; J2 = [(under[n], e) for n, e in J1]
+box_ = [1.0, .55, .62, .30, .34, .16, .16, .07, .05]; y = reed(around(J1, 3), EI, box_, .004, 1.0, .006) * .30 + reed(around(J2, 3), EI, box_[:6], .005, 1.0, .006) * .17
+x = np.arange(len(y)) / SR; two = np.fmod(x, 3 * EI) / (3 * EI); y = y * (.62 + .38 * np.exp(-two * 2.2)) * np.minimum(1, two * 30 + .35)
+bars = "Am Am C Am Am C F E7 C F C G Dm Am E7 Am".split()
+for i, ch in enumerate(bars):
+    c4 = CH[ch].split()
+    for q, (ns, v) in enumerate(((c4[:1], .30), (c4[1:], .11), (c4[1:2], .24), (c4[1:], .11))):
+        a0 = (i * 6 + (0, 2, 3, 5)[q]) * EI; d = EI * (1.5 if q % 2 == 0 else .8); s0 = int(a0 * SR)
+        for n in ns: p = reed([(n, 1)], d, box_[:7], .003); p = p * np.minimum(1, np.arange(len(p))[::-1] / 900) * np.minimum(1, np.arange(len(p)) / 400) * v; p = p[:max(0, len(y) - s0)]; y[s0:s0 + len(p)] += p
+save("organetto", half(loop(np.tanh(y * .8), int(3 * EI * SR))), .5, SR // 2)
