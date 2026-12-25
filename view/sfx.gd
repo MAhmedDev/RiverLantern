@@ -242,6 +242,10 @@ func _start(n: String, pos: Vector2, gain := 1.0, pitch := 1.0, rank := -1, foll
 func _free_player(rank: int, placed: bool) -> Node:
 	for i in range(0 if placed else POOL, POOL if placed else pool.size()):
 		if not pool[i].playing:
+			for h in active:
+				if h.p == pool[i]:      # it has just finished and is still on the list
+					active.erase(h)
+					break
 			return pool[i]
 	var worst: Heard = null
 	for h in active:
@@ -502,7 +506,7 @@ func _hurt(e: Dictionary) -> void:
 	if u == null or not view.shown(v):
 		return
 	if u.kind == Unit.Kind.HERO and v.kind == Unit.Kind.HERO and v.pos.distance_to(focus) < half * 1.4:
-		heat += e.amount / maxf(1.0, v.max_hp) * (2.0 if u == me or v == me else 1.0)
+		heat += e.amount / maxf(1.0, v.max_hp) * (1.5 if u == me or v == me else 1.0)
 	if v.kind == Unit.Kind.CORE:
 		var ours := v.team == view.my_team
 		_start("core_hurt", v.pos, 0.8, 1.0, 3, null, 0.15 if ours else 0.0)
@@ -816,7 +820,7 @@ func _feel() -> String:
 	for m in w.monsters:
 		if m.alive and m.key in ["mire", "king"] and w.t - m.last_hurt < 6.0 and m.pos.distance_to(focus) < half * 1.3 and view.shown(m):
 			return "boss"
-	if heat > (0.10 if mood == "fight" else 0.28):
+	if heat > (0.18 if mood == "fight" else 0.42):      # trading blows in a lane stays under this, a fight for a kill goes over it
 		return "fight"
 	var me := view.me
 	if foes_near > 0 or aimed or heat > 0.1 or (me and me.alive and me.hp_frac() < 0.35) or w.t - w.cores[view.my_team].last_hurt < 8.0:

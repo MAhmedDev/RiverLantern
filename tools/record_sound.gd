@@ -27,6 +27,7 @@ func _run() -> void:
 	var seen := {}
 	var mood := ""
 	var most := 0
+	var heat: Array[float] = []
 	var cost := 0.0
 	var frames := 0
 	var t0 := Time.get_ticks_msec()
@@ -42,6 +43,9 @@ func _run() -> void:
 				seen[h.get_instance_id()] = h
 				log.store_line("%.2f  %s  rank %d  %.1f dB  %s" % [now, h.name, h.rank, h.p.volume_db, h.p.bus])
 		most = maxi(most, s.active.size())
+		heat.append(s.heat)
+		if fmod(now, 1.0) < 0.02:
+			log.store_line("%.2f  heat: %.2f  t %.0f  kills %s" % [now, s.heat, main.match_view.world.t if main.match_view else 0.0, main.match_view.world.team_kills if main.match_view else []])
 		if main.match_view and main.match_view.over:
 			break
 		var a := Time.get_ticks_usec()
@@ -53,5 +57,6 @@ func _run() -> void:
 	rec.get_recording().save_to_wav(opts.out)
 	log.store_line("sounds %d  most at once %d  match time %.0f" % [seen.size(), most, main.match_view.world.t if main.match_view else 0.0])
 	print("saved %s  sounds %d  most at once %d  %.0f us a frame" % [opts.out, seen.size(), most, cost / maxi(1, frames)])
-	print("seconds of each mood: ", share)
+	heat.sort()
+	print("seconds of each mood: ", share, "  heat at 50, 75, 90, 95, 99%: ", [0.5, 0.75, 0.9, 0.95, 0.99].map(func(q: float) -> float: return snappedf(heat[int(q * (heat.size() - 1))], 0.01)))
 	quit()

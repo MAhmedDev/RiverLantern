@@ -116,6 +116,9 @@ def defeat():
     for at in (0, 6.8): T.add(at, unit(bronze(hz("D3") if at == 0 else hz("A2"), 6.0, .004, .0008)), .30, .2, .003)
     return T.done(.42, 3.2, loop=False)
 R = {"stem_calm": calm, "stem_lead": lead, "stem_tension": tension, "stem_fight": fight, "stem_boss": boss, "music_victory": victory, "music_defeat": defeat}
-def make(name): seed(name); y = R[name](); return os.path.basename(write(os.path.join(OUT, name), finish(y, name), True)), y.shape[1] / SR
+def make(name):
+    seed(name); y = R[name]()
+    if name.startswith("music_"): y = y[:, :np.nonzero(np.abs(y).max(0) > np.abs(y).max() * .002)[0][-1]]
+    return os.path.basename(write(os.path.join(OUT, name), finish(y, name), True)), y.shape[1] / SR
 if __name__ == "__main__":
     with Pool(int(os.environ.get("JOBS", "4"))) as p: [print(*x) for x in p.imap(make, [k for k in R if len(sys.argv) < 2 or k in sys.argv[1:]])]
