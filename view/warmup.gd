@@ -3,7 +3,7 @@ class_name Warmup
 ## background on the other cores (tools/web_head.js), so that the first match does not stand still for half a minute.
 ## A shader that is missing here does no harm: it is translated when it is first drawn, and the match waits for it.
 const ONE_BY_ONE := ["terrain", "landmark", "water", "falls", "paving", "tracks", "den", "disc", "marker", "seen", "through", "bolt", "beam", "tell", "thread", "wisp"]
-const IN_SWARMS := ["leaf", "stone", "pigeon", "halo", "lantern", "lantern_glow", "leaf_fall", "rain"]
+const IN_SWARMS := ["leaf", "stone", "pigeon", "halo", "lantern", "lantern_glow", "petals", "fireflies", "rain"]
 const BOTH := ["city", "umbrella"]
 static var _kept: Array[Material] = []
 static var _asked := false            # the page has been told everything a match needs

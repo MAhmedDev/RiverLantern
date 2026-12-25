@@ -14,8 +14,8 @@ var hh := 0
 var height := PackedFloat32Array()
 var wall_dist := PackedFloat32Array()
 var plant_mats: Array[ShaderMaterial] = []
-var leaves: GPUParticles3D
-var flies: GPUParticles3D
+var leaves: GeometryInstance3D        # GPUParticles3D, and in a browser Drift
+var flies: GeometryInstance3D
 var sun: DirectionalLight3D
 var rng := RandomNumberGenerator.new()
 var world: World                # read only: the hour, who has fallen, whose Great Oven still burns
@@ -581,6 +581,12 @@ func _spin(s: float) -> Basis:
 # ---------------------------------------------------------------- air: leaves, fireflies
 
 func _air() -> void:
+	if plain:
+		leaves = Drift.make("petals", 90, Vector2(0.19, 0.15))
+		flies = Drift.make("fireflies", 46, Vector2(0.09, 0.09))
+		add_child(leaves)
+		add_child(flies)
+		return
 	leaves = GPUParticles3D.new()
 	leaves.amount = 90
 	leaves.lifetime = 9.0
