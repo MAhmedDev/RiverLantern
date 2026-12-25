@@ -218,10 +218,14 @@ func _test_run() -> void:
 			get_tree().quit()
 
 func _seek(w: World, what: String) -> Vector2:
-	var stop := w.t + 900.0
+	var stop := w.t + (900.0 if what != "win" else 3600.0)
 	while w.t < stop and w.winner < 0:
 		w.step()
+		if w.winner >= 0:           # until=win: the last moment of the match
+			return w.cores[1 - w.winner].pos
 		w.events.clear()
+		if what == "win":
+			continue
 		if what == "tower":
 			for s in w.structures:
 				if s.alive and s.kind == Unit.Kind.TOWER and s.target and s.target.kind == Unit.Kind.HERO and s.target.hp_frac() > 0.5:

@@ -26,6 +26,7 @@ var cafe_views: Array = []
 var lottery: Lottery
 var tally := {"coffee": {}, "bonk": {}, "lotto": {}}      # hero id -> how often, for the prizes at the end
 var neighbours: Neighbours
+var ruins: Ruins
 var traffic: Traffic
 var fog_now := PackedFloat32Array()
 var fog_goal := PackedFloat32Array()
@@ -82,6 +83,9 @@ func _ready() -> void:
 	lottery = Lottery.new()
 	lottery.game = self
 	add_child(lottery)
+	ruins = Ruins.new()
+	ruins.game = self
+	add_child(ruins)
 	neighbours = Neighbours.new()
 	neighbours.game = self
 	add_child(neighbours)
@@ -142,6 +146,7 @@ func _process(dt: float) -> void:
 	var alpha := clampf(acc / World.DT, 0.0, 1.0)
 	_lap("sim")
 	_sync_units(alpha, dt * _flow() if not over else dt)
+	ruins.tick(dt * _flow() if not over else dt)
 	_lap("units")
 	_camera(dt)
 	pointer.refresh(dt)
@@ -272,7 +277,8 @@ func _sync_units(alpha: float, dt: float) -> void:
 				add_child(v)
 				v.setup(u, my_team if me else -1)
 				views[u.id] = v
-			v.stun = u.stunned(world.t)
+			v.stun = u.stunned(world.t) and not over
+			v.party = 0 if world.winner < 0 or not over or u.kind == Unit.Kind.MONSTER else (1 if u.team == world.winner else -1)
 			v.sync(alpha, dt, shown(u))
 			if u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE and v.visible:
 				v.position.y = lerpf(v.position.y, scenery.foot_y(u.pos), minf(1.0, dt * 12.0))
@@ -689,9 +695,13 @@ func _consume_events() -> void:
 					sfx.play("buy", 0.7)
 			"win":
 				over = true
-				bow = world.cores[1 - e.team].pos
+				var oven: Vector2 = world.cores[1 - e.team].pos
+				bow = oven
+				var near: Array = world.heroes.filter(func(h: Unit) -> bool: return h.alive and h.team == e.team and h.pos.distance_to(oven) < 14.0)
+				for h: Unit in near:            # the winners belong in the picture as well
+					bow += (h.pos - oven) * 0.55 / near.size()
 				for i in 16:
-					fx.firework(bow + Vector2.from_angle(i * 2.4) * (2.5 + fposmod(i * 1.7, 4.0)), Game.TEAM_COLOR[e.team] if i % 3 else Color(1.0, 0.85, 0.45), 0.3 + i * 0.33, 4.5 + fposmod(i * 0.9, 2.0))
+					fx.firework(oven + Vector2.from_angle(i * 2.4) * (2.5 + fposmod(i * 1.7, 4.0)), Game.TEAM_COLOR[e.team] if i % 3 else Color(1.0, 0.85, 0.45), 0.3 + i * 0.33, 4.5 + fposmod(i * 0.9, 2.0))
 				hud.show_result(e.team == my_team)
 				sfx.play("win" if e.team == my_team else "lose", 0.9)
 				finished.emit(world)

@@ -86,3 +86,7 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   with poles, a cloth and sloping crates, and `view/paving.gd`: chalk drawings, manhole covers and gutters in one mesh, from `tools/make_chalk.py`.
 - Step 4, models: Mimì plays the mandolin (`Rig._play`: it hangs on the chest, both hands are put on it, a shot is one hard strum) instead of aiming it, and
   has a right hand again: a hand buried in a prop vanishes in the sculpt, so the mandolin is sculpted beside it. Carmela's shorts are slimmer.
+- Step 4, the end of a match: winners jump and wave to the camera, losers look at the ground (`party` in `UnitView` and `Rig`; `act=cheer|sulk` in `look_motion.gd`),
+  the camera takes in the winners as well as the oven, and `until=win` in the game's test options goes straight there. An oven that is put out leaves a ruin with
+  cooling embers and smoke (`view/ruins.gd`, sculpts `ruin0`, `ruin1`). Low, because people may walk through it.
+- Balance over 120 matches with the fifteen: only the carries were off, the rest 44% to 57%. Mimi 64% (attack damage 60 to 59, tempo 4% to 3%), Gaetano 39% (a little health and damage, stronger burn).

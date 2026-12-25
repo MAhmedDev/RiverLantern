@@ -547,7 +547,7 @@ func _status(u: Unit) -> void:
 	else:
 		u.shield = 0.0
 	if t < u.tempo_until:
-		asp += 0.04 * u.tempo
+		asp += 0.03 * u.tempo
 	u.ms_now = u.ms * (1.0 + haste) * (1.0 - slow)
 	u.aspd_now = minf(2.5, u.aspd * (1.0 + asp))
 	u.dmg_rate *= 0.965
@@ -797,7 +797,7 @@ func _attack_hit(u: Unit, v: Unit, dmg: float, crit: bool, extra: float) -> void
 				dmg *= 1.0 + 0.15 * clampf(u.pos.distance_to(v.pos) / 6.0, 0.0, 1.0)
 			"burn":
 				if v.kind == Unit.Kind.HERO:
-					add_effect(v, Unit.Fx.DOT, 3.0, (18.0 + 0.15 * u.ad) / 3.0, u)
+					add_effect(v, Unit.Fx.DOT, 3.0, (22.0 + 0.18 * u.ad) / 3.0, u)
 			"spellblade":
 				if u.spellblade:
 					u.spellblade = false

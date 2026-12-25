@@ -259,8 +259,23 @@ def wall(team):
     for z in (-.20, .40): s.lathe(V(0, .56, z), [(0, .075), (.13, .105), (.155, .105)], s.mat((.72, .38, .24), STONE), "root"); [s.ball(V(np.cos(k) * .06, .76, z + np.sin(k) * .06), V(.07, .06, .07), lf, "root", .02) for k in range(5)]
     o = V(0, .89, -.80); s.limb(o, o + V(0, .30, 0), .026, .020, br, "root"); s.ball(o + V(0, .40, 0), V(.095, .115, .095), fl, "root"); s.lathe(o + V(0, .48, 0), [(0, .115), (.03, .10), (.10, .02)], br, "root"); s.lathe(o, [(.27, .03), (.31, .08)], br, "root"); s.lit = [(o + V(0, .38, 0), .22, .4)]; return s, dict(voxel=.0098, faces=4500)
 
+def ruin(team):
+    """What is left of an oven that has been put out: the foot of the wall, a heap of brick, ash, and one last ember. Low, because people walk through it."""
+    T = SIDE[team]; s = Prop(3.0); st, br, ash, gl, ir, hot = s.mat(T["stone"], STONE), s.mat((.58, .30, .19), STONE), s.mat((.10, .09, .09), STONE), glaze(s, T["a"]), s.mat((.24, .22, .22), METAL), s.mat(FIRE, GLOW, glow=1.5); s.blocks = {st: (.062, 13, .50)}; g = np.random.default_rng(team + 21)
+    def wall(p): a = np.arctan2(p[:, 2], p[:, 0]); l = np.hypot(p[:, 0], p[:, 2]); top = .075 + .055 * np.sin(a * 2 + 1.1 + team) + .035 * np.sin(a * 5 + .7) - .10 * (np.abs(a) < .55); top = np.rint(top / .062) * .062 + .004; return np.maximum(np.abs(l - .50) - .068, np.maximum(p[:, 1] - top, -.1 - p[:, 1])) * .8
+    s.add(wall, V(-.62, -.1, -.62), V(.62, .25, .62), st, "root", .006); s.ball(V(-.04, -.055, 0), V(.45, .105, .45), ash, "root", .02)
+    for i in range(46):
+        r, t = .10 + .72 * g.random() ** .8, g.uniform(0, 6.283); y = max(.0, .055 - .10 * abs(r - .22)) + (.035 if .43 < r < .57 else 0); c = V(np.cos(t) * r, y + .012, np.sin(t) * r)
+        s.slab(c, V(.052, .022, .028) * g.uniform(.75, 1.15), (br, br, br, st, gl)[i % 5], "root", R=rot(Y, g.uniform(0, 360)) @ rot(X, g.uniform(-26, 26)) @ rot(Z, g.uniform(-20, 20)), bevel=.006)
+    o = V(-.22, .10, .16); d = V(.82, .10, -.56); d /= np.linalg.norm(d); u = np.cross(V(0, 1, 0), d); u /= np.linalg.norm(u); R = np.stack([np.cross(d, u), d, u], 1)
+    s.lathe(o, [(0, .098), (.16, .088), (.30, .080)], br, "root", R=R, thick=.022); s.ring(o + d * .30, .092, .017, gl, "root", R=R); s.ring(o + d * .10, .100, .010, ir, "root", R=R)      # the chimney, lying down
+    s.lathe(V(.34, .035, .40), [(0, .115), (.012, .125)], ir, "root", R=rot(V(1, 0, .4), 16)); s.limb(V(-.62, .03, -.38), V(-.16, .10, -.34), .013, .013, s.mat((.40, .28, .18), WOOD), "root"); s.slab(V(-.08, .108, -.335), V(.085, .008, .075), ir, "root", R=rot(Z, 9), bevel=.004)
+    [s.ball(V(*q), .024, hot, "root", .002) for q in ((.06, .052, .05), (.13, .046, -.09), (-.10, .054, -.05))]; s.lit = [(V(.03, .05, -.02), .13, .55)]
+    def soot(P, N, col, rough, glow, mi): r = np.hypot(P[:, 0], P[:, 2]); k = np.clip(1.15 - r / .62, 0, .8) * (glow <= 0 if np.ndim(glow) == 1 else 1); col[:, :3] *= (1 - k)[:, None]; return col, rough, glow
+    return s, dict(voxel=.0088, faces=7000, extra=soot)
+
 ALL = {f.__name__: (f, None) for f in (funicular, friggitoria, majolica, limonata, castle, campanile, lighthouse, cornicello, presepe, source, kerb)}
-ALL.update({f"{n}{k}": (f, k) for n, f, c in (("lava", lava, 3), ("quay", quay, 2), ("boat", boat, 2), ("gate", gate, 2), ("wall", wall, 2)) for k in range(c)})
+ALL.update({f"{n}{k}": (f, k) for n, f, c in (("lava", lava, 3), ("quay", quay, 2), ("boat", boat, 2), ("gate", gate, 2), ("wall", wall, 2), ("ruin", ruin, 2)) for k in range(c)})
 COARSE = float(os.environ.get("COARSE", 1))      # 1.6 makes a quick draft
 def job(k):
     f, a = ALL[k]; s, o = f() if a is None else f(a); o["voxel"] *= COARSE; return k, s.build(f"{OUT}/{k}.bin", hi=False, **o)

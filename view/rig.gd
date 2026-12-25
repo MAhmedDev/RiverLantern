@@ -121,6 +121,8 @@ var speed := 0.0              # world units a second; only needed when place() i
 var turn := 0.0               # turning rate, radians per second
 var look := 0.0               # where the hero looks, radians from straight ahead (+ left)
 var stunned := false
+var party := 0                 # after the last oven goes out: 1 celebrates, -1 would rather not talk about it
+var party_w := 0.0
 var rooted := false
 var channeling := false
 var dashing := false
@@ -310,6 +312,7 @@ func animate(dt: float) -> void:
 	cast_t += dt
 	flinch = maxf(0.0, flinch - dt * 5.0)
 	landed = maxf(0.0, landed - dt * 3.2)
+	party_w = lerpf(party_w, 1.0 if party != 0 and dead_t < 0.0 else 0.0, 1.0 - exp(-dt * 5.0))
 	if not placed:                       # shown on its own: run on the spot over imaginary ground
 		vel = Vector2(speed, 0)
 		spot += vel * dt
@@ -990,6 +993,24 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 			l = l.lerp(Vector3(10.0, 0, 26.0), f)
 		re = lerpf(re, 24.0, f)
 		le = lerpf(le, 30.0, f)
+	if party_w > 0.01:
+		var beat := sin(clock * 10.0)
+		if party < 0:                                    # arms hang, eyes on the ground
+			r = r.lerp(Vector3(20.0, 0, 8.0), party_w)
+			l = l.lerp(Vector3(20.0, 0, 8.0), party_w)
+			re = lerpf(re, 10.0, party_w)
+			le = lerpf(le, 10.0, party_w)
+			_add("spine", 0, 0, -9.0 * party_w)
+			_add("chest", 0, 0, -13.0 * party_w)
+			_add("head", 0, sin(clock * 1.9) * 14.0 * party_w, -24.0 * party_w)
+		else:                                            # both hands in the air
+			_add("spine", beat * 4.0 * party_w, 0, 4.0 * party_w)
+			_add("head", 0, 0, 12.0 * party_w)
+			if key != "mimi":
+				r = r.lerp(Vector3(-22.0 + beat * 9.0, 0, 158.0), party_w)
+				l = l.lerp(Vector3(-22.0 - beat * 9.0, 0, 158.0), party_w)
+				re = lerpf(re, 26.0 + beat * 12.0, party_w)
+				le = lerpf(le, 26.0 - beat * 12.0, party_w)
 	_add("arm_r", r.x + breathe * 0.8, twr, r.z)
 	_add("fore_r", 0, 0, re)
 	_add("arm_l", -l.x - breathe * 0.8, twl, l.z)
@@ -1034,6 +1055,8 @@ func _prop(dt: float) -> void:
 		if dashing and String(st.dash) == "charge":
 			e = Vector3(0, -6.0, 150.0)
 		e = Vector3(e.x, lerpf(lerpf(e.y, atk[PY], atk_w), cst[PY], cst_w), lerpf(lerpf(e.z, atk[PZ], atk_w), cst[PZ] + (0.0 if hold != "heavy" else 20.0), cst_w))
+	if party_w > 0.01:
+		e = e.lerp(Vector3(0, 0, 74.0 + sin(clock * 10.0) * 10.0) if party > 0 else Vector3(0, -10.0, -52.0), party_w)
 	if dead_t >= 0.0:
 		e = e.lerp(Vector3(70.0, 30.0, 88.0) if String(st.fall) in ["back", "plank", "front"] else Vector3(20.0, -30.0, -20.0 if hold != "staff" else -70.0), _ease(0.1, 0.8, dead_t))
 	var hand := sk.get_bone_global_pose(id.hand_r).basis.get_rotation_quaternion()
@@ -1056,7 +1079,7 @@ func _second_hand(dt: float) -> void:
 		goal = 1.0 if atk_w > 0.05 and swing_t < swing_wind + 0.24 else 0.0
 		if cst_w > 0.05:
 			goal = 1.0 if cast_kind in ["cone", "zone"] else 0.0
-	if dead_t >= 0.0 or stunned or channeling:
+	if dead_t >= 0.0 or stunned or channeling or party != 0:
 		goal = 0.0
 	off_grip = lerpf(off_grip, goal, 1.0 - exp(-dt * 22.0))
 	if off_grip < 0.02:
@@ -1162,6 +1185,9 @@ func _beast(dt: float) -> void:
 		_add("head", sin(clock * 2.6 - 0.8) * 16.0, 0, -8.0)
 	if channeling:
 		_add("neck", 0, 0, 18.0)
+	if party_w > 0.01:                                       # one long bray, or none at all
+		_add("neck", 0, 0, (26.0 + sin(clock * 10.0) * 9.0 if party > 0 else -30.0) * party_w)
+		_add("head", 0, 0, (16.0 if party > 0 else -12.0) * party_w)
 	_add("prop", 0, 0, -10.0 * cl - 12.0 * load_)
 	_add("hair", 0, 0, _spring("moss", -speed * 5.0 + sin(clock * 2.0) * 4.0, dt, 50.0, 4.0))
 	_add("skirt_b", sin(clock * 2.3) * 12.0 + bank, 0, _spring("tail", -speed * 5.0 - 30.0 * load_, dt, 60.0, 5.0))

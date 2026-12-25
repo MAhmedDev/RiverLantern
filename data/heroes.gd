@@ -112,9 +112,9 @@ const DB := {
 		"name": "Gaetano", "title": "the Midnight Fisherman", "role": "carry", "style": "marksman",
 		"blurb": "On New Year's Eve the whole gulf lights up. In Gaetano's boat it is always New Year's Eve.",
 		"color": Color(0.98, 0.76, 0.16), "accent": Color(0.16, 0.36, 0.62),
-		"hp": [610, 95], "mana": [310, 38], "ad": [63, 3.4], "armor": [26, 4.1], "mr": [29, 1.2], "aspd": [0.66, 0.030],
+		"hp": [620, 97], "mana": [310, 38], "ad": [64, 3.5], "armor": [26, 4.1], "mr": [29, 1.2], "aspd": [0.66, 0.030],
 		"ms": 3.35, "range": 5.85, "hreg": 1.2, "mreg": 1.6,
-		"passive": {"id": "burn", "name": "Loud Fuse", "desc": "Attacks set heroes alight for 18 + 15% attack damage over 3s."},
+		"passive": {"id": "burn", "name": "Loud Fuse", "desc": "Attacks set heroes alight for 22 + 18% attack damage over 3s."},
 		"abilities": [
 			{"name": "Crate of Bangers", "kind": "blast", "desc": "Lob a crate of fireworks that goes off on landing.", "range": 8.5, "radius": 2.1, "delay": 0.55, "cast": 0.2, "cd": [8, -0.6], "mana": [50, 5], "dmg": [70, 40], "ad": 0.9, "type": "phys"},
 			{"name": "Hook, Line", "kind": "line", "desc": "Cast a hooked line that badly slows the first enemy hit.", "range": 9.5, "width": 0.65, "speed": 20, "cast": 0.25, "cd": [13, -1.0], "mana": [45, 0], "dmg": [50, 30], "ad": 0.6, "type": "phys", "slow": [0.5, 1.75]},
@@ -190,9 +190,9 @@ const DB := {
 		"name": "Mimi", "title": "the Serenade", "role": "carry", "style": "marksman",
 		"blurb": "Has sung under every balcony in the city. Has been hit by a flowerpot from most of them.",
 		"color": Color(0.46, 0.70, 0.90), "accent": Color(0.98, 0.62, 0.28),
-		"hp": [580, 90], "mana": [310, 38], "ad": [60, 3.2], "armor": [25, 4.1], "mr": [29, 1.2], "aspd": [0.68, 0.031],
+		"hp": [580, 90], "mana": [310, 38], "ad": [59, 3.1], "armor": [25, 4.1], "mr": [29, 1.2], "aspd": [0.68, 0.031],
 		"ms": 3.35, "range": 5.85, "hreg": 1.2, "mreg": 1.6,
-		"passive": {"id": "tempo", "name": "And Again, Faster", "desc": "Each attack makes the next ones 4% quicker, up to 5 times. Stop for 3s and the tune is lost."},
+		"passive": {"id": "tempo", "name": "And Again, Faster", "desc": "Each attack makes the next ones 3% quicker, up to 5 times. Stop for 3s and the tune is lost."},
 		"abilities": [
 			{"name": "Broken String", "kind": "line", "desc": "A string snaps and goes through everything in its path.", "range": 11, "width": 0.65, "speed": 23, "pierce": true, "cast": 0.3, "cd": [9, -0.6], "mana": [50, 5], "dmg": [60, 40], "ad": 1.05, "type": "phys"},
 			{"name": "Flowerpot", "kind": "blast", "desc": "Sing badly on purpose. Somebody upstairs drops a flowerpot, which slows.", "range": 8.5, "radius": 1.9, "delay": 0.6, "cast": 0.2, "cd": [11, -0.8], "mana": [45, 4], "dmg": [60, 36], "ad": 0.7, "type": "phys", "slow": [0.40, 1.5]},

@@ -559,7 +559,7 @@ func _prizes() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var t := game.tally
 	var kinds := [["Lives by the dream book", "drew %d lottery numbers", "lotto", 2], ["Never looks both ways", "met %d scooters", "bonk", 2],
-		["Will not sleep tonight", "drank %d coffees", "coffee", 4], ["Helps everybody", "%d assists", "assists", 5], ["The talk of the street", "%d damage to heroes", "dmg_heroes", 1],
+		["Will not sleep tonight", "drank %d coffees", "coffee", 4], ["Helps everybody", "%d assists", "assists", 5], ["The talk of the street", "%d damage dealt", "dmg_heroes", 1],
 		["Always first at the table", "%d kitchen hands", "cs", 1], ["Best on the night", "%d kills", "kills", 1]]
 	for k: Array in kinds:
 		var best: Unit = null

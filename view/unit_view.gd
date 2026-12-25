@@ -5,6 +5,8 @@ var unit: Unit
 var world: World
 var body: Node3D
 var yaw := 0.0
+var party := 0                 # when the match is over: 1 won, -1 lost
+var partied := 0.0
 var walk := 0.0
 var swing := 1.0
 var dying := -1.0
@@ -182,9 +184,16 @@ func _sync_hero(alpha: float, dt: float) -> void:
 	if v == Vector2.ZERO and shoved.length() > 5.0:       # thrown by someone else
 		v = shoved
 		goal = u.prev.lerp(u.pos, alpha)
+	if party != 0:
+		v = Vector2.ZERO
+		goal = u.pos
 	_glide(goal, v, dt, 20.0)
+	rig.party = party
+	var up := _jump(dt, 0.42)
+	if party > 0 and up <= 0.0:
+		rig.landed = maxf(rig.landed, 0.8)
 	# Dashing
-	var dash := u.dash_left > 0.0
+	var dash := u.dash_left > 0.0 and party == 0
 	if dash and not rig.dashing:
 		dash_len = maxf(0.1, u.dash_left)
 		backwards = rig.st.dash == "hop" and u.dash_dir.dot(Vector2(cos(yaw), -sin(yaw))) < 0.25
@@ -199,6 +208,8 @@ func _sync_hero(alpha: float, dt: float) -> void:
 			rig.dash_u = 0.5
 	# Turning: the head and shoulders go first, the hips follow
 	var face := v.normalized() if v.length() > 0.3 and (dash or u.windup_target == null) else u.facing
+	if party > 0:                   # to the audience
+		face = Vector2.from_angle(PI * 0.5 + sin(u.id * 2.4) * 0.6)
 	var aim := -face.angle() + (PI if backwards else 0.0)
 	var old := yaw
 	var off := wrapf(aim - yaw, -PI, PI)
@@ -234,10 +245,23 @@ func _gaze(aim: float, dt: float) -> float:
 			return clampf(to, -1.2, 1.2) * 0.8
 	return clampf(ahead, -1.3, 1.3)
 
+## Winners jump up and down, each to their own beat. Returns how high off the ground they are, 0 to 1.
+func _jump(dt: float, high: float) -> float:
+	if party <= 0:
+		return 0.0
+	partied += dt
+	var up := maxf(0.0, sin(partied * (8.4 + fposmod(unit.id * 0.37, 1.6)) + unit.id * 1.7))
+	body.position.y = up * high * minf(1.0, partied * 1.5)
+	return up
+
 func _sync_mob(alpha: float, dt: float) -> void:
 	var goal := unit.prev.lerp(unit.pos, alpha)
 	var v := (unit.pos - unit.prev) / World.DT
 	pace = pace.lerp(v, 1.0 - exp(-dt * 12.0))
+	if party != 0:
+		goal = unit.pos
+		pace = Vector2.ZERO
+		_jump(dt, 0.30)
 	var was := spot
 	_glide(goal, pace, dt, 16.0)
 	# Animals with nobody to chase turn, in their own time, toward whoever is watching the match
