@@ -27,14 +27,17 @@ func _game() -> void:
 	var main: Node = load("res://view/main.tscn").instantiate()
 	lap("scripts")
 	root.add_child(main)
+	await RenderingServer.frame_post_draw
+	lap("first picture on screen")
 	while main.menu == null:
 		await process_frame
-	lap("portraits and title scene")
+	lap("title scene built")
 	await _frames("title")
 	print("LOAD launch to title, all together %.2f s" % ((Time.get_ticks_usec() - began) / 1e6))
-	for i in 30:
+	var wait := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - wait < 12000 and not ("_warmed_up" in main and main._warmed_up and not is_instance_valid(main._warmed)):      # a player choosing a hero
 		await process_frame
-	lap("(settling)")
+	lap("(choosing a hero)")
 	began = Time.get_ticks_usec()
 	main.opts = {"seed": "3", "auto": "1"}
 	main.start()
