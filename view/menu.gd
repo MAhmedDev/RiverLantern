@@ -35,6 +35,9 @@ func _input(e: InputEvent) -> void:
 
 func _draw() -> void:
 	begin()
+	if stalling:
+		_stall()
+		return
 	var soft := Color(0.80, 0.77, 0.74)      # quieter than PAPER but still clear over scenery
 	var s: Dictionary = main.settings
 	# Shade the sides so text reads over the scenery
@@ -101,9 +104,47 @@ func _draw() -> void:
 		button(Rect2(200 + i * 118, 734, 110, 30), GRAPHICS[i], _graphics.bind(i), int(s.get("quality", 1)) == i, 14)
 	wrap_text(Vector2(80, 794), "Bots play by your rules: same gold, damage and fog of war. " + {"easy": "Slow to react, misses last hits and skillshots. Good for learning.", "normal": "Plays the map sensibly, but can be outplayed.", "hard": "Quick, accurate, punishes mistakes and missing enemies.", "master": "Reacts in a fifth of a second, dodges most skillshots, rarely wastes anything."}[s.enemy], 590, 13, soft)
 	button(Rect2(740, 724, 380, 74), "PLAY", func() -> void: main.start(), true, 30)
-	button(Rect2(740, 808, 185, 40), "Watch bots play", func() -> void: main.start(true))
-	button(Rect2(935, 808, 185, 40), "Quit", func() -> void: get_tree().quit())
+	button(Rect2(740, 808, 124, 40), "Watch bots", func() -> void: main.start(true))
+	button(Rect2(868, 808, 124, 40), "The stall", _visit.bind(true))
+	button(Rect2(996, 808, 124, 40), "Quit", func() -> void: get_tree().quit())
 	draw_tip()
+
+var stalling := false
+
+func _visit(yes: bool) -> void:
+	stalling = yes
+	scene.visit(yes, main.settings.won)
+	main.sfx.play("click")
+
+## The stall in San Gregorio Armeno: a figure of everybody you have won with.
+func _stall() -> void:
+	var won: Dictionary = main.settings.won
+	panel(Rect2(36, 30, 344, 270), Color(0.05, 0.045, 0.08, 0.72))
+	txt(Vector2(60, 84), "San Gregorio", 44, Color(1.0, 0.82, 0.48), 0, serif, 8)
+	txt(Vector2(60, 132), "Armeno", 44, Color(1.0, 0.82, 0.48), 0, serif, 8)
+	wrap_text(Vector2(62, 172), "Win a match with somebody and the crib makers paint their figure.", 290, 17, PAPER)
+	var painted := won.size()
+	wrap_text(Vector2(62, 250), "%d of %d painted" % [painted, Heroes.DB.size()] if painted < Heroes.DB.size() else "All of them! The whole street has come to look.", 290, 22, BRASS.lightened(0.3))
+	button(Rect2(60, 808, 220, 44), "Back to the terrace", _visit.bind(false), true)
+	if scene.swing < 0.92 or scene.stall == null:
+		return
+	var order := Stall.roster()
+	for i in order.size():
+		var k := order[i]
+		var p := scene.figure_at(i) * (size / get_viewport().get_visible_rect().size)
+		var n := int(won.get(k, 0))
+		var name_: String = Heroes.DB[k].name
+		txt(p + Vector2(0, 15), name_, 14, Color(1.0, 0.86, 0.55) if n > 0 else Color(0.72, 0.68, 0.64), 1, serif)
+		var r := Rect2(p + Vector2(-62, -150), Vector2(124, 170))
+		if r.has_point(mouse()):
+			tip = {"title": name_ + ", " + Heroes.DB[k].title, "body": ("Won once." if n == 1 else "Won %d times." % n) if n > 0 else "Bare clay. Win a match with %s to have it painted." % name_, "pos": r.position + Vector2(130, 0)}
+		hot(r, _choose_here.bind(k))
+	draw_tip()
+
+## Picking a figure picks the hero.
+func _choose_here(k: String) -> void:
+	_visit(false)
+	_pick(k)
 
 func _row(label: String, y: float, key: String) -> void:
 	txt(Vector2(80, y + 20), label, 15)

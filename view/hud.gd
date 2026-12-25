@@ -508,9 +508,12 @@ func _board() -> void:
 			_face(Rect2(q + Vector2(6, 6), Vector2(48, 48)), prizes[i].u, false)
 			txt(q + Vector2(64, 25), prizes[i].title, 15, Color(1.0, 0.85, 0.45), 0, serif)
 			txt(q + Vector2(64, 46), prizes[i].why, 12, PAPER)
+		if painted:
+			txt(r.position + Vector2(20, 511), "New on the stall: %s, painted" % game.me.name, 15, Color(1.0, 0.85, 0.45), 0, serif)
 		button(Rect2(r.position + Vector2(330, 490), Vector2(200, 32)), "Back to menu", func() -> void: leave.emit(), true)
 
 var prizes: Array[Dictionary] = []
+var painted := false          # first win with this hero: their figure on the stall gets its paint
 
 ## Three small honours for the end of the match, the rarest first, each to somebody else.
 func _prizes() -> Array[Dictionary]:

@@ -77,3 +77,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   the Munaciello (Naples' house spirit: picks pockets, throws the kitchen about), Zia Assunta (cards, salt and a very big red horn), Mimi (mandolin,
   flowerpots) and Sasa (lemonade). Each has its own passive in `sim/world.gd`: sturdy, pickpocket, jinx, tempo, refresh. `roster=a,b` picks who plays in tests.
 - Balance after round 3 of 72 matches: Ciuccio and Fiammetta slightly up, Nunzia and Pasquale slightly down.
+- Step 4, the stall (`view/stall.gd`): from the menu the camera swings to a crib maker's stall like those in San Gregorio Armeno, with a figure of every
+  hero in bare clay. Winning a match with a hero paints theirs; wins are kept in the settings file (`won`, `played`). `stall=a,b` shows it in tests.

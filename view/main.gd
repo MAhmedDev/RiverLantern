@@ -5,12 +5,13 @@ extends Node
 
 const SAVE := "user://settings.json"
 const HABITS := "user://how_you_dodge.json"
-var settings := {"hero": "carmela", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.4, "cast_on_release": false, "quality": 1, "edge_pan": true, "shadows": true}
+var settings := {"hero": "carmela", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.4, "cast_on_release": false, "quality": 1, "edge_pan": true, "shadows": true, "won": {}, "played": 0}
 var sfx: Sfx
 var menu: Menu
 var match_view: MatchView
 var portraits: Dictionary = {}
 var habits := {}
+var counted := false      # this match is already in the record
 var opts := {}
 
 func _ready() -> void:
@@ -30,6 +31,11 @@ func _ready() -> void:
 		await _test_run()
 	else:
 		show_menu()
+		if opts.has("stall"):       # stall=carmela,sasa: look at the stall with these painted
+			for k: String in opts.stall.split(","):
+				settings.won[k] = 1
+			menu._visit(true)
+			await get_tree().create_timer(3.0).timeout
 		if opts.has("shot"):
 			await get_tree().create_timer(1.0).timeout
 			await _snap(opts.shot)
@@ -111,6 +117,7 @@ func show_menu() -> void:
 
 func start(watch := false) -> void:
 	_save()
+	counted = false
 	if has_node("MenuLayer"):
 		get_node("MenuLayer").queue_free()
 		menu = null
@@ -158,6 +165,13 @@ func _remember(world: World) -> void:
 		var h: Dictionary = world.brains[1 - match_view.my_team].habits.get(match_view.me.id, {})
 		if not h.is_empty():
 			habits = h
+		if world.winner >= 0 and not counted:
+			counted = true
+			settings.played = int(settings.played) + 1
+			if world.winner == match_view.my_team:
+				var k: String = match_view.me.key
+				match_view.hud.painted = not settings.won.has(k)
+				settings.won[k] = int(settings.won.get(k, 0)) + 1
 	_save()
 
 func leave() -> void:

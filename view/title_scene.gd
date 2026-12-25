@@ -7,6 +7,10 @@ var clock := 0.0
 var nudge := Vector2.ZERO
 var marchers: Array[MeshInstance3D] = []
 var flame: OmniLight3D
+var stall: Stall
+var at_stall := false
+var swing := 0.0           # 0 on the terrace, 1 in front of the stall
+const STALL := Vector3(14.5, 0, 3.0)
 var kit: Scenery          # borrowed for its drifting leaves
 
 ## The terrace, then the drop to the rooftops, which step down to the bay and rise again at both sides.
@@ -245,11 +249,25 @@ func show_hero(k: String) -> void:
 
 func _aim() -> void:
 	var side := Vector3(sin(clock * 0.13) * 0.16 + nudge.x * 0.22, sin(clock * 0.17) * 0.05 - nudge.y * 0.10, 0)
-	cam.position = Vector3(-0.35, 1.62, 7.3) + side
-	cam.look_at(Vector3(-0.62, 1.24, 0) + side * 0.35)
+	var u := swing * swing * (3.0 - 2.0 * swing)
+	cam.position = (Vector3(-0.35, 1.62, 7.3) + side).lerp(STALL + Vector3(-0.62, 1.92, 6.0) + side * 0.6, u)
+	cam.look_at((Vector3(-0.62, 1.24, 0) + side * 0.35).lerp(STALL + Vector3(-0.62, 1.60, 0) + side * 0.2, u))
+
+func visit(yes: bool, won: Dictionary) -> void:
+	at_stall = yes
+	if yes and stall == null:
+		stall = Stall.new()
+		stall.position = STALL
+		add_child(stall)
+		stall.build(won)
+
+## Where on the screen a figure stands (its feet).
+func figure_at(i: int) -> Vector2:
+	return cam.unproject_position(STALL + stall.spots[i] + Vector3(0, -0.05, 0.34))
 
 func _process(dt: float) -> void:
 	clock += dt
+	swing = move_toward(swing, 1.0 if at_stall else 0.0, dt * 0.9)
 	var vp := get_viewport().get_visible_rect().size
 	nudge = nudge.lerp((get_viewport().get_mouse_position() / vp - Vector2(0.5, 0.5)).clampf(-0.5, 0.5) * 2.0, minf(1.0, dt * 2.0))
 	_aim()
