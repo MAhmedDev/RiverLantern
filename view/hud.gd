@@ -16,7 +16,9 @@ var map_tex: ImageTexture
 var map_rect := Rect2()
 var portraits: Dictionary = {}
 var clock := 0.0
-var gold_flash := 0.0
+var over: Overlay
+var drawn_at_ms := -99
+var fog_shade: ImageTexture
 
 signal leave
 
@@ -34,6 +36,31 @@ func _ready() -> void:
 			if m.reeds[i]: c = c.darkened(0.35)
 			img.set_pixel(x, y, c)
 	map_tex = ImageTexture.create_from_image(img)
+	over = Overlay.new()
+	over.hud = self
+	over.show_behind_parent = true
+	add_child(over)
+
+## Called every frame. What is tied to moving heroes is drawn each time; the panels are drawn 30 times a second.
+func refresh() -> void:
+	over.queue_redraw()
+	var now := Time.get_ticks_msec()
+	if now - drawn_at_ms >= 30:
+		drawn_at_ms = now
+		queue_redraw()
+
+## The hidden part of the minimap, rebuilt whenever sight is worked out again.
+func shade(seen: PackedFloat32Array) -> void:
+	var b := PackedByteArray()
+	b.resize(seen.size() * 2)
+	for i in seen.size():
+		if seen[i] < 0.5:
+			b[i * 2 + 1] = 133
+	var img := Image.create_from_data(MatchView.FW, MatchView.FH, false, Image.FORMAT_LA8, b)
+	if fog_shade == null:
+		fog_shade = ImageTexture.create_from_image(img)
+	else:
+		fog_shade.update(img)
 
 func modal() -> bool:
 	return menu_open or shop_open
@@ -151,10 +178,6 @@ func _draw() -> void:
 	begin()
 	hover_slot = -1
 	var t0 := Time.get_ticks_usec()
-	_bars()
-	for n in numbers:
-		var p: Vector2 = game.screen_of(n.pos, 1.8) + Vector2(n.dx, -46.0 * n.t - 8.0)
-		txt(p, n.s, n.z, Color(n.c.r, n.c.g, n.c.b, clampf(2.2 - n.t * 2.3, 0, 1)), 1)
 	_top()
 	_feed()
 	if game.me:
@@ -194,82 +217,6 @@ func _hue(u: Unit) -> Color:
 	if game.me == null:
 		return Game.TEAM_COLOR[u.team]
 	return Color(0.32, 0.62, 1.0) if u.team == game.my_team else Color(0.95, 0.28, 0.24)
-
-var lift: Dictionary = {}      # how far each hero's bar is raised to clear the ones in front
-
-## Stacks the bars of heroes standing together, nearest at the bottom, sliding rather than jumping.
-func _lift_bars() -> void:
-	var list: Array = []
-	for u: Unit in game.world.heroes:
-		if u.alive and game.shown(u):
-			list.append([game.screen_of(game.drawn_at(u), 2.8), u])
-		else:
-			lift.erase(u.id)
-	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y > b[0].y)
-	var taken: Array[Rect2] = []
-	for e: Array in list:
-		var r := Rect2(e[0] - Vector2(54, 28), Vector2(108, 32))
-		var y0 := r.position.y
-		for i in 5:
-			var hit := false
-			for t in taken:
-				if t.intersects(r):
-					r.position.y = t.position.y - r.size.y - 1.0
-					hit = true
-			if not hit:
-				break
-		taken.append(r)
-		var id: int = e[1].id
-		lift[id] = lerpf(lift.get(id, 0.0), y0 - r.position.y, 0.18)
-
-func _bars() -> void:
-	_lift_bars()
-	var view := Rect2(Vector2(-60, -40), size + Vector2(120, 80))
-	for l: Array in [game.world.minions, game.world.monsters, game.world.structures, game.world.heroes]:
-		for u: Unit in l:
-			if not u.alive or not game.shown(u):
-				continue
-			var hero := u.kind == Unit.Kind.HERO
-			if not hero and u.kind != Unit.Kind.MINION and u.hp >= u.max_hp and u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE:
-				continue
-			var h := 2.8 if hero else (1.5 if u.kind == Unit.Kind.MINION else (7.0 if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE else (4.6 if u.radius > 1.4 else 1.9)))
-			var pos := game.drawn_at(u)
-			var p := game.screen_of(pos, h)
-			if not view.has_point(p):
-				continue
-			var c := _hue(u)
-			if not hero:
-				var w := 34.0 if u.kind == Unit.Kind.MINION else 92.0
-				var r := Rect2(p - Vector2(w * 0.5, 3), Vector2(w, 4.5 if u.kind == Unit.Kind.MINION else 7.0))
-				bar(r, u.hp_frac(), c.darkened(0.1))
-				if u.kind == Unit.Kind.MINION and game.me and u.team != game.my_team and u.hp <= game.me.ad * 100.0 / (100.0 + u.armor):
-					draw_rect(r.grow(1.5), Color(1, 0.95, 0.7), false, 1.5)   # one hit will finish it
-				if u.name != "" and u.kind == Unit.Kind.MONSTER:
-					txt(p - Vector2(0, 8), u.name, 13, PAPER, 1)
-				continue
-			p.y -= lift.get(u.id, 0.0)
-			var w2 := 86.0
-			var r2 := Rect2(p - Vector2(w2 * 0.5 - 9, 12), Vector2(w2, 10))
-			var total := maxf(u.max_hp, u.hp + u.shield)
-			draw_rect(r2.grow(1.5), Color(0, 0, 0, 0.8))
-			bar(r2, u.hp / total, c)
-			if u.shield > 1.0:
-				draw_rect(Rect2(r2.position + Vector2(w2 * u.hp / total, 0), Vector2(w2 * u.shield / total, 10)), Color(0.92, 0.92, 0.95))
-			var k := 200.0
-			while k < total:
-				draw_line(r2.position + Vector2(w2 * k / total, 0), r2.position + Vector2(w2 * k / total, 5), Color(0, 0, 0, 0.55), 1.0)
-				k += 200.0
-			bar(Rect2(r2.position + Vector2(0, 11), Vector2(w2, 3)), u.mana / maxf(1, u.max_mana), Color(0.35, 0.55, 1.0))
-			var lv := Rect2(r2.position + Vector2(-19, -1), Vector2(18, 16))
-			draw_rect(lv, Color(0.08, 0.08, 0.12, 0.95))
-			txt(lv.get_center() + Vector2(0, 5), str(u.level), 12, PAPER, 1, null, 0)
-			txt(r2.position + Vector2(w2 * 0.5, -5), u.name, 12, Color(1, 1, 1, 0.9), 1)
-			var note := ""
-			if u.stunned(game.world.t): note = "STUNNED"
-			elif u.rooted(game.world.t): note = "ROOTED"
-			elif u.recall_end > 0.0: note = "returning"
-			if note != "":
-				txt(r2.position + Vector2(w2 * 0.5, -19), note, 12, Color(1, 0.9, 0.4), 1)
 
 func _top() -> void:
 	var w := game.world
@@ -451,19 +398,8 @@ func _minimap() -> void:
 	map_rect = Rect2(size - ms - Vector2(8, 8), ms)
 	panel(map_rect.grow(4))
 	draw_texture_rect(map_tex, map_rect, false)
-	if game.me:
-		# Fog as coarse dark tiles
-		var cs := ms / Vector2(MatchView.FW, MatchView.FH)
-		for y in MatchView.FH:
-			var x := 0
-			while x < MatchView.FW:
-				if game.fog_goal[y * MatchView.FW + x] < 0.5:
-					var x0 := x
-					while x < MatchView.FW and game.fog_goal[y * MatchView.FW + x] < 0.5:
-						x += 1
-					draw_rect(Rect2(map_rect.position + Vector2(x0, y) * cs, Vector2((x - x0) * cs.x, cs.y)), Color(0.02, 0.03, 0.07, 0.52))
-				else:
-					x += 1
+	if game.me and fog_shade:
+		draw_texture_rect(fog_shade, map_rect, false)
 	var k := ms / Vector2(GameMap.W, GameMap.H)
 	for l in w.lanterns:
 		var p: Vector2 = map_rect.position + l.pos * k

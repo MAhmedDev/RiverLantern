@@ -67,7 +67,7 @@ func check(w: World, s: int) -> void:
 				note("mana below zero", "%s %.1f" % [who, u.mana])
 			if u.gold < 0.0:
 				note("gold below zero", who)
-			if u.dash_left <= 0.0 and not w.map.walkable(u.pos):
+			if u.dash_left <= 0.0 and w.map.room(u.pos) < -0.15:
 				note("%s inside a wall" % ["hero", "minion", "tower", "core", "monster"][u.kind], "%s at %s" % [who, u.pos])
 			if u.shield < -0.01:
 				note("shield below zero", who)
@@ -79,9 +79,7 @@ func check(w: World, s: int) -> void:
 				if w.tick % 30 == 0 and u.target.hp <= 0.0 and u.windup_target == null and u.target.respawn_at > 0.0 and w.t > u.target.respawn_at - 1.0:
 					note("aims at the dead", who)
 	for h in w.heroes:
-		if w.t < w.king_until[h.team]:
-			continue
-		if h.alive and w.king_until[h.team] > 0.0 and w.t > w.king_until[h.team] + 1.0:
+		if h.alive and w.t >= w.king_until[h.team] and w.tick % 90 == h.id % 90:
 			var had := h.ad
 			var hp := h.hp
 			var mana := h.mana

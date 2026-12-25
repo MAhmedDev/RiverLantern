@@ -140,7 +140,7 @@ func _process(dt: float) -> void:
 	_sync_aim()
 	scenery.follow(focus, world.heroes)
 	sfx.focus = focus
-	hud.queue_redraw()
+	hud.refresh()
 
 var pan_speed := Vector2.ZERO
 var intro := 0.0           # counts down while the camera settles at the start of a match
@@ -475,6 +475,7 @@ func _sync_fog(dt: float) -> void:
 				if m.alive and m.pos.distance_to(last) > 4.0:
 					last = m.pos
 					fog_goal = _stamp(m.pos, m.sight, fog_goal)
+		hud.shade(fog_goal)
 	var bytes := PackedByteArray()
 	bytes.resize(FW * FH)
 	var k2 := minf(1.0, dt * 7.0)

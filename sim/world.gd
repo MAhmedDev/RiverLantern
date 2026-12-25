@@ -439,6 +439,12 @@ func step() -> void:
 		_update_vision(1)
 	if tick % 3 == 0:
 		_update_lanterns(DT * 3.0)
+	for team in 2:
+		if king_until[team] > 0.0 and t >= king_until[team]:      # the strength it lent goes away again
+			king_until[team] = -1.0
+			for h in heroes:
+				if h.team == team:
+					recalc(h)
 	for b: Object in brains:
 		b.think()
 	for h in heroes:
@@ -661,6 +667,8 @@ func _step_path(u: Unit) -> bool:
 		var way := _around(u, d, l) if t >= u.squeeze_until else d
 		if way == d:
 			u.pos += d * step
+			if map.room(u.pos) < 0.1:      # nudged off the path earlier, and now cutting a corner: slide round it
+				u.pos = u.pos.move_toward(map.settle(u.pos), step)
 			u.jam = 0.0
 		else:
 			var from := u.pos

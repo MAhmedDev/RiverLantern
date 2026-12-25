@@ -28,8 +28,8 @@ func mouse() -> Vector2:
 
 func txt(p: Vector2, s: String, size_ := 14, c := PAPER, align := 0, f: Font = null, outline := 3) -> void:
 	var fo := f if f else font
-	var w := fo.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
-	p.x -= w * 0.5 * align
+	if align != 0:
+		p.x -= fo.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x * 0.5 * align
 	if outline > 0:
 		draw_string_outline(fo, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, outline, Color(0, 0, 0, c.a * 0.85))
 	draw_string(fo, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, c)

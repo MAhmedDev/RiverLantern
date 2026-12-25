@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Everything worth checking before a commit, run side by side: about a minute.
+#   tools/test.sh [folder for the logs]
+# Checks that the project imports, that every control works, that whole matches finish without script errors or impossible
+# states, that the drawing code survives matches, and that one seed always plays out the same way.
+set -u
+cd "$(dirname "$0")/.."
+out=${1:-$(mktemp -d)}; mkdir -p "$out"
+G=${GODOT:-godot}
+$G --headless --path . --import > "$out/import.log" 2>&1
+if grep -qE 'SCRIPT ERROR|Parse Error|Failed to load' "$out/import.log"; then grep -E -A3 'SCRIPT ERROR|Parse Error|Failed to load' "$out/import.log" | head -40; echo "IMPORT FAILED"; exit 1; fi
+screen=(); command -v xvfb-run > /dev/null && screen=(xvfb-run -a -s "-screen 0 1600x900x24")
+"${screen[@]}" timeout 200 $G --path . --resolution 1600x900 --audio-driver Dummy -s tools/play_test.gd -- hero="${HERO:-tamsin}" seed=3 enemy=normal quality=0 > "$out/controls.log" 2>&1 &
+for s in 1 5 9 13; do timeout 200 $G --headless --path . -s tools/soak.gd -- n=1 seed=$s > "$out/match_$s.log" 2>&1 & done
+timeout 200 $G --headless --path . -s tools/soak.gd -- view=1 seed=2 speed=8 secs=20 > "$out/view.log" 2>&1 &
+timeout 200 $G --headless --path . -s tools/same_match.gd -- seed=1 n=1 minutes=5 > "$out/same.log" 2>&1 &
+wait
+echo "took $SECONDS s"
+bad=0
+grep -hE '^FAIL' "$out/controls.log" && bad=1
+echo "controls: $(grep -c '^PASS' "$out/controls.log") pass, $(grep -c '^FAIL' "$out/controls.log") fail"
+[ "$(grep -c '^PASS' "$out/controls.log")" -ge "${CONTROLS:-21}" ] || { bad=1; echo "some control checks did not run"; }
+grep -hE '^(MATCH|PROBLEM)' "$out"/match_*.log "$out/view.log"
+grep -hP '^PROBLEM (?!none)' "$out"/match_*.log "$out/view.log" > /dev/null && bad=1
+[ "$(cat "$out"/match_*.log | grep -c '^MATCH')" = 4 ] || { bad=1; echo "a match did not finish"; }
+grep -hE 'SAME|DIFF' "$out/same.log" | tail -1; grep -q 'SAME' "$out/same.log" || bad=1
+if grep -lE 'SCRIPT ERROR|Parse Error' "$out"/*.log; then grep -hE -A4 'SCRIPT ERROR|Parse Error' "$out"/*.log | sort | uniq -c | sort -rn | head -20; bad=1; fi
+[ $bad = 0 ] && echo "ALL GOOD" || echo "SOMETHING IS WRONG, logs in $out"
+exit $bad

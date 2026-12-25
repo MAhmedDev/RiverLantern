@@ -51,6 +51,7 @@ func key(k: Key, ctrl := false, hold := 0.0) -> void:
 			await wait(hold)
 
 func _run() -> void:
+	root.disable_3d = not "draw=1" in OS.get_cmdline_user_args()      # these check input and rules; draw=1 brings the picture back
 	while main.match_view == null or main.match_view.hud == null or main.match_view.cam == null:
 		await process_frame
 	await wait(0.5)
