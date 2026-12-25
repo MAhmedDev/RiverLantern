@@ -66,7 +66,6 @@ func modal() -> bool:
 
 func toggle_shop() -> void:
 	shop_open = not shop_open
-	game.sfx.play("click")
 
 func escape() -> void:
 	if shop_open:

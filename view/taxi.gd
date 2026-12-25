@@ -88,11 +88,10 @@ func news(e: Dictionary) -> void:
 				if e.u == game.me:
 					game.hud.announce("Express to the %s" % ("middle" if e.to == 0 else ["top lane", "bottom lane"][e.line]), GOLD, 1.8)
 			if game._seen(e.pos):
-				game.sfx.at("bell", e.pos, 0.5, 1.7)
-				game.sfx.at("splat", e.pos, 0.45, 0.6)
+				game.sfx.at("taxi_bell", e.pos)
 				game.fx.ring(e.pos, 2.2, Color(0.85, 0.96, 1.0), 0.6)
 		"taxi_off":
 			if game.shown(e.u) and e.wet:
 				game.fx.ring(e.pos, 2.0, Color(0.85, 0.96, 1.0), 0.6)
 				game.fx.sparks(e.pos, Color(0.8, 0.94, 1.0), 14, 4.0, 0.3)
-				game.sfx.at("splat", e.pos, 0.7, 0.8)
+				game.sfx.at("splash_big", e.pos, 0.8)

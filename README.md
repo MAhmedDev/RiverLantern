@@ -97,6 +97,8 @@ To look at any model without the engine:
 
 Textures and sound: `tools/make_textures.py`, `tools/make_icons.py` (items and abilities), `tools/make_chalk.py` (drawings and covers on the streets), `tools/make_audio.py`.
 
+Music, hero sounds and city ambience were generated with OpenAI's Sound tool from our own written descriptions, then cleaned, balanced and cut into takes by `tools/pack_clips.py`. A few small sounds (steps, cloth, cups, the corner musicians) are synthesised. `tools/sound_test.gd` reports what is heard in a stretch of a match.
+
 ## Checking a change
 
 This also needs `xvfb` and `xauth` (on Ubuntu: `sudo apt install xvfb xauth`). Build the models first.

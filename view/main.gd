@@ -5,7 +5,7 @@ extends Node
 
 const SAVE := "user://settings.json"
 const HABITS := "user://how_you_dodge.json"
-var settings := {"hero": "carmela", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.4, "cast_on_release": false, "quality": 1, "edge_pan": true, "shadows": true, "won": {}, "played": 0, "short": false,
+var settings := {"hero": "carmela", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.5, "cast_on_release": false, "quality": 1, "edge_pan": true, "shadows": true, "won": {}, "played": 0, "short": false,
 	"screen": "window", "window_size": [1600, 900], "render_scale": 100, "vsync": "on", "fps_cap": 0}
 var sfx: Sfx
 var menu: Menu

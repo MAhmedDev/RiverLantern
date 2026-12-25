@@ -65,7 +65,7 @@ func _process(_dt: float) -> void:
 				game.fx.ring(p, 2.2, Color(0.8, 0.95, 1.0), 0.6)
 				game.fx.sparks(p, Color(0.75, 0.92, 1.0), 16, 4.0, 0.3)
 				game.fx.scraps(p, "sea", 26, 7.0, 0.7)
-				game.sfx.at("splat", p, 0.6, 0.8)
+				game.sfx.at("splash_big", p, 0.9)
 		var bend := (c.sample_baked(s + 1.5) - p).angle_to(p - c.sample_baked(maxf(0.0, s - 1.5)))
 		var n: Node3D = v.node
 		n.position = Vector3(p.x, y, p.y)

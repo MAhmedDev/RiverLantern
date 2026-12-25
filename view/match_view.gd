@@ -139,7 +139,7 @@ func _ready() -> void:
 		add_child(botti)
 	elif City.natale() and world.t < 1.0:
 		hud.announce("Buon Natale! The whole city has dressed up for it", Color(1.0, 0.84, 0.45), 4.0)
-	sfx.play("horn", 0.7)
+	sfx.begin(self)
 
 func _terrain() -> void:
 	var map := world.map
@@ -208,6 +208,7 @@ func _process(dt: float) -> void:
 	aware.sync(dt)
 	scenery.follow(focus, world.heroes)
 	sfx.focus = focus
+	sfx.tick(dt)
 	var sea := maxf(clampf(1.0 - (96.0 - focus.y) / 24.0, 0.0, 1.0), 0.45 * clampf(1.0 - (absf(focus.x - 80.0) - 7.0) / 9.0, 0.0, 1.0))
 	sfx.surround(sea, (1.0 - 0.6 * sea) * lerpf(1.0, 0.35, smoothstep(780.0, 1200.0, world.t)))
 	hud.refresh()
@@ -621,26 +622,18 @@ func _impact(e: Dictionary) -> void:
 func _consume_events() -> void:
 	for e in world.events:
 		debris.on_event(e)
+		sfx.hear(e)
 		match e.t:
 			"attack":
 				if shown(e.u) and views.has(e.u.id):
 					views[e.u.id].attack_anim()
-					if e.u.kind == Unit.Kind.TOWER:
-						sfx.at("tower_shot", e.u.pos, 0.6)
-					elif e.u.kind == Unit.Kind.MONSTER and e.u.key in ["gatto", "gabbiano"]:
-						sfx.at("miao" if e.u.key == "gatto" else "squawk", e.u.pos, 0.35, randf_range(0.85, 1.25))
-					elif e.u.kind == Unit.Kind.HERO and e.u.atk_range > 3.0:
-						sfx.at("kick" if e.u.key == "carmela" else "shoot", e.u.pos, 0.5)
 			"cast":
 				if shown(e.u) and views.has(e.u.id):
 					var a: Dictionary = e.u.ability(e.slot)
 					views[e.u.id].cast_anim(e.slot, a.get("cast", 0.2))
 					if e.slot == 3:
-						sfx.at("ult", e.u.pos, 1.0)
 						fx.ring(e.u.pos, 2.4, Heroes.DB[e.u.key].color, 0.6)
 						say(e.u, "ult", 0.6)
-					else:
-						sfx.at("cast_phys" if a.get("type", "magic") == "phys" else "cast_magic", e.u.pos, 0.6)
 			"dmg":
 				if shown(e.v):
 					hud.number(e)
@@ -652,12 +645,9 @@ func _consume_events() -> void:
 					if e.v.kind == Unit.Kind.HERO or (e.u and e.u.kind == Unit.Kind.HERO):
 						var c := Color(1.0, 0.75, 0.4) if e.type == "phys" else Color(0.65, 0.6, 1.0)
 						fx.sparks(e.v.pos, c, 5 if e.slot < 0 else 9)
-						if e.slot < 0:
-							sfx.at("hit_big" if e.crit else "hit", e.v.pos, 0.55)
 			"heal":
 				if shown(e.v):
 					hud.number({"heal": true, "v": e.v, "amount": e.amount, "u": e.u})
-					sfx.at("heal", e.v.pos, 0.4)
 			"ally":
 				if shown(e.v):
 					fx.ring(e.v.pos, 1.7, Heroes.DB[e.u.key].color)
@@ -668,13 +658,11 @@ func _consume_events() -> void:
 					fx.scraps(e.pos, e.u.key, int(6 + e.r * 3.0), 4.5 + e.r * 0.6, e.r * 0.5)
 					if e.slot == 3 and e.u.key == "nunzia" and views.has(e.u.id):
 						views[e.u.id].whirl = UnitView.WHIRL
-						sfx.at("scooter", e.pos, 0.7, 1.25)
 					if e.slot == 3 and e.u.key == "rosaria":
 						fx.scraps(e.pos, "coffee", 34, 7.5, 2.2)
 					if e.slot == 3 and e.u.key == "gaetano":
 						for i in 4:
 							fx.firework(e.pos + Vector2.from_angle(i * 1.7) * 1.6, [Color(1, 0.3, 0.2), Color(1, 0.8, 0.3), Color(0.3, 0.8, 1), Color(0.5, 1, 0.5)][i], i * 0.12, 4.5)
-					sfx.at("burst", e.pos, 0.95 if e.slot == 3 else 0.6)
 			"cone":
 				if shown(e.u):
 					var a: Dictionary = e.u.ability(e.slot)
@@ -684,10 +672,8 @@ func _consume_events() -> void:
 				if _seen(e.pos):
 					fx.sparks(e.pos, Heroes.DB[e.u.key].color, 6, 4.5)
 					fx.scraps(e.pos, e.u.key, 7)
-					sfx.at("hit_big", e.pos, 0.5)
 			"dash":
 				if shown(e.u):
-					sfx.at("dash", e.u.pos, 0.8)
 					fx.ring(e.u.pos, 1.2, Heroes.DB[e.u.key].color, 0.3)
 			"trick":
 				if shown(e.v) and (me == null or e.u == me or e.v == me):
@@ -703,22 +689,15 @@ func _consume_events() -> void:
 				if _seen(e.from) or _seen(e.to):
 					fx.pillar(e.from, Color(1.0, 0.95, 0.6), 2.6, 0.4)
 					fx.pillar(e.to, Color(1.0, 0.95, 0.6), 2.6, 0.5)
-					sfx.at("cafe", e.to, 0.9, 1.4)
 			"stun", "root":
 				if e.u.kind == Unit.Kind.HERO and shown(e.u):
 					fx.ring(e.u.pos, 1.1, Color(1.0, 0.95, 0.4) if e.t == "stun" else Color(0.5, 1.0, 0.5), 0.5)
 			"gold":
 				if e.u == me:
 					hud.number({"gold": true, "pos": e.pos, "amount": e.amount})
-					sfx.play("gold", 0.5)
 			"level":
 				if shown(e.u):
 					fx.pillar(e.u.pos, Color(1.0, 0.85, 0.4), 4.0, 0.7)
-				if e.u == me:
-					sfx.play("level", 0.7)
-			"recall":
-				if shown(e.u):
-					sfx.at("recall", e.u.pos, 0.7)
 			"recalled", "respawn":
 				if shown(e.u):
 					fx.pillar(e.u.pos, Game.TEAM_COLOR[e.u.team], 6.0, 0.8)
@@ -733,10 +712,6 @@ func _consume_events() -> void:
 				if shown(e.v):
 					fx.pillar(e.v.pos, Game.TEAM_COLOR[1 - e.v.team], 5.0, 0.9)
 					neighbours.cheer(e.v.pos)
-				if e.v == me:
-					sfx.play("death", 0.9)
-				else:
-					sfx.play("kill", 0.75 if e.u == me else 0.4)
 			"tower":
 				hud.announce("%s: %s has gone cold" % [Game.TEAM[e.v.team], e.v.name], Game.TEAM_COLOR[1 - e.v.team])
 				fx.burst(e.v.pos, 4.0, Game.TEAM_COLOR[e.v.team])
@@ -745,16 +720,12 @@ func _consume_events() -> void:
 				if e.u and e.u.kind == Unit.Kind.HERO:
 					say(e.u, "oven", 1.0)
 				neighbours.cheer(e.v.pos, 18.0)
-				sfx.play("tower_fall", 0.8)
 			"spawn":
 				hud.announce("%s is singing in the harbour" % Game.SIREN if e.key == "siren" else "%s has woken up" % Game.MOUNTAIN, Color(0.6, 1.0, 0.7) if e.key == "siren" else Color(0.6, 0.8, 1.0))
-				sfx.play("boss", 0.8)
 			"objective":
 				hud.announce("%s won over %s" % [Game.TEAM[e.team], Game.SIREN if e.key == "siren" else Game.MOUNTAIN], Game.TEAM_COLOR[e.team])
-				sfx.play("boss", 0.8, 1.3)
 			"cafe":
 				if e.team == my_team or _seen(world.cafes[e.i].pos):
-					sfx.at("cafe", world.cafes[e.i].pos, 0.8)
 					fx.ring(world.cafes[e.i].pos, 4.0, Game.TEAM_COLOR[e.team], 0.8)
 			"lotto_call", "lotto_open", "lotto_gone", "lotto_won":
 				if e.t == "lotto_won":
@@ -780,7 +751,6 @@ func _consume_events() -> void:
 				_count("bonk", e.u)
 				if shown(e.u):
 					fx.sparks(e.pos, Color(1.0, 0.86, 0.4), 12, 4.5)
-					sfx.at("hit_big", e.pos, 0.9, 1.2)
 				say(e.u, "bonk", 0.8)
 				if e.u == me:
 					hud.note("Look both ways!", Color(1.0, 0.86, 0.4), 1.6)
@@ -790,7 +760,6 @@ func _consume_events() -> void:
 				if shown(e.u):
 					fx.sparks(e.u.pos, Color(0.85, 0.55, 0.28), 8, 2.0, 1.6)
 					fx.ring(e.u.pos, 1.5, Color(0.95, 0.72, 0.42), 0.6)
-					sfx.at("cafe", e.pos, 0.6, 1.35)
 			"paid_drunk":
 				_count("paid", e.by)
 				say(e.u, "paid", 0.9)
@@ -807,9 +776,6 @@ func _consume_events() -> void:
 			"say":
 				if e.team == my_team:
 					hud.chat(e.u, e.text)
-			"buy":
-				if e.u == me:
-					sfx.play("buy", 0.7)
 			"win":
 				over = true
 				var oven: Vector2 = world.cores[1 - e.team].pos
@@ -821,7 +787,6 @@ func _consume_events() -> void:
 					fx.firework(oven + Vector2.from_angle(i * 2.4) * (2.5 + fposmod(i * 1.7, 4.0)), Game.TEAM_COLOR[e.team] if i % 3 else Color(1.0, 0.85, 0.45), 0.3 + i * 0.33, 4.5 + fposmod(i * 0.9, 2.0))
 				hud.show_result(e.team == my_team)
 				_photograph()
-				sfx.play("win" if e.team == my_team else "lose", 0.9)
 				finished.emit(world)
 	world.events.clear()
 
