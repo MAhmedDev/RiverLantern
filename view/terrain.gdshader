@@ -145,7 +145,7 @@ void fragment() {
 	a *= 0.72 + 0.36 * big.b;
 	a = mix(vec3(dot(a, vec3(0.3, 0.55, 0.15))), a, 0.82) * vec3(0.94, 0.98, 1.06);
 	float fog = mix(0.35, texture(fog_tex, p / vec2(160.0, 100.0)).r, inside);
-	ALBEDO = a * mix(vec3(0.20, 0.24, 0.36), vec3(1.0), fog) * mix(vec3(1.0), vec3(0.60, 0.64, 0.74), dusk); EMISSION = (glow + a * vec3(1.0, 0.56, 0.22) * texture(lamp_tex, p / vec2(160.0, 100.0)).r * inside * smoothstep(0.25, 0.85, dusk) * 6.0) * mix(0.4, 1.0, fog);
+	ALBEDO = a * mix(vec3(0.20, 0.24, 0.36), vec3(1.0), fog) * mix(vec3(1.0), vec3(0.60, 0.64, 0.74), dusk); EMISSION = (glow + a * vec3(1.0, 0.56, 0.22) * texture(lamp_tex, p / vec2(160.0, 100.0)).r * inside * smoothstep(0.25, 0.85, dusk) * 9.0) * mix(0.4, 1.0, fog);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	AO = o.r * hollow; AO_LIGHT_AFFECT = 0.6;
 	ROUGHNESS = rough; SPECULAR = 0.4;

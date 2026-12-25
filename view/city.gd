@@ -34,6 +34,8 @@ var gw := GameMap.W + M * 2
 var gh := GameMap.H + M * 2
 var lots := 0
 var lamps: Array = []                  # [place, reach, strength]: light on the ground and walls once it is dark
+var halos: Array = []                  # [where, colour, size, strength]: what glows at night
+var lido: Array[Vector2] = []           # parasols on the seafront
 var festoons: Array[Vector2] = []
 var tables: Array[Vector2] = []        # cafe tables, for people to sit at
 var corners: Array[Vector2] = []       # empty bits of pavement by a street, for people to stand on
@@ -48,12 +50,14 @@ func build(s: Scenery) -> void:
 	for size: Vector2i in [Vector2i(6, 5), Vector2i(5, 5), Vector2i(6, 4), Vector2i(5, 4), Vector2i(4, 5), Vector2i(4, 4), Vector2i(5, 3), Vector2i(4, 3), Vector2i(3, 4), Vector2i(3, 3), Vector2i(4, 2), Vector2i(3, 2), Vector2i(2, 3), Vector2i(2, 2)]:
 		_fit(size)
 	small = true
+	_lido()
 	_street()
 	_festoons()
 	small = false
 	_washing_lines()
 	var light := _lamplight()
 	scn.plant_mats.append(finish(scn, light))
+	scn.plant_mats.append(glows(scn))
 	if scn.ground:
 		scn.ground.set_shader_parameter("lamp_tex", light)
 
@@ -384,6 +388,7 @@ func _front(c: Vector2, half: Vector2, g: float, n: int, h: float, rnd: float, c
 		_bar(p + Vector3(0, 0.10, -0.24), p + Vector3(0, 0.10, 0), 0.016, Color(0.10, 0.10, 0.11), STEEL)
 		_box(Vector2(p.x, p.z), Vector2(0.07, 0.07), p.y - 0.14, p.y + 0.08, Color(1.0, 0.72, 0.36), GLOW)
 		lamps.append([Vector2(p.x, p.z + 0.5), 3.4, 0.8])
+		halos.append([p, Color(1.0, 0.55, 0.22), 1.0, 0.8])
 
 # ---------------------------------------------------------------- what is left over: pavements, corners, small yards
 
@@ -395,6 +400,8 @@ func _street() -> void:
 			if p.y > 94.4 or p.y < -24.0 or p.x < -22.0 or p.x > GameMap.W + 22.0:
 				continue
 			var i := y * gw + x
+			if p.y > 90.0 and lido.any(func(q: Vector2) -> bool: return absf(q.x - p.x) < 1.5 and absf(q.y - p.y) < 1.3):
+				continue
 			var d := scn.dist_at(p)
 			var kept := free[i] == 1
 			if not kept and (d < 0.62 or d > 1.5 or not _allowed(p)):
@@ -439,6 +446,8 @@ func _lamp(p: Vector2, g: float) -> void:
 		_turned(p + Vector2(s, 0), g + 2.47, [[0.0, 0.05], [0.07, 0.115], [0.17, 0.125], [0.26, 0.08]], 8, Color(1.0, 0.74, 0.40), GLOW)
 		_turned(p + Vector2(s, 0), g + 2.71, [[0.0, 0.12], [0.07, 0.03], [0.13, 0.0]], 8, iron, STEEL)
 	_turned(p, g + 2.75, [[0.0, 0.05], [0.10, 0.0]], 6, iron, STEEL)
+	for s: float in [-0.34, 0.34]:
+		halos.append([Vector3(p.x + s, g + 2.62, p.y), Color(1.0, 0.57, 0.23), 1.5, 1.0])
 	lamps.append([p, 4.6, 1.0])
 
 ## A market stall: a trestle with sloping crates, four poles and a striped cloth over the back half, so the goods still show from above.
@@ -529,6 +538,7 @@ func _festoons() -> void:
 					_bar(last, q, 0.012, Color(0.12, 0.12, 0.12))
 					if i < many:
 						_turned(Vector2(q.x, q.z), q.y - 0.23, [[0.0, 0.0], [0.06, 0.105], [0.14, 0.105], [0.22, 0.035]], 6, shades[(i + n) % 6], GLOW)
+						halos.append([q - Vector3(0, 0.12, 0), shades[(i + n) % 6], 0.55, 0.9])
 					last = q
 				lamps.append([p, 5.0, 0.55])
 				festoons.append(p)
@@ -561,6 +571,74 @@ func _lamplight() -> ImageTexture:
 				var k := maxf(0.0, 1.0 - Vector2(x + 0.5, y + 0.5).distance_to(c) / r)
 				px[y * w + x] = mini(255, px[y * w + x] + int(k * k * (3.0 - 2.0 * k) * float(l[2]) * 170.0))
 	return ImageTexture.create_from_image(Image.create_from_data(w, GameMap.H * 2, false, Image.FORMAT_L8, px))
+
+## The seafront: striped parasols, a pair of sunbeds under each, and whatever people bring along.
+func _lido() -> void:
+	var cloth := [Color(0.86, 0.20, 0.14), Color(0.16, 0.44, 0.72), Color(0.96, 0.70, 0.14), Color(0.12, 0.52, 0.34), Color(0.92, 0.40, 0.52)]
+	var white := Color(0.96, 0.94, 0.88)
+	var x := 8.0
+	while x < GameMap.W - 8.0:
+		var p := Vector2(x + rng.randf_range(-0.2, 0.2), 93.9 + rng.randf_range(-0.2, 0.2))
+		x += rng.randf_range(2.5, 2.9) if rng.randf() < 0.8 else 5.2
+		var room := true
+		for e: Vector2 in [Vector2(0, -1.0), Vector2(-1.1, -0.6), Vector2(1.1, -0.6), Vector2(-1.1, 0.6), Vector2(1.1, 0.6)]:
+			var h: float = ground.call(p + e)
+			room = room and street.call(p + e) > 0.55 and h > 0.05 and h < 0.7
+		if not room:
+			continue
+		lido.append(p)
+		_open(p)
+		var g: float = ground.call(p)
+		var a := _pick(cloth)
+		_bar(Vector3(p.x, g, p.y), Vector3(p.x + 0.05, g + 1.62, p.y - 0.04), 0.024, Color(0.90, 0.86, 0.76))
+		for k in 10:
+			var t0 := TAU * k / 10.0
+			var t1 := TAU * (k + 1) / 10.0
+			var rim := func(t: float, r: float, y: float) -> Vector3: return Vector3(p.x + 0.05 + cos(t) * r, g + y, p.y - 0.04 + sin(t) * r)
+			var col: Color = a if k % 2 == 0 else white
+			_quad(rim.call(t1, 0.98, 1.32), rim.call(t0, 0.98, 1.32), rim.call(t0, 0.50, 1.56), rim.call(t1, 0.50, 1.56), col, PLAIN)
+			_quad(rim.call(t1, 0.50, 1.56), rim.call(t0, 0.50, 1.56), rim.call(t0, 0.02, 1.66), rim.call(t1, 0.02, 1.66), col, PLAIN)
+			_quad(rim.call(t1, 0.99, 1.22), rim.call(t0, 0.99, 1.22), rim.call(t0, 0.98, 1.32), rim.call(t1, 0.98, 1.32), col.darkened(0.15), PLAIN)
+		_turned(p + Vector2(0.05, -0.04), g + 1.64, [[0.0, 0.05], [0.07, 0.05], [0.12, 0.0]], 6, white)
+		for s: float in [-0.62, 0.62]:
+			var b := p + Vector2(s, 0.28)
+			var towel := _pick(cloth)
+			_box(b + Vector2(0, 0.10), Vector2(0.23, 0.55), g + 0.20, g + 0.25, white)
+			_box(b + Vector2(0, 0.16), Vector2(0.17, 0.44), g + 0.25, g + 0.27, towel)
+			_quad(Vector3(b.x - 0.23, g + 0.24, b.y - 0.44), Vector3(b.x + 0.23, g + 0.24, b.y - 0.44), Vector3(b.x + 0.23, g + 0.60, b.y - 0.86), Vector3(b.x - 0.23, g + 0.60, b.y - 0.86), white, PLAIN)
+			for f: Vector2 in [Vector2(-0.19, -0.40), Vector2(0.19, -0.40), Vector2(-0.19, 0.58), Vector2(0.19, 0.58)]:
+				_box(b + f, Vector2(0.022, 0.022), g, g + 0.21, white.darkened(0.2))
+		var extra := rng.randf()
+		var q := p + Vector2(0.0, 0.72)
+		if extra < 0.3:                                    # a ball
+			_turned(q, g + 0.17, [[-0.17, 0.02], [-0.12, 0.12], [0.0, 0.17], [0.12, 0.12], [0.17, 0.0]], 8, _pick(cloth))
+		elif extra < 0.5:                                  # a rubber ring
+			_turned(q, g + 0.08, [[-0.07, 0.24], [0.0, 0.31], [0.07, 0.24], [0.07, 0.16], [0.0, 0.11]], 10, _pick(cloth))
+		elif extra < 0.7:                                  # the cool box, and what is on it
+			_box(q, Vector2(0.17, 0.12), g, g + 0.22, Color(0.20, 0.46, 0.74))
+			_box(q, Vector2(0.18, 0.13), g + 0.22, g + 0.27, white)
+
+## Everything that glows at night, in one draw call.
+func glows(parent: Node3D) -> ShaderMaterial:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 2.0
+	mm.mesh = q
+	mm.instance_count = halos.size()
+	for i in halos.size():
+		var h: Array = halos[i]
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, h[0]))
+		mm.set_instance_color(i, h[1])
+		mm.set_instance_custom_data(i, Color(h[2], fposmod(i * 0.618, 1.0), h[3], 0.0))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = Fx.shader_mat("halo")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi.material_override
 
 ## Turns everything built so far into meshes under `parent`, and returns the one material they share.
 func finish(parent: Node3D, light: Texture2D = null) -> ShaderMaterial:
