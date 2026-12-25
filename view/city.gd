@@ -310,16 +310,83 @@ func _pitched(c: Vector2, half: Vector2, y: float) -> void:
 		_quad(p.call(e.x, -e.y, 0.0), p.call(-e.x, -e.y, 0.0), p.call(-e.x, 0.0, up), p.call(e.x, 0.0, up), col, TILES, rng.randf(), e.x * 2, w)
 		for s: float in [-1.0, 1.0]:
 			_quad(p.call(s * half.x, half.y * s, 0.0), p.call(s * half.x, -half.y * s, 0.0), p.call(s * half.x, 0.0, up), p.call(s * half.x, 0.0, up), Color(0.78, 0.62, 0.44), PLAIN)
-		_bar(p.call(-e.x, 0.0, up), p.call(e.x, 0.0, up), 0.07, col.lightened(0.12))
+		_ridge(p.call(-e.x, 0.0, up), p.call(e.x, 0.0, up), col)
 	else:
 		var w := e.x * 1.08
 		_quad(p.call(e.x, e.y, 0.0), p.call(e.x, -e.y, 0.0), p.call(0.0, -e.y, up), p.call(0.0, e.y, up), col, TILES, rng.randf(), e.y * 2, w)
 		_quad(p.call(-e.x, -e.y, 0.0), p.call(-e.x, e.y, 0.0), p.call(0.0, e.y, up), p.call(0.0, -e.y, up), col, TILES, rng.randf(), e.y * 2, w)
 		_quad(p.call(-half.x, half.y, 0.0), p.call(half.x, half.y, 0.0), p.call(0.0, half.y, up), p.call(0.0, half.y, up), Color(0.78, 0.62, 0.44), PLAIN)
-		_bar(p.call(0.0, -e.y, up), p.call(0.0, e.y, up), 0.07, col.lightened(0.12))
+		_ridge(p.call(0.0, -e.y, up), p.call(0.0, e.y, up), col)
 	var q := c + Vector2(rng.randf_range(-0.5, 0.5) * half.x, rng.randf_range(-0.5, 0.5) * half.y)
-	_box(q, Vector2(0.14, 0.18), y, y + up + 0.38, Color(0.66, 0.42, 0.30))
-	_box(q, Vector2(0.19, 0.23), y + up + 0.38, y + up + 0.44, Color(0.40, 0.30, 0.26))
+	var brick := Color(0.60, 0.33, 0.22)
+	_box(q, Vector2(0.14, 0.20), y, y + up + 0.30, Color(0.80, 0.66, 0.50))          # plastered, with a brick crown and two clay pots
+	_box(q, Vector2(0.175, 0.235), y + up + 0.24, y + up + 0.30, brick)
+	_box(q, Vector2(0.20, 0.26), y + up + 0.30, y + up + 0.36, brick.lightened(0.14))
+	for s: float in [-0.12, 0.12]:
+		var pot := q + Vector2(0, s)
+		_turned(pot, y + up + 0.36, [[0.0, 0.072], [0.17, 0.056], [0.18, 0.074], [0.21, 0.074], [0.21, 0.045]], 7, Color(0.76, 0.38, 0.22).darkened(0.12 if s > 0.0 else 0.0))
+		_turned(pot, y + up + 0.555, [[0.0, 0.05], [0.001, 0.0]], 7, Color(0.10, 0.07, 0.06))
+	_detail(true)
+	_on_the_tiles(c, e, y, up, q)
+	_detail(false)
+
+## Rounded tiles over the ridge, each lapping the next, bedded in pale mortar.
+func _ridge(a: Vector3, b: Vector3, col: Color) -> void:
+	var many := maxi(2, int(a.distance_to(b) / 0.36))
+	var along := (b - a) / many
+	var side := along.cross(Vector3.UP).normalized()
+	for i in many:
+		var from := a + along * i
+		var to := a + along * (i + 1.12)
+		var tone := col.lightened(0.03 + 0.05 * sin(i * 2.7 + a.x))
+		var was0 := Vector3.ZERO
+		var was1 := Vector3.ZERO
+		for k in 5:                                    # half a barrel, a little wider at one end
+			var g := PI * k / 4.0
+			var out := side * cos(g) + Vector3.UP * sin(g) * 0.85
+			var p0 := from + out * 0.105 - Vector3(0, 0.02, 0)
+			var p1 := to + out * 0.125 - Vector3(0, 0.02, 0)
+			if k:
+				_quad(was0, was1, p1, p0, tone, PLAIN)
+			was0 = p0
+			was1 = p1
+
+## What ends up on a tiled roof: an aerial, a skylight, a dish, and here and there somebody asleep in the sun. Chosen by the place, not by the dice.
+func _on_the_tiles(c: Vector2, e: Vector2, y: float, up: float, chimney: Vector2) -> void:
+	var wide := e.x >= e.y
+	var luck := fposmod(sin(c.x * 12.9898 + c.y * 78.233) * 43758.5453, 1.0)
+	var at := func(along: float, across: float, h: float) -> Vector3:          # across: 0 on the ridge, 1 at the gutter
+		var o := Vector2(along * e.x, across * e.y) if wide else Vector2(across * e.x, along * e.y)
+		return Vector3(c.x + o.x, y + up * (1.0 - absf(across)) + h, c.y + o.y)
+	var steel := Color(0.62, 0.62, 0.62)
+	var spot: Vector3 = at.call(0.72 if luck < 0.5 else -0.72, 0.0, 0.05)
+	if luck < 0.62 and Vector2(spot.x, spot.z).distance_to(chimney) > 0.5:
+		_bar(spot, spot + Vector3(0, 0.95, 0), 0.014, steel, STEEL)
+		for k in 5:
+			var w := 0.26 - k * 0.035
+			_bar(spot + Vector3(-w, 0.62 + k * 0.075, 0), spot + Vector3(w, 0.62 + k * 0.075, 0), 0.009, steel, STEEL)
+	if wide and luck > 0.30:                            # a skylight on the slope that faces the viewer
+		var x := 0.38 if chimney.x < c.x else -0.38
+		var n := Vector3(0, e.y, up).normalized() * 0.03
+		for rim in 2:
+			var s := 0.0 if rim == 0 else 0.03
+			var wx := (0.24 - s) / e.x
+			var lift := n * (1.0 + rim * 0.35)
+			_quad(at.call(x - wx, 0.62 - s, 0.0) + lift, at.call(x + wx, 0.62 - s, 0.0) + lift, at.call(x + wx, 0.34 + s, 0.0) + lift, at.call(x - wx, 0.34 + s, 0.0) + lift, Color(0.52, 0.54, 0.54) if rim == 0 else Color(0.16, 0.26, 0.36), PLAIN if rim == 0 else STEEL)
+	if fposmod(luck * 7.0, 1.0) < 0.14:                 # a cat, curled up on the ridge
+		var fur: Color = [Color(0.76, 0.33, 0.07), Color(0.16, 0.14, 0.15), Color(0.88, 0.84, 0.76), Color(0.50, 0.48, 0.46)][int(luck * 40.0) % 4]
+		var bed: Vector3 = at.call(-0.30 if luck < 0.5 else 0.30, 0.0, 0.07)
+		if Vector2(bed.x, bed.z).distance_to(chimney) > 0.55:
+			var b := Vector2(bed.x, bed.z)
+			_turned(b, bed.y, [[0.0, 0.15], [0.07, 0.185], [0.15, 0.13], [0.18, 0.0]], 9, fur, PLAIN, 0.0, 0.72)
+			var head := b + Vector2(0.15, 0.06)
+			_turned(head, bed.y + 0.07, [[0.0, 0.05], [0.05, 0.085], [0.11, 0.06], [0.13, 0.0]], 8, fur.lightened(0.06))
+			for s: float in [-0.045, 0.045]:
+				_turned(head + Vector2(s, 0), bed.y + 0.17, [[0.0, 0.030], [0.055, 0.0]], 4, fur.darkened(0.15))
+			for k in 5:                                # the tail lies round it
+				var g0 := 2.6 - k * 0.42
+				var g1 := g0 - 0.42
+				_bar(bed + Vector3(cos(g0) * 0.21, 0.04, sin(g0) * 0.16), bed + Vector3(cos(g1) * 0.21, 0.04, sin(g1) * 0.16), 0.028 - k * 0.003, fur.darkened(0.10))
 
 func _dome(c: Vector2, r: float, y: float, col: Color) -> void:
 	var two := [Color(0.94, 0.74, 0.18), Color(0.12, 0.44, 0.34), Color(0.16, 0.36, 0.62)]
@@ -536,9 +603,25 @@ func _street() -> void:
 			elif t < 0.17 and d < 1.1:                  # a stone post
 				_turned(p, g, [[0.0, 0.15], [0.42, 0.12], [0.52, 0.09], [0.56, 0.0]], 8, Color(0.58, 0.54, 0.50))
 			elif t < 0.185:
-				_turned(p, g, [[0.0, 0.19], [0.22, 0.24], [0.44, 0.19], [0.44, 0.0]], 9, Color(0.48, 0.30, 0.17))
+				_barrel(p, g)
 			elif t < 0.205 and d < 1.6:
 				corners.append(p)
+
+## A wine barrel: staves of two tones, four iron hoops, a sunken lid with a bung.
+func _barrel(p: Vector2, g: float) -> void:
+	var rows := [[0.0, 0.185], [0.14, 0.232], [0.26, 0.240], [0.38, 0.226], [0.52, 0.180]]
+	for s in 14:
+		var a := Vector2.from_angle(TAU * s / 14.0)
+		var b := Vector2.from_angle(TAU * (s + 1) / 14.0)
+		var tone := Color(0.56, 0.35, 0.18).darkened(0.05 + 0.13 * float(s % 2) + 0.06 * sin(s * 5.0 + p.x))
+		for k in 4:
+			var lo: Array = rows[k]
+			var hi: Array = rows[k + 1]
+			_quad(Vector3(p.x + b.x * lo[1], g + lo[0], p.y + b.y * lo[1]), Vector3(p.x + a.x * lo[1], g + lo[0], p.y + a.y * lo[1]), Vector3(p.x + a.x * hi[1], g + hi[0], p.y + a.y * hi[1]), Vector3(p.x + b.x * hi[1], g + hi[0], p.y + b.y * hi[1]), tone, PLAIN)
+	for h: Array in [[0.03, 0.203], [0.15, 0.241], [0.34, 0.239], [0.465, 0.206]]:
+		_turned(p, g + h[0], [[0.0, h[1]], [0.032, h[1] + 0.001]], 14, Color(0.24, 0.24, 0.26), STEEL)
+	_turned(p, g + 0.485, [[0.0, 0.170], [0.001, 0.0]], 12, Color(0.40, 0.25, 0.13))
+	_turned(p + Vector2(0.05, 0.04), g + 0.486, [[0.0, 0.026], [0.025, 0.022], [0.025, 0.0]], 6, Color(0.74, 0.58, 0.36))
 
 ## A cast-iron street lamp with two globes.
 func _lamp(p: Vector2, g: float) -> void:

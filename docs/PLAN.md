@@ -192,3 +192,4 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Match start: 2.4 s -> 0.7 s for the first, 1.6 s -> 0.16 s for every later one (headless, this computer). The ground and the city come out the same every time, so they are kept (`City.of`, `Scenery._kept`; one city for
   Christmas, one for the rest of the year) and built on another core while the title is up (`City.begin_early`, `City.settle` waits for it). `_lay()` may only touch numbers, never meshes, textures or the tree; `_put()` makes those.
   Models are read as whole arrays. Creatures no longer carry their resting position (it is `VERTEX`), and their fires go to the shader as a short list.
+- Roofs and barrels: lapped ridge tiles, chimneys with a brick crown and two clay pots, aerials and skylights, a cat asleep here and there, barrels with staves and hoops. Chosen from the place (`luck`), never from `rng`.
