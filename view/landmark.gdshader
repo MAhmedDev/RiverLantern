@@ -10,8 +10,8 @@ global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform float dusk = 0.0;            // 0 late sun, 1 night: windows and lamps come up as the sky goes down
 uniform float moss = 0.14;
 uniform bool use_fog = true;
-instance uniform float mossy = 1.0;
-instance uniform float power = 1.0;  // 0 when this light has been put out
+uniform float mossy = 1.0;
+uniform float power = 1.0;  // 0 when this light has been put out
 varying vec3 rest; varying vec4 surf; varying vec3 base; varying float up_n;
 void vertex() { rest = VERTEX; surf = vec4(UV, UV2); base = MODEL_MATRIX[3].xyz; up_n = normalize(mat3(MODEL_MATRIX) * NORMAL).y; }
 vec3 tri_n(sampler2D s, vec3 p, vec3 w) { return (texture(s, p.zy).xyz * w.x + texture(s, p.xz).xyz * w.y + texture(s, p.xy).xyz * w.z) * 2.0 - 1.0; }

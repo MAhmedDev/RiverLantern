@@ -20,7 +20,7 @@ func tick(dt: float) -> void:
 		var rise := smoothstep(0.5, 1.5, float(h.age))          # comes out of the dust while the oven goes down into it
 		h.node.position.y = h.floor - 0.75 * (1.0 - rise)
 		var heat := clampf(1.0 - float(h.age) / COOL, 0.0, 1.0)
-		h.node.set_instance_shader_parameter("power", heat)
+		h.node.material_override.set_shader_parameter("power", heat)
 		h.smoke.set_instance_shader_parameter("heat", rise * sqrt(heat))
 		h.smoke.visible = heat > 0.01
 
@@ -28,7 +28,7 @@ func _leave(s: Unit) -> void:
 	var great := s.kind == Unit.Kind.CORE
 	var n := MeshInstance3D.new()
 	n.mesh = Landmarks.mesh("ruin%d" % s.team)
-	n.material_override = Landmarks.material()
+	n.material_override = Landmarks.like("ruin%d" % s.id)
 	n.position = Vector3(s.pos.x, 0.0, s.pos.y)
 	n.rotation.y = s.id * 2.4
 	n.scale = Vector3.ONE * (1.65 if great else 1.0)

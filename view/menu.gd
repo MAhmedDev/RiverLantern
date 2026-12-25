@@ -49,7 +49,8 @@ func _draw() -> void:
 	button(Rect2(px, 480, 392, 78), "PLAY", func() -> void: main.start(), true, 32)
 	button(Rect2(px, 568, 124, 38), "Watch bots", func() -> void: main.start(true))
 	button(Rect2(px + 134, 568, 124, 38), "The stall", _visit.bind(true))
-	button(Rect2(px + 268, 568, 124, 38), "Quit", func() -> void: get_tree().quit())
+	if not OS.has_feature("web"):      # a browser tab closes itself
+		button(Rect2(px + 268, 568, 124, 38), "Quit", func() -> void: get_tree().quit())
 	_gallery(s.hero)
 	draw_tip()
 

@@ -14,7 +14,13 @@ uniform int mirror_steps = 0;     // Ultra: look for the banks, trees and towers
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-float eye_depth(vec2 uv, mat4 inv) { float d = texture(depth_tex, uv).r; vec4 v = inv * vec4(uv * 2.0 - 1.0, d, 1.0); return -v.z / v.w; }
+float eye_depth(vec2 uv, mat4 inv) {
+	float d = texture(depth_tex, uv).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	d = d * 2.0 - 1.0;      // in a browser depth runs from -1 to 1
+#endif
+	vec4 v = inv * vec4(uv * 2.0 - 1.0, d, 1.0); return -v.z / v.w;
+}
 void fragment() {
 	vec2 q = wp.xz;
 	vec2 a = textureLod(ripples, q / 19.0 + vec2(TIME * 0.006, -TIME * 0.022), 4.6).rg * 2.0 - 1.0;

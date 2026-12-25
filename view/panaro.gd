@@ -26,11 +26,11 @@ func _ready() -> void:
 			for f: Array in game.scenery.city.fronts:
 				if foot.distance_to(f[0]) < 1.2 and f[3] < 4.0:
 					high = 1.5
-			var granny := Creatures.spawn("signora")
+			var granny := Creatures.spawn("signora", true)
 			granny.position = Vector3(foot.x, g + high, foot.y + 0.30)
 			granny.rotation.y = -PI * 0.5
 			granny.scale = Vector3.ONE * BIG
-			var basket := Creatures.spawn("panaro")
+			var basket := Creatures.spawn("panaro", true)
 			basket.scale = Vector3.ONE * LOAD
 			var rope := MeshInstance3D.new()
 			rope.mesh = line

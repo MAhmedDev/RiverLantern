@@ -36,9 +36,12 @@ func _ready() -> void:
 	for f in flocks:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true                   # all white: without them a browser paints the birds black
 		mm.use_custom_data = true
 		mm.mesh = bird
 		mm.instance_count = BIRDS
+		for j in BIRDS:
+			mm.set_instance_color(j, Color.WHITE)
 		mms.append(mm)
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm

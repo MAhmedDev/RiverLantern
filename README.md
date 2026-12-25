@@ -42,6 +42,14 @@ On 31 December and 1 January it is dark early and people let off rockets from th
 
 Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High is the default.
 
+## Play in a browser
+
+    tools/build_web.sh --serve
+
+Then open http://localhost:8060, or http://localhost:8060/?bench=1 to measure the frame rate in each graphics preset. This needs Godot's export templates for exactly your version (Editor > Manage Export Templates). It is the single-player game: nothing is sent anywhere, and the page is served to your own computer only.
+
+A browser draws with WebGL 2, so there is no lit haze, no ambient occlusion and no edge smoothing on Low and High, and sounds do without echo and the muffled effect of being dead. Rules that keep it working: no shader may read more than 12 textures (the build checks this), and at most 256 objects on the map may have shader settings of their own, so whatever never moves is made with `Creatures.spawn(key, true)`. `tools/web_project.py` makes the lighter copy of the project that is exported.
+
 ## What is different here
 
 - **Three lanes, three streets.** The Hundred Steps in the north, Spaccanapoli through the old town, the Seafront in the south. Alleys and piazzas in between, and a harbour channel down the middle.

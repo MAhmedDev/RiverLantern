@@ -58,6 +58,12 @@ func build(map_: GameMap, quality_: int, mask: Texture2D) -> void:
 
 # ---------------------------------------------------------------- light and sky
 
+## In a browser (WebGL) there is none of the lit haze that softens shadows and highlights on a computer. Softer light and a little plain fog
+## bring the picture back close to it.
+static var plain := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+static var trim: Dictionary = {"sun": 0.72, "ambient": 1.9, "exposure": 0.95, "contrast": 0.88, "saturation": 1.1} if plain else {"sun": 1.0, "ambient": 1.0, "exposure": 1.0, "contrast": 1.0, "saturation": 1.0}
+const HAZE := 0.20                    # how bright that fog is in the late sun
+
 static var render_scale := 1.0        # the player's 3D resolution setting; main.gd sets it
 
 ## Edge smoothing and render scale for a preset.
@@ -71,7 +77,7 @@ static func view_quality(vp: Viewport, q: int) -> void:
 static func _preset(env: Environment, sun: DirectionalLight3D, q: int) -> void:
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT if q > 0 else Environment.GLOW_BLEND_MODE_SCREEN
 	env.ssao_enabled = q > 1      # costs a third of the frame on older cards; models and ground carry baked shading anyway
-	env.volumetric_fog_enabled = q > 0
+	env.volumetric_fog_enabled = q > 0 and not plain
 	sun.light_angular_distance = 0.7 if q > 1 else 0.0
 	sun.directional_shadow_blend_splits = q > 1
 
@@ -104,7 +110,11 @@ static func light(parent: Node3D, q: int) -> Environment:
 	env.glow_hdr_threshold = 1.15
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.16
-	env.adjustment_contrast = 1.12
+	env.adjustment_contrast = 1.12 * trim.contrast
+	if plain:
+		env.fog_enabled = true
+		env.fog_density = 0.012
+		env.fog_sky_affect = 0.0
 	env.ssao_radius = 1.1
 	env.ssao_intensity = 2.6
 	env.ssao_power = 1.6
@@ -346,7 +356,8 @@ func _ground(mask: Texture2D) -> void:
 	for k: String in ["cobble", "slab", "rock"]:
 		sm.set_shader_parameter(k + "_a", tex(k + "_albedo"))
 		sm.set_shader_parameter(k + "_n", tex(k + "_normal"))
-		sm.set_shader_parameter(k + "_o", tex(k + "_orm"))
+		if not plain:                         # the ground does without these in a browser
+			sm.set_shader_parameter(k + "_o", tex(k + "_orm"))
 	var pl := PlaneMesh.new()
 	pl.size = Vector2(CHUNK, CHUNK)
 	pl.subdivide_width = [29, 49, 59][quality]
@@ -678,16 +689,19 @@ func _hour(d: float) -> void:
 	var low := smoothstep(0.0, 0.55, d)
 	var moon := smoothstep(0.50, 1.0, d)
 	sun.light_color = Color(1.0, 0.84, 0.64).lerp(Color(1.0, 0.70, 0.52), low).lerp(Color(0.66, 0.74, 0.98), moon)
-	sun.light_energy = lerpf(lerpf(3.5, 2.6, low), 1.55, moon) * (1.0 - 0.62 * _gloom)
+	sun.light_energy = lerpf(lerpf(3.5, 2.6, low), 1.55, moon) * (1.0 - 0.62 * _gloom) * trim.sun
 	sun.light_color = sun.light_color.lerp(Color(0.72, 0.80, 0.94), _gloom * 0.7)
 	sun.rotation_degrees.x = lerpf(lerpf(-43.0, -30.0, low), -50.0, moon)
 	sun.light_volumetric_fog_energy = lerpf(1.4, 0.8, moon)
 	env.ambient_light_color = Color(0.40, 0.52, 0.86).lerp(Color(0.42, 0.44, 0.84), low).lerp(Color(0.42, 0.48, 0.80), moon)
-	env.ambient_light_energy = lerpf(lerpf(1.05, 1.10, low), 1.10, moon)
-	env.tonemap_exposure = lerpf(lerpf(1.34, 1.42, low), 1.55, moon)
-	env.adjustment_saturation = lerpf(lerpf(1.16, 1.04, low), 1.06, moon) - 0.14 * _gloom
+	env.ambient_light_energy = lerpf(lerpf(1.05, 1.10, low), 1.10, moon) * trim.ambient
+	env.tonemap_exposure = lerpf(lerpf(1.34, 1.42, low), 1.55, moon) * trim.exposure
+	env.adjustment_saturation = lerpf(lerpf(1.16, 1.04, low), 1.06, moon) * trim.saturation - 0.14 * _gloom
 	env.glow_intensity = lerpf(0.7, 0.95, moon)
-	for m: ShaderMaterial in ([ground, Landmarks.material()] as Array) + plant_mats + stones:
+	if plain:
+		env.fog_light_color = sun.light_color
+		env.fog_light_energy = HAZE * lerpf(1.0, 0.35, moon)
+	for m: ShaderMaterial in ([ground] as Array) + Landmarks.materials() + plant_mats + stones:
 		if m:
 			m.set_shader_parameter("dusk", d)
 

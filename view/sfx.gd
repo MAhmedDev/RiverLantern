@@ -666,13 +666,22 @@ var ended_at := 0.0
 func _make_music() -> void:
 	for m: String in MOODS:
 		tracks[m] = AudioStreamPlayer.new()
-		tracks[m].stream = _loop(_load(bank["music_" + m][0]))
+		if bank.has("music_" + m):
+			tracks[m].stream = _loop(_load(bank["music_" + m][0]))
 		tracks[m].volume_db = -80.0
 		loud[m] = 0.0
 	sting = AudioStreamPlayer.new()
 	for p: AudioStreamPlayer in [sting] + tracks.values():
 		p.bus = "Music"
 		add_child(p)
+
+## In a browser most of the music and the city's sounds arrive after the title: they are taken up here.
+func arrived() -> void:
+	bank = _scan("res://audio/")
+	for m: String in MOODS:
+		if tracks[m].stream == null and bank.has("music_" + m):
+			tracks[m].stream = _loop(_load(bank["music_" + m][0]))
+	_make_ambience()
 
 func _loop(s: AudioStream) -> AudioStream:
 	if s is AudioStreamOggVorbis:
@@ -708,11 +717,13 @@ func _play_music(dt: float) -> void:
 		var p: AudioStreamPlayer = tracks[m]
 		var want := (1.0 - 0.8 * duck) if m == mood and ending == "" else 0.0
 		loud[m] = move_toward(loud[m], want, dt / (quick if want > loud[m] else 2.5))
-		if want > 0.0 and not p.playing and volume.music > 0.01:
+		if want > 0.0 and p.stream and not p.playing and volume.music > 0.01:
 			p.play()
-		p.stream_paused = loud[m] < 0.0005
+		var still: bool = loud[m] < 0.0005
+		if p.stream_paused != still:      # only on a change: in a browser every "go on" copies the whole piece and starts it again
+			p.stream_paused = still
 		p.volume_db = linear_to_db(maxf(sin(loud[m] * PI * 0.5), 0.0001))
-	if ending != "" and clock - ended_at > 2.5:
+	if ending != "" and clock - ended_at > 2.5 and bank.has("music_" + ending):
 		ended_at = INF
 		sting.stream = _load(bank["music_" + ending][0])
 		sting.play()
@@ -731,7 +742,7 @@ var next_call := 6.0
 
 func _make_ambience() -> void:
 	for n: String in BEDS:
-		if bank.has(BEDS[n]):
+		if bank.has(BEDS[n]) and not beds.has(n):
 			var p := AudioStreamPlayer.new()
 			p.stream = _loop(_load(bank[BEDS[n]][0]))
 			p.volume_db = -80.0

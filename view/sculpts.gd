@@ -25,6 +25,14 @@ static func material(fine := false) -> ShaderMaterial:
 static func exists(key: String) -> bool:
 	return FileAccess.file_exists("res://art/heroes/%s.bin" % key)
 
+## Numbers from a model file, `width` for each of its n points. The browser version keeps them in 16 bits (see tools/web_project.py).
+static func floats(f: FileAccess, head: Dictionary, n: int, width: int) -> PackedByteArray:
+	if not head.get("half", false):
+		return f.get_buffer(n * width * 4)
+	var im := Image.create_from_data(n, width, false, Image.FORMAT_RH, f.get_buffer(n * width * 2))      # images know how to do this quickly
+	im.convert(Image.FORMAT_RF)
+	return im.get_data()
+
 static func data(key: String) -> Dictionary:
 	if _cache.has(key):
 		return _cache[key]
@@ -33,14 +41,14 @@ static func data(key: String) -> Dictionary:
 	var n := int(head.verts)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array()
-	arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
-	arr[Mesh.ARRAY_COLOR] = f.get_buffer(n * 16).to_color_array()
-	arr[Mesh.ARRAY_TEX_UV] = f.get_buffer(n * 8).to_vector2_array()
-	arr[Mesh.ARRAY_TEX_UV2] = f.get_buffer(n * 8).to_vector2_array()
-	arr[Mesh.ARRAY_CUSTOM0] = f.get_buffer(n * 16).to_float32_array()
+	arr[Mesh.ARRAY_VERTEX] = floats(f, head, n, 3).to_vector3_array()
+	arr[Mesh.ARRAY_NORMAL] = floats(f, head, n, 3).to_vector3_array()
+	arr[Mesh.ARRAY_COLOR] = floats(f, head, n, 4).to_color_array()
+	arr[Mesh.ARRAY_TEX_UV] = floats(f, head, n, 2).to_vector2_array()
+	arr[Mesh.ARRAY_TEX_UV2] = floats(f, head, n, 2).to_vector2_array()
+	arr[Mesh.ARRAY_CUSTOM0] = floats(f, head, n, 4).to_float32_array()
 	arr[Mesh.ARRAY_BONES] = f.get_buffer(n * 16).to_int32_array()
-	arr[Mesh.ARRAY_WEIGHTS] = f.get_buffer(n * 16).to_float32_array()
+	arr[Mesh.ARRAY_WEIGHTS] = floats(f, head, n, 4).to_float32_array()
 	arr[Mesh.ARRAY_INDEX] = f.get_buffer(int(head.tris) * 12).to_int32_array()
 	var m := ArrayMesh.new()
 	var format := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT

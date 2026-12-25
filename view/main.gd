@@ -1,7 +1,7 @@
 extends Node
 ## Entry point: menu, hero selection, starting and ending matches.
 ##
-## Test options (after --): pick=rosaria (menu only) quality=0-2 hero=carmela auto=1 enemy=hard ally=hard skip=120 shot=/path.png quit=1 natale=0/1 capodanno=0/1
+## Test options (after --): pick=rosaria (menu only) quality=0-2 hero=carmela auto=1 enemy=hard ally=hard skip=120 shot=/path.png quit=1 natale=0/1 capodanno=0/1 bench=1
 
 const SAVE := "user://settings.json"
 const HABITS := "user://how_you_dodge.json"
@@ -17,10 +17,15 @@ var opts := {}
 
 func _ready() -> void:
 	randomize()
-	for a in OS.get_cmdline_user_args():
+	var given := OS.get_cmdline_user_args()
+	if OS.has_feature("web"):      # in a browser they stand in the address: ?hero=carmela&auto=1
+		given.append_array(str(JavaScriptBridge.eval("location.search.slice(1)")).uri_decode().split("&", false))
+	for a in given:
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			opts[kv[0]] = kv[1]
+	if opts.has("bench"):      # bench=1: how many pictures a second this computer manages, see bench.gd
+		opts.merge({"hero": "carmela", "auto": "1", "skip": "150", "seed": "3"})
 	if opts.has("natale"):     # natale=1: dressed for Christmas on any day, natale=0: never
 		City.feast = int(opts.natale)
 	if opts.has("capodanno"):  # the same for New Year's Eve
@@ -31,11 +36,15 @@ func _ready() -> void:
 	sfx = Sfx.new()
 	add_child(sfx)
 	sfx.set_levels(settings.sound, settings.music)
+	if OS.has_feature("web"):
+		_fetch_later()
 	if opts.has("hero") or opts.has("watch"):
 		await _make_portraits()
 		settings.merge({"hero": opts.get("hero", "carmela"), "enemy": opts.get("enemy", "hard"), "ally": opts.get("ally", "hard")}, true)
 		start(opts.has("watch"))
 		await _test_run()
+		if opts.has("bench"):
+			add_child(Bench.new(self))
 	else:
 		show_menu()
 		await get_tree().process_frame      # the title first, then the faces, one by one
@@ -50,7 +59,27 @@ func _ready() -> void:
 			await _snap(opts.shot)
 			get_tree().quit()
 
+## The browser version comes in two parts, so that the title is there sooner: the second holds most of the music and the city's sounds.
+func _fetch_later() -> void:
+	var web := HTTPRequest.new()
+	web.download_chunk_size = 1 << 22      # it takes one chunk a frame, and the usual ones are tiny
+	add_child(web)
+	web.request(str(JavaScriptBridge.eval("new URL('later.pck', location.href).href")))
+	var got: Array = await web.request_completed      # result, status, headers, body
+	web.queue_free()
+	if got[0] != HTTPRequest.RESULT_SUCCESS or got[1] != 200:
+		push_warning("The second part did not arrive (%d, %d): the game goes on without most of its music." % [got[0], got[1]])
+		return
+	var f := FileAccess.open("/tmp/later.pck", FileAccess.WRITE)      # in memory, not among the player's saved files
+	f.store_buffer(got[3])
+	f.close()
+	if ProjectSettings.load_resource_pack("/tmp/later.pck", false):
+		sfx.arrived()
+		print("The second part has arrived.")
+
 func _load() -> void:
+	if OS.has_feature("web"):      # until the player chooses: no telling what kind of computer this is
+		settings.quality = 1
 	for f: String in [SAVE, HABITS]:       # what was saved while the game was still called Spaccaforno
 		var old := OS.get_user_data_dir().get_base_dir().path_join("Spaccaforno").path_join(f.get_file())
 		if not FileAccess.file_exists(f) and FileAccess.file_exists(old):
@@ -59,7 +88,7 @@ func _load() -> void:
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if d is Dictionary:
 			settings.merge(d, true)
-			if not d.has("best_look"):                       # saved before the best graphics became the usual ones
+			if not d.has("best_look") and not OS.has_feature("web"):                       # saved before the best graphics became the usual ones
 				settings.quality = 2
 	settings.side = int(settings.side)
 	settings.quality = int(opts.get("quality", settings.quality))

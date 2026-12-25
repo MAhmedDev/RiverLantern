@@ -6,19 +6,32 @@ uniform sampler2D mask : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D cobble_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D cobble_n : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D cobble_o : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_n : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D rock_o : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D slab_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D slab_n : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D slab_o : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D plan : filter_linear, repeat_disable;      // distance along the lane, distance from its middle, distance into blocked ground, lane heading
 uniform sampler2D lamp_tex : filter_linear, repeat_disable, hint_default_black;
 uniform float dusk = 0.0;
 uniform vec2 hearth = vec2(1.0);                                // each side's Great Oven: 0 once it is out
 uniform vec2 area = vec2(240.0, 180.0);
 uniform vec2 margin = vec2(40.0, 40.0);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// Many browsers let a shader read only 16 textures, and Godot needs some of those itself: 12 is the most a shader here may have. So the ground
+// does without its maps of hollows, roughness and height, and takes their averages.
+#define COBBLE_O(at_, dx_, dy_) vec3(0.845, 0.765, 0.562)
+#define SLAB_O(at_, dx_, dy_) vec3(0.912, 0.658, 0.652)
+#define ROCK_O(qa_, qb_, qc_, part_) vec3(0.927, 0.846, 0.490)
+const float INLAY = 0.52;      // no haze to soften it in a browser
+#else
+uniform sampler2D cobble_o : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_o : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D slab_o : filter_linear_mipmap_anisotropic, repeat_enable;
+#define COBBLE_O(at_, dx_, dy_) textureGrad(cobble_o, at_, dx_, dy_).rgb
+#define SLAB_O(at_, dx_, dy_) textureGrad(slab_o, at_, dx_, dy_).rgb
+#define ROCK_O(qa_, qb_, qc_, part_) (texture(rock_o, qa_).rgb * part_.x + texture(rock_o, qb_).rgb * part_.y + texture(rock_o, qc_).rgb * part_.z)
+const float INLAY = 0.80;
+#endif
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 varying vec3 wp; varying float hollow;
 
@@ -55,7 +68,7 @@ void fragment() {
 	vec2 g = p / 5.2;
 	vec2 gx = dFdx(g); vec2 gy = dFdy(g); vec3 ca = vec3(0.0); vec3 cn = vec3(0.0); vec3 co = vec3(0.0);
 	// Everywhere: dark volcanic paving, worn smooth, in slabs laid at a slant; warmer in the old town, cooler by the water
-	{ vec2 q = mat2(vec2(0.78, 0.62), vec2(-0.62, 0.78)) * p / 4.6; vec2 qx = dFdx(q); vec2 qy = dFdy(q); ca = textureGrad(slab_a, q, qx, qy).rgb; cn = textureGrad(slab_n, q, qx, qy).rgb; co = textureGrad(slab_o, q, qx, qy).rgb; ca = vec3(dot(ca, vec3(0.3, 0.55, 0.15))) * mix(vec3(1.12, 0.98, 0.84), vec3(0.92, 0.96, 1.00), south) * (0.78 + 0.35 * mid.g); }
+	{ vec2 q = mat2(vec2(0.78, 0.62), vec2(-0.62, 0.78)) * p / 4.6; vec2 qx = dFdx(q); vec2 qy = dFdy(q); ca = textureGrad(slab_a, q, qx, qy).rgb; cn = textureGrad(slab_n, q, qx, qy).rgb; co = SLAB_O(q, qx, qy); ca = vec3(dot(ca, vec3(0.3, 0.55, 0.15))) * mix(vec3(1.12, 0.98, 0.84), vec3(0.92, 0.96, 1.00), south) * (0.78 + 0.35 * mid.g); }
 
 	// Where people walk, the litter is trodden flat: quieter colour, so characters stand out from the ground
 	float trod = clamp(m.r * 1.6 - 0.3, 0.0, 1.0);
@@ -72,21 +85,21 @@ void fragment() {
 		float zone = p.y + (mid.r - 0.5) * 3.0;
 		vec2 r = vec2(t + 0.35 * sin(s * 0.37), s) / 4.8; vec2 rx = dFdx(r); vec2 ry = dFdy(r);
 		if (zone < 37.0) {
-			ra = textureGrad(cobble_a, r, rx, ry).rgb; rn = textureGrad(cobble_n, r, rx, ry).rgb; ro = textureGrad(cobble_o, r, rx, ry).rgb;
+			ra = textureGrad(cobble_a, r, rx, ry).rgb; rn = textureGrad(cobble_n, r, rx, ry).rgb; ro = COBBLE_O(r, rx, ry);
 			// Joints packed with earth instead of black gaps; some stretches have sunk almost out of sight; two wheel ruts run through it
 			vec3 fill = vec3(0.135, 0.112, 0.086) * (0.75 + 0.5 * mid.g); float rut = exp(-pow((abs(t) - 1.05) * 3.2, 2.0)) * smoothstep(0.35, 0.6, big.g);
 			float sunk = smoothstep(0.50, 0.74, big.b * 0.55 + mid.b * 0.45 + rut * 0.22); float joint = smoothstep(0.52 + sunk * 0.22, 0.20 + sunk * 0.22, ro.b);
 			ra = mix(ra, vec3(dot(ra, vec3(0.3, 0.55, 0.15))) * vec3(1.05, 0.97, 0.88), 0.35); ra = mix(ra, fill, joint * 0.45) * 0.95; { float w = s / 1.35; float k = fract(w); float px = fwidth(w); float far_ = smoothstep(0.6, 0.15, px); ra *= mix(1.0, 0.80 + 0.36 * k, far_); ra *= 1.0 - 0.62 * smoothstep(0.10 + px, 0.0, k) * far_; ra = mix(ra, vec3(0.30, 0.275, 0.235) * (0.75 + 0.5 * mid.g), smoothstep(0.90 - px, 0.90, k) * 0.85 * far_); } ro.r = mix(ro.r, 1.0, joint * 0.55); rn = mix(rn, vec3(0.5, 0.5, 1.0), 0.12 + 0.35 * sunk);
 			road = edge;
 		} else if (zone < 63.0) {
-			r = vec2(t, s) / 6.4; rx = dFdx(r); ry = dFdy(r); ra = textureGrad(slab_a, r, rx, ry).rgb; rn = textureGrad(slab_n, r, rx, ry).rgb; ro = textureGrad(slab_o, r, rx, ry).rgb;
+			r = vec2(t, s) / 6.4; rx = dFdx(r); ry = dFdy(r); ra = textureGrad(slab_a, r, rx, ry).rgb; rn = textureGrad(slab_n, r, rx, ry).rgb; ro = SLAB_O(r, rx, ry);
 			ra = mix(ra, vec3(dot(ra, vec3(0.3, 0.55, 0.15))) * vec3(1.02, 0.98, 0.93), 0.45); ra = mix(vec3(0.115, 0.100, 0.082), ra * 0.74, 0.78); float at = abs(t); float aa = fwidth(t);
 			float spine = smoothstep(0.44 + aa, 0.44 - aa, at); float kerb = smoothstep(2.72 - aa, 2.72 + aa, at); float cut = kerb * smoothstep(0.05, 0.02, abs(fract(s / 1.7) - 0.5) * 1.7) + smoothstep(0.045, 0.015, abs(at - 0.46)) + smoothstep(0.05, 0.02, abs(at - 2.70)) + spine * smoothstep(0.04, 0.015, abs(fract(s / 1.25) - 0.5) * 1.25);
 			ra = mix(ra, mix(vec3(0.175, 0.152, 0.120), vec3(0.128, 0.118, 0.108), kerb) * (0.80 + 0.35 * hash(vec2(floor(s / mix(1.25, 1.7, kerb) + 0.5), kerb))) * (0.85 + 0.3 * mid.g), max(spine, kerb) * 0.85); rn = mix(rn, vec3(0.5, 0.5, 1.0), max(spine, kerb) * 0.7);
 			ra = mix(ra, vec3(0.075, 0.066, 0.050), clamp(cut, 0.0, 1.0) * 0.7); road = edge; firm = 0.85;
 		} else {
-			r = vec2(t, s) / 5.4; rx = dFdx(r); ry = dFdy(r); ra = textureGrad(slab_a, r, rx, ry).rgb; rn = textureGrad(slab_n, r, rx, ry).rgb; ro = textureGrad(slab_o, r, rx, ry).rgb;
-			ra = vec3(dot(ra, vec3(0.3, 0.55, 0.15))) * vec3(1.62, 1.50, 1.30) + 0.045; float aa = fwidth(t) + 0.01; float wave = t - 0.55 * sin(s * 1.15); float dark = smoothstep(0.30 + aa, 0.30 - aa, abs(abs(wave) - 0.62)); ra = mix(ra, vec3(0.105, 0.115, 0.130) * (0.8 + 0.4 * mid.g), dark * 0.80);
+			r = vec2(t, s) / 5.4; rx = dFdx(r); ry = dFdy(r); ra = textureGrad(slab_a, r, rx, ry).rgb; rn = textureGrad(slab_n, r, rx, ry).rgb; ro = SLAB_O(r, rx, ry);
+			ra = vec3(dot(ra, vec3(0.3, 0.55, 0.15))) * vec3(1.62, 1.50, 1.30) + 0.045; float aa = fwidth(t) + 0.01; float wave = t - 0.55 * sin(s * 1.15); float dark = smoothstep(0.30 + aa, 0.30 - aa, abs(abs(wave) - 0.62)); ra = mix(ra, vec3(0.105, 0.115, 0.130) * (0.8 + 0.4 * mid.g), dark * INLAY);
 			float line_ = smoothstep(0.09 + aa, 0.09, abs(abs(t) - 2.55)); ra = mix(ra, vec3(0.42, 0.17, 0.10) * (0.8 + 0.4 * mid.g), line_ * 0.8); road = edge; firm = 0.7;
 		}
 	}
@@ -132,7 +145,7 @@ void fragment() {
 		vec3 w = pow(abs(n0), vec3(4.0)); w /= w.x + w.y + w.z;
 		vec2 ux = vec2(wp.z, -wp.y) / 5.0; vec2 uy = p / 5.0; vec2 uz = vec2(wp.x, -wp.y) / 5.0;
 		vec3 ka = texture(rock_a, ux).rgb * w.x + texture(rock_a, uy).rgb * w.y + texture(rock_a, uz).rgb * w.z;
-		vec3 ko = texture(rock_o, ux).rgb * w.x + texture(rock_o, uy).rgb * w.y + texture(rock_o, uz).rgb * w.z;
+		vec3 ko = ROCK_O(ux, uy, uz, w);
 		vec2 dx = texture(rock_n, ux).rg * 2.0 - 1.0; vec2 dz = texture(rock_n, uz).rg * 2.0 - 1.0;
 		vec3 kn = normalize(n0 + vec3(0.0, dx.y, dx.x) * w.x * 0.9 + vec3(dz.x, dz.y, 0.0) * w.z * 0.9);
 		ka *= mix(vec3(1.18, 1.0, 0.84), vec3(0.78, 0.92, 0.88), south);

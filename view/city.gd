@@ -135,7 +135,7 @@ func _put(s: Scenery) -> void:
 	s.plant_mats.append(finish(s, _lamps_tex, s.quality))
 	s.plant_mats.append(glows(s))
 	for v in parked:
-		var m := Creatures.spawn("parked%s" % ["", "_r", "_y"][v[2]])
+		var m := Creatures.spawn("parked%s" % ["", "_r", "_y"][v[2]], true)
 		m.position = Vector3(v[0].x, s.height_at(v[0]), v[0].y)
 		m.rotation = Vector3(0.13, v[1], 0)            # leaning on its stand
 		m.visibility_range_end = 58.0          # as far as a player can zoom out

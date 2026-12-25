@@ -44,7 +44,7 @@ func _game(a: Vector2, b: Vector2) -> void:
 		m.visibility_range_end = 75.0
 		add_child(m)
 		g[k] = m
-	g.ball = Creatures.spawn("p_ball")
+	g.ball = Creatures.spawn("p_ball", true)
 	g.ball.scale = Vector3.ONE * 0.62
 	g.ball.visibility_range_end = 75.0
 	add_child(g.ball)

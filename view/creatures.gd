@@ -32,18 +32,33 @@ static func _load(key: String) -> Dictionary:
 	var n := int(head.verts)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array()
-	arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
-	arr[Mesh.ARRAY_COLOR] = f.get_buffer(n * 16).to_color_array()
-	arr[Mesh.ARRAY_TEX_UV] = f.get_buffer(n * 8).to_vector2_array()
-	arr[Mesh.ARRAY_TEX_UV2] = f.get_buffer(n * 8).to_vector2_array()
-	arr[Mesh.ARRAY_CUSTOM1] = f.get_buffer(n * 16).to_float32_array()
+	arr[Mesh.ARRAY_VERTEX] = Sculpts.floats(f, head, n, 3).to_vector3_array()
+	arr[Mesh.ARRAY_NORMAL] = Sculpts.floats(f, head, n, 3).to_vector3_array()
+	arr[Mesh.ARRAY_COLOR] = Sculpts.floats(f, head, n, 4).to_color_array()
+	arr[Mesh.ARRAY_TEX_UV] = Sculpts.floats(f, head, n, 2).to_vector2_array()
+	arr[Mesh.ARRAY_TEX_UV2] = Sculpts.floats(f, head, n, 2).to_vector2_array()
+	arr[Mesh.ARRAY_CUSTOM1] = Sculpts.floats(f, head, n, 4).to_float32_array()
 	arr[Mesh.ARRAY_INDEX] = f.get_buffer(int(head.tris) * 12).to_int32_array()
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 	m.custom_aabb = m.get_aabb().grow(0.6)   # limbs reach past the resting shape
 	_mesh[key] = {"mesh": m, "hip": head.hip, "top": head.top, "fires": head.get("fires", [])}
 	return _mesh[key]
+
+static var _still: Dictionary = {}        # the same materials without settings for each single object
+static var _plain: Shader
+
+## For what never strikes, walks or gets hurt. A browser has room for only 256 objects with settings of their own, so those are for the others.
+static func still(key: String) -> ShaderMaterial:
+	var own := material(key)
+	if not _still.has(own):
+		if _plain == null:
+			_plain = Shader.new()
+			_plain.code = own.shader.code.replace("instance uniform", "uniform")
+		var sm: ShaderMaterial = own.duplicate()
+		sm.shader = _plain
+		_still[own] = sm
+	return _still[own]
 
 static func material(key: String) -> ShaderMaterial:
 	var base := key.get_slice("_", 0) if key.begins_with("riders_") or key.begins_with("scooter_") or key.begins_with("kid_") or key.begins_with("parked") else key.rstrip("bc").rstrip("01") if key.begins_with("melee") or key.begins_with("ranged") else key.trim_suffix("0").trim_suffix("1")
@@ -64,10 +79,10 @@ static func material(key: String) -> ShaderMaterial:
 		_mat[base] = sm
 	return _mat[base]
 
-static func spawn(key: String) -> MeshInstance3D:
+static func spawn(key: String, never_moves := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _load(key).mesh
-	mi.material_override = material(key)
+	mi.material_override = still(key) if never_moves else material(key)
 	return mi
 
 ## How high its tallest fire burns.

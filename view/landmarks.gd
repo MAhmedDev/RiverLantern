@@ -5,6 +5,7 @@ class_name Landmarks extends Node3D
 
 static var _mesh: Dictionary = {}
 static var mat: ShaderMaterial
+static var _like: Dictionary = {}          # name -> the same material with a setting of its own
 
 ## key, where, which way it faces (degrees, -90 = toward the camera), room it needs, height of the terrace under it
 const HOMES := [
@@ -18,7 +19,6 @@ const BRIDGES := [12.0, 50.0, 88.0]
 const SOURCE := Vector2(80, 5.4)
 
 var bobbing: Array[MeshInstance3D] = []       # boats on the water
-var sides: Array = [[], []]    # what goes dark when a side loses its Great Oven
 var clearings: Array = []      # [where, radius]: no houses here
 
 static func mesh(key: String) -> ArrayMesh:
@@ -29,11 +29,11 @@ static func mesh(key: String) -> ArrayMesh:
 	var n := int(head.verts)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array()
-	arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
-	arr[Mesh.ARRAY_COLOR] = f.get_buffer(n * 16).to_color_array()
-	arr[Mesh.ARRAY_TEX_UV] = f.get_buffer(n * 8).to_vector2_array()
-	arr[Mesh.ARRAY_TEX_UV2] = f.get_buffer(n * 8).to_vector2_array()
+	arr[Mesh.ARRAY_VERTEX] = Sculpts.floats(f, head, n, 3).to_vector3_array()
+	arr[Mesh.ARRAY_NORMAL] = Sculpts.floats(f, head, n, 3).to_vector3_array()
+	arr[Mesh.ARRAY_COLOR] = Sculpts.floats(f, head, n, 4).to_color_array()
+	arr[Mesh.ARRAY_TEX_UV] = Sculpts.floats(f, head, n, 2).to_vector2_array()
+	arr[Mesh.ARRAY_TEX_UV2] = Sculpts.floats(f, head, n, 2).to_vector2_array()
 	arr[Mesh.ARRAY_INDEX] = f.get_buffer(int(head.tris) * 12).to_int32_array()
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -48,10 +48,21 @@ static func material() -> ShaderMaterial:
 			mat.set_shader_parameter(t[0], Scenery.tex(t[1]))
 	return mat
 
-func put(key: String, p: Vector2, y: float, yaw: float, size := Vector3.ONE) -> MeshInstance3D:
+## The same look with its own moss or light, for everything that shares the name. Settings for each single object would be simpler, but a
+## browser has room for only 256 objects with those, and the crowd needs them.
+static func like(name_: String) -> ShaderMaterial:
+	if not _like.has(name_):
+		_like[name_] = material().duplicate()
+	return _like[name_]
+
+## Every landmark material there is, for what changes them all.
+static func materials() -> Array:
+	return [material()] + _like.values()
+
+func put(key: String, p: Vector2, y: float, yaw: float, size := Vector3.ONE, look: ShaderMaterial = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh(key)
-	mi.material_override = material()
+	mi.material_override = look if look else material()
 	mi.position = Vector3(p.x, y, p.y)
 	mi.rotation_degrees.y = yaw
 	mi.scale = size
@@ -98,19 +109,21 @@ func build(ground: Callable) -> void:
 	for m: Array in MOORED:
 		bobbing.append(put(m[0], m[1], -1.36, m[2]))
 	put("source", SOURCE, -0.10, -90.0)
+	like("kerb").set_shader_parameter("mossy", 0.6)
 	for y: float in BRIDGES:
 		for s: float in [-1.0, 1.0]:
-			put("kerb", Vector2(80, y + s * 3.0), 0.0, -90.0 * s, Vector3(1.45, 1, 1)).set_instance_shader_parameter("mossy", 0.6)
+			put("kerb", Vector2(80, y + s * 3.0), 0.0, -90.0 * s, Vector3(1.45, 1, 1), like("kerb"))
 	for team in 2:
+		set_power(team, 1.0)
 		var f := func(p: Vector2) -> Vector2: return p if team == 0 else GameMap.mirror(p)
-		sides[team].append(put("gate%d" % team, f.call(Vector2(-3.6, 46.5)), 0.1, -48.0 if team == 0 else -132.0))
+		put("gate%d" % team, f.call(Vector2(-3.6, 46.5)), 0.1, -48.0 if team == 0 else -132.0, Vector3.ONE, like("side%d" % team))
 		# The wall follows the edge of the base. Each stretch carries a lamp at its far end.
 		var line := [Vector2(9.6, 31.6), Vector2(6.6, 33.2), Vector2(3.6, 35.0), Vector2(1.0, 37.4), Vector2(1.0, 40.6), Vector2(1.0, 43.8), Vector2(1.0, 47.0), Vector2(1.0, 50.2), Vector2(1.0, 53.4), Vector2(1.0, 56.6), Vector2(1.0, 59.8), Vector2(1.0, 62.6), Vector2(3.6, 65.0), Vector2(6.6, 66.9), Vector2(9.8, 68.3)]
 		for i in line.size() - 1:
 			var a: Vector2 = f.call(line[i])
 			var b: Vector2 = f.call(line[i + 1])
 			var d := b - a
-			sides[team].append(put("wall%d" % team, (a + b) * 0.5, 0.0, 90.0 - rad_to_deg(d.angle()), Vector3(1, 1, d.length() / 3.2)))
+			put("wall%d" % team, (a + b) * 0.5, 0.0, 90.0 - rad_to_deg(d.angle()), Vector3(1, 1, d.length() / 3.2), like("side%d" % team))
 
 func _process(_dt: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
@@ -118,6 +131,6 @@ func _process(_dt: float) -> void:
 		bobbing[i].position.y = -1.36 + 0.05 * sin(t * 1.1 + i * 2.0)
 		bobbing[i].rotation.x = 0.035 * sin(t * 0.9 + i * 1.3)
 
+## The gate and walls of a side go dark when it loses its Great Oven.
 func set_power(team: int, k: float) -> void:
-	for m: MeshInstance3D in sides[team]:
-		m.set_instance_shader_parameter("power", k)
+	like("side%d" % team).set_shader_parameter("power", k)

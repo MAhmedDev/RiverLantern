@@ -417,7 +417,7 @@ func _make_shot(s: Shot) -> Node3D:
 			look = "brick"
 			c = Color(0.95, 0.42, 0.22)
 		if look != "":
-			var m := Creatures.spawn(look)
+			var m := Creatures.spawn(look, true)
 			m.name = "thing"
 			m.scale = Vector3.ONE * (w if look == "p_cheese" else (1.25 if look == "brick" else clampf(w * 1.5, 0.75, 1.9)))
 			if look == "p_cheese":
@@ -443,12 +443,12 @@ func _make_shot(s: Shot) -> Node3D:
 	elif s.src.kind == Unit.Kind.HERO:
 		var key := s.src.key
 		if key in ["carmela", "gaetano", "mimi"]:
-			var m := Creatures.spawn(SHOT_LOOK[key])
+			var m := Creatures.spawn(SHOT_LOOK[key], true)
 			m.scale = Vector3.ONE * (0.62 if key == "carmela" else 0.7)
 			n.add_child(m)
 		n.add_child(Fx.bolt_mesh(1.7 if not s.crit else 2.6, 0.55 if not s.crit else 0.9, Fx.vivid(Heroes.DB[key].accent), 1.0 if not s.crit else 2.0))
 	else:                                                    # the kitchens throw what they have
-		n.add_child(Creatures.spawn("p_calzone" if s.src.key == "siege" else "p_tomato"))
+		n.add_child(Creatures.spawn("p_calzone" if s.src.key == "siege" else "p_tomato", true))
 		n.add_child(Fx.bolt_mesh(1.1, 0.45, c, 0.8))
 	return n
 
