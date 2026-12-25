@@ -1,6 +1,6 @@
 """Sculpts the places on the map: ten corners of the city, the gates and walls of the two pizzerias, and what stands around the boss pits.
 They face +X and are sculpted at hand size; size scales the finished mesh. view/landmarks.gd loads and places them.
-uv run --with numpy --with scipy --with scikit-image --with fast-simplification python tools/make_landmarks.py [key ...]"""
+tools/build_models.sh landmarks [key ...]"""
 import os, sys, json, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ProcessPoolExecutor

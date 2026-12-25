@@ -1,7 +1,7 @@
 """Sculpts everything that is not a hero: kitchen hands, street animals, the two bosses, brick ovens, the Great Ovens, coffee bars, the scooter
 and things that fly.
 They carry no skeleton. Each point stores which limb it belongs to and where that limb turns, and view/creature.gdshader does the rest.
-uv run --with numpy --with scipy --with scikit-image --with fast-simplification python tools/make_creatures.py [key ...]"""
+tools/build_models.sh creatures [key ...]"""
 import os, sys, json, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ProcessPoolExecutor

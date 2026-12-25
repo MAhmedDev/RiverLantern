@@ -1,5 +1,5 @@
 """Sculpts the fifteen heroes. Usage:
-uv run --with numpy --with scipy --with scikit-image --with fast-simplification python tools/make_heroes.py [key ...]
+tools/build_models.sh heroes [key ...]
 Each function builds one hero from soft volumes (see sculpt_lib.py). Shapes are exaggerated on purpose: in a match a hero is about
 as tall as a thumb, so each needs one big thing nobody else has."""
 import os, sys
