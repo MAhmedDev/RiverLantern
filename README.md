@@ -53,7 +53,19 @@ Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High i
     $UV tools/make_creatures.py [key ...]    # minions, monsters, bosses, towers, lanterns, projectiles
     $UV tools/preview.py out.png full|face key [key ...]    # look at a sculpt without the engine
 
-Textures and sound: `tools/make_textures.py`, `tools/make_audio.py`.
+Textures: `tools/make_textures.py`.
+
+## Sound
+
+Every built-in sound is calculated, not recorded:
+
+    UV="uv run --with numpy --with scipy python"
+    $UV tools/make_audio.py [name ...]       # effects and ambience (the physics is in tools/sound_lib.py)
+    $UV tools/make_music.py [name ...]       # music, in layers the game fades in and out
+
+To replace a sound, put a file with the same name in `audio/clips/`, for example `osk_r_hit.wav`, or `hit_osk_1.wav`, `hit_osk_2.wav` for several takes. Speech goes in `audio/voice/`, for example `osk_ult_1.wav`. The game works without either folder, and `audio/voice/` is not part of the repository. Then run `$UV tools/pack_clips.py`, which cuts silence and evens out the loudness. The names and rules are at the top of `view/sfx.gd`.
+
+Measuring: `tools/audio_report.py` (loudness, late starts, likeness between heroes, spectrograms), `tools/sound_test.gd` (the rules), `tools/record_sound.gd` (records a match).
 
 ## Checking a change
 

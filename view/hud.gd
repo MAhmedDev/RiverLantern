@@ -40,7 +40,6 @@ func modal() -> bool:
 
 func toggle_shop() -> void:
 	shop_open = not shop_open
-	game.sfx.play("click")
 
 func escape() -> void:
 	if shop_open:
@@ -436,7 +435,7 @@ func _dock() -> void:
 
 func _rank(i: int) -> void:
 	if game.world.rank_up(game.me, i):
-		game.sfx.play("click")
+		game.sfx.play("learn")
 
 func _sweep(r: Rect2, f: float) -> void:
 	var pts := PackedVector2Array([r.get_center()])
@@ -594,10 +593,11 @@ func _buy(id: String) -> void:
 		if game.world.can_shop(game.me):
 			why = "Not enough gold" if game.me.gold < Items.price(id, game.me.items) else "No free item slot"
 		announce(why, Color(1, 0.75, 0.6), 1.0)
+		game.sfx.play("denied")
 
 func _sell(i: int) -> void:
 	if game.world.sell(game.me, i):
-		game.sfx.play("gold")
+		game.sfx.play("sell")
 
 func _menu() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5))

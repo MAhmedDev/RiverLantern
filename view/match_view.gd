@@ -101,7 +101,7 @@ func _ready() -> void:
 	aware.bars = bars
 	layer.add_child(aware)
 	layer.add_child(hud)
-	sfx.play("horn", 0.7)
+	sfx.begin(self)
 
 func _terrain() -> void:
 	var map := world.map
@@ -163,7 +163,7 @@ func _process(dt: float) -> void:
 	_sync_aim()
 	aware.sync(dt)
 	scenery.follow(focus, world.heroes)
-	sfx.focus = focus
+	sfx.tick(dt)
 
 var pan_speed := Vector2.ZERO
 var jolt := Vector2.ZERO       # the camera's kick from a heavy hit, in units of ground
@@ -562,23 +562,17 @@ func _impact(e: Dictionary) -> void:
 func _consume_events() -> void:
 	for e in world.events:
 		debris.on_event(e)
+		sfx.hear(e)
 		match e.t:
 			"attack":
 				if shown(e.u) and views.has(e.u.id):
 					views[e.u.id].attack_anim()
-					if e.u.kind == Unit.Kind.TOWER:
-						sfx.at("tower_shot", e.u.pos, 0.6)
-					elif e.u.kind == Unit.Kind.HERO and e.u.atk_range > 3.0:
-						sfx.at("shoot", e.u.pos, 0.5)
 			"cast":
 				if shown(e.u) and views.has(e.u.id):
 					var a: Dictionary = e.u.ability(e.slot)
 					views[e.u.id].cast_anim(e.slot, a.get("cast", 0.2))
 					if e.slot == 3:
-						sfx.at("ult", e.u.pos, 1.0)
 						fx.ring(e.u.pos, 2.4, Heroes.DB[e.u.key].color, 0.6)
-					else:
-						sfx.at("cast_phys" if a.get("type", "magic") == "phys" else "cast_magic", e.u.pos, 0.6)
 			"dmg":
 				if shown(e.v):
 					hud.number(e)
@@ -590,12 +584,9 @@ func _consume_events() -> void:
 					if e.v.kind == Unit.Kind.HERO or (e.u and e.u.kind == Unit.Kind.HERO):
 						var c := Color(1.0, 0.75, 0.4) if e.type == "phys" else Color(0.65, 0.6, 1.0)
 						fx.sparks(e.v.pos, c, 5 if e.slot < 0 else 9)
-						if e.slot < 0:
-							sfx.at("hit_big" if e.crit else "hit", e.v.pos, 0.55)
 			"heal":
 				if shown(e.v):
 					hud.number({"heal": true, "v": e.v, "amount": e.amount, "u": e.u})
-					sfx.at("heal", e.v.pos, 0.4)
 			"ally":
 				if shown(e.v):
 					fx.ring(e.v.pos, 1.7, Heroes.DB[e.u.key].color)
@@ -603,7 +594,6 @@ func _consume_events() -> void:
 			"burst":
 				if _seen(e.pos):
 					fx.burst(e.pos, e.r, Heroes.DB[e.u.key].color)
-					sfx.at("burst", e.pos, 0.95 if e.slot == 3 else 0.6)
 			"cone":
 				if shown(e.u):
 					var a: Dictionary = e.u.ability(e.slot)
@@ -611,10 +601,8 @@ func _consume_events() -> void:
 			"impact":
 				if _seen(e.pos):
 					fx.sparks(e.pos, Heroes.DB[e.u.key].color, 10, 4.5)
-					sfx.at("hit_big", e.pos, 0.5)
 			"dash":
 				if shown(e.u):
-					sfx.at("dash", e.u.pos, 0.8)
 					fx.ring(e.u.pos, 1.2, Heroes.DB[e.u.key].color, 0.3)
 			"trick":
 				if shown(e.v) and (me == null or e.u == me or e.v == me):
@@ -630,22 +618,15 @@ func _consume_events() -> void:
 				if _seen(e.from) or _seen(e.to):
 					fx.pillar(e.from, Color(1.0, 0.95, 0.6), 2.6, 0.4)
 					fx.pillar(e.to, Color(1.0, 0.95, 0.6), 2.6, 0.5)
-					sfx.at("lantern", e.to, 0.9, 1.4)
 			"stun", "root":
 				if e.u.kind == Unit.Kind.HERO and shown(e.u):
 					fx.ring(e.u.pos, 1.1, Color(1.0, 0.95, 0.4) if e.t == "stun" else Color(0.5, 1.0, 0.5), 0.5)
 			"gold":
 				if e.u == me:
 					hud.number({"gold": true, "pos": e.pos, "amount": e.amount})
-					sfx.play("gold", 0.5)
 			"level":
 				if shown(e.u):
 					fx.pillar(e.u.pos, Color(1.0, 0.85, 0.4), 4.0, 0.7)
-				if e.u == me:
-					sfx.play("level", 0.7)
-			"recall":
-				if shown(e.u):
-					sfx.at("recall", e.u.pos, 0.7)
 			"recalled", "respawn":
 				if shown(e.u):
 					fx.pillar(e.u.pos, Game.TEAM_COLOR[e.u.team], 6.0, 0.8)
@@ -655,34 +636,22 @@ func _consume_events() -> void:
 				hud.feed_kill(e)
 				if shown(e.v):
 					fx.pillar(e.v.pos, Game.TEAM_COLOR[1 - e.v.team], 5.0, 0.9)
-				if e.v == me:
-					sfx.play("death", 0.9)
-				else:
-					sfx.play("kill", 0.75 if e.u == me else 0.4)
 			"tower":
 				hud.announce("%s %s destroyed" % [Game.TEAM[e.v.team], e.v.name], Game.TEAM_COLOR[1 - e.v.team])
 				fx.burst(e.v.pos, 4.0, Game.TEAM_COLOR[e.v.team])
-				sfx.play("tower_fall", 0.8)
 			"spawn":
 				hud.announce("Mother Mire has surfaced" if e.key == "mire" else "The Unlit King walks", Color(0.6, 1.0, 0.7) if e.key == "mire" else Color(0.6, 0.8, 1.0))
-				sfx.play("boss", 0.8)
 			"objective":
 				hud.announce("%s claimed %s" % [Game.TEAM[e.team], "Mother Mire" if e.key == "mire" else "the Unlit King"], Game.TEAM_COLOR[e.team])
-				sfx.play("boss", 0.8, 1.3)
 			"lantern":
 				if e.team == my_team or _seen(world.lanterns[e.i].pos):
-					sfx.at("lantern", world.lanterns[e.i].pos, 0.8)
 					fx.ring(world.lanterns[e.i].pos, 4.0, Game.TEAM_COLOR[e.team], 0.8)
 			"say":
 				if e.team == my_team:
 					hud.chat(e.u, e.text)
-			"buy":
-				if e.u == me:
-					sfx.play("buy", 0.7)
 			"win":
 				over = true
 				hud.show_result(e.team == my_team)
-				sfx.play("win" if e.team == my_team else "lose", 0.9)
 				finished.emit(world)
 	world.events.clear()
 
@@ -792,7 +761,7 @@ func _key(e: InputEventKey) -> void:
 		var slot: int = KEYS[e.keycode]
 		if e.pressed and e.ctrl_pressed and slot < 4:
 			if world.rank_up(me, slot):
-				sfx.play("click")
+				sfx.play("learn")
 			return
 		var on_release: bool = settings.get("cast_on_release", false)
 		if e.pressed:
@@ -823,7 +792,7 @@ func rally(p: Vector2) -> void:
 	fx.pillar(p, Color(0.5, 0.9, 1.0), 6.0, 1.2)
 	hud.ping(p)
 	hud.chat(me, "Group on my mark.")
-	sfx.play("lantern", 0.7)
+	sfx.play("ping")
 
 func _cast(slot: int) -> void:
 	var mp := get_viewport().get_mouse_position()
@@ -834,6 +803,7 @@ func _cast(slot: int) -> void:
 			tgt = u
 	if world.cmd_cast(me, slot, aim_at(mp), tgt) or not me.alive:
 		return
+	sfx.play("denied")
 	if me.rank(slot) == 0:
 		hud.announce("Not learned yet (Ctrl + key to learn)", Color(1, 0.8, 0.6), 1.0)
 	elif world.t < me.cd[slot]:

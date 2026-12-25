@@ -118,4 +118,5 @@ func _choose(k: String, v: Variant) -> void:
 
 func _pick(k: String) -> void:
 	main.settings.hero = k
-	main.sfx.play("click")
+	main.sfx.play("hero_pick")
+	main.sfx.say(k, "pick", 0.3)

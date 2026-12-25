@@ -24,7 +24,7 @@ func _ready() -> void:
 	apply_display()
 	sfx = Sfx.new()
 	add_child(sfx)
-	sfx.set_levels(settings.sound, settings.music)
+	sfx.apply(settings)
 	if opts.has("hero") or opts.has("watch"):
 		await _make_portraits()
 		settings.merge({"hero": opts.get("hero", "tamsin"), "enemy": opts.get("enemy", "hard"), "ally": opts.get("ally", "hard")}, true)
