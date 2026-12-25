@@ -27,7 +27,7 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 | Q W E R | Abilities |
 | Ctrl + Q W E R | Learn an ability |
 | D / F | Shortcut (a short jump) / Espresso, or the Slipper against animals if you play the alleys |
-| B / P / Tab | Recall / shop / scoreboard |
+| B / P / Tab | Go home / shop / scoreboard |
 | Z | Take back the last thing you bought or sold, until you leave home |
 | T | Buy from the man with the coat, or throw his brick |
 | G, or Alt + left click | Call your team to a place |
@@ -141,4 +141,4 @@ Makes `build/RiverRivals-linux.tar.gz`, which runs without Godot. It needs Godot
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Music, sounds and some of the pictures were generated from our own descriptions. Builds also carry the notices of Godot Engine and its libraries.
+MIT, see [LICENSE](LICENSE). Music, sounds and some of the pictures were generated from our own descriptions. The headline font is Noto Serif, under the SIL Open Font License (`art/fonts/OFL.txt`). Builds also carry the notices of Godot Engine and its libraries.

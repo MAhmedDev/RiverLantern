@@ -12,7 +12,7 @@ const TEXT := {
 	"cafe": ["Coffee bar", "Stand by it for two seconds and it opens for your side. It shows you the streets around it and brews coffee."],
 	"cup": ["A cup is waiting", "Hurt or tired? Walk up to your coffee bar and drink: some health, some mana and quick feet."],
 	"paid": ["One for a stranger", "You left a paid coffee at the bar for 15 gold. Whoever drinks there next gets a better one, friend or rival, and you get 35 gold in thanks."],
-	"taxi": ["Water taxi", "Right-click the yellow boat by the middle bridge and step in: it takes you to the top or bottom lane three times as fast as walking, and wading is slower still. You can use abilities on board. S jumps off, and a knock throws you into the water."],
+	"taxi": ["Water taxi", "Right-click the yellow boat by the middle bridge and step in: it takes you to the Hundred Steps or the Seafront three times as fast as walking, and wading is slower still. You can use abilities on board. S jumps off, and a knock throws you into the water."],
 	"basket": ["A basket on a rope", "A grandmother has let something warm down from her balcony. Stand under it: health, mana and a little gold for whoever comes first. There is one on their half too."],
 	"hands": ["Speak with your hands", "Keys 1 to 4: what do you want, perfect, against bad luck, come here. It changes nothing, and it matters a great deal. Somebody may answer."],
 	"horn": ["Mind the scooters", "That horn means scooters in three seconds, along the dashed lines. They knock everyone aside. Step off, or dash over them."],

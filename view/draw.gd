@@ -13,7 +13,7 @@ const SKINS := {
 	"ring": [preload("res://art/ui/ring.png"), 4, 0], "dock": [preload("res://art/ui/dock.png"), 10, 0], "top": [preload("res://art/ui/top.png"), 10, 0], "map": [preload("res://art/ui/map.png"), 10, 0], "arch": [preload("res://art/ui/arch.png"), 10, 0], "arch_on": [preload("res://art/ui/arch_on.png"), 10, 0]}
 const AWNING := preload("res://art/ui/awning.png")
 var font: Font
-var serif: SystemFont
+var serif: Font = preload("res://art/fonts/NotoSerif-Bold.ttf")
 var buttons: Array[Dictionary] = []
 var panels: Array[Rect2] = []
 var tip: Dictionary = {}
@@ -24,9 +24,6 @@ static var noted: Array[Array] = []   # [who draws, rectangle, text, panel it st
 
 func _init() -> void:
 	font = ThemeDB.fallback_font
-	serif = SystemFont.new()
-	serif.font_names = PackedStringArray(["Noto Serif", "DejaVu Serif", "Liberation Serif", "serif"])
-	serif.font_weight = 700
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

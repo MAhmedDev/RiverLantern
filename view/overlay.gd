@@ -160,7 +160,7 @@ func _bars() -> void:
 			var note := ""
 			if u.stunned(hud.game.world.t): note = "STUNNED"
 			elif u.rooted(hud.game.world.t): note = "ROOTED"
-			elif u.recall_end > 0.0: note = "returning"
+			elif u.recall_end > 0.0: note = "going home"
 			if note != "":
 				txt(r2.position + Vector2(w2 * 0.5, -19), note, 12, Color(1, 0.9, 0.4), 1)
 			if u == hud.game.me:

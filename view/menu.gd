@@ -1,5 +1,6 @@
 class_name Menu extends Ui
 ## Title screen and hero selection.
+const EMBLEM := preload("res://art/ui/emblem.svg")
 var main: Node
 var scene: TitleScene
 var hover := ""
@@ -41,8 +42,11 @@ func _draw() -> void:
 	var soft := Color(0.82, 0.84, 0.90)      # quieter than PAPER but still clear over scenery
 	var s: Dictionary = main.settings
 	_shade()
-	txt(Vector2(48, 58), Game.TITLE, 34, Color(1.0, 0.82, 0.48), 0, serif, 8)
-	txt(Vector2(50, 82), Game.TAGLINE, 14, soft)
+	draw_texture_rect(EMBLEM, Rect2(40, 10, 82, 82), false)
+	var half := Game.TITLE.substr(0, 5)            # one half of the name for each side
+	txt(Vector2(134, 58), half, 46, Game.TEAM_COLOR[0].lightened(0.25), 0, serif, 12)
+	txt(Vector2(134 + serif.get_string_size(half, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x, 58), Game.TITLE.substr(5), 46, Game.TEAM_COLOR[1].lightened(0.1), 0, serif, 12)
+	txt(Vector2(136, 84), Game.TAGLINE, 16, PAPER, 0, null, 6)
 	_hero(Rect2(40, 100, 470, size.y - 344), s.hero, soft)
 	_match(Rect2(size.x - 432, 100, 392, 366), s, soft)
 	var px := size.x - 432.0

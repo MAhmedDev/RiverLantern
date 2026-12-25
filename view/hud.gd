@@ -240,7 +240,7 @@ func _draw() -> void:
 		var f := 1.0 - (game.me.recall_end - game.world.t) / World.RECALL_TIME
 		var r := Rect2(size.x * 0.5 - 130, size.y - 190, 260, 12)
 		bar(r, f, Color(0.95, 0.80, 0.45))
-		txt(r.position + Vector2(130, -6), "Returning home", 14, PAPER, 1)
+		txt(r.position + Vector2(130, -6), "Going home", 14, PAPER, 1)
 	if result >= 0 and Time.get_ticks_msec() * 0.001 < curtain and not show_board:
 		txt(Vector2(size.x * 0.5, size.y * 0.26), _verdict(), 76, _verdict_hue(), 1, serif, 14)
 		txt(Vector2(size.x * 0.5, size.y * 0.26 + 38), "%s's Great Oven has gone cold" % Game.TEAM[1 - game.world.winner], 20, PAPER, 1, serif, 6)
@@ -701,10 +701,12 @@ func _paper() -> void:
 
 func _board() -> void:
 	var w := game.world
-	var r := Rect2(size.x * 0.5 - 430, size.y * 0.5 - 235 - (30 if result >= 0 else 0), 860, 456 if result < 0 else 536)
+	var r := Rect2(size.x * 0.5 - 430, size.y * 0.5 - 257 - (8 if result >= 0 else 0), 860, 478 if result < 0 else 558)
 	panel(r, Color(0.06, 0.06, 0.1, 0.96))
+	awning(r)
+	r.position.y += 24.0
 	if result >= 0:
-		txt(r.position + Vector2(430, -24), _verdict(), 58, _verdict_hue(), 1, serif, 10)
+		txt(r.position + Vector2(430, -46), _verdict(), 58, _verdict_hue(), 1, serif, 10)
 	for team in 2:
 		var y := r.position.y + 28 + team * 200
 		txt(Vector2(r.position.x + 20, y), Game.TEAM[team], 18, Game.TEAM_COLOR[team], 0, serif)
@@ -1138,15 +1140,15 @@ func undo() -> void:
 
 func _menu() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5))
-	var r := Rect2(size.x * 0.5 - 330, size.y * 0.5 - 240, 660, 480)
+	var r := Rect2(size.x * 0.5 - 340, size.y * 0.5 - 245, 680, 490)
 	panel(r, Color(0.07, 0.07, 0.1, 0.98))
 	awning(r)
 	txt(r.position + Vector2(330, 58), "Paused", 28, BRASS, 1, serif)
-	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "shortcut / espresso or slipper"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["T", "buy from the coat / throw a brick"], ["G or Alt + click", "call allies to a spot"], ["Enter", "ask your team for something"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
+	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "shortcut / espresso or slipper"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "go home"], ["P / Z", "shop / undo a purchase"], ["T", "buy from the coat / throw the brick"], ["G or Alt + click", "call allies to a spot"], ["Enter", "ask your team for something"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
 	for i in keys.size():
 		txt(r.position + Vector2(40, 90 + i * 20), keys[i][0], 14, BRASS)
 		txt(r.position + Vector2(180, 90 + i * 20), keys[i][1], 14)
-	var x := r.position.x + 400
+	var x := r.position.x + 425
 	var s := game.settings
 	button(Rect2(x, r.position.y + 86, 220, 34), "Resume", escape, true)
 	button(Rect2(x, r.position.y + 130, 220, 30), "Cast on: %s" % ("key release" if s.get("cast_on_release", false) else "key press"), _flip.bind("cast_on_release"), false, 13)
