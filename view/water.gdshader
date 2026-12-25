@@ -17,9 +17,9 @@ void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float eye_depth(vec2 uv, mat4 inv) { float d = texture(depth_tex, uv).r; vec4 v = inv * vec4(uv * 2.0 - 1.0, d, 1.0); return -v.z / v.w; }
 void fragment() {
 	vec2 q = wp.xz;
-	vec2 a = textureLod(ripples, q / 19.0 + vec2(TIME * 0.006, -TIME * 0.022), 2.0).rg * 2.0 - 1.0;
-	vec2 b = textureLod(ripples, q / 11.0 + vec2(-TIME * 0.010, -TIME * 0.030), 2.5).rg * 2.0 - 1.0;
-	vec2 rip = a * 0.6 + b * 0.4;
+	vec2 a = textureLod(ripples, q / 19.0 + vec2(TIME * 0.006, -TIME * 0.022), 4.6).rg * 2.0 - 1.0;
+	vec2 b = textureLod(ripples, q / 11.0 + vec2(-TIME * 0.010, -TIME * 0.030), 4.6).rg * 2.0 - 1.0;
+	vec2 rip = (a * 0.6 + b * 0.4) * 1.5;
 	float surf = -VERTEX.z;
 	float gap = eye_depth(SCREEN_UV, INV_PROJECTION_MATRIX) - surf;
 	vec2 suv = SCREEN_UV + rip * 0.022 * clamp(gap, 0.0, 1.0);
@@ -37,12 +37,12 @@ void fragment() {
 	// The sky in the water
 	vec3 n = normalize(vec3(rip.x * 0.34, 1.0, -rip.y * 0.34)); vec3 view = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD); vec3 r = reflect(view, n); vec2 sky = r.xz / (r.y + 0.25);
 	float side = smoothstep(-3.4, 3.4, q.x - seam + rip.x * 2.6 + (cur - 0.5) * 5.0 + sin(q.y * 0.19 + TIME * 0.05) * 1.1);
-	float cloud = texture(noise_tex, sky * 0.42 + q * 0.012 + vec2(TIME * 0.003, 0.0)).r * 0.65 + texture(noise_tex, sky * 1.1 + q * 0.030 - vec2(TIME * 0.004, 0.0)).g * 0.35; cloud = smoothstep(0.40, 0.70, cloud);
-	vec3 dawn = mix(mix(vec3(0.070, 0.165, 0.240), vec3(0.62, 0.42, 0.26), cloud), mix(vec3(0.040, 0.040, 0.075), vec3(0.40, 0.19, 0.10), cloud), dusk);
+	float cloud = textureLod(noise_tex, sky * 0.42 + q * 0.012 + vec2(TIME * 0.003, 0.0), 3.0).r * 0.65 + textureLod(noise_tex, sky * 1.1 + q * 0.030 - vec2(TIME * 0.004, 0.0), 3.5).g * 0.35; cloud = smoothstep(0.40, 0.70, cloud);
+	vec3 dawn = mix(mix(vec3(0.070, 0.190, 0.270), vec3(0.66, 0.47, 0.38), cloud), mix(vec3(0.045, 0.045, 0.110), vec3(0.36, 0.17, 0.25), cloud), dusk);
 	vec3 night = mix(mix(vec3(0.10, 0.17, 0.34), vec3(0.34, 0.44, 0.62), cloud), mix(vec3(0.020, 0.030, 0.085), vec3(0.12, 0.16, 0.42), cloud), dusk);
 	vec3 sheen = mix(dawn, night, side); float meet = exp(-pow((side - 0.5) * 3.4, 2.0));
-	// Wavelets lie across the view, so the sky breaks into fine bars; where the water runs smooth they join up
-	float w1 = texture(noise_tex, vec2(q.x / 5.0 + rip.x * 0.16, q.y / 1.7 - TIME * 0.034)).g; float w2 = texture(noise_tex, vec2(q.x / 2.1 - rip.y * 0.12, q.y / 0.62 - TIME * 0.060)).g; float calm = texture(noise_tex, q / 23.0 + vec2(0.0, -TIME * 0.006)).b;
+	// Smooth wavelets (the noise is read blurred: its finest detail looks like scratches) lie across the view, so the sky breaks into fine bars; where the water runs smooth they join up
+	float w1 = textureLod(noise_tex, vec2(q.x / 6.0 + rip.x * 0.16, q.y / 2.6 - TIME * 0.030), 4.0).g; float w2 = textureLod(noise_tex, vec2(q.x / 2.8 - rip.y * 0.12, q.y / 1.1 - TIME * 0.052), 4.0).g; float calm = texture(noise_tex, q / 23.0 + vec2(0.0, -TIME * 0.006)).b;
 	float glint = smoothstep(0.34, 0.86, w1 * 0.55 + w2 * 0.45 + (cloud - 0.5) * 0.16 + (calm - 0.5) * 0.34 + meet * 0.05); float mirror = (0.10 + 0.62 * glint) * mix(1.0, 1.2, dusk) * (1.0 - mire * 0.30) * mix(1.0, 0.40, court);
 	mirror *= mix(1.0, 0.62, smoothstep(94.0, 98.0, q.y));      // the open bay keeps more of its own blue
 	if (dusk > 0.45) {      // stars, stretched and broken by the current
@@ -59,7 +59,7 @@ void fragment() {
 	}
 	float ns = texture(noise_tex, q / 5.0 + vec2(0.0, -TIME * 0.05)).g;
 	float foam = smoothstep(0.13, 0.01, gap) * smoothstep(0.38, 0.72, ns + 0.12 * sin(TIME * 1.3 + q.y * 1.7)) * (1.0 - court * 0.7);
-	float n1 = texture(noise_tex, q / 6.5 + vec2(TIME * 0.018, TIME * 0.03) + rip * 0.06).r; float n2 = texture(noise_tex, q / 5.3 + vec2(-TIME * 0.022, TIME * 0.021) - rip * 0.05).g;
+	float n1 = textureLod(noise_tex, q / 6.5 + vec2(TIME * 0.018, TIME * 0.03) + rip * 0.06, 3.2).r; float n2 = textureLod(noise_tex, q / 5.3 + vec2(-TIME * 0.022, TIME * 0.021) - rip * 0.05, 3.2).g;
 	float net = pow(clamp(1.0 - abs(n1 - n2) * 7.0, 0.0, 1.0), 5.0) * (1.0 - smoothstep(0.25, 0.9, gap2)) * mix(1.0, 0.25, dusk);
 	float scum = 0.0;
 	ALBEDO = mix(mix(body * murk * (1.0 - dark * 0.30), vec3(0.050, 0.095, 0.026) * lit * mix(1.0, 0.5, dusk), scum), vec3(0.34, 0.37, 0.35) * lit * mix(1.0, 0.45, dusk), foam * 0.42);

@@ -107,3 +107,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 4, hair: `hero.gdshader` and `creature.gdshader` draw strands on everything of kind HAIR (straight down, parting at the crown); front locks and sideburns
   are flat (`flat=` in `make_heroes.py`) instead of round, and the donkey's coat is matt.
 - Step 4, cloth: soft folds on everything of kind CLOTH in `hero.gdshader`, made of a few warped waves (noise looked like bark), and whites no longer burn out.
+- Step 4, water: the channel and the bay read their noise and ripples blurred (`textureLod`), which took away the scratches; the western sky is rosy at dusk, not brown.
+- Balance over 144 matches (seeds 501-572 and 601-672, the second half with deliveries): 41 to 61%; sides delivered 196 and 181 pizzas. Pasquale won 60% in both halves:
+  letter 68+41 → 65+40 (0.64 → 0.62), stun 1.0 → 0.9 s. Zia Assunta 42%: cards 78+44 → 81+46 (0.72 → 0.74). To be checked with the next run.

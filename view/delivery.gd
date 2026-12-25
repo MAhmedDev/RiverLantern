@@ -1,6 +1,6 @@
 class_name Delivery extends Node3D
 ## Somebody rowed out onto the channel and is hungry: the man in his boat, a ring to bring the pizza to, and the boxes on their way.
-const PLACES := ["the upper channel", "the harbour"]
+const PLACES := ["on the upper channel", "in the harbour"]
 const WANTS := ["Pizza! Where is my pizza?", "I ordered! I am hungry!", "Extra basil! Hurry!", "It is getting cold, isn't it?"]
 const GOLD := Color(1.0, 0.72, 0.36)
 
@@ -70,12 +70,12 @@ func news(e: Dictionary) -> void:
 			want = randi() % WANTS.size()
 			glad = 0.0
 			_place = e.spot
-			game.hud.announce("An order! One pizza for the boat on %s" % PLACES[e.spot], GOLD, 4.0)
+			game.hud.announce("An order! One pizza for the boat %s" % PLACES[e.spot], GOLD, 4.0)
 			game.sfx.play("bell", 0.6, 1.5)
 			game.hud.hints.tell("order")
 		"order_box":
 			if e.u == game.me:
-				game.hud.announce("One hot pizza. Take it to %s!" % PLACES[e.spot], GOLD, 3.0)
+				game.hud.announce("One hot pizza. Take it to the boat %s!" % PLACES[e.spot], GOLD, 3.0)
 				game.sfx.play("buy", 0.8)
 		"order_lost":
 			if game.shown(e.u) or e.by == game.me:

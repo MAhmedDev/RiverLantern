@@ -90,8 +90,8 @@ const DB := {
 		"ms": 3.35, "range": 5.3, "hreg": 1.2, "mreg": 2.6,
 		"passive": {"id": "spellblade", "name": "As I Was Saying", "desc": "After casting an ability, your next attack deals bonus magic damage equal to 20 + 35% ability power."},
 		"abilities": [
-			{"name": "Strongly Worded Letter", "kind": "line", "desc": "Serve papers that pass through every enemy in line.", "range": 9.5, "width": 0.8, "speed": 16, "pierce": true, "cast": 0.25, "cd": [6.5, -0.55], "mana": [50, 5], "dmg": [68, 41], "ap": 0.64, "type": "magic"},
-			{"name": "Objection!", "kind": "blast", "desc": "Slam a stamp down on a spot after a moment. Stuns.", "range": 9, "radius": 1.9, "delay": 0.8, "cast": 0.2, "cd": [14, -1.1], "mana": [70, 5], "dmg": [70, 42], "ap": 0.6, "type": "magic", "stun": 1.0},
+			{"name": "Strongly Worded Letter", "kind": "line", "desc": "Serve papers that pass through every enemy in line.", "range": 9.5, "width": 0.8, "speed": 16, "pierce": true, "cast": 0.25, "cd": [6.5, -0.55], "mana": [50, 5], "dmg": [65, 40], "ap": 0.62, "type": "magic"},
+			{"name": "Objection!", "kind": "blast", "desc": "Slam a stamp down on a spot after a moment. Stuns.", "range": 9, "radius": 1.9, "delay": 0.8, "cast": 0.2, "cd": [14, -1.1], "mana": [70, 5], "dmg": [70, 42], "ap": 0.6, "type": "magic", "stun": 0.9},
 			{"name": "Red Tape", "kind": "line", "desc": "Bind the first enemy hit in place.", "range": 9, "width": 0.65, "speed": 17, "cast": 0.25, "cd": [14, -1.1], "mana": [60, 0], "dmg": [55, 35], "ap": 0.5, "type": "magic", "root": 1.3},
 			{"name": "Closing Argument", "kind": "line", "desc": "A speech so long it crosses the whole city.", "range": 34, "width": 1.3, "speed": 30, "pierce": true, "cast": 0.6, "cd": [100, -14], "mana": [100, 0], "dmg": [240, 125], "ap": 0.9, "type": "magic"},
 		]},
@@ -181,7 +181,7 @@ const DB := {
 		"ms": 3.35, "range": 5.3, "hreg": 1.2, "mreg": 2.6,
 		"passive": {"id": "jinx", "name": "I See It Clearly", "desc": "Heroes hit by her abilities are jinxed: they deal 10% less damage for 3s."},
 		"abilities": [
-			{"name": "The Cards Say", "kind": "line", "desc": "Deal three cards in a fan. None of them is good news.", "range": 9.5, "width": 0.6, "speed": 18, "count": 3, "spread": 26, "cast": 0.25, "cd": [6.5, -0.55], "mana": [50, 5], "dmg": [78, 44], "ap": 0.72, "type": "magic"},
+			{"name": "The Cards Say", "kind": "line", "desc": "Deal three cards in a fan. None of them is good news.", "range": 9.5, "width": 0.6, "speed": 18, "count": 3, "spread": 26, "cast": 0.25, "cd": [6.5, -0.55], "mana": [50, 5], "dmg": [81, 46], "ap": 0.74, "type": "magic"},
 			{"name": "Spilled Salt", "kind": "blast", "desc": "Salt lands, then bad luck does. Damages and slows enemies in the area.", "range": 9, "radius": 2.3, "delay": 0.7, "cast": 0.2, "cd": [10, -0.9], "mana": [65, 5], "dmg": [72, 44], "ap": 0.65, "type": "magic", "slow": [0.35, 1.5]},
 			{"name": "Not in My House", "kind": "nova", "desc": "Make the horns with both hands. Enemies nearby are thrown back.", "push": [2.6, 0.4], "radius": 3.4, "cast": 0.15, "cd": [15, -1.2], "mana": [60, 0], "dmg": [55, 35], "ap": 0.45, "type": "magic"},
 			{"name": "The Big Horn", "kind": "blast", "desc": "A coral horn the size of a rowing boat comes down, point first, and pins enemies in place.", "range": 11, "radius": 3.4, "delay": 0.85, "cast": 0.3, "cd": [100, -14], "mana": [100, 0], "dmg": [215, 120], "ap": 0.9, "type": "magic", "root": 1.1},
