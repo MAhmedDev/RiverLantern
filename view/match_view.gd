@@ -22,7 +22,7 @@ var acc := 0.0
 var views: Dictionary = {}
 var shot_views: Dictionary = {}
 var zone_views: Dictionary = {}
-var lantern_views: Array = []
+var cafe_views: Array = []
 var fog_now := PackedFloat32Array()
 var fog_goal := PackedFloat32Array()
 var fog_static: Dictionary = {}
@@ -62,7 +62,7 @@ func _ready() -> void:
 	fog_goal.resize(FW * FH)
 	fog_tex = ImageTexture.create_from_image(Image.create_empty(FW, FH, false, Image.FORMAT_L8))
 	RenderingServer.global_shader_parameter_set("fog_tex", fog_tex)
-	for l in world.lanterns:
+	for l in world.cafes:
 		var post := Creatures.spawn("post")
 		post.position = Vector3(l.pos.x, 0, l.pos.y)
 		add_child(post)
@@ -71,7 +71,7 @@ func _ready() -> void:
 		li.omni_range = 9
 		li.light_energy = 0.0
 		post.add_child(li)
-		lantern_views.append({"post": post, "light": li, "lit": 0.0})
+		cafe_views.append({"post": post, "light": li, "lit": 0.0})
 	aim_ring = Fx.disc_mesh(1.0, Color(0.7, 0.9, 1.0, 0.55), 0.03, 0.012)
 	aim_mark = Fx.disc_mesh(1.0, Color(0.7, 0.9, 1.0, 0.8), 0.20, 0.06)
 	for m: MeshInstance3D in [aim_ring, aim_mark]:
@@ -132,7 +132,7 @@ func _process(dt: float) -> void:
 	_lap("pointer")
 	_sync_shots(alpha)
 	_sync_zones()
-	_sync_lanterns(dt)
+	_sync_cafes(dt)
 	_sync_threads()
 	_lap("fx")
 	_sync_fog(dt)
@@ -286,10 +286,10 @@ func _sync_shots(alpha: float) -> void:
 		if s.src.kind == Unit.Kind.TOWER and s.homing:
 			h = lerpf(1.0, 4.6, clampf(p.distance_to(s.homing.pos) / 8.0, 0.0, 1.0))
 		n.position = Vector3(p.x, h, p.y)
-		if s.slot >= 0 and s.src.key in ["ondra", "iveth", "quill"]:
+		if s.slot >= 0 and s.src.key in ["concetta", "fiammetta", "pasquale"]:
 			var thing := n.get_node_or_null("thing")
 			if thing:
-				thing.rotation = Vector3(0, 0, -world.t * s.speed / maxf(0.4, s.width)) if s.src.key == "ondra" else Vector3(world.t * 9.0, 0, 0)
+				thing.rotation = Vector3(0, 0, -world.t * s.speed / maxf(0.4, s.width)) if s.src.key == "concetta" else Vector3(world.t * 9.0, 0, 0)
 		n.rotation.y = -s.dir.angle()
 		n.visible = me == null or s.team == my_team or fog_at_point(p) > 0.4
 	for id: int in shot_views.keys():
@@ -298,7 +298,7 @@ func _sync_shots(alpha: float) -> void:
 			shot_views.erase(id)
 
 ## What each hero's straight shots look like: a sculpted object inside a streaming glow.
-const SHOT_LOOK := {"ondra": "p_wheel", "kessa": "p_dart", "tamsin": "p_arrow", "fenwick": "p_harpoon", "iveth": "p_shard", "quill": "p_letter"}
+const SHOT_LOOK := {"concetta": "p_cheese", "nunzia": "p_cutter", "carmela": "p_ball", "gaetano": "p_rocket", "fiammetta": "p_shard", "pasquale": "p_writ"}
 
 func _make_shot(s: Shot) -> Node3D:
 	var n := Node3D.new()
@@ -310,8 +310,8 @@ func _make_shot(s: Shot) -> Node3D:
 		if look != "":
 			var m := Creatures.spawn(look)
 			m.name = "thing"
-			m.scale = Vector3.ONE * (w if look == "p_wheel" else clampf(w * 1.5, 0.75, 1.9))
-			if look == "p_wheel":
+			m.scale = Vector3.ONE * (w if look == "p_cheese" else clampf(w * 1.5, 0.75, 1.9))
+			if look == "p_cheese":
 				m.position.y = w - 1.0
 			n.add_child(m)
 		n.add_child(Fx.bolt_mesh(w * 5.5 + 1.2, w * (1.6 if look != "" else 2.6), c, 0.9 if look != "" else 1.5))
@@ -329,13 +329,14 @@ func _make_shot(s: Shot) -> Node3D:
 		n.add_child(l)
 	elif s.src.kind == Unit.Kind.HERO:
 		var key := s.src.key
-		if key in ["tamsin", "fenwick"]:
-			var m := Creatures.spawn("p_arrow")
-			m.scale = Vector3.ONE * 0.7
+		if key in ["carmela", "gaetano"]:
+			var m := Creatures.spawn("p_ball" if key == "carmela" else "p_rocket")
+			m.scale = Vector3.ONE * (0.62 if key == "carmela" else 0.7)
 			n.add_child(m)
 		n.add_child(Fx.bolt_mesh(1.7 if not s.crit else 2.6, 0.55 if not s.crit else 0.9, Fx.vivid(Heroes.DB[key].accent), 1.0 if not s.crit else 2.0))
-	else:
-		n.add_child(Fx.bolt_mesh(1.25, 0.55, Color(1.0, 0.55, 0.16) if s.team == 0 else Color(0.55, 0.32, 1.0), 1.5))
+	else:                                                    # the kitchens throw what they have
+		n.add_child(Creatures.spawn("p_calzone" if s.src.key == "siege" else "p_tomato"))
+		n.add_child(Fx.bolt_mesh(1.1, 0.45, c, 0.8))
 	return n
 
 func _sync_zones() -> void:
@@ -402,10 +403,10 @@ func _sync_threads() -> void:
 		var inside := me.pos.distance_to(near.pos) < World.TOWER_RANGE + 0.5
 		tower_ring.material_override.set_shader_parameter("color", Color(1.0, 0.22, 0.14, 0.9) if near.target == me else Color(1.0, 0.45, 0.25, 0.55 if inside else 0.28))
 
-func _sync_lanterns(dt: float) -> void:
-	for i in world.lanterns.size():
-		var l := world.lanterns[i]
-		var v: Dictionary = lantern_views[i]
+func _sync_cafes(dt: float) -> void:
+	for i in world.cafes.size():
+		var l := world.cafes[i]
+		var v: Dictionary = cafe_views[i]
 		var c := Color(0.25, 0.25, 0.28)
 		if l.team >= 0:
 			c = Game.TEAM_COLOR[l.team]
@@ -456,14 +457,14 @@ func _sync_fog(dt: float) -> void:
 					fog_static[s.id] = _cells(_stamp(s.pos, s.sight, b))
 				for i: int in fog_static[s.id]:
 					fog_goal[i] = 1.0
-		for i in world.lanterns.size():
-			var l := world.lanterns[i]
+		for i in world.cafes.size():
+			var l := world.cafes[i]
 			if l.team == my_team:
 				var k := -1 - i
 				if not fog_static.has(k):
 					var b := PackedFloat32Array()
 					b.resize(FW * FH)
-					fog_static[k] = _cells(_stamp(l.pos, World.LANTERN_SIGHT, b))
+					fog_static[k] = _cells(_stamp(l.pos, World.CAFE_SIGHT, b))
 				for c: int in fog_static[k]:
 					fog_goal[c] = 1.0
 		for h in world.heroes:
@@ -509,7 +510,7 @@ func _consume_events() -> void:
 					if e.u.kind == Unit.Kind.TOWER:
 						sfx.at("tower_shot", e.u.pos, 0.6)
 					elif e.u.kind == Unit.Kind.HERO and e.u.atk_range > 3.0:
-						sfx.at("shoot", e.u.pos, 0.5)
+						sfx.at("kick" if e.u.key == "carmela" else "shoot", e.u.pos, 0.5)
 			"cast":
 				if shown(e.u) and views.has(e.u.id):
 					var a: Dictionary = e.u.ability(e.slot)
@@ -559,7 +560,7 @@ func _consume_events() -> void:
 				if _seen(e.from) or _seen(e.to):
 					fx.pillar(e.from, Color(1.0, 0.95, 0.6), 2.6, 0.4)
 					fx.pillar(e.to, Color(1.0, 0.95, 0.6), 2.6, 0.5)
-					sfx.at("lantern", e.to, 0.9, 1.4)
+					sfx.at("cafe", e.to, 0.9, 1.4)
 			"stun", "root":
 				if e.u.kind == Unit.Kind.HERO and shown(e.u):
 					fx.ring(e.u.pos, 1.1, Color(1.0, 0.95, 0.4) if e.t == "stun" else Color(0.5, 1.0, 0.5), 0.5)
@@ -589,19 +590,19 @@ func _consume_events() -> void:
 				else:
 					sfx.play("kill", 0.75 if e.u == me else 0.4)
 			"tower":
-				hud.announce("%s %s destroyed" % [Game.TEAM[e.v.team], e.v.name], Game.TEAM_COLOR[1 - e.v.team])
+				hud.announce("%s: %s has gone cold" % [Game.TEAM[e.v.team], e.v.name], Game.TEAM_COLOR[1 - e.v.team])
 				fx.burst(e.v.pos, 4.0, Game.TEAM_COLOR[e.v.team])
 				sfx.play("tower_fall", 0.8)
 			"spawn":
-				hud.announce("Mother Mire has surfaced" if e.key == "mire" else "The Unlit King walks", Color(0.6, 1.0, 0.7) if e.key == "mire" else Color(0.6, 0.8, 1.0))
+				hud.announce("%s is singing in the harbour" % Game.SIREN if e.key == "siren" else "%s has woken up" % Game.MOUNTAIN, Color(0.6, 1.0, 0.7) if e.key == "siren" else Color(0.6, 0.8, 1.0))
 				sfx.play("boss", 0.8)
 			"objective":
-				hud.announce("%s claimed %s" % [Game.TEAM[e.team], "Mother Mire" if e.key == "mire" else "the Unlit King"], Game.TEAM_COLOR[e.team])
+				hud.announce("%s won over %s" % [Game.TEAM[e.team], Game.SIREN if e.key == "siren" else Game.MOUNTAIN], Game.TEAM_COLOR[e.team])
 				sfx.play("boss", 0.8, 1.3)
-			"lantern":
-				if e.team == my_team or _seen(world.lanterns[e.i].pos):
-					sfx.at("lantern", world.lanterns[e.i].pos, 0.8)
-					fx.ring(world.lanterns[e.i].pos, 4.0, Game.TEAM_COLOR[e.team], 0.8)
+			"cafe":
+				if e.team == my_team or _seen(world.cafes[e.i].pos):
+					sfx.at("cafe", world.cafes[e.i].pos, 0.8)
+					fx.ring(world.cafes[e.i].pos, 4.0, Game.TEAM_COLOR[e.team], 0.8)
 			"say":
 				if e.team == my_team:
 					hud.chat(e.u, e.text)
@@ -726,7 +727,7 @@ func rally(p: Vector2) -> void:
 	fx.pillar(p, Color(0.5, 0.9, 1.0), 6.0, 1.2)
 	hud.ping(p)
 	hud.chat(me, "Group on my mark.")
-	sfx.play("lantern", 0.7)
+	sfx.play("cafe", 0.7)
 
 func _cast(slot: int) -> void:
 	var mp := get_viewport().get_mouse_position()

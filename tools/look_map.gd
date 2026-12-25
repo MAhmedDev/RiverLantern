@@ -1,6 +1,6 @@
 extends SceneTree
 ## Many pictures of the map from one run, so scenery can be judged without loading the game again for each.
-## xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --resolution 1600x900 --audio-driver Dummy -s tools/look_map.gd -- watch=1 seed=3 skip=150 out=/dir spots=causeway:80,50,25:0.5+mire:80,70,24
+## tools/screen.sh godot --path . --resolution 1600x900 --audio-driver Dummy -s tools/look_map.gd -- watch=1 seed=3 skip=150 out=/dir spots=causeway:80,50,25:0.5+mire:80,70,24
 ##   spots   name:x,y,zoom[:dusk 0-1]   joined with +      hud=0 hides the interface      quality=0-2
 func _initialize() -> void:
 	var o := {"out": "", "spots": "", "hud": "1"}

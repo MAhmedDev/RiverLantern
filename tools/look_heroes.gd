@@ -1,7 +1,7 @@
 extends SceneTree
 ## Lines the sculpts up in game lighting. -- shot=/path.png [keys=a,b] [face=1] [act=run|attack|cast] [light=1: match models] [shader=/file: try another shader]
 func _initialize() -> void:
-	var o := {"shot": "", "keys": "brannoc,ondra,kessa,hobb,iveth,quill,tamsin,fenwick,maren,osk", "face": "0"}
+	var o := {"shot": "", "keys": "gennaro,concetta,nunzia,ciuccio,fiammetta,pasquale,carmela,gaetano,rosaria,pulcinella", "face": "0"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		o[kv[0]] = kv[1]
@@ -37,6 +37,7 @@ func _initialize() -> void:
 	await process_frame
 	c.look_at(Vector3(0, 1.45, 0) if close else Vector3(0, 1.0 if keys.size() <= 5 else 0.75, -1.2 if keys.size() > 5 else 0.0))
 	var act: String = o.get("act", "")
+	RenderingServer.render_loop_enabled = false                # nothing to see until the pose is reached
 	for i in int(o.get("frames", "40")):
 		for r in w.get_children():
 			if r is Rig:
@@ -45,6 +46,8 @@ func _initialize() -> void:
 				if act == "cast" and i == 30: r.cast(3, 0.3)
 				r.animate(1.0 / 60.0)
 		await process_frame
+	RenderingServer.render_loop_enabled = true
+	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(o.shot)
 	quit()

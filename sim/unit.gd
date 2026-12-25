@@ -1,5 +1,5 @@
 class_name Unit extends RefCounted
-## Anything that can be hit: heroes, minions, towers, the Great Lanterns and jungle monsters.
+## Anything that can be hit: heroes, minions, towers, the Great Ovens and the animals of the alleys.
 
 enum Kind {HERO, MINION, TOWER, CORE, MONSTER}
 enum Order {IDLE, MOVE, ATTACK, AMOVE}

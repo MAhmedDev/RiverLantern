@@ -10,14 +10,14 @@ const FINE := 4          # samples per unit in the wall-distance table
 const NOTCH := 24.0      # steps per unit of distance stored in that table
 const CARRY := 2.5       # the furthest a leap is carried on so that it clears a wall
 
-const LANE_NAMES := ["Ridge Road", "Causeway", "Marsh Walk"]
+const LANE_NAMES := ["the Hundred Steps", "Spaccanapoli", "the Seafront"]
 const FOUNTAIN := [Vector2(6, 50), Vector2(154, 50)]
 const CORE := [Vector2(16, 50), Vector2(144, 50)]
-const MIRE_PIT := Vector2(80, 70)
-const KING_PIT := Vector2(80, 30)
+const SIREN_PIT := Vector2(80, 70)
+const MOUNTAIN_PIT := Vector2(80, 30)
 
 const CAMPS_WEST := [Vector2(44, 27), Vector2(59, 35), Vector2(35, 38), Vector2(44, 73), Vector2(59, 65), Vector2(35, 62)]
-const LANTERNS := [Vector2(80, 41), Vector2(80, 59), Vector2(51, 38), Vector2(51, 62), Vector2(109, 38), Vector2(109, 62)]
+const CAFES := [Vector2(80, 41), Vector2(80, 59), Vector2(51, 38), Vector2(51, 62), Vector2(109, 38), Vector2(109, 62)]
 const REEDS_WEST := [Vector2(56, 9.5), Vector2(70, 8.5), Vector2(56, 91.5), Vector2(70, 92.5), Vector2(48, 43), Vector2(48, 57), Vector2(66, 46), Vector2(66, 54), Vector2(71, 27), Vector2(71, 73)]
 const REEDS_MID := [Vector2(80, 20), Vector2(80, 80)]
 
@@ -108,8 +108,8 @@ func _paint() -> void:
 	for c: Vector2 in CAMPS_WEST:
 		discs.append([c, 4.2])
 		discs.append([mirror(c), 4.2])
-	discs.append([MIRE_PIT, 8.0])
-	discs.append([KING_PIT, 8.0])
+	discs.append([SIREN_PIT, 8.0])
+	discs.append([MOUNTAIN_PIT, 8.0])
 	for team in 2:
 		discs.append([Vector2(14, 50) if team == 0 else Vector2(146, 50), 17.0])
 	# A little wobble keeps the walls from looking ruler-straight; mirrored so it stays fair.
@@ -136,7 +136,7 @@ func _paint() -> void:
 		for i in _cells_near(d2[0], d2[0], float(d2[1]) + 1.0):
 			if _middle(i).distance_to(d2[0]) < d2[1] + wobble[i] * 0.6:
 				walk[i] = 1
-	for pit: Vector2 in [MIRE_PIT, KING_PIT]:
+	for pit: Vector2 in [SIREN_PIT, MOUNTAIN_PIT]:
 		for i in _cells_near(pit, pit, 7.0):
 			if _middle(i).distance_to(pit) < 6.0 + wobble[i]:
 				water[i] = 1
@@ -430,7 +430,7 @@ func lane_point(lane: int, s: float) -> Vector2:
 			return pts[i - 1].lerp(pts[i], (s - cum[i - 1]) / maxf(0.001, cum[i] - cum[i - 1]))
 	return pts[pts.size() - 1]
 
-## Distance along the lane (0 = Dawn core, lane_len = Dusk core) of the point closest to p.
+## Distance along the lane (0 = left core, lane_len = right core) of the point closest to p.
 func lane_s(lane: int, p: Vector2) -> float:
 	var pts := lanes[lane]
 	var best := INF

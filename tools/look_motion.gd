@@ -3,7 +3,7 @@ extends SceneTree
 ## -- out=/path.png act=run|turn|weave|stop|start|attack|kite|cast|dash|hurt|die|idle|stun [keys=a,b] [cols=14] [every=3] [from=0] [view=side|game|front] [slot=0] [fps=60] [mob=melee0]
 ## One row per hero, time runs to the right, `every` frames apart. Prints one SLIDE line per hero. `nodraw=1` only measures (works headless).
 const FLOOR := "shader_type spatial; void fragment(){ vec2 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz; vec2 g = abs(fract(p * 2.0 - 0.5) - 0.5) / fwidth(p * 2.0); float l = 1.0 - min(min(g.x, g.y), 1.0); float c = mod(floor(p.x) + floor(p.y), 2.0); ALBEDO = vec3(0.20 + c * 0.05) + l * 0.12; ROUGHNESS = 0.95; }"
-var o := {"out": "", "act": "run", "keys": "brannoc,kessa,iveth,tamsin,maren", "cols": "14", "every": "3", "from": "0", "view": "side", "slot": "0", "fps": "60", "w": "190", "h": "250"}
+var o := {"out": "", "act": "run", "keys": "gennaro,nunzia,fiammetta,carmela,rosaria", "cols": "14", "every": "3", "from": "0", "view": "side", "slot": "0", "fps": "60", "w": "190", "h": "250"}
 var w: World
 var units: Array[Unit] = []
 var foes: Array[Unit] = []
@@ -246,7 +246,7 @@ func _measure(i: int, foot: Dictionary, dt: float) -> void:
 		return
 	var m: Dictionary = foot.get(i, {"n": 0, "all": 0, "slide": 0.0, "body": 0.0, "worst": 0.0, "air": 0, "low": 9.0, "at": {}, "was": v.position})
 	var sk := v.rig.sk
-	var names := ["foot_r", "foot_l"] if units[i].key != "hobb" else ["foot_r", "foot_l", "hand_r", "hand_l"]
+	var names := ["foot_r", "foot_l"] if units[i].key != "ciuccio" else ["foot_r", "foot_l", "hand_r", "hand_l"]
 	var x := sk.global_transform
 	var best := INF
 	var moved := 0.0

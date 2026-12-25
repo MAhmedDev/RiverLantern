@@ -1,6 +1,6 @@
 extends SceneTree
 ## What a frame costs the processor while a match runs, and which frames hitch and why.
-## xvfb-run -a -s "-screen 0 640x360x24" godot --path . --resolution 640x360 --audio-driver Dummy -s tools/cpu_profile.gd -- hero=tamsin auto=1 seed=2 skip=600
+## tools/screen.sh godot --path . --resolution 640x360 --audio-driver Dummy -s tools/cpu_profile.gd -- hero=carmela auto=1 seed=2 skip=600
 ##
 ## skip=600       match time to jump to before measuring      secs=40   real seconds to measure
 ## quality=1      graphics preset                             fps=60    pace, so nothing waits for the graphics card

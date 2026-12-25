@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the 3D models in art/ from the Python scripts, then checks them. They are not kept in git, so run this once after cloning.
 # usage: tools/build_models.sh                         everything
-#        tools/build_models.sh heroes tamsin osk       only these (heroes, creatures or landmarks, then names)
+#        tools/build_models.sh heroes carmela pulcinella       only these (heroes, creatures or landmarks, then names)
 cd "$(dirname "$0")/.." || exit 1
 command -v uv > /dev/null || { echo "uv is needed: https://docs.astral.sh/uv/"; exit 1; }
 # exact versions, so everyone builds with the same code

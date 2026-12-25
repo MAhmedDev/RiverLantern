@@ -79,13 +79,13 @@ func check(w: World, s: int) -> void:
 				if w.tick % 30 == 0 and u.target.hp <= 0.0 and u.windup_target == null and u.target.respawn_at > 0.0 and w.t > u.target.respawn_at - 1.0:
 					note("aims at the dead", who)
 	for h in w.heroes:
-		if h.alive and w.t >= w.king_until[h.team] and w.tick % 90 == h.id % 90:
+		if h.alive and w.t >= w.mountain_until[h.team] and w.tick % 90 == h.id % 90:
 			var had := h.ad
 			var hp := h.hp
 			var mana := h.mana
 			w.recalc(h)
 			if absf(h.ad - had) > 0.01:
-				note("King's strength outlasts its time", "%s %s attack %.1f should be %.1f" % [at, h.key, had, h.ad])
+				note("The Mountain's strength outlasts its time", "%s %s attack %.1f should be %.1f" % [at, h.key, had, h.ad])
 			h.ad = had
 			h.hp = hp
 			h.mana = mana

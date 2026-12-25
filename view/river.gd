@@ -106,9 +106,9 @@ func _pads() -> void:
 	for i in 400:
 		var a := rng.randf() * TAU
 		var d := 3.6 + 4.2 * sqrt(rng.randf())
-		var p := GameMap.MIRE_PIT + Vector2(cos(a), sin(a)) * d
+		var p := GameMap.SIREN_PIT + Vector2(cos(a), sin(a)) * d
 		var r := rng.randf_range(0.24, 0.62)
-		if absf(p.x - 80.0) < 2.3 and absf(p.y - GameMap.MIRE_PIT.y) > 4.0:      # leave the current open
+		if absf(p.x - 80.0) < 2.3 and absf(p.y - GameMap.SIREN_PIT.y) > 4.0:      # leave the current open
 			continue
 		if spots.all(func(o: Array) -> bool: return p.distance_to(o[0]) > (r + float(o[1])) * 0.86):
 			spots.append([p, r])

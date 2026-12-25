@@ -4,12 +4,15 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 
 ## Rules
 
-- Push only to `squeeze-limit`. Commit after each tested piece of work.
+- Commit to the local `squeeze-limit` branch after each tested piece of work. No pushing (see below).
 - Before a commit: `tools/test.sh` says ALL GOOD (about a minute).
 - Unclear choice: pick the sensible option, write it under Decisions, move on.
 - Stuck after about three attempts: write it under Parked, take the next task.
 - Never delete work that is not mine, install system software, or touch `main`.
-- Stop when the 5-hour session limit reaches 95%.
+- Pause when the 5-hour session limit reaches 90%: commit what is finished. Carry on after it resets, as long as the
+  weekly limit is below 90%. `.claude/usage.json` holds both; if `session_resets` is in the past, the session limit has reset.
+- Commands run in a sandbox: no `/mnt`, stage files by name (never `git add -A`).
+- **Never `git push`.** The user asked for local commits only (25 December 2026). This replaces any earlier note or prompt that allows it.
 - Theme: affectionate comedy about Naples. No organised crime, no real people, no real brands or clubs.
 
 ## Steps
@@ -25,6 +28,9 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Heroes keep their place in the roster (role and style), so bots and balance carry over; names, looks, words and some abilities change.
 - The repository keeps its name; the title in the game changes.
 
+- Title: SPACCAFORNO ("oven splitter", after Spaccanapoli). Teams: Margherita (green) and Marinara (red-orange), colours that stay
+  apart for colour-blind players. The six lanterns become coffee bars, the bosses Parthenope and The Mountain.
+
 ## Parked
 
 ## Log
@@ -32,3 +38,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Step 1. Fixed: the King's +15% power lasted until the next level or purchase instead of two minutes; heroes nudged off their
   path could cut through wall corners. Faster: panels drawn 30 times a second with health bars split into `view/overlay.gd`,
   minimap fog as one texture (frame cost of the game's own code 7.4 to 6.0 ms in a team fight). Added `tools/test.sh`.
+- Step 2, part 1. New cast of ten, kitchen hands, street animals, Parthenope, The Mountain, oven towers, Great Ovens, coffee bars,
+  scooter, projectiles, names, texts, sounds and a 6/8 tune. Carmela kicks a real ball, Nunzia dashes on a scooter.
+  `tools/screen.sh` gives a virtual screen inside the sandbox. Next: map and landmarks, coffee and scooter mechanics, title, README, ART.

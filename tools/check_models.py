@@ -12,9 +12,9 @@ LAYOUT = {
 }
 TEAMS = ("0", "1")
 EXPECTED = {
-    "heroes": {h + x for h in "brannoc ondra kessa hobb iveth quill tamsin fenwick maren osk".split() for x in ("", "_hi")},
+    "heroes": {h + x for h in "gennaro concetta nunzia ciuccio fiammetta pasquale carmela gaetano rosaria pulcinella".split() for x in ("", "_hi")},
     "creatures": {c + t for c in "melee ranged siege tower core".split() for t in TEAMS}
-        | set("boar toad shell mire king post p_wheel p_arrow p_dart p_harpoon p_shard p_letter".split()),
+        | set("gatto gabbiano granchio siren mountain post scooter p_cheese p_ball p_tomato p_calzone p_cutter p_rocket p_shard p_writ".split()),
     "landmarks": {n + t for n in ("gate", "wall") for t in TEAMS} | {"pillar0", "pillar1", "pillar2"}
         | set("mill mill_sails kiln window weather weather_cups stagtree butts bell boat lamphouse briar lotus source kerb".split()),
 }

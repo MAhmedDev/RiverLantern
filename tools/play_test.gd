@@ -1,6 +1,6 @@
 extends SceneTree
 ## Drives the real game with synthetic mouse and keyboard events and checks that each control works.
-## xvfb-run -a godot --path . -s tools/play_test.gd -- hero=tamsin seed=3
+## tools/screen.sh godot --path . -s tools/play_test.gd -- hero=carmela seed=3
 var main: Node
 var fails := 0
 
@@ -149,7 +149,7 @@ func _run() -> void:
 			s.alive = false
 	w.damage(me, w.cores[1], 5000.0, "true", {})
 	await wait(0.5)
-	check("destroying the Great Lantern wins", hud.result == 1 and g.over)
+	check("destroying the Great Oven wins", hud.result == 1 and g.over)
 	hud.leave.emit()
 	await wait(0.5)
 	check("returns to menu", main.menu != null and main.match_view == null)

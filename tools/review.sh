@@ -6,14 +6,14 @@ NAME=${1:?round name}; OUT=${2:?output dir}/$NAME; mkdir -p "$OUT"; START=$SECON
 godot --headless --path . --import > "$OUT/import.log" 2>&1
 shot() { # name, then game options
   local n=$1; shift
-  timeout 100 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --resolution 1600x900 --audio-driver Dummy -- shot="$OUT/$n.png" "$@" > "$OUT/$n.log" 2>&1; }
-play() { timeout 90 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --resolution 1600x900 --audio-driver Dummy -s tools/play_test.gd -- hero=tamsin seed=3 enemy=normal > "$OUT/controls.log" 2>&1; }
+  timeout 100 tools/screen.sh godot --path . --resolution 1600x900 --audio-driver Dummy -- shot="$OUT/$n.png" "$@" > "$OUT/$n.log" 2>&1; }
+play() { timeout 90 tools/screen.sh godot --path . --resolution 1600x900 --audio-driver Dummy -s tools/play_test.gd -- hero=carmela seed=3 enemy=normal > "$OUT/controls.log" 2>&1; }
 match() { timeout 200 godot --headless --path . -s tools/sim_match.gd -- seed=$2 dawn=$3 dusk=$4 max=45 > "$OUT/match_$1_$2.log" 2>&1; }
 export -f shot play match; export OUT
 # matches use the processor only; screenshots share the graphics card, so only three run at once
 printf '%s\n' "a 401 hard easy" "a 402 hard easy" "a 403 hard easy" "b 401 easy hard" "b 402 easy hard" "b 403 easy hard" "c 404 hard hard" "c 405 hard hard" | xargs -P 8 -L 1 bash -c 'match "$@"' _ &
-printf '%s\n' "play" "shot menu quit=1" "shot lane hero=tamsin auto=1 skip=240 wait=3 seed=3 quit=1" "shot ridge hero=ondra auto=1 skip=320 wait=3 seed=5 quit=1" \
-  "shot river hero=quill auto=1 skip=330 wait=3 seed=3 at=80,66 zoom=32 quit=1" "shot base hero=maren auto=1 skip=3 wait=3 seed=5 quit=1" "shot fight watch=1 skip=600 until=fight wait=1.2 seed=2 zoom=25 quit=1" "shot tower hero=kessa auto=1 skip=240 until=tower wait=0.6 seed=4 zoom=22 quit=1" "shot king watch=1 skip=785 wait=2 seed=5 at=80,31 zoom=20 quit=1" | xargs -P 3 -L 1 bash -c '"$@"' _ &
+printf '%s\n' "play" "shot menu quit=1" "shot lane hero=carmela auto=1 skip=240 wait=3 seed=3 quit=1" "shot ridge hero=concetta auto=1 skip=320 wait=3 seed=5 quit=1" \
+  "shot river hero=pasquale auto=1 skip=330 wait=3 seed=3 at=80,66 zoom=32 quit=1" "shot base hero=rosaria auto=1 skip=3 wait=3 seed=5 quit=1" "shot fight watch=1 skip=600 until=fight wait=1.2 seed=2 zoom=25 quit=1" "shot tower hero=nunzia auto=1 skip=240 until=tower wait=0.6 seed=4 zoom=22 quit=1" "shot king watch=1 skip=785 wait=2 seed=5 at=80,31 zoom=20 quit=1" | xargs -P 3 -L 1 bash -c '"$@"' _ &
 wait
 python3 - "$NAME" "$OUT" $((SECONDS-START)) <<'PY'
 import sys,glob,json,re,os,csv
@@ -37,7 +37,7 @@ PY
 uv run --quiet --with pillow python - "$OUT" <<'PY'
 import sys,os
 from PIL import Image,ImageDraw
-out=sys.argv[1]; names=['menu','base','lane','ridge','river','fight','tower','king']; W,H=800,450; s=Image.new('RGB',(W*2,H*4))
+out=sys.argv[1]; names=['menu','base','lane','ridge','river','fight','tower','mountain']; W,H=800,450; s=Image.new('RGB',(W*2,H*4))
 for i,n in enumerate(names):
     p=f'{out}/{n}.png'
     if os.path.exists(p): s.paste(Image.open(p).convert('RGB').resize((W,H),Image.LANCZOS),((i%2)*W,i//2*H)); ImageDraw.Draw(s).text(((i%2)*W+8,i//2*H+H-18),n,fill='white')

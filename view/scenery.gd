@@ -213,7 +213,7 @@ func _sculpt() -> void:
 			h = lerpf(h, minf(h, -0.55), wet_)
 			return maxf(h, 0.30 * smoothstep(7.0, 3.0, off)) if e < 3.0 else h)
 	_shape(Rect2(70, 20, 20, 20), func(p: Vector2, h: float) -> float:      # the drowned court stands higher than the river bed
-		return lerpf(h, maxf(h, -0.33), smoothstep(8.2, 7.4, p.distance_to(GameMap.KING_PIT))))
+		return lerpf(h, maxf(h, -0.33), smoothstep(8.2, 7.4, p.distance_to(GameMap.MOUNTAIN_PIT))))
 	for c: Array in places.clearings:
 		if c[2] < 0.0:
 			continue
@@ -563,7 +563,7 @@ func _plant() -> void:
 				if map.road[i] == 1 and rng.randf() > 0.05 or map.water[i] == 1:
 					continue
 				var paved := minf(Vector2(x, y).distance_to(GameMap.CORE[0]), Vector2(x, y).distance_to(GameMap.CORE[1]))
-				if paved < 13.0 and rng.randf() > smoothstep(8.0, 13.0, paved) * 0.7 or Vector2(x, y).distance_to(GameMap.KING_PIT) < 7.0:
+				if paved < 13.0 and rng.randf() > smoothstep(8.0, 13.0, paved) * 0.7 or Vector2(x, y).distance_to(GameMap.MOUNTAIN_PIT) < 7.0:
 					continue
 				for k in int(3.6 * dense):
 					var p := Vector2(x + rng.randf(), y + rng.randf())

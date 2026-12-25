@@ -228,16 +228,16 @@ func _top() -> void:
 	txt(Vector2(c, 29), "%d:%02d" % [int(w.t) / 60, int(w.t) % 60], 19, PAPER, 1)
 	for team in 2:
 		var x := c - 162 if team == 0 else c + 162
-		txt(Vector2(x, 20), "%d towers" % w.towers_down[1 - team], 11, DIM, 0 if team == 0 else 2)
+		txt(Vector2(x, 20), "%d ovens" % w.towers_down[1 - team], 11, DIM, 0 if team == 0 else 2)
 		var s := ""
-		if w.mire_stacks[team] > 0: s += "Mire x%d " % w.mire_stacks[team]
-		if w.t < w.king_until[team]: s += "King %ds" % int(w.king_until[team] - w.t)
+		if w.siren_stacks[team] > 0: s += "Song x%d " % w.siren_stacks[team]
+		if w.t < w.mountain_until[team]: s += "Lava %ds" % int(w.mountain_until[team] - w.t)
 		txt(Vector2(x, 36), s, 11, Color(0.6, 1.0, 0.8), 0 if team == 0 else 2)
 	if game.me:
 		txt(Vector2(12, 24), "%d / %d / %d" % [game.me.kills, game.me.deaths, game.me.assists], 18)
 		txt(Vector2(12, 44), "%d minions   %d fps" % [game.me.cs, Engine.get_frames_per_second()], 13, DIM)
 
-## Allies down the left edge: face, level, health and mana, and a small lantern that lights when their ultimate is ready.
+## Allies down the left edge: face, level, health and mana, and a small flame that lights when their ultimate is ready.
 ## Kept to a narrow strip so it hides as little of the ground as possible.
 func _team() -> void:
 	var w := game.world
@@ -282,7 +282,7 @@ func _feed() -> void:
 		if f.u:
 			_face(Rect2(x + 4, y + 2, 28, 28), f.u)
 		else:
-			txt(Vector2(x + 6, y + 21), "Tower" if f.by and f.by.kind == Unit.Kind.TOWER else "Wilds", 13)
+			txt(Vector2(x + 6, y + 21), "Oven" if f.by and f.by.kind == Unit.Kind.TOWER else "The city", 13)
 		txt(Vector2(x + 90, y + 21), "felled" + ("  +%d" % f.n if f.n > 0 else ""), 13, Color(1, 0.85, 0.6, a), 1)
 		_face(Rect2(x + 148, y + 2, 28, 28), f.v, true)
 		y += 36.0
@@ -401,7 +401,7 @@ func _minimap() -> void:
 	if game.me and fog_shade:
 		draw_texture_rect(fog_shade, map_rect, false)
 	var k := ms / Vector2(GameMap.W, GameMap.H)
-	for l in w.lanterns:
+	for l in w.cafes:
 		var p: Vector2 = map_rect.position + l.pos * k
 		draw_circle(p, 3.6, Color(0, 0, 0, 0.7))
 		draw_circle(p, 2.6, Game.TEAM_COLOR[l.team] if l.team >= 0 else Color(0.45, 0.45, 0.48))
@@ -409,13 +409,13 @@ func _minimap() -> void:
 		if w.t >= c.at and c.unit != null:
 			var p: Vector2 = map_rect.position + c.pos * k
 			var boss: bool = c.side == 2
-			draw_circle(p, 5.0 if boss else 2.0, Color(0.55, 1.0, 0.7) if c.type == "mire" else (Color(0.6, 0.8, 1.0) if c.type == "king" else Color(0.85, 0.75, 0.4)))
+			draw_circle(p, 5.0 if boss else 2.0, Color(0.55, 1.0, 0.7) if c.type == "siren" else (Color(0.6, 0.8, 1.0) if c.type == "mountain" else Color(0.85, 0.75, 0.4)))
 	for c in w.camps:      # when each boss is due
 		if c.side == 2 and c.unit == null and c.at - w.t < 600.0:
 			var left: float = maxf(0.0, c.at - w.t)
 			var p: Vector2 = map_rect.position + c.pos * k
 			@warning_ignore("integer_division")
-			txt(p + Vector2(0, 4), "%d:%02d" % [int(left) / 60, int(left) % 60], 11, Color(0.62, 1.0, 0.74) if c.type == "mire" else Color(0.66, 0.84, 1.0), 1)
+			txt(p + Vector2(0, 4), "%d:%02d" % [int(left) / 60, int(left) % 60], 11, Color(0.62, 1.0, 0.74) if c.type == "siren" else Color(0.66, 0.84, 1.0), 1)
 	for m in w.minions:
 		if m.alive and game.shown(m):
 			draw_rect(Rect2(map_rect.position + m.pos * k - Vector2(1.2, 1.2), Vector2(2.4, 2.4)), _hue(m))
@@ -472,9 +472,9 @@ func _shop() -> void:
 	var r := Rect2(60, 70, 640, size.y - 260)
 	panel(r, Color(0.07, 0.07, 0.1, 0.97))
 	var can := w.can_shop(u)
-	txt(r.position + Vector2(20, 30), "Quartermaster", 22, BRASS, 0, serif)
+	txt(r.position + Vector2(20, 30), "The Corner Shop", 22, BRASS, 0, serif)
 	txt(r.position + Vector2(620, 28), "%d gold" % int(u.gold), 18, Color(1, 0.85, 0.4), 2)
-	txt(r.position + Vector2(210, 28), "" if can else "Return to your fountain to buy (B)", 13, Color(1, 0.6, 0.5))
+	txt(r.position + Vector2(210, 28), "" if can else "Go home to buy (B)", 13, Color(1, 0.6, 0.5))
 	var tabs := ["Suggested", "Attack", "Magic", "Defense", "Boots", "Parts"]
 	for i in 6:
 		button(Rect2(r.position + Vector2(20 + i * 101, 44), Vector2(97, 26)), tabs[i], _tab.bind(i), shop_tab == i, 13)
@@ -534,7 +534,7 @@ func _tab(i: int) -> void:
 
 func _buy(id: String) -> void:
 	if not game.world.buy(game.me, id):
-		var why := "Return to your fountain to buy"
+		var why := "Go home to buy"
 		if game.world.can_shop(game.me):
 			why = "Not enough gold" if game.me.gold < Items.price(id, game.me.items) else "No free item slot"
 		announce(why, Color(1, 0.75, 0.6), 1.0)

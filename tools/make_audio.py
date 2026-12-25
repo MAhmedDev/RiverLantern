@@ -22,11 +22,16 @@ def mix(*parts):
     n = max(int(o * SR) + len(p) for o, p in parts); y = np.zeros(n)
     for o, p in parts: i = int(o * SR); y[i:i + len(p)] += p
     return y
-def save(name, y, vol=.8):
+def save(name, y, vol=.8, sr=SR):
     y = y / max(1e-6, np.abs(y).max()) * vol
-    fade = min(len(y), 400); y[-fade:] *= np.linspace(1, 0, fade)
+    if name != "music": fade = min(len(y), 400); y[-fade:] *= np.linspace(1, 0, fade)
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype("<i2").tobytes())
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((y * 32767).astype("<i2").tobytes())
+def voice(f, d, formants, k=8):
+    """A throat: a buzzy wave whose pitch follows f (list), louder around the formants."""
+    x = t(d); fr = np.interp(x / d, np.linspace(0, 1, len(f)), f); ph = 2 * np.pi * np.cumsum(fr) / SR; y = np.zeros(len(x))
+    for h in range(1, 24): y += np.sin(h * ph) / h * sum(a * np.exp(-((h * fr - np.interp(x / d, np.linspace(0, 1, len(c)), c)) / 260) ** 2) for a, c in formants)
+    return y * np.minimum(1, x / .03) * np.minimum(1, (d - x) / .08)
 
 os.makedirs(OUT, exist_ok=True)
 save("hit", mix((0, noise(.12, .025, .02, .35)), (0, sweep(190, 80, .12, .04))), .6)
@@ -44,7 +49,7 @@ save("level", mix(*[(i * .08, bell(f, .8, .3)) for i, f in enumerate((392, 494, 
 save("kill", mix((0, bell(330, 1.2, .5)), (.12, bell(494, 1.2, .5)), (0, noise(.2, .05, 0, .2) * .5)), .7)
 save("death", mix((0, bell(220, 1.6, .7)), (.2, bell(165, 1.6, .8))), .7)
 save("tower_fall", mix((0, noise(1.8, .5, 0, .09)), (.1, sweep(80, 26, 1.5, .6)), (.35, noise(1.0, .3, .02, .2) * .4)), .95)
-save("lantern", mix((0, noise(.2, .05, .1, .5) * .4), (.06, bell(880, .9, .35))), .5)
+save("cafe", mix((0, noise(.35, .16, .25, .8) * .25), (.10, bell(1760, .5, .10) * .7), (.22, bell(2217, .6, .14) * .7), (.24, noise(.06, .01, .2, .7) * .5)), .5)      # steam, then cup on saucer
 save("boss", mix((0, sweep(60, 44, 2.0, 1.0)), (0, bell(110, 2.0, 1.0) * .6)), .9)
 save("recall", mix(*[(i * .5, tone(f, 1.4, .2, .6)) for i, f in enumerate((262, 330, 392))]), .3)
 save("click", tone(740, .06, .001, .015), .3)
@@ -53,21 +58,47 @@ save("horn", mix((0, tone(147, 1.4, .08, .7, (1, .6, .4, .25))), (0, tone(220, 1
 save("win", mix(*[(i * .18, bell(f, 2.0, .8)) for i, f in enumerate((392, 494, 587, 784, 988))]), .7)
 save("lose", mix(*[(i * .3, bell(f, 2.0, .8)) for i, f in enumerate((330, 294, 247, 196))]), .7)
 
-# Background music: a slow original progression in D dorian with a wandering bell line. Loops cleanly.
-beat, chords = 60 / 66, [(146.8, 220, 261.6, 329.6), (130.8, 196, 246.9, 329.6), (174.6, 220, 261.6, 392), (98, 196, 246.9, 293.7),
-                         (146.8, 220, 293.7, 349.2), (110, 196, 261.6, 329.6), (174.6, 261.6, 329.6, 440), (130.8, 196, 293.7, 329.6)]
-bar = beat * 4; total = int(SR * bar * len(chords)); music = np.zeros(total + SR * 6)
-scale = [587.3, 659.3, 698.5, 784, 880, 987.8, 1046.5]
-note = 3
-for i, ch in enumerate(chords):
-    x = t(bar + 2.0); sw = np.minimum(1, x / 1.6) * np.minimum(1, (bar + 2.0 - x) / 2.0); s = int(i * bar * SR)
-    for j, f in enumerate(ch):
-        for det in (.998, 1.002):
-            music[s:s + len(x)] += (np.sin(2 * np.pi * f * det * x) + .25 * np.sin(4 * np.pi * f * det * x)) * sw * (.09 if j else .15)
-    for b in (0, 1.5, 2, 3):
-        if rng.random() < .75:
-            note = int(np.clip(note + rng.integers(-2, 3), 0, 6)); y = bell(scale[note] * (.5 if rng.random() < .4 else 1), 2.5, .9) * .07
-            o = s + int(b * beat * SR); music[o:o + len(y)] += y
-music[:SR * 6] += music[total:total + SR * 6]
-save("music", music[:total], .5)
+save("kick", mix((0, sweep(230, 60, .22, .06)), (0, noise(.08, .018, .05, .4) * .6)), .65)
+save("splat", mix((0, noise(.25, .05, .01, .12)), (.02, sweep(420, 120, .14, .04) * .5), (.03, noise(.18, .06, .1, .4) * .3)), .5)
+def beep(f, d): x = t(d); return np.tanh(3 * (np.sin(2 * np.pi * f * x) + .6 * np.sin(2 * np.pi * f * 1.26 * x))) * np.minimum(1, x / .01) * np.minimum(1, (d - x) / .02)
+def engine(d): x = t(d); f = 70 + 60 * np.minimum(1, x / d * 1.6); ph = 2 * np.pi * np.cumsum(f) / SR; return np.tanh(2.2 * np.sin(ph) + 1.2 * np.sin(2 * ph + 1) + .8 * np.sin(5 * ph)) * np.minimum(1, x / .08) * np.minimum(1, (d - x) / .5)
+save("scooter", mix((0, beep(466, .13)), (.20, beep(466, .24)), (.10, engine(1.6) * .55)), .5)
+save("miao", voice([520, 760, 700, 430], .75, [(1, [700, 1500, 1100, 600]), (.6, [2300, 2700, 2300, 1900])]), .5)
+save("squawk", mix(*[(i * .19, voice([900, 1350, 1050], .17, [(1, [1700, 2300, 1800]), (.7, [3100, 3400, 3000])]) + noise(.17, .1, .08, .3) * .15) for i in range(3)]), .4)
+
+# Background music: an original tune in the manner of a tarantella (6/8, A minor), kept gentle because it plays for twenty minutes.
+# Mandolin on top, squeezebox chords, plucked bass, tambourine. The last part leans on the chord named after the city: B flat in A minor.
+N = {n: 12 * o + i for o in range(9) for i, n in enumerate(f"{x}{o}" for x in ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "Bb", "B"))}
+hz = lambda n: 440 * 2 ** ((N[n] - N["A4"]) / 12)
+EI = 60 / 104 / 3 ; BAR = EI * 6                                       # one eighth note, one bar
+def pluck(f, d, bright=.5, decay=.996):
+    n = max(2, int(SR / f)); b = rng.uniform(-1, 1, n); b = b * bright + np.roll(b, 1) * (1 - bright); L = int(SR * d); out = np.zeros(L); m = 0
+    while m < L: e = min(n, L - m); out[m:m + e] = b[:e]; b = decay * .5 * (b + np.roll(b, 1)); m += n
+    return out * np.minimum(1, np.arange(L)[::-1] / 600)
+CH = {"Am": "A2 A3 C4 E4", "Dm": "D3 A3 D4 F4", "E7": "E2 G#3 D4 E4", "G": "G2 G3 B3 D4", "C": "C3 G3 C4 E4", "F": "F2 A3 C4 F4", "Bb": "D3 F3 Bb3 D4"}
+A = [("Am", "E5 . D5 C5 . B4"), ("Am", "A4 . C5 E5 . ."), ("Dm", "F5 . E5 D5 . F5"), ("Am", "E5 . . C5 . ."), ("E7", "D5 . C5 B4 . D5"), ("E7", "G#4 . B4 E5 . D5"), ("Am", "C5 . B4 A4 . C5"), ("Am", "A4 . . . . ."),
+     ("Am", "E5 . D5 C5 . B4"), ("Am", "A4 . C5 E5 . A5"), ("Dm", "F5 . A5 F5 E5 D5"), ("G", "G5 . F5 D5 . B4"), ("C", "E5 . D5 C5 . G4"), ("E7", "B4 C5 D5 B4 . G#4"), ("Am", "A4 . C5 B4 . G#4"), ("Am", "A4 . . . . .")]
+B = [("C", "G4 . C5 E5 . C5"), ("C", "G5 . E5 C5 . ."), ("G", "D5 . E5 F5 . D5"), ("G", "B4 . D5 G4 . ."), ("Dm", "F5 E5 D5 A4 . D5"), ("Am", "E5 D5 C5 A4 . C5"), ("E7", "B4 . C5 D5 C5 B4"), ("Am", "A4 . . E4 . .")]
+C = [("F", "A4 . . C5 . ."), ("C", "G4 . . E4 . ."), ("Dm", "F4 . A4 D5 . ."), ("Am", "C5 . B4 A4 . ."), ("Bb", "D5 . . F5 . D5"), ("Bb", "Bb4 . . D5 . ."), ("E7", "G#4 . B4 D5 . B4"), ("Am", "A4 . . . . .")]
+tune = [(b, 1) for b in A] + [(b, 1) for b in B] + [(b, 1) for b in B[:6] + A[14:]] + [(b, 0) for b in C] + [(b, 0) for b in C[:4] + A[4:8]]
+total = int(SR * BAR * len(tune)); music = np.zeros(total + SR * 4)
+def put(at, y): o = int(at * SR); music[o:o + len(y)] += y[:len(music) - o]
+for i, ((ch, mel), lively) in enumerate(tune):
+    s = i * BAR; notes = CH[ch].split(); m = mel.split()
+    put(s, pluck(hz(notes[0]), 1.0, .25, .994) * .55); put(s + 3 * EI, pluck(hz(notes[0] if ch in ("Dm", "C", "Bb") else notes[1]), .7, .25, .992) * .34)
+    for e in (1, 2, 4, 5) if lively else (2, 5):                                     # squeezebox, off the beat
+        x = t(EI * 1.1); y = sum(np.sin(2 * np.pi * hz(n) * r * x) + .4 * np.sin(4 * np.pi * hz(n) * r * x) + .2 * np.sin(6 * np.pi * hz(n) * r * x) for n in notes[1:] for r in (.998, 1.003)); put(s + e * EI, y * np.minimum(1, x / .02) * np.minimum(1, (x[-1] - x) / .05) * .020)
+    for e in range(6):
+        if lively: put(s + e * EI, noise(.09, .022, .3, .9) * (.10 if e % 3 == 0 else .035)); 
+        if e == 0 or (e == 3 and lively): put(s + e * EI, sweep(150, 90, .16, .05) * .16)
+        if m[e] == ".": continue
+        L = 1
+        while e + L < 6 and m[e + L] == ".": L += 1
+        f = hz(m[e])
+        if L >= 3:                                                                    # long notes shimmer
+            n = int(L * EI / .072); [put(s + e * EI + q * .072 + rng.uniform(0, .004), pluck(f, .22, .6) * .15 * (1 - .4 * q / n)) for q in range(n)]
+        else: put(s + e * EI, pluck(f, .55, .65) * .26); put(s + e * EI + .012, pluck(f * 1.003, .5, .6) * .16)
+music[:SR * 4] += music[total:]
+y = music[:total]; y = np.fft.irfft(np.fft.rfft(y)[:len(y) // 4 + 1], len(y) // 2)       # half the rate: half the file
+save("music", np.tanh(y / np.abs(y).max() * 1.6), .5, SR // 2)
 print("wrote", len(os.listdir(OUT)), "files")

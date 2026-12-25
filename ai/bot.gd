@@ -1,6 +1,6 @@
 class_name Bot extends RefCounted
 ## One computer-controlled hero. Each decision scores several modes and runs the best one:
-##   fight, retreat, recall, job (lane / jungle / boss / rally), gank, lantern
+##   fight, retreat, recall, job (lane / alleys / boss / rally), gank, cafe
 ## Between decisions it handles fast reactions: dodging, kiting and spacing.
 
 ## No level gives bots extra stats, gold or vision. Only reactions, precision and judgement change.
@@ -11,8 +11,8 @@ const LEVELS := {
 	"master": {"react": 0.20, "aim": 0.10, "farm": 0.98, "think": 0.10, "dodge": 0.90, "noise": 0.03, "gank": 0.0},
 }
 const SKILL_ORDER := {
-	"brannoc": [0, 1, 2], "ondra": [0, 1, 2], "kessa": [0, 2, 1], "hobb": [0, 1, 2], "iveth": [0, 1, 2],
-	"quill": [0, 1, 2], "tamsin": [0, 1, 2], "fenwick": [0, 2, 1], "maren": [1, 2, 0], "osk": [0, 1, 2]}
+	"gennaro": [0, 1, 2], "concetta": [0, 1, 2], "nunzia": [0, 2, 1], "ciuccio": [0, 1, 2], "fiammetta": [0, 1, 2],
+	"pasquale": [0, 1, 2], "carmela": [0, 1, 2], "gaetano": [0, 2, 1], "rosaria": [1, 2, 0], "pulcinella": [0, 1, 2]}
 
 var brain: TeamBrain
 var world: World
@@ -50,7 +50,7 @@ func _init(brain_: TeamBrain, u: Unit, difficulty: String) -> void:
 	skill = LEVELS[difficulty]
 	rng.seed = world.rng.randi() + u.id * 7919
 	next_think = rng.randf() * 0.3
-	job = {"type": "jungle"} if role == "jungle" else {"type": "lane", "lane": Heroes.ROLE_LANE[role], "push": false}
+	job = {"type": "alleys"} if role == "alleys" else {"type": "lane", "lane": Heroes.ROLE_LANE[role], "push": false}
 
 func dispose() -> void:
 	brain = null
@@ -108,7 +108,7 @@ func think() -> void:
 		"retreat": _retreat()
 		"recall": _recall()
 		"gank": _do_gank()
-		"lantern": _do_lantern()
+		"cafe": _do_cafe()
 		_: _do_job()
 
 func _emergency() -> bool:
@@ -230,14 +230,14 @@ func _decide() -> void:
 		scores["recall"] = need
 	# --- gank and roam
 	if t >= next_gank_check:
-		next_gank_check = t + (1.0 if role == "jungle" else 2.5)
+		next_gank_check = t + (1.0 if role == "alleys" else 2.5)
 		_consider_gank()
 	if not gank.is_empty():
 		scores["gank"] = gank.score
-	# --- light a lantern on the way
-	var li := _lantern_to_light()
+	# --- open a coffee bar on the way
+	var li := _cafe_to_light()
 	if li >= 0:
-		scores["lantern"] = 0.47 + (0.06 if role in ["support", "jungle"] else 0.0)
+		scores["cafe"] = 0.47 + (0.06 if role in ["support", "alleys"] else 0.0)
 	scores[mode] = float(scores.get(mode, -1.0)) + (0.07 if scores.has(mode) else 0.0)
 	var best := "job"
 	var bs := -INF
@@ -701,7 +701,7 @@ func _go(p: Vector2, avoid := true) -> void:
 func _do_job() -> void:
 	match job.type:
 		"lane": _lane(job.lane, job.get("push", false), job.get("group", false))
-		"jungle": _jungle()
+		"alleys": _alleys()
 		"boss": _boss()
 		"rally":
 			if me.pos.distance_to(job.pos) > 4.0:
@@ -957,7 +957,7 @@ func _clear_nearby() -> void:
 			if _farm(l, true) or _hit_structure(l):
 				return
 
-# ---------------------------------------------------------------- jungle, bosses, ganks, lanterns
+# ---------------------------------------------------------------- alleys, bosses, ganks, coffee bars
 
 func pick_camp() -> int:
 	var best := -1
@@ -984,7 +984,7 @@ func pick_camp() -> int:
 			best = i
 	return best
 
-func _jungle() -> void:
+func _alleys() -> void:
 	var i := pick_camp()
 	if i < 0:
 		# Nothing up: cover the nearest lane that could use a body.
@@ -1050,11 +1050,11 @@ func _consider_gank() -> void:
 		if ok:
 			return
 		gank = {}
-	if me.hp_frac() < 0.55 or me.level < (3 if role == "jungle" else 5) or role == "carry":
+	if me.hp_frac() < 0.55 or me.level < (3 if role == "alleys" else 5) or role == "carry":
 		return
 	if job.type == "boss" or job.get("group", false):
 		return
-	if role in ["ridge"] and brain.laning():
+	if role in ["steps"] and brain.laning():
 		return
 	if job.type == "lane" and brain.lane_info[job.lane].foes >= 3:
 		return   # do not abandon a wave to wander
@@ -1064,7 +1064,7 @@ func _consider_gank() -> void:
 		if f.team == me.team or not f.alive or not world.sees(me.team, f):
 			continue
 		var d := f.pos.distance_to(me.pos)
-		if d < 10.0 or d > (55.0 if role == "jungle" else 38.0) or brain._enemy_tower_guard(f):
+		if d < 10.0 or d > (55.0 if role == "alleys" else 38.0) or brain._enemy_tower_guard(f):
 			continue
 		var travel := d / me.ms_now
 		var depth := f.pos.x if f.team == 1 else GameMap.W - f.pos.x
@@ -1105,22 +1105,22 @@ func _do_gank() -> void:
 		cut = p
 	_go(cut)
 
-func _lantern_to_light() -> int:
+func _cafe_to_light() -> int:
 	var t := world.t
 	if not foes.is_empty() or me.hp_frac() < 0.45 or t < 40.0:
 		return -1
 	var reach := 9.0
 	if role == "support":
 		reach = 16.0
-	elif role == "jungle":
+	elif role == "alleys":
 		reach = 12.0
 	if job.type == "boss" or job.get("group", false):
 		reach = 5.0
 	var best := -1
 	var bd := reach
-	for i in world.lanterns.size():
-		var l := world.lanterns[i]
-		if l.team == me.team and l.until - t > World.LANTERN_BURN * 0.35:
+	for i in world.cafes.size():
+		var l := world.cafes[i]
+		if l.team == me.team and l.until - t > World.CAFE_BURN * 0.35:
 			continue
 		var d := me.pos.distance_to(l.pos)
 		if d < bd and brain.threat(l.pos, 2.0) < friends.size() + 0.2:
@@ -1128,13 +1128,13 @@ func _lantern_to_light() -> int:
 			best = i
 	return best
 
-func _do_lantern() -> void:
-	var i := _lantern_to_light()
+func _do_cafe() -> void:
+	var i := _cafe_to_light()
 	if i < 0:
 		_do_job()
 		return
-	if me.pos.distance_to(world.lanterns[i].pos) > 1.5:
-		_go(world.lanterns[i].pos)
+	if me.pos.distance_to(world.cafes[i].pos) > 1.5:
+		_go(world.cafes[i].pos)
 
 # ---------------------------------------------------------------- growth
 
@@ -1169,23 +1169,23 @@ func _build() -> Array:
 	for h in world.heroes:
 		if h.team != me.team:
 			var share := 300.0 + h.dmg_heroes
-			if Heroes.DB[h.key].style in ["mage", "healer"] or h.key == "hobb":
+			if Heroes.DB[h.key].style in ["mage", "healer"] or h.key == "ciuccio":
 				magic += share
 			else:
 				phys += share
 			tanky += h.armor
 	if magic > phys * 1.15:
-		var a := build.find("bulwark")
-		var m := build.find("mantle")
+		var a := build.find("sea_urchin")
+		var m := build.find("laundry_cape")
 		if a >= 0 and m > a:
-			build[a] = "mantle"
-			build[m] = "bulwark"
+			build[a] = "laundry_cape"
+			build[m] = "sea_urchin"
 		var b := build.find("boots_guard")
 		if b >= 0:
 			build[b] = "boots_ward"
 	if tanky / 5.0 > 75.0 and style in ["marksman", "assassin"]:
-		build.erase("sunder")
-		build.insert(2, "sunder")
+		build.erase("pizza_wheel")
+		build.insert(2, "pizza_wheel")
 	return build
 
 func _next_item() -> String:

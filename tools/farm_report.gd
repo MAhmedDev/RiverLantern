@@ -18,7 +18,7 @@ func _init() -> void:
 	while w.t < float(o.minutes) * 60.0 and w.winner < 0:
 		w.step()
 		for e in w.events:
-			if e.t == "attack" and e.u.kind == Unit.Kind.HERO and e.u.role in ["ridge", "mid", "carry"]:
+			if e.t == "attack" and e.u.kind == Unit.Kind.HERO and e.u.role in ["steps", "mid", "carry"]:
 				for b: Bot in w.brains[e.u.team].bots:
 					if b.me == e.u:
 						spent[e.u.id] = [b.why + (" minion" if e.v.kind == Unit.Kind.MINION else " hero" if e.v.kind == Unit.Kind.HERO else " other"), w.t]
@@ -35,7 +35,7 @@ func _init() -> void:
 			if e.t != "die" or e.v.kind != Unit.Kind.MINION:
 				continue
 			for b: Bot in w.brains[1 - e.v.team].bots:
-				if b.role == "jungle" or b.role == "support" or Heroes.ROLE_LANE[b.role] != e.v.lane:
+				if b.role == "alleys" or b.role == "support" or Heroes.ROLE_LANE[b.role] != e.v.lane:
 					continue
 				var k := ""
 				var d := b.me.pos.distance_to(e.v.pos)

@@ -11,17 +11,17 @@ const XP_RANGE := 15.0
 const FOUNTAIN_R := 7.0
 const TOWER_RANGE := 7.8
 const RECALL_TIME := 7.0
-const LANTERN_TIME := 2.0
-const LANTERN_BURN := 110.0
-const LANTERN_SIGHT := 11.0
-const MIRE_FIRST := 300.0
-const MIRE_RESPAWN := 270.0
-const KING_FIRST := 780.0
-const KING_RESPAWN := 330.0
-const KING_BUFF := 150.0
+const CAFE_TIME := 2.0
+const CAFE_BURN := 110.0
+const CAFE_SIGHT := 11.0
+const SIREN_FIRST := 300.0
+const SIREN_RESPAWN := 270.0
+const MOUNTAIN_FIRST := 780.0
+const MOUNTAIN_RESPAWN := 330.0
+const MOUNTAIN_BUFF := 150.0
 const CAMP_FIRST := 35.0
 const CAMP_RESPAWN := 95.0
-const TOWER_NAMES := ["outer tower", "inner tower", "gate tower", "lantern tower"]
+const TOWER_NAMES := ["corner oven", "piazza oven", "gate oven", "kitchen oven"]
 
 var map: GameMap
 var rng := RandomNumberGenerator.new()
@@ -41,9 +41,9 @@ var lane_minions: Array = [[[], []], [[], []], [[], []]]   # [lane][team]
 var next_wave := FIRST_WAVE
 var wave_no := 0
 var camps: Array[Dictionary] = []
-var lanterns: Array[Dictionary] = []
-var mire_stacks := [0, 0]
-var king_until := [-1.0, -1.0]
+var cafes: Array[Dictionary] = []
+var siren_stacks := [0, 0]
+var mountain_until := [-1.0, -1.0]
 var team_kills := [0, 0]
 var towers_down := [0, 0]      # towers lost by each team
 var gate_open := [[false, false, false], [false, false, false]]
@@ -60,11 +60,11 @@ func _init(seed_value: int = 1, shared_map: GameMap = null) -> void:
 	for i in 6:
 		for side in 2:
 			var p: Vector2 = GameMap.CAMPS_WEST[i]
-			camps.append({"pos": p if side == 0 else GameMap.mirror(p), "type": ["boar", "toad", "shell"][i % 3], "at": CAMP_FIRST, "side": side, "unit": null, "idx": i})
-	camps.append({"pos": GameMap.MIRE_PIT, "type": "mire", "at": MIRE_FIRST, "side": 2, "unit": null, "idx": 6})
-	camps.append({"pos": GameMap.KING_PIT, "type": "king", "at": KING_FIRST, "side": 2, "unit": null, "idx": 7})
-	for p: Vector2 in GameMap.LANTERNS:
-		lanterns.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1})
+			camps.append({"pos": p if side == 0 else GameMap.mirror(p), "type": ["gatto", "gabbiano", "granchio"][i % 3], "at": CAMP_FIRST, "side": side, "unit": null, "idx": i})
+	camps.append({"pos": GameMap.SIREN_PIT, "type": "siren", "at": SIREN_FIRST, "side": 2, "unit": null, "idx": 6})
+	camps.append({"pos": GameMap.MOUNTAIN_PIT, "type": "mountain", "at": MOUNTAIN_FIRST, "side": 2, "unit": null, "idx": 7})
+	for p: Vector2 in GameMap.CAFES:
+		cafes.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1})
 
 func dispose() -> void:
 	for l: Array in [heroes, minions, structures, monsters]:
@@ -125,7 +125,7 @@ func _build_structures() -> void:
 		core.radius = 2.0
 		core.key = "core"
 		core.sight = 12
-		core.name = "Great Lantern"
+		core.name = Game.CORE
 		structures.append(core)
 		cores[team] = core
 	_refresh_danger()
@@ -200,8 +200,8 @@ func recalc(u: Unit) -> void:
 				st[k] += item.stats[k]
 		if item.has("unique") and not u.uniques.has(item.unique):
 			u.uniques.append(item.unique)
-	var stacks: int = mire_stacks[u.team]
-	var power := 1.0 + 0.05 * stacks + (0.15 if t < king_until[u.team] else 0.0)
+	var stacks: int = siren_stacks[u.team]
+	var power := 1.0 + 0.05 * stacks + (0.15 if t < mountain_until[u.team] else 0.0)
 	u.max_hp = (d.hp[0] + d.hp[1] * l + st.hp) * (1.0 + 0.03 * stacks)
 	u.max_mana = d.mana[0] + d.mana[1] * l + st.mana
 	u.ad = (d.ad[0] + d.ad[1] * l + st.ad) * power
@@ -438,10 +438,10 @@ func step() -> void:
 	elif tick % 6 == 3:
 		_update_vision(1)
 	if tick % 3 == 0:
-		_update_lanterns(DT * 3.0)
+		_update_cafes(DT * 3.0)
 	for team in 2:
-		if king_until[team] > 0.0 and t >= king_until[team]:      # the strength it lent goes away again
-			king_until[team] = -1.0
+		if mountain_until[team] > 0.0 and t >= mountain_until[team]:      # the strength it lent goes away again
+			mountain_until[team] = -1.0
 			for h in heroes:
 				if h.team == team:
 					recalc(h)
@@ -940,7 +940,7 @@ func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float) -> void:
 func add_effect(v: Unit, kind: int, dur: float, amount: float, src: Unit) -> void:
 	if v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE:
 		return
-	if v.kind == Unit.Kind.MONSTER and (v.key == "mire" or v.key == "king") and kind in [Unit.Fx.STUN, Unit.Fx.ROOT, Unit.Fx.SLOW]:
+	if v.kind == Unit.Kind.MONSTER and (v.key == "siren" or v.key == "mountain") and kind in [Unit.Fx.STUN, Unit.Fx.ROOT, Unit.Fx.SLOW]:
 		return
 	match kind:
 		Unit.Fx.STUN:
@@ -985,7 +985,7 @@ func _throw(u: Unit, a: Dictionary, v: Unit) -> void:
 
 ## Throws a unit by `way` over `dur` seconds: fast at first, then easing off. Walls stop it. It cannot walk meanwhile.
 func shove(v: Unit, way: Vector2, dur := 0.3) -> void:
-	if not v.alive or v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE or v.key in ["mire", "king"]:
+	if not v.alive or v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE or v.key in ["siren", "mountain"]:
 		return
 	if v.dash_left > 0.0:
 		v.dash_left = 0.0
@@ -1153,7 +1153,7 @@ func mitigation(src: Unit, dst: Unit, type: String) -> float:
 	var r := dst.armor if type == "phys" else dst.mr
 	if dst.kind == Unit.Kind.HERO:
 		for h in heroes:
-			if h.alive and h.team == dst.team and h.key == "osk" and h.pos.distance_to(dst.pos) < 7.0:
+			if h.alive and h.team == dst.team and h.key == "pulcinella" and h.pos.distance_to(dst.pos) < 7.0:
 				r += 12.0
 				break
 	if src != null:
@@ -1169,7 +1169,7 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 		if src.kind == Unit.Kind.HERO:
 			if src.passive() == "execute" and dst.hp_frac() < 0.45:
 				amount *= 1.14
-			if dst.kind == Unit.Kind.MONSTER and src.role == "jungle":
+			if dst.kind == Unit.Kind.MONSTER and src.role == "alleys":
 				amount *= 1.35
 			if structure and not _minions_near(src.team, dst.pos, TOWER_RANGE + 1.0):
 				amount *= 0.35
@@ -1216,7 +1216,7 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 				dst.target = src
 			if src.kind == Unit.Kind.HERO:
 				src.last_combat = t
-				if src.role == "jungle" and not info.has("dot"):
+				if src.role == "alleys" and not info.has("dot"):
 					heal(src, src, amount * 0.09, true)
 		if src.kind == Unit.Kind.HERO:
 			src.reveal_until = maxf(src.reveal_until, t + 0.8)
@@ -1361,23 +1361,23 @@ func _monster_down(killer: Unit, v: Unit) -> void:
 	var c := camps[v.camp]
 	c.unit = null
 	var team := killer.team if killer and killer.team < 2 else -1
-	if v.key == "mire":
-		c.at = t + MIRE_RESPAWN
-	elif v.key == "king":
-		c.at = t + KING_RESPAWN
+	if v.key == "siren":
+		c.at = t + SIREN_RESPAWN
+	elif v.key == "mountain":
+		c.at = t + MOUNTAIN_RESPAWN
 	else:
 		c.at = t + CAMP_RESPAWN
 	if team < 0:
 		return
-	if v.key == "mire" or v.key == "king":
-		if v.key == "mire":
-			mire_stacks[team] += 1
+	if v.key == "siren" or v.key == "mountain":
+		if v.key == "siren":
+			siren_stacks[team] += 1
 		else:
-			king_until[team] = t + KING_BUFF
+			mountain_until[team] = t + MOUNTAIN_BUFF
 		for h in heroes:
 			if h.team == team:
-				_gain_gold(h, 100.0 if v.key == "mire" else 250.0)
-				gain_xp(h, 120.0 if v.key == "mire" else 300.0)
+				_gain_gold(h, 100.0 if v.key == "siren" else 250.0)
+				gain_xp(h, 120.0 if v.key == "siren" else 300.0)
 				recalc(h)
 		emit({"t": "objective", "key": v.key, "team": team, "u": killer})
 	else:
@@ -1410,7 +1410,7 @@ func _spawn_wave() -> void:
 			if wave_no % 3 == 0 or t > 1200.0:
 				types.insert(3, "siege")
 			var strong: bool = gate_open[1 - team][lane]
-			var king: bool = t < king_until[team]
+			var king: bool = t < mountain_until[team]
 			for i in types.size():
 				var s := 6.0 - i * 1.3
 				var length := map.lane_len[lane]
@@ -1475,7 +1475,7 @@ func _update_minion(m: Unit) -> void:
 		var ahead := map.lane_point(m.lane, s + (3.4 if m.team == 0 else -3.4))
 		m.goal = ahead + (ahead - map.lane_point(m.lane, s)).orthogonal() * (m.id % 3 - 1) * 0.27
 	var dir := m.goal - m.pos
-	if dir.length_squared() > 1.0:         # shorter only in front of the enemy Great Lantern
+	if dir.length_squared() > 1.0:         # shorter only in front of the enemy Great Oven
 		_minion_walk(m, dir.normalized())
 
 func _minion_walk(m: Unit, dir: Vector2) -> void:
@@ -1674,35 +1674,35 @@ func _update_camps() -> void:
 			m.camp = i
 			m.home = m.pos
 			match m.key:
-				"mire":
-					m.name = "Mother Mire"
+				"siren":
+					m.name = Game.SIREN
 					m.max_hp = 3600 + 210 * age
 					m.ad = 95 + 5 * age
 					m.radius = 1.6
 					m.armor = 25
 					m.mr = 25
 					m.atk_range = 2.6
-				"king":
-					m.name = "The Unlit King"
+				"mountain":
+					m.name = Game.MOUNTAIN
 					m.max_hp = 5600 + 210 * age
 					m.ad = 190 + 7 * age
 					m.radius = 1.9
 					m.armor = 60
 					m.mr = 50
 					m.atk_range = 3.0
-				"boar":
+				"gatto":
 					m.max_hp = 1050 + 70 * age
 					m.ad = 58 + 3.2 * age
 					m.bounty = 92 + age
 					m.xp_value = 235 + 7 * age
 					m.radius = 0.9
-				"toad":
+				"gabbiano":
 					m.max_hp = 900 + 60 * age
 					m.ad = 50 + 2.8 * age
 					m.bounty = 80 + age
 					m.xp_value = 205 + 7 * age
 					m.radius = 0.8
-				"shell":
+				"granchio":
 					m.max_hp = 1150 + 75 * age
 					m.ad = 42 + 2.5 * age
 					m.armor = 30
@@ -1717,7 +1717,7 @@ func _update_camps() -> void:
 			m.vis_mask = 0
 			c.unit = m
 			monsters.append(m)
-			if m.key == "mire" or m.key == "king":
+			if m.key == "siren" or m.key == "mountain":
 				emit({"t": "spawn", "key": m.key})
 
 func _update_monster(m: Unit) -> void:
@@ -1728,7 +1728,7 @@ func _update_monster(m: Unit) -> void:
 	if m.windup_target != null:
 		if t >= m.windup_end:
 			_release_attack(m)
-			if m.key == "king":
+			if m.key == "mountain":
 				for h in heroes:
 					if h.alive and h.pos.distance_to(m.pos) < 5.0:
 						damage(m, h, m.ad * 0.25, "magic", {})
@@ -1794,12 +1794,12 @@ func _update_structure(s: Unit) -> void:
 
 # ---------------------------------------------------------------- vision
 
-func _update_lanterns(dt: float) -> void:
-	for i in lanterns.size():
-		var l := lanterns[i]
+func _update_cafes(dt: float) -> void:
+	for i in cafes.size():
+		var l := cafes[i]
 		if l.team >= 0 and t >= l.until:
 			l.team = -1
-			emit({"t": "lantern_out", "i": i})
+			emit({"t": "cafe_out", "i": i})
 		var near := [null, null]
 		for h in heroes:
 			if h.alive and h.pos.distance_to(l.pos) < 2.4:
@@ -1809,18 +1809,18 @@ func _update_lanterns(dt: float) -> void:
 			who = 0
 		elif near[1] and not near[0]:
 			who = 1
-		if who >= 0 and (l.team != who or l.until - t < LANTERN_BURN * 0.5):
+		if who >= 0 and (l.team != who or l.until - t < CAFE_BURN * 0.5):
 			if l.by != who:
 				l.by = who
 				l.progress = 0.0
 			l.progress += dt
-			if l.progress >= LANTERN_TIME:
+			if l.progress >= CAFE_TIME:
 				l.team = who
-				l.until = t + LANTERN_BURN
+				l.until = t + CAFE_BURN
 				l.progress = 0.0
 				_gain_gold(near[who], 20.0)
 				gain_xp(near[who], 25.0)
-				emit({"t": "lantern", "i": i, "team": who, "u": near[who]})
+				emit({"t": "cafe", "i": i, "team": who, "u": near[who]})
 		else:
 			l.progress = maxf(0.0, float(l.progress) - dt)
 
@@ -1870,7 +1870,7 @@ func point_visible(team: int, p: Vector2, eyes: Array[Unit]) -> bool:
 		if d < 4.0 or map.clear_line(e.pos, p):
 			return true
 	if patch == 0:
-		for l in lanterns:
-			if l.team == team and p.distance_to(l.pos) < LANTERN_SIGHT and map.clear_line(l.pos, p):
+		for l in cafes:
+			if l.team == team and p.distance_to(l.pos) < CAFE_SIGHT and map.clear_line(l.pos, p):
 				return true
 	return false

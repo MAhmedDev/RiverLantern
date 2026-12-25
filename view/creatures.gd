@@ -1,14 +1,14 @@
 class_name Creatures extends RefCounted
-## Loads what tools/make_creatures.py sculpts: minions, monsters, bosses, towers, the Great Lanterns and river lanterns.
+## Loads what tools/make_creatures.py sculpts: kitchen hands, street animals, bosses, oven towers, the Great Ovens, coffee bars, the scooter.
 static var _mesh: Dictionary = {}
 static var _mat: Dictionary = {}
 
 const LOOK := {
-	"melee": {"melts": 1.0, "bob": 0.055, "leg_swing": 0.85, "grain": 1.6}, "ranged": {"melts": 1.0, "bob": 0.045, "leg_swing": 0.7, "grain": 1.6}, "siege": {"bob": 0.02, "grain": 1.4},
-	"boar": {"beast": 1.0, "bob": 0.07, "leg_swing": 0.55}, "toad": {"beast": 1.0, "bob": 0.16, "leg_swing": 0.35}, "shell": {"beast": 1.0, "bob": 0.03, "leg_swing": 0.35, "moss": 0.5},
-	"mire": {"bob": 0.05, "leg_swing": 0.0, "grain": 0.6}, "king": {"bob": 0.10, "leg_swing": 0.45, "grain": 0.55},
-	"tower": {"building": 1.0, "moss": 0.55, "grain": 0.75}, "core": {"building": 1.0, "moss": 0.35, "grain": 0.7}, "post": {"building": 1.0, "moss": 0.8},
-	"p_wheel": {}, "p_arrow": {}, "p_dart": {}, "p_harpoon": {}, "p_shard": {}, "p_letter": {}}
+	"melee": {"bob": 0.055, "leg_swing": 0.85, "grain": 1.6}, "ranged": {"bob": 0.045, "leg_swing": 0.7, "grain": 1.6}, "siege": {"bob": 0.02, "grain": 1.4},
+	"gatto": {"beast": 1.0, "bob": 0.07, "leg_swing": 0.55}, "gabbiano": {"beast": 1.0, "bob": 0.12, "leg_swing": 0.6}, "granchio": {"beast": 1.0, "bob": 0.03, "leg_swing": 0.35},
+	"siren": {"bob": 0.05, "leg_swing": 0.0, "grain": 0.6}, "mountain": {"bob": 0.10, "leg_swing": 0.45, "grain": 0.55},
+	"tower": {"building": 1.0, "moss": 0.12, "grain": 0.75}, "core": {"building": 1.0, "moss": 0.08, "grain": 0.7}, "post": {"building": 1.0}, "scooter": {},
+	"p_cheese": {}, "p_ball": {}, "p_tomato": {}, "p_calzone": {}, "p_cutter": {}, "p_rocket": {}, "p_shard": {}, "p_writ": {}}
 
 static func exists(key: String) -> bool:
 	return FileAccess.file_exists("res://art/creatures/%s.bin" % key)

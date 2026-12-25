@@ -8,16 +8,16 @@ class_name Rig extends Node3D
 ## bounce, sway (side to side), lean (degrees forward at a run), twist (hips), lift (how high feet swing), wide (stance width),
 ## toe (feet turned out), front and back (where the feet stand at rest), crouch, fall (how the hero dies), dash (how it dashes).
 const STYLE := {
-	"brannoc": {"hold": "heavy", "stride": 2.45, "duty": 0.50, "bounce": 0.050, "sway": 0.055, "lean": 9.0, "twist": 8.0, "lift": 0.24, "wide": 1.20, "toe": 16.0, "front": 0.13, "back": -0.13, "crouch": 0.035, "fall": "kneel", "dash": "charge"},
-	"ondra": {"hold": "heavy", "stride": 2.65, "duty": 0.43, "bounce": 0.040, "sway": 0.030, "lean": 15.0, "twist": 12.0, "lift": 0.30, "wide": 1.25, "toe": 14.0, "front": 0.17, "back": -0.14, "crouch": 0.03, "fall": "front", "dash": "charge"},
-	"osk": {"hold": "heavy", "stride": 1.95, "duty": 0.52, "bounce": 0.040, "sway": 0.075, "lean": 5.0, "twist": 6.0, "lift": 0.11, "wide": 1.10, "toe": 20.0, "front": 0.09, "back": -0.10, "crouch": 0.02, "fall": "sit", "dash": "charge"},
-	"kessa": {"hold": "knives", "stride": 3.05, "duty": 0.35, "bounce": 0.035, "sway": 0.012, "lean": 30.0, "twist": 13.0, "lift": 0.36, "wide": 1.45, "toe": 14.0, "front": 0.20, "back": -0.16, "crouch": 0.075, "fall": "back", "dash": "pounce"},
-	"iveth": {"hold": "wand", "stride": 1.80, "duty": 0.54, "bounce": 0.006, "sway": 0.018, "lean": 9.0, "twist": 5.0, "lift": 0.10, "wide": 0.90, "toe": 6.0, "front": 0.06, "back": -0.06, "crouch": 0.0, "fall": "sink", "dash": "glide"},
-	"quill": {"hold": "staff", "stride": 2.10, "duty": 0.46, "bounce": 0.028, "sway": 0.014, "lean": 3.0, "twist": 11.0, "lift": 0.21, "wide": 0.85, "toe": 18.0, "front": 0.08, "back": -0.07, "crouch": 0.0, "fall": "plank", "dash": "glide"},
-	"maren": {"hold": "staff", "stride": 1.95, "duty": 0.46, "bounce": 0.026, "sway": 0.022, "lean": 12.0, "twist": 9.0, "lift": 0.20, "wide": 1.00, "toe": 8.0, "front": 0.10, "back": -0.09, "crouch": 0.02, "fall": "kneel", "dash": "glide"},
-	"tamsin": {"hold": "aim", "stride": 2.80, "duty": 0.38, "bounce": 0.036, "sway": 0.016, "lean": 22.0, "twist": 12.0, "lift": 0.34, "wide": 1.25, "toe": 14.0, "front": 0.17, "back": -0.14, "crouch": 0.02, "fall": "back", "dash": "hop"},
-	"fenwick": {"hold": "aim", "stride": 2.25, "duty": 0.47, "bounce": 0.046, "sway": 0.050, "lean": 11.0, "twist": 9.0, "lift": 0.24, "wide": 1.25, "toe": 26.0, "front": 0.11, "back": -0.12, "crouch": 0.05, "fall": "front", "dash": "charge"},
-	"hobb": {"hold": "beast", "stride": 2.55, "duty": 0.46, "bounce": 0.035, "sway": 0.0, "lean": 0.0, "twist": 0.0, "lift": 0.24, "wide": 1.0, "toe": 0.0, "front": 0.0, "back": 0.0, "crouch": 0.0, "fall": "side", "dash": "gallop"},
+	"gennaro": {"hold": "heavy", "stride": 2.45, "duty": 0.50, "bounce": 0.050, "sway": 0.055, "lean": 9.0, "twist": 8.0, "lift": 0.24, "wide": 1.20, "toe": 16.0, "front": 0.13, "back": -0.13, "crouch": 0.035, "fall": "kneel", "dash": "charge"},
+	"concetta": {"hold": "heavy", "stride": 2.65, "duty": 0.43, "bounce": 0.040, "sway": 0.030, "lean": 15.0, "twist": 12.0, "lift": 0.30, "wide": 1.25, "toe": 14.0, "front": 0.17, "back": -0.14, "crouch": 0.03, "fall": "front", "dash": "charge"},
+	"pulcinella": {"hold": "heavy", "stride": 1.95, "duty": 0.52, "bounce": 0.040, "sway": 0.075, "lean": 5.0, "twist": 6.0, "lift": 0.11, "wide": 1.10, "toe": 20.0, "front": 0.09, "back": -0.10, "crouch": 0.02, "fall": "sit", "dash": "charge"},
+	"nunzia": {"hold": "knives", "stride": 3.05, "duty": 0.35, "bounce": 0.035, "sway": 0.012, "lean": 30.0, "twist": 13.0, "lift": 0.36, "wide": 1.45, "toe": 14.0, "front": 0.20, "back": -0.16, "crouch": 0.045, "fall": "back", "dash": "ride"},
+	"fiammetta": {"hold": "wand", "stride": 1.80, "duty": 0.54, "bounce": 0.006, "sway": 0.018, "lean": 9.0, "twist": 5.0, "lift": 0.10, "wide": 0.90, "toe": 6.0, "front": 0.06, "back": -0.06, "crouch": 0.0, "fall": "sink", "dash": "glide"},
+	"pasquale": {"hold": "staff", "stride": 2.10, "duty": 0.46, "bounce": 0.028, "sway": 0.014, "lean": 3.0, "twist": 11.0, "lift": 0.21, "wide": 0.85, "toe": 18.0, "front": 0.08, "back": -0.07, "crouch": 0.0, "fall": "plank", "dash": "glide"},
+	"rosaria": {"hold": "staff", "stride": 1.95, "duty": 0.46, "bounce": 0.026, "sway": 0.022, "lean": 12.0, "twist": 9.0, "lift": 0.20, "wide": 1.00, "toe": 8.0, "front": 0.10, "back": -0.09, "crouch": 0.02, "fall": "kneel", "dash": "glide"},
+	"carmela": {"hold": "kick", "stride": 2.80, "duty": 0.38, "bounce": 0.036, "sway": 0.016, "lean": 22.0, "twist": 12.0, "lift": 0.34, "wide": 1.25, "toe": 14.0, "front": 0.17, "back": -0.14, "crouch": 0.02, "fall": "back", "dash": "hop"},
+	"gaetano": {"hold": "aim", "stride": 2.25, "duty": 0.47, "bounce": 0.046, "sway": 0.050, "lean": 11.0, "twist": 9.0, "lift": 0.24, "wide": 1.25, "toe": 26.0, "front": 0.11, "back": -0.12, "crouch": 0.05, "fall": "front", "dash": "charge"},
+	"ciuccio": {"hold": "beast", "stride": 2.55, "duty": 0.46, "bounce": 0.035, "sway": 0.0, "lean": 0.0, "twist": 0.0, "lift": 0.24, "wide": 1.0, "toe": 0.0, "front": 0.0, "back": 0.0, "crouch": 0.0, "fall": "side", "dash": "gallop"},
 }
 
 ## One pose of the upper body. Arms: x closes the arm to the body, z swings it forward, e bends the elbow (r right, l left).
@@ -26,26 +26,29 @@ const STYLE := {
 enum {RX, RZ, RE, LX, LZ, LE, PZ, PY, TW, FOLD, SIDE, PX, DROP, STEP, N}
 ## Each strike is three poses: drawn back, the moment it lands, and where it swings on to. A hero alternates between its strikes.
 const STRIKES := {
-	"brannoc": [
+	"gennaro": [
 		[[-24, 140, 96, 6, 96, 76, 150, 0, -30, -16, 0, -0.10, 0.03, 0.0], [14, 70, 8, 10, 60, 30, -30, 8, 22, 26, 0, 0.17, 0.10, 0.26], [18, 44, 12, 10, 40, 30, -64, 10, 28, 36, 0, 0.15, 0.13, 0.26]],
 		[[-44, 58, 64, 20, 60, 90, 8, -128, -58, 6, -6, -0.10, 0.06, 0.0], [6, 80, 10, 20, 60, 50, -6, -6, 24, 14, 4, 0.15, 0.08, 0.22], [44, 74, 30, 10, 10, 40, -8, 78, 58, 12, 8, 0.12, 0.06, 0.22]]],
-	"ondra": [
+	"concetta": [
 		[[-46, 56, 58, 20, 60, 90, 12, -136, -66, 4, -8, -0.12, 0.05, 0.0], [6, 82, 8, 20, 60, 50, -4, -4, 28, 14, 5, 0.18, 0.07, 0.28], [48, 78, 30, 10, 10, 40, 2, 88, 66, 10, 10, 0.14, 0.05, 0.28]],
 		[[52, 84, 70, 10, 60, 90, 18, 118, 54, 4, 8, -0.06, 0.05, 0.0], [10, 84, 8, 20, 40, 50, 0, 6, -10, 14, -4, 0.16, 0.07, 0.20], [-44, 62, 14, 10, -10, 40, 8, -80, -52, 8, -8, 0.12, 0.05, 0.20]],
 		[[-20, 158, 92, 6, 130, 60, 158, 0, -22, -22, 0, -0.14, -0.02, 0.0], [12, 66, 6, 10, 60, 30, -34, 6, 16, 34, 0, 0.24, 0.16, 0.34], [14, 42, 10, 10, 40, 30, -58, 6, 20, 42, 0, 0.22, 0.20, 0.34]]],
-	"osk": [
+	"pulcinella": [
 		[[-10, -44, 18, 20, 40, 60, -118, 0, -34, 18, -8, -0.08, 0.07, 0.0], [8, 84, 14, -20, -20, 30, 24, 4, 26, 2, 4, 0.14, 0.02, 0.20], [12, 124, 34, -26, -30, 30, 76, 6, 34, -12, 6, 0.10, 0.0, 0.20]],
 		[[-30, 146, 80, 10, 40, 60, 140, 0, -26, -14, 0, -0.08, 0.02, 0.0], [12, 74, 8, -10, 0, 30, -20, 6, 24, 22, 0, 0.15, 0.09, 0.22], [16, 44, 14, -16, -10, 30, -60, 8, 30, 30, 0, 0.13, 0.11, 0.22]]],
-	"kessa": [
+	"nunzia": [
 		[[-44, 62, 98, 12, 34, 70, 62, -40, -56, 0, -6, -0.08, 0.05, 0.0], [4, 104, 6, 4, -34, 40, -8, 10, 46, 14, 4, 0.22, 0.09, 0.34], [46, 76, 30, 0, -48, 34, -26, 60, 62, 18, 8, 0.20, 0.10, 0.34]],
 		[[12, 34, 70, -44, 62, 98, 20, 0, 56, 0, 6, -0.08, 0.05, 0.0], [4, -34, 40, 4, 104, 6, 10, 0, -46, 14, -4, 0.22, 0.09, 0.34], [0, -48, 34, 46, 76, 30, 0, 0, -62, 18, -8, 0.20, 0.10, 0.34]]],
-	"iveth": [
+	"fiammetta": [
 		[[-14, 66, 118, -26, -10, 34, 46, -20, -24, -8, -4, -0.05, 0.0, 0.0], [6, 92, 6, -46, -24, 16, -42, 0, 22, 10, 2, 0.09, 0.02, 0.08], [18, 78, 8, -54, -34, 12, -62, 14, 30, 13, 4, 0.09, 0.02, 0.08]],
 		[[58, 74, 84, -20, 0, 40, 24, 70, 34, -4, 6, -0.04, 0.0, 0.0], [2, 94, 6, -30, 20, 20, -30, 0, -8, 8, -2, 0.08, 0.02, 0.08], [-34, 84, 10, -40, 10, 16, -34, -50, -26, 6, -6, 0.08, 0.02, 0.08]]],
-	"quill": [
+	"pasquale": [
 		[[4, 14, 112, 16, 20, 40, 14, 0, -26, -8, 0, -0.07, 0.0, 0.0], [10, 92, 6, -14, -30, 50, -52, 0, 26, 12, 0, 0.12, 0.05, 0.20], [12, 78, 10, -18, -36, 50, -58, 4, 28, 14, 0, 0.11, 0.05, 0.20]],
 		[[14, 96, 60, 30, 60, 128, 2, 0, 22, -10, 0, -0.05, -0.02, 0.0], [16, 44, 44, 2, 94, 2, -2, 0, -24, 10, 0, 0.09, 0.05, 0.12], [16, 42, 46, 2, 88, 4, -2, 0, -26, 10, 0, 0.09, 0.05, 0.12]]],
-	"maren": [
+	"carmela": [
+		[[-52, -30, 40, -58, 62, 40, 0, 0, 34, -8, 4, -0.06, 0.05, 0.0], [-46, 78, 36, -62, -44, 30, 0, 0, -30, 16, -6, 0.10, 0.05, 0.16], [-50, 92, 40, -66, -58, 30, 0, 0, -42, -6, -8, 0.12, 0.0, 0.16]],
+		[[-60, 10, 60, -40, 40, 70, 0, 0, 44, -4, 10, -0.05, 0.07, 0.0], [-62, 40, 30, -58, -30, 40, 0, 0, -36, 10, 10, 0.08, 0.06, 0.12], [-58, 60, 30, -60, -50, 40, 0, 0, -50, -10, 8, 0.10, 0.01, 0.12]]],
+	"rosaria": [
 		[[0, -4, 60, 24, 60, 70, 42, -14, -32, -6, -4, -0.07, 0.0, 0.0], [10, 88, 12, -10, 6, 40, -46, 4, 24, 12, 2, 0.12, 0.05, 0.18], [18, 96, 20, -16, -10, 40, -72, 16, 32, 14, 4, 0.11, 0.05, 0.18]],
 		[[30, 40, 90, -10, 30, 60, 26, 60, 26, -4, 4, -0.05, 0.0, 0.0], [4, 86, 14, -16, 10, 40, -40, 0, -4, 11, 0, 0.11, 0.05, 0.16], [-20, 84, 16, -20, 0, 40, -56, -44, -22, 10, -4, 0.10, 0.05, 0.16]]],
 }
@@ -80,6 +83,7 @@ class Foot:
 	var pitch := 0.0
 	var air := false
 	var free := false             # held in the air by a leap
+	var kicking := false
 	var gait := false
 	var u := 0.0
 	var span := 0.15
@@ -134,6 +138,9 @@ var leg := 0.8                # leg length
 var spin := 0.0
 var off_grip := 0.0
 var glow_light: OmniLight3D
+var ride: MeshInstance3D      # what a rider dashes on
+var ball_roll := 0.0
+var ball_away := 0.0          # seconds until the ball is back at her feet
 # Where the body is on the ground
 var spot := Vector2.ZERO
 var yaw := 0.0
@@ -170,12 +177,16 @@ static func make(key_: String, fine := false) -> Rig:
 	r.atk.resize(N)
 	r.cst.resize(N)
 	r._make_feet()
-	if key_ in ["maren", "brannoc", "quill", "hobb"]:
+	if key_ in ["rosaria", "gennaro", "pasquale"]:
 		r.glow_light = OmniLight3D.new()
-		r.glow_light.light_color = {"maren": Color(1, 0.76, 0.4), "brannoc": Color(1, 0.45, 0.15), "quill": Color(1, 0.9, 0.45), "hobb": Color(0.35, 1, 0.8)}[key_]
+		r.glow_light.light_color = {"rosaria": Color(1, 0.62, 0.28), "gennaro": Color(1, 0.45, 0.15), "pasquale": Color(0.5, 0.58, 1)}[key_]
 		r.glow_light.light_energy = 1.3
 		r.glow_light.omni_range = 4.0
 		r.add_child(r.glow_light)
+	if key_ == "nunzia" and Creatures.exists("scooter"):
+		r.ride = Creatures.spawn("scooter")
+		r.ride.visible = false
+		r.add_child(r.ride)
 	return r
 
 func _make_feet() -> void:
@@ -239,9 +250,9 @@ func cast(slot: int, length: float, kind := "line") -> void:
 	cast_len = maxf(0.10, length)
 	cast_slot = slot
 	cast_kind = kind
-	if key == "ondra" and kind == "line":
+	if key == "concetta" and kind == "line":
 		cast_kind = "bowl"
-	if key == "osk" and kind == "nova":
+	if key == "pulcinella" and kind == "nova":
 		cast_kind = "toll"
 	if not CASTS.has(cast_kind):
 		cast_kind = "line"
@@ -319,8 +330,14 @@ func animate(dt: float) -> void:
 	_feet(dt)
 	_skirts(dt)
 	_prop(dt)
+	if hold == "kick":
+		_ball(dt)
+	if ride:
+		ride.visible = dashing and dead_t < 0.0
+		ride.position = Vector3(0.05, 0.0, 0.0)
+		ride.rotation = Vector3(deg_to_rad(clampf(-turn * 3.0, -20.0, 20.0)), 0, 0.10 * sin(dash_u * PI))
 	if glow_light:
-		var at := sk.get_bone_global_pose(id["prop" if key in ["maren", "quill"] else "chest"]).origin
+		var at := sk.get_bone_global_pose(id["prop" if key in ["rosaria", "pasquale"] else "chest"]).origin
 		glow_light.position = at + Vector3(0.35, 0.3, 0)
 		glow_light.light_energy = (1.15 + 0.2 * sin(clock * 9.0) * sin(clock * 5.3) + 1.6 * cst_w) * (1.0 - _ease(0.3, 1.2, dead_t))
 	_second_hand(dt)
@@ -447,7 +464,7 @@ func _feet(dt: float) -> void:
 	var toe := deg_to_rad(float(st.toe)) * lerpf(1.0, 0.35, run)
 	var narrow := lerpf(1.0, 0.62 if hold != "beast" else 0.9, run)
 	var step_in := _ch(STEP)
-	var lead := -1.0 if key != "kessa" or swing_n % 2 == 0 else 1.0
+	var lead := -1.0 if key != "nunzia" or swing_n % 2 == 0 else 1.0
 	var flying := 0
 	for f in feet:
 		if f.air:
@@ -458,6 +475,21 @@ func _feet(dt: float) -> void:
 		if step_in > 0.03 and moving < 0.5 and f.side == lead and hold != "beast":
 			home.x += step_in
 		f.since += dt
+		var kick_at := _kick_foot() if hold == "kick" and f.side > 0.0 and not leaping else Vector3.ZERO
+		if kick_at != Vector3.ZERO:                          # the striking leg: drawn back, through the ball, and up
+			var h := _to_local(f.at)
+			var k := 1.0 - exp(-dt * 60.0)
+			f.at = _to_world(h.lerp(Vector2(kick_at.x, f.home.y * (1.0 - 0.8 * clampf(kick_at.x, 0.0, 1.0))), k))
+			f.y = lerpf(f.y, kick_at.y, k)
+			f.pitch = lerpf(f.pitch, kick_at.z, k)
+			f.yaw = lerp_angle(f.yaw, yaw, k)
+			f.air = true
+			f.gait = false
+			f.kicking = true
+			continue
+		if f.kicking:
+			f.kicking = false
+			_lift(f, false, 0.15)
 		if leaping or (dead_t >= 0.0 and f.free):
 			var t := _leap_foot(f)
 			var here := _to_local(f.at)
@@ -542,8 +574,48 @@ func _leap_foot(f: Foot) -> Vector3:
 	var tuck := sin(dash_u * PI)
 	match String(st.dash):
 		"pounce": return Vector3(0.36 if f.side < 0.0 else -0.56, 0.12 + (0.86 if f.side < 0.0 else 0.66) * tuck, f.home.y)
+		"ride": return Vector3(0.24, 0.20, f.home.y * 0.8)
 		"hop": return Vector3(0.26 if f.side < 0.0 else 0.04, 0.06 + (0.62 if f.side < 0.0 else 0.50) * tuck, f.home.y * 1.1)
 	return Vector3(-0.10 if f.side < 0.0 else -0.24, 0.03, f.home.y * 0.8)
+
+## The shot in progress: seconds since it began and seconds until the ball is struck. Both zero when there is none.
+func _shot() -> Vector2:
+	if dead_t >= 0.0 or stunned:
+		return Vector2.ZERO
+	if cast_t < cast_len + 0.26 and cast_kind in ["line", "blast", "cone", "bowl", "nova", "zone"]:
+		return Vector2(cast_t, cast_len)
+	return Vector2(swing_t, swing_wind) if swing_t < swing_wind + 0.26 else Vector2.ZERO
+
+## Striking foot in body space: x forward, y height, z pitch.
+func _kick_foot() -> Vector3:
+	var s := _shot()
+	if s == Vector2.ZERO:
+		return Vector3.ZERO
+	var draw := _ease(0.0, s.y * 0.62, s.x)
+	var hit := pow(clampf((s.x / s.y - 0.62) / 0.38, 0.0, 1.0), 1.6)
+	var on := _ease(s.y, s.y + 0.13, s.x)
+	var out := _ease(s.y + 0.15, s.y + 0.26, s.x)
+	var x := lerpf(lerpf(-0.12, -0.52, draw), 0.36, hit) + 0.26 * on - 0.40 * out
+	var y := lerpf(lerpf(0.02, 0.34, draw), 0.05, hit) + 0.58 * on - 0.46 * out
+	return Vector3(x, y, lerpf(lerpf(0.0, -70.0, draw), -34.0, hit) + 60.0 * on)
+
+## Carmela's ball: rolls ahead of her at a run, goes when she strikes it, and is flicked back up a moment later.
+func _ball(dt: float) -> void:
+	var s := _shot()
+	if s != Vector2.ZERO and s.x >= s.y:
+		ball_away = 0.42
+	elif dead_t < 0.0:
+		ball_away = maxf(0.0, ball_away - dt)
+	var back := 1.0 - _ease(0.0, 0.20, ball_away)
+	var ahead := (0.16 + 0.20 * absf(sin(phase * PI))) * run * moving
+	var hold_up := _hop() * 1.2
+	if channeling:                                            # keepy-uppy while she waits
+		hold_up = absf(sin(clock * 5.0)) * 0.75
+	var drop := _ease(0.0, 1.0, dead_t) if dead_t >= 0.0 else 0.0
+	sk.set_bone_pose_position(id.float, rest.float + Vector3(ahead + drop * 0.7, hold_up + (1.0 - back) * 0.9, drop * 0.3))
+	sk.set_bone_pose_scale(id.float, Vector3.ONE * maxf(0.001, back))
+	ball_roll = fposmod(ball_roll - speed / size * dt / 0.15, TAU)
+	sk.set_bone_pose_rotation(id.float, Quaternion(Vector3(0, 0, 1), ball_roll))
 
 func _hop() -> float:
 	if not dashing:
@@ -623,7 +695,7 @@ func _skirts(dt: float) -> void:
 	var most := maxf(0.0, maxf(feet[0].thigh, feet[1].thigh) - hips - 10.0)
 	var least := minf(0.0, minf(feet[0].thigh, feet[1].thigh) - hips + 6.0)
 	var blow := maxf(-46.0, _spring("s2", -minf(speed, 9.0) * 5.0, dt, 60.0, 6.0)) + sin(clock * 9.0) * 2.5 * moving
-	var push: float = {"iveth": 0.16, "maren": 0.52}.get(key, 0.80)                  # long robes hang from the knee, not the thigh
+	var push: float = {"fiammetta": 0.16, "rosaria": 0.52}.get(key, 0.80)                  # long robes hang from the knee, not the thigh
 	var f := maxf(most * push, _spring("s1", -speed * 1.5, dt, 70.0, 7.0))
 	var b := minf(least * push + 4.0, blow)
 	if dead_t >= 0.0:
@@ -655,17 +727,18 @@ func _person(dt: float) -> void:
 	var hop := _hop()
 	var com := Vector2(clampf(springs.com_x.x, -0.10, 0.10), clampf(springs.com_z.x, -0.10, 0.10))
 	var hips_at: Vector3 = rest.hips + Vector3(com.x + _ch(PX) * still, bob - _spring("drop", crouch, dt, 420.0, 38.0) + hop, side + com.y)
-	if key == "iveth":
+	if key == "fiammetta":
 		hips_at.y += (0.05 + sin(clock * 1.9) * 0.03) * (1.0 if dead_t < 0.0 else 0.0)
 	var pitch := lean
 	var dash_style: String = st.dash if dashing else ""
 	match dash_style:
 		"charge": pitch += 24.0
 		"pounce": pitch += lerpf(10.0, 34.0, dash_u)
+		"ride": pitch = 14.0
 		"glide": pitch += 20.0
 		"hop": pitch -= 16.0 * sin(dash_u * PI)
 	if dash_style != "":
-		hips_at.y -= 0.08 if dash_style == "charge" else 0.0
+		hips_at.y -= {"charge": 0.08, "ride": 0.12}.get(dash_style, 0.0)
 	_add("hips", hip_roll + bank * 0.5, hip_yaw, -pitch * 0.42)
 	# The spine counters the hips, so the shoulders swing against the legs
 	var chest_yaw := -hip_yaw * 1.9
@@ -696,7 +769,7 @@ func _person(dt: float) -> void:
 		_add("spine", sin(clock * 2.6) * 5.0, 0, -8.0)
 		_add("chest", sin(clock * 2.6 - 0.5) * 7.0, 0, -15.0)
 		_add("head", sin(clock * 2.6 - 1.1) * 14.0, cos(clock * 2.6) * 12.0, -20.0)
-	if key == "ondra" and cast_kind == "nova" and cst_w > 0.0 or (key == "kessa" and cast_kind == "nova" and cst_w > 0.0):
+	if key == "concetta" and cast_kind == "nova" and cst_w > 0.0 or (key == "nunzia" and cast_kind == "nova" and cst_w > 0.0):
 		spin = 360.0 * _ease(cast_len * 0.45, cast_len + 0.22, cast_t)
 	else:
 		spin = 0.0
@@ -720,7 +793,7 @@ func _cloth(dt: float, bank: float, lean: float, tw: float, dash_style: String) 
 	_add("cape2", kick + fan * 0.7, 0, clampf(_spring("c2", drag * 0.35, dt, 55.0, 6.0) + flut - fall * 0.4, -44.0, 14.0) * (1.0 - flat))
 	_add("cape3", kick + fan * 0.9, 0, clampf(_spring("c3", drag * 0.30, dt, 40.0, 5.0) + sin(clock * 9.0 - 1.2) * 5.0 * moving - fall * 0.5, -44.0, 18.0) * (1.0 - flat))
 	_add("hair", bank * 0.8, _spring("h2", -tw * 0.3, dt, 70.0, 6.0), clampf(_spring("h1", -speed * 6.5, dt, 60.0, 5.5) + flut * 0.7 + sin(phase * TAU * 2.0) * 6.0 * run * moving, -44.0, 16.0))
-	if key in ["iveth", "quill"]:
+	if key in ["fiammetta", "pasquale"]:
 		var fall_u := _ease(0.0, 0.8, dead_t)
 		_add("float", 0, fposmod(clock * 34.0 + _spring("orb", cst_w * 150.0, dt, 30.0, 6.0), 360.0), sin(clock) * 4.0 + clampf(-speed * 2.5, -14.0, 0.0))
 		now["float"] = Basis.from_euler((want["float"] as Vector3) * (PI / 180.0)).get_rotation_quaternion()
@@ -793,37 +866,40 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 	var twl := 0.0
 	var go := run * moving
 	match key:
-		"brannoc", "ondra":                              # hammer over the shoulder on the move
+		"gennaro", "concetta":                              # hammer over the shoulder on the move
 			r = Vector3(lerpf(18.0, 30.0, go), 0, lerpf(22.0, 34.0, go) - swing * 0.18)
 			re = lerpf(74.0, 118.0, go)
-		"osk":
+		"pulcinella":
 			r = Vector3(lerpf(10.0, 2.0, go), 0, lerpf(16.0, 2.0, go) - swing * 0.5)
 			re = lerpf(60.0, 38.0, go)
 			l = Vector3(6.0, 0, swing * 0.8)
 			le = lerpf(24.0, 60.0, go)
-		"kessa":                                         # blades swept back, body low
+		"nunzia":                                         # blades swept back, body low
 			r = Vector3(lerpf(10.0, -4.0, go), 0, lerpf(20.0, -36.0, go) - swing * 0.45)
 			l = Vector3(lerpf(10.0, -4.0, go), 0, lerpf(20.0, -36.0, go) + swing * 0.45)
 			re = lerpf(64.0, 40.0, go)
 			le = lerpf(64.0, 40.0, go)
-		"quill":
+		"pasquale":
 			r = Vector3(17.0, 0, lerpf(34.0, 40.0, go) - swing * 0.55)
 			re = lerpf(58.0, 50.0, go)
 			l = Vector3(lerpf(34.0, 24.0, go), 0, lerpf(8.0, swing * 0.8, go))
 			le = lerpf(82.0, 96.0, go)
-		"maren":
+		"rosaria":
 			r = Vector3(17.0, 0, lerpf(34.0, 46.0, go) - swing * 0.22)
 			re = lerpf(58.0, 48.0, go)
-		"iveth":
+		"fiammetta":
 			r = Vector3(lerpf(12.0, -10.0, go), 0, lerpf(26.0, -6.0, go) + breathe * 2.0)
 			re = lerpf(60.0, 26.0, go)
 			l = Vector3(lerpf(8.0, -14.0, go), 0, lerpf(20.0, -14.0, go) - breathe * 2.0)
 			le = lerpf(64.0, 20.0, go)
-		"tamsin", "fenwick":
+		"carmela":                                        # loose arms, out for balance
+			r.x = lerpf(20.0, -6.0, go)
+			l.x = lerpf(20.0, -6.0, go)
+		"gaetano":
 			# Shouldered while firing, held low across the body while running
 			var low := 1.0 - _aiming()
 			var kick := _recoil()
-			var big := 1.6 if key == "fenwick" else 1.0
+			var big := 1.6
 			r = Vector3(26.0, 0, lerpf(46.0, 12.0 - swing * 0.30, low) - kick * 24.0 * big)
 			re = lerpf(72.0, 66.0, low) + kick * 26.0 * big
 			l = Vector3(lerpf(32.0, 20.0, low), 0, lerpf(66.0, 34.0 - swing * 0.30, low) - kick * 12.0)
@@ -847,6 +923,11 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 				l = Vector3(lerpf(-40.0, 20.0, cut), 0, lerpf(120.0, 58.0, cut))
 				re = lerpf(80.0, 10.0, cut)
 				le = lerpf(80.0, 10.0, cut)
+			"ride":                                         # hands on the bars
+				r = Vector3(12.0, 0, 52.0)
+				l = Vector3(12.0, 0, 52.0)
+				re = 22.0
+				le = 22.0
 			"glide":
 				r = Vector3(-26.0, 0, -34.0)
 				l = Vector3(-26.0, 0, -34.0)
@@ -919,15 +1000,15 @@ func _prop(dt: float) -> void:
 	var sway := sin(clock * 1.6) * 2.0 + step
 	var e := Vector3.ZERO
 	match key:
-		"brannoc", "ondra": e = Vector3(0, lerpf(-12.0, -6.0, go), lerpf(58.0, 142.0, go) + sway)
-		"osk": e = Vector3(0, -14.0, lerpf(40.0, -24.0, go) + sway * 1.5 - cos(phase * TAU) * 22.0 * go)
-		"kessa": e = Vector3(0, 0, lerpf(14.0, -150.0, go) + sway)
-		"quill": e = Vector3(sway * 0.6, 0, -4.0 + sin(phase * TAU) * 14.0 * go + sway * 0.5)
-		"maren": e = Vector3(sway * 0.6, 0, lerpf(-4.0, -16.0, go) + sway)
-		"iveth": e = Vector3(0, 0, lerpf(-8.0, 60.0, go) + sway)
-		"tamsin", "fenwick":
+		"gennaro", "concetta": e = Vector3(0, lerpf(-12.0, -6.0, go), lerpf(58.0, 142.0, go) + sway)
+		"pulcinella": e = Vector3(0, -14.0, lerpf(40.0, -24.0, go) + sway * 1.5 - cos(phase * TAU) * 22.0 * go)
+		"nunzia": e = Vector3(0, 0, lerpf(14.0, -150.0, go) + sway)
+		"pasquale": e = Vector3(sway * 0.6, 0, -4.0 + sin(phase * TAU) * 14.0 * go + sway * 0.5)
+		"rosaria": e = Vector3(sway * 0.6, 0, lerpf(-4.0, -16.0, go) + sway)
+		"fiammetta": e = Vector3(0, 0, lerpf(-8.0, 60.0, go) + sway)
+		"gaetano":
 			var low := 1.0 - _aiming()
-			e = Vector3(0, lerpf(0.0, 24.0 + sin(phase * TAU) * 7.0 * go, low), lerpf(0.0, -20.0 + sway, low) + _recoil() * (13.0 if key == "tamsin" else 24.0) + (34.0 * cst_lob() if key == "fenwick" else 0.0))
+			e = Vector3(0, lerpf(0.0, 24.0 + sin(phase * TAU) * 7.0 * go, low), lerpf(0.0, -20.0 + sway, low) + _recoil() * 24.0 + 34.0 * cst_lob())
 	if hold != "aim":
 		if dashing and String(st.dash) == "charge":
 			e = Vector3(0, -6.0, 150.0)
@@ -944,7 +1025,7 @@ func cst_lob() -> float:
 	return _ease(0.0, cast_len * 0.6, cast_t) * (1.0 - _ease(cast_len + 0.1, cast_len + 0.5, cast_t)) if cast_kind == "blast" and dead_t < 0.0 else 0.0
 
 ## Two-handed weapons: solves the left arm so its hand really holds the stock or haft. `off_grip` fades it in and out.
-const OFF_GRIP := {"tamsin": Vector3(0.30, 0.02, -0.02), "fenwick": Vector3(0.34, -0.02, -0.03), "brannoc": Vector3(0.26, 0.08, -0.03), "ondra": Vector3(0.22, 0.07, -0.03)}
+const OFF_GRIP := {"gaetano": Vector3(0.34, -0.02, -0.03), "gennaro": Vector3(0.26, 0.08, -0.03), "concetta": Vector3(0.22, 0.07, -0.03)}
 
 func _second_hand(dt: float) -> void:
 	if not OFF_GRIP.has(key):
@@ -979,7 +1060,7 @@ func _second_hand(dt: float) -> void:
 	sk.set_bone_pose_rotation(id.arm_l, (now["arm_l"] as Quaternion).slerp(q_par.inverse() * q_up, off_grip))
 	sk.set_bone_pose_rotation(id.fore_l, (now["fore_l"] as Quaternion).slerp(q_up.inverse() * q_lo, off_grip))
 
-# ---------------------------------------------------------------- Hobb, on four legs
+# ---------------------------------------------------------------- Ciuccio, on four legs
 
 func _beast(dt: float) -> void:
 	var p := phase * TAU

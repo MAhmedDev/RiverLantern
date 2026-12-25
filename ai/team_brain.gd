@@ -216,7 +216,7 @@ func _strategize() -> void:
 		var c := world.camps[idx]
 		if t < camp_eta[idx] or mine.is_empty():
 			continue
-		var king: bool = c.type == "king"
+		var king: bool = c.type == "mountain"
 		var near := 0
 		var foe_near := 0
 		for u in mine:
@@ -241,7 +241,7 @@ func _strategize() -> void:
 			var progress: float = clampf(info.contact / maxf(1.0, info.foe_tower), 0.0, 1.0)
 			var travel := middle.distance_to(rel_point(l, info.contact)) / 3.6
 			var score: float = 0.42 + 0.05 * tier + 0.26 * overall + edge * 1.4 + 0.20 * progress + (1.0 - target.hp_frac()) * 0.18 - travel * 0.004 + w.siege_bias
-			if t < world.king_until[team]:
+			if t < world.mountain_until[team]:
 				score += 0.18
 			# Fallen enemies are only worth chasing the clock for if we can arrive before they return.
 			if dead_foes >= 2 and tier >= 3:
@@ -315,7 +315,7 @@ func _announce(p: Dictionary) -> void:
 			break
 	match p.type:
 		"boss":
-			say(speaker, "Group up, taking %s." % ("the Unlit King" if world.camps[p.camp].type == "king" else "Mother Mire"))
+			say(speaker, "Group up, taking %s." % (Game.MOUNTAIN if world.camps[p.camp].type == "mountain" else Game.SIREN))
 		"siege":
 			say(speaker, "Push %s together." % GameMap.LANE_NAMES[p.lane], 45.0)
 		"defend":
@@ -339,13 +339,13 @@ func _assign() -> void:
 	match plan.type:
 		"boss":
 			for b in free.duplicate():
-				if b.me.hp_frac() > 0.4 and (b.role != "ridge" or world.camps[plan.camp].type == "king" or b.me.pos.distance_to(plan.pos) < 25.0):
+				if b.me.hp_frac() > 0.4 and (b.role != "steps" or world.camps[plan.camp].type == "mountain" or b.me.pos.distance_to(plan.pos) < 25.0):
 					b.set_job({"type": "boss", "camp": plan.camp, "pos": plan.pos, "need": plan.need})
 					free.erase(b)
 		"siege":
 			for b in free.duplicate():
-				# The Ridge laner keeps a side lane busy unless the push can end the game.
-				var split: bool = b.role == "ridge" and plan.lane != 0 and plan.score < 0.95 and world.lane_front_tower(1 - team, 0) != null
+				# The laner on the Steps keeps a side lane busy unless the push can end the game.
+				var split: bool = b.role == "steps" and plan.lane != 0 and plan.score < 0.95 and world.lane_front_tower(1 - team, 0) != null
 				if not split and b.me.hp_frac() > 0.4:
 					b.set_job({"type": "lane", "lane": plan.lane, "push": true, "group": true})
 					free.erase(b)
@@ -359,8 +359,8 @@ func _assign() -> void:
 					sent += 1
 	if laning():
 		for b in free:
-			if b.role == "jungle":
-				b.set_job({"type": "jungle"})
+			if b.role == "alleys":
+				b.set_job({"type": "alleys"})
 			else:
 				b.set_job({"type": "lane", "lane": Heroes.ROLE_LANE[b.role], "push": false})
 		return
@@ -371,8 +371,8 @@ func _assign() -> void:
 			if world.map.lane_dist(l, player.pos) < 6.0:
 				taken[l] = 1
 	for b in free:
-		if b.role == "jungle" and _camp_for(b) >= 0:
-			b.set_job({"type": "jungle"})
+		if b.role == "alleys" and _camp_for(b) >= 0:
+			b.set_job({"type": "alleys"})
 			continue
 		var bl := 0
 		var bs := -INF

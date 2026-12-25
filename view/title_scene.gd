@@ -224,7 +224,7 @@ func show_hero(k: String) -> void:
 	if hero:
 		hero.queue_free()
 	hero = Rig.make(k, true)
-	hero.scale = Vector3.ONE * (0.92 if k == "hobb" else 1.0)
+	hero.scale = Vector3.ONE * (0.92 if k == "ciuccio" else 1.0)
 	hero.position.y = 0.03
 	add_child(hero)
 	hero.cast(3, 0.35)

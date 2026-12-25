@@ -16,7 +16,7 @@ varying vec3 rest; varying vec4 surf; varying vec3 base; varying float up_n;
 void vertex() { rest = VERTEX; surf = vec4(UV, UV2); base = MODEL_MATRIX[3].xyz; up_n = normalize(mat3(MODEL_MATRIX) * NORMAL).y; }
 vec3 tri_n(sampler2D s, vec3 p, vec3 w) { return (texture(s, p.zy).xyz * w.x + texture(s, p.xz).xyz * w.y + texture(s, p.xy).xyz * w.z) * 2.0 - 1.0; }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-// Iveth's window: petals round the rose, tall panes below it, lead between all of them.
+// Fiammetta's window: petals round the rose, tall panes below it, lead between all of them.
 vec3 leaded(vec3 q, out float lead) {
 	vec2 d = vec2(q.z, q.y - 4.402); float r = length(d); vec2 id; float gap;
 	if (q.y > 2.95) {

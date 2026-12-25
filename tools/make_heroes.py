@@ -1,191 +1,295 @@
-"""Sculpts the ten original heroes. Usage:
-uv run --with numpy --with scipy --with scikit-image --with fast-simplification python tools/make_heroes.py [key ...]"""
+"""Sculpts the ten heroes. Usage:
+uv run --with numpy --with scipy --with scikit-image --with fast-simplification python tools/make_heroes.py [key ...]
+Each function builds one hero from soft volumes (see sculpt_lib.py). Shapes are exaggerated on purpose: in a match a hero is about
+as tall as a thumb, so each needs one big thing nobody else has."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ProcessPoolExecutor
 from sculpt_lib import *
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art", "heroes")
-IRON, BRASS, STEEL = (.23, .22, .24), (.72, .50, .22), (.60, .61, .64)
+IRON, BRASS, STEEL, GOLD = (.23, .22, .24), (.72, .50, .22), (.66, .67, .70), (.90, .68, .28)
+TOMATO, BASIL, CREAM, LEMON, INK = (.80, .13, .07), (.13, .42, .12), (.94, .90, .80), (.98, .80, .12), (.07, .06, .08)
+X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+SIDES = (("r", 1), ("l", -1))
 
-def basics(s, skin, top, pants, boot, lips=None, r=(.062, .048, .044, .034), **f):
-    m = dict(skin=s.mat(skin, SKIN), top=s.mat(top, CLOTH), pants=s.mat(pants, CLOTH), boot=s.mat(boot, LEATHER), sole=s.mat((.10, .08, .07), LEATHER)); s.legs(m["pants"]); s.boots(m["boot"], m["sole"], cuff=m["boot"]); s.face(m["skin"], lips=lips, **f); s.hand("r", m["skin"]); s.hand("l", m["skin"]); return m
+def basics(s, skin, top, pants, boot, lips=None, bootkw={}, **f):
+    m = dict(skin=s.mat(skin, SKIN), top=s.mat(top, CLOTH), pants=s.mat(pants, CLOTH), boot=s.mat(boot, LEATHER), sole=s.mat((.10, .08, .07), LEATHER))
+    s.legs(m["pants"]); s.boots(m["boot"], m["sole"], **bootkw); s.face(m["skin"], lips=lips, **f); s.hand("r", m["skin"]); s.hand("l", m["skin"]); return m
 def belt(s, m, buckle, y=.06, r=.150, sq=(.86, 1.0)):
-    c = s.joints["hips"] + V(0, y, 0); s.lathe(c, [(-.026, r), (.026, r - .004)], m, "hips", squash=sq, thick=.011); s.slab(c + V(r * sq[0] + .006, 0, 0), V(.010, .030, .034), buckle, "hips", bevel=.008)
+    c = s.joints["hips"] + V(0, y, 0); s.lathe(c, [(-.026, r), (.026, r - .004)], m, "hips", squash=sq, thick=.011)
+    if buckle is not None: s.slab(c + V(r * sq[0] + .006, 0, 0), V(.010, .030, .034), buckle, "hips", bevel=.008)
 def grip(s, q="r"): d = s.joints["hand_" + q] - s.joints["fore_" + q]; return s.joints["hand_" + q] + d / np.linalg.norm(d) * .085 * s.k
+def sleeve(s, q, m, to=.8, r0=.09, r1=.075, cuff=None):
+    """A sleeve down to `to` of the upper arm (0-1) or into the forearm (1-2)."""
+    a, e, w = (s.joints[n + "_" + q] for n in ("arm", "fore", "hand")); z = 1 if q == "r" else -1
+    s.limb(a, a + (e - a) * min(1, to), r0, r1, m, "arm_" + q, .04); end, B = a + (e - a) * to, "arm_" + q
+    if to > 1: end, B = e + (w - e) * (to - 1), "fore_" + q; s.limb(e, end, r1, r1 * .92, m, B, .04)
+    if cuff is not None: s.ring(end, r1 * .96, .016, cuff, B, .02, R=rot(X, -40 * z))
+def skirt(s, base, prof, m, front=True, back=True, **k):
+    """A hanging cloth in two halves, so the thighs push the front and the wind lifts the back."""
+    s.lathe(base, prof, m, "hips", bone2=["skirt_f" if front and not back else ("skirt_b" if back and not front else "skirt_f")], **k)
+def apron(s, base, prof, m, wide=1.25, thick=.012, **k): s.lathe(base, prof, m, "hips", thick=thick, R=rot(Y, 180), open_front=np.pi - wide, bone2=["skirt_f"], **k)
+def moustache(s, c, m, size=1.0, curl=1.0):
+    for z in (1, -1):
+        P = [c + V(.122, -.046, .006 * z), c + V(.112, -.056, .045 * z * size), c + V(.088, -.044, .088 * z * size), c + V(.086, -.018 + .012 * curl, .112 * z * size)]
+        for i, (a, b) in enumerate(((.017, .021), (.021, .013), (.013, .004))): s.limb(P[i], P[i + 1], a * size, b * size, m, "head", .012)
+def pizza(s, c, r, bone, R=None):
+    """A margherita, lying flat at c."""
+    M = np.eye(3) if R is None else R; dough, sauce, cheese, leaf = s.mat((.86, .60, .30), CLOTH, rough=.8), s.mat(TOMATO, LEATHER, rough=.35, glow=.25), s.mat((.98, .94, .82), LEATHER, rough=.35), s.mat(BASIL, CLOTH)
+    s.lathe(c, [(-.012, r), (.010, r)], dough, bone, R=M); s.ring(c + M @ V(0, .010, 0), r * .93, .020, dough, bone, R=M, k=.02); s.lathe(c, [(.004, r * .84), (.018, r * .82)], sauce, bone, R=M)
+    for i in range(6): t = i * 1.047 + .4; q = r * (.30 if i % 3 == 0 else .58); s.ball(c + M @ V(np.cos(t) * q, .018, np.sin(t) * q), V(r * .19, .010, r * .16), cheese, bone, .004, R=M)
+    for i in range(3): t = i * 2.09 + .9; s.ball(c + M @ V(np.cos(t) * r * .36, .028, np.sin(t) * r * .36), V(r * .17, .008, r * .09), leaf, bone, .003, R=M @ rot(Y, 40 * i))
 
-def brannoc():
-    s = Sculpt(height=2.02, shoulder=.34, hip=.15, arm=1.55, leg=1.45, spread=36); J = s.joints; k = s.k
-    ir, dk, br, em, le = s.mat(IRON, METAL), s.mat((.12, .115, .125), METAL, rough=.5), s.mat(BRASS, METAL), s.mat((1.0, .36, .06), GLOW, glow=5.0), s.mat((.20, .13, .09), LEATHER)
-    s.legs(le); s.arms(le); s.boots(ir, dk, top=.36, cuff=br, big=1.35); s.hand("r", dk); s.hand("l", dk); c = J["spine"]
-    s.lathe(c, [(-.26, .25), (-.20, .33), (.02, .385), (.24, .37), (.38, .27), (.43, .17)], ir, "chest", squash=(.90, 1.05)); s.ball(c + V(.02, -.24, 0), V(.27, .14, .30), dk, "hips", .04)
-    for y, r in ((-.17, .350), (.05, .392), (.27, .345)): s.ring(c + V(0, y, 0), r, .019, br, "chest", squash=(.90, 1.05))
-    s.slab(c + V(.345, .06, 0), V(.045, .135, .165), dk, "chest", bevel=.02); s.slab(c + V(.352, .06, 0), V(.045, .112, .140), em, "chest", bevel=.01)
-    for z in (-.10, -.035, .035, .10): s.slab(c + V(.392, .06, z), V(.012, .125, .011), dk, "chest", bevel=.006)
-    for t in np.linspace(0, 2 * np.pi, 20, endpoint=False):
-        for y, r in ((-.095, .372), (.17, .388)): s.ball(c + V(np.cos(t) * r * .90, y, np.sin(t) * r * 1.05), .014, br, "chest", .002)
-    for q, z in (("r", 1), ("l", -1)):
-        a, e, w = J["arm_" + q], J["fore_" + q], J["hand_" + q]
-        for i in range(3): s.ball(a + V(0, .05 - i * .075, z * (.035 + i * .035)), V(.155 - i * .012, .085, .135 - i * .01), ir, "arm_" + q, .004)
-        s.ring(a + V(0, -.005, z * .055), .148, .012, br, "arm_" + q, R=rot((1, 0, 0), 28 * z)); s.limb(e + (w - e) * .10, w, .084, .070, ir, "fore_" + q, .02); s.ring(e + (w - e) * .12, .088, .012, br, "fore_" + q, R=rot((1, 0, 0), -36 * z)); s.ball(e, .078, dk, "fore_" + q, .02)
-        n, f = J["shin_" + q], J["foot_" + q]; s.limb(J["leg_" + q] + V(.02, -.10, .01 * z), n + V(.015, .08, 0), .125, .098, ir, "leg_" + q, .02); s.ball(n + V(.055, 0, 0), V(.055, .075, .070), br, "shin_" + q, .01); s.slab(J["hips"] + V(.10, -.13, .155 * z), V(.13, .13, .095), ir, "leg_" + q, R=rot((1, 0, 0), -9 * z), bevel=.05)
-    h = J["head"] + V(.02, .075, 0); s.lathe(h, [(-.13, .165), (-.05, .150), (.09, .142), (.155, .100), (.175, .02)], ir, "head", squash=(1.08, .92)); s.slab(h + V(.145, .035, 0), V(.020, .016, .098), em, "head", bevel=.006); s.slab(h + V(.153, -.04, 0), V(.016, .075, .014), br, "head", bevel=.008); s.slab(h + V(.05, .13, 0), V(.12, .055, .011), br, "head", bevel=.01); s.ring(h + V(0, -.115, 0), .162, .016, br, "head", squash=(1.08, .92))
-    for z in (-.05, -.075, -.10):
-        for y in (0,): s.slab(h + V(.128, z, .062), V(.03, .007, .022), em, "head", bevel=.003); s.slab(h + V(.128, z, -.062), V(.03, .007, .022), em, "head", bevel=.003)
-    for z, t in ((.13, .40), (-.13, .28)): p = c + V(-.27, .24, z); s.limb(p, p + V(-.06, t, 0), .058, .055, dk, "chest", .01); s.ring(p + V(-.06, t, 0), .060, .014, br, "chest", R=rot((0, 0, 1), 8)); s.ball(p + V(-.061, t + .012, 0), V(.046, .012, .046), em, "chest", .002)
-    g = grip(s); wd = s.mat((.27, .17, .10), WOOD); s.limb(g + V(-.50, -.16, 0), g + V(.62, .20, 0), .025, .027, wd, "prop"); H = g + V(.68, .22, 0); R = rot((0, 0, 1), 17.8)
-    s.slab(H, V(.115, .15, .24), ir, "prop", R=R, bevel=.035); s.slab(H + V(0, 0, .19), V(.125, .162, .040), br, "prop", R=R, bevel=.02); s.slab(H + V(0, 0, -.19), V(.125, .162, .040), br, "prop", R=R, bevel=.02); s.slab(H, V(.121, .055, .115), em, "prop", R=R, bevel=.01); s.ball(g + V(-.52, -.167, 0), .042, br, "prop")
-    return s
-def ondra():
-    s = Sculpt(height=1.90, shoulder=.25, hip=.125, arm=1.32, leg=1.32, spread=40); J = s.joints
-    m = basics(s, (.80, .57, .43), (.86, .79, .66), (.38, .27, .20), (.29, .18, .11), lips=(.66, .34, .30), iris=(.32, .40, .24), jaw=1.12, nose=1.05); st, ap, hr, ker, br, wd = s.mat((.55, .54, .51), STONE), s.mat((.62, .33, .20), CLOTH), s.mat((.33, .16, .07), HAIR), s.mat((.70, .24, .16), CLOTH), s.mat(BRASS, METAL), s.mat((.36, .23, .13), WOOD)
-    s.torso(m["top"], chest=(.150, .19, .215), waist=(.125, .13, .165), hips=(.145, .12, .185)); s.arms(m["skin"]); c = J["head"] + V(.012, .115, 0)
-    for q in "rl": a, e = J["arm_" + q], J["fore_" + q]; s.limb(a, a + (e - a) * .80, .094, .076, m["top"], "arm_" + q, .04); s.ring(a + (e - a) * .82, .072, .020, m["top"], "arm_" + q, .02, R=rot((1, 0, 0), 40 if q == "l" else -40)); w = J["hand_" + q]; s.limb(e + (w - e) * .45, e + (w - e) * .98, .060, .052, m["boot"], "fore_" + q); s.ring(e + (w - e) * .5, .061, .008, br, "fore_" + q, R=rot((1, 0, 0), 36 if q == "l" else -36))
-    s.lathe(J["hips"] + V(0, -.46, 0), [(0, .27), (.2, .235), (.42, .185), (.56, .155)], ap, "hips", thick=.009, folds=9, amp=.030, squash=(.95, 1.05), open_front=0, bone2=["skirt_f"]); s.ball(J["chest"] + V(.036, -.01, 0), V(.128, .165, .150), ap, "chest", .04); s.ball(J["spine"] + V(.030, .0, 0), V(.112, .14, .158), ap, "spine", .05)
-    belt(s, m["boot"], br, y=.10, r=.188, sq=(.82, 1.0)); s.limb(J["arm_r"] + V(.06, .07, -.03), J["spine"] + V(.12, .02, -.17), .020, .020, m["boot"], "chest", flat=(1, 1, 1)); s.limb(J["arm_l"] + V(.06, .07, .03), J["spine"] + V(.12, .02, .17), .020, .020, m["boot"], "chest")
-    s.ball(c + V(-.030, .045, 0), V(.118, .112, .105), hr, "head", .03); s.ball(c + V(.03, .118, 0), V(.070, .030, .080), hr, "head", .03); s.ball(c + V(-.165, .06, 0), V(.072, .075, .075), hr, "hair", .03); s.lathe(c + V(-.02, .050, 0), [(-.022, .121), (.022, .117)], ker, "head", thick=.012, squash=(1.0, .90), R=rot((0, 0, 1), -14))
-    for z in (1, -1): s.limb(c + V(.055, .08, .075 * z), c + V(.045, -.05, .094 * z), .017, .009, hr, "head", .02)
-    b = J["chest"] + V(-.30, .02, 0); R = rot((0, 0, 1), 86); s.lathe(b, [(-.075, .365), (-.060, .385), (.060, .385), (.075, .365)], st, "chest", R=R); s.ball(b, .085, m["sole"], "chest", 0, cut=False); s.ring(b, .092, .016, br, "chest", R=R)
-    for t in np.linspace(0, 2 * np.pi, 12, endpoint=False): u = R @ V(np.cos(t), 0, np.sin(t)); s.limb(b + u * .13 + V(-.080, 0, 0), b + u * .36 + V(-.080, 0, 0), .010, .014, st, "chest", .004, cut=True)
-    g = grip(s); s.limb(g + V(-.42, -.12, 0), g + V(.60, .17, 0), .024, .026, wd, "prop"); H = g + V(.62, .175, 0); s.lathe(H, [(-.13, .165), (-.115, .180), (.115, .180), (.13, .165)], st, "prop", R=rot((1, 0, 0), 90)); s.ring(H + V(0, 0, .125), .09, .014, br, "prop", R=rot((1, 0, 0), 90)); s.ring(H - V(0, 0, .125), .09, .014, br, "prop", R=rot((1, 0, 0), 90)); s.ring(H, .182, .016, br, "prop", R=rot((1, 0, 0), 90))
-    return s
-def kessa():
-    s = Sculpt(height=1.80, shoulder=.185, hip=.095, arm=.86, leg=.92, spread=42); J = s.joints
-    m = basics(s, (.56, .37, .26), (.20, .28, .13), (.24, .18, .13), (.22, .15, .10), lips=(.52, .22, .22), iris=(.42, .58, .20), jaw=.94, nose=.9); lf, lf2, th, hr, st, le = s.mat((.24, .42, .13), CLOTH), s.mat((.42, .50, .16), CLOTH), s.mat((.55, .13, .24), LEATHER), s.mat((.16, .07, .09), HAIR), s.mat((.74, .80, .66), METAL, rough=.25), s.mat((.33, .21, .13), LEATHER)
-    s.torso(m["top"], chest=(.108, .155, .150), waist=(.082, .11, .108), hips=(.105, .10, .135)); s.arms(m["skin"]); c = J["head"] + V(.012, .112, 0)
-    s.lathe(J["spine"] + V(0, -.05, 0), [(-.06, .125), (.05, .108), (.17, .128)], le, "spine", thick=.010, squash=(.80, 1.0)); belt(s, le, st, y=.05, r=.140)
-    for q in "rl": e, w = J["fore_" + q], J["hand_" + q]; s.limb(e + (w - e) * .25, e + (w - e) * .97, .050, .042, le, "fore_" + q); [s.ring(e + (w - e) * f, .049, .006, th, "fore_" + q, R=rot((1, 0, 0), 40 if q == "l" else -40)) for f in (.35, .6, .85)]
-    r = np.random.default_rng(3)
-    for row, (y, rad, L, bone) in enumerate(((.10, .13, .17, "chest"), (.0, .17, .19, "cape1"), (-.13, .20, .20, "cape1"), (-.27, .22, .21, "cape2"), (-.42, .235, .22, "cape2"), (-.57, .245, .23, "cape3"), (-.71, .25, .24, "cape3"))):
-        n = 7 + row % 2; w = 1.25 if row < 2 else 1.02
-        for i in range(n): t = np.pi + (i / (n - 1) - .5) * 2 * w; o = J["cape1"] * V(0, 1, 0) + V(np.cos(t) * rad * .95 - .015 * row - .03, y - .05, np.sin(t) * rad * 1.15); d = V(np.cos(t) * .30, -1, np.sin(t) * .30) + r.normal(0, .06, 3); d /= np.linalg.norm(d); u = V(-np.sin(t), 0, np.cos(t)); nn = np.cross(d, u); s.ball(o + d * L * .40, V(L * .62, .014, .060), lf if (i + row) % 3 else lf2, bone, .004, np.stack([d, nn, np.cross(d, nn)], 1))
-    s.ball(c + V(-.028, .045, 0), V(.112, .104, .097), hr, "head", .03)
-    for i in range(6): a = np.radians(35 + i * 27); s.limb(c + V(np.cos(a) * .095 - .02, np.sin(a) * .095 + .035, 0), c + V(np.cos(a) * .235 - .075, np.sin(a) * .215 + .06, 0), .022, .003, th, "hair" if i > 2 else "head", .012)
-    for z in (1, -1): s.limb(c + V(.04, .095, .055 * z), c + V(-.17, .10, .105 * z), .026, .004, hr, "head", .02); s.limb(c + V(-.02, .02, .09 * z), c + V(-.13, -.11, .085 * z), .026, .008, hr, "hair", .02); s.limb(c + V(.098, .0, .055 * z), c + V(.090, -.035, .062 * z), .004, .003, th, "head", .003)
-    for q, z in (("r", 1), ("l", -1)):
-        g = grip(s, q); B = "prop" if q == "r" else "hand_l"; s.limb(g + V(-.07, 0, 0), g + V(.06, 0, 0), .015, .015, le, B)
-        for i in range(6): f = i / 5; p = g + V(.07 + f * .40, .10 * f * f, 0); q2 = g + V(.07 + min(1, f + .2) * .40, .10 * min(1, f + .2) ** 2, 0); s.limb(p, q2, .030 * (1 - f) + .006, .030 * (1 - min(1, f + .2)) + .004, st, B, .01, flat=(1, 1, 2.6))
-        for f in (.25, .5, .72): s.limb(g + V(.07 + f * .4, .1 * f * f + .015, 0), g + V(.02 + f * .4, .1 * f * f + .075, 0), .011, .002, th, B, .006)
-        s.ball(g + V(.065, 0, 0), V(.014, .04, .022), th, B, .006)
-    return s
-def hobb():
-    s = Sculpt(); J = s.joints; J.update(hips=V(-.52, 1.08, 0), spine=V(-.18, 1.12, 0), chest=V(.22, 1.16, 0), neck=V(.46, 1.34, 0), head=V(.80, 1.86, 0), hair=V(.80, 2.0, 0), prop=V(1.05, 1.80, 0), float=V(0, 1.1, 0))
-    for q, z in (("r", 1), ("l", -1)): J.update({"arm_" + q: V(.30, 1.04, .17 * z), "fore_" + q: V(.34, .60, .18 * z), "hand_" + q: V(.29, .16, .18 * z), "leg_" + q: V(-.58, 1.02, .17 * z), "shin_" + q: V(-.50, .64, .20 * z), "foot_" + q: V(-.68, .30, .19 * z)})
-    J.update(cape1=V(-.10, 1.40, 0), cape2=V(-.40, 1.36, 0), cape3=V(-.78, 1.18, 0), skirt_f=V(.2, .9, 0), skirt_b=V(-.6, 1.0, 0))
-    fur, bone, hoof, moss, em, mane = s.mat((.33, .235, .16), HAIR), s.mat((.84, .79, .67), STONE, rough=.6), s.mat((.13, .11, .10), LEATHER), s.mat((.20, .32, .10), CLOTH), s.mat((.25, 1.0, .74), GLOW, glow=3.6), s.mat((.22, .155, .11), HAIR)
-    s.limb(J["hips"], J["hips"] + V(.12, .02, 0), .235, .215, fur, "hips", .10); s.limb(J["chest"] + V(.0, .0, 0), J["chest"] + V(.14, .02, 0), .235, .225, fur, "chest", .08); s.limb(J["hips"] + V(.1, .165, 0), J["chest"] + V(0, .165, 0), .085, .10, fur, "spine", .08)
-    s.ball(J["spine"] + V(.0, -.02, 0), V(.30, .165, .135), em, "spine", .05)
-    for i in range(6): x = -.37 + i * .092; [s.limb(V(x, 1.30, .035 * z), V(x + .02, 1.17, .185 * z), .020, .023, bone, "spine", .01) or s.limb(V(x + .02, 1.17, .185 * z), V(x + .05, .96, .150 * z), .023, .019, bone, "spine", .01) or s.limb(V(x + .05, .96, .150 * z), V(x + .08, .90, .03 * z), .019, .013, bone, "spine", .01) for z in (1, -1)]
-    s.limb(J["neck"] - V(.14, .10, 0), J["head"] - V(.12, .08, 0), .175, .105, fur, "neck", .08, bone2="head")
-    for i in range(9): f = i / 8; p = J["neck"] * (1 - f) + (J["head"] - V(.10, .06, 0)) * f; s.limb(p + V(-.06, .02, 0), p + V(-.20 - .05 * np.sin(i * 2), -.12, .06 * np.sin(i * 2.4)), .060, .010, mane, "neck", .03); s.limb(p + V(.06, -.06, 0), p + V(.07, -.27 + f * .1, .04 * np.cos(i * 2)), .055, .008, mane, "neck", .03)
-    for q, z in (("r", 1), ("l", -1)):
-        a, e, w = J["arm_" + q], J["fore_" + q], J["hand_" + q]; s.limb(a + V(0, .05, -.01 * z), e, .125, .058, fur, "arm_" + q, .07); s.limb(e, w, .052, .036, fur, "fore_" + q, .04); s.ball(e, V(.055, .06, .052), fur, "fore_" + q, .03); s.limb(w, w + V(.05, -.08, 0), .040, .046, fur, "hand_" + q, .03); s.lathe(w + V(.065, -.155, 0), [(0, .068), (.085, .046)], hoof, "hand_" + q, squash=(1.15, .85))
-        a, n, f = J["leg_" + q], J["shin_" + q], J["foot_" + q]; s.limb(a + V(.02, .06, -.01 * z), n, .165, .080, fur, "leg_" + q, .08); s.limb(n, f, .072, .044, fur, "shin_" + q, .05); s.limb(f, f + V(.06, -.19, 0), .043, .040, fur, "foot_" + q, .03); s.lathe(f + V(.085, -.30, 0), [(0, .068), (.10, .046)], hoof, "foot_" + q, squash=(1.15, .85)); s.ball(a + V(.02, .14, .05 * z), V(.17, .07, .09), moss, "leg_" + q, .03); s.ball(J["arm_" + q] + V(0, .15, .06 * z), V(.13, .07, .09), moss, "arm_" + q, .03)
-    h = J["head"]; s.ball(h, V(.135, .105, .092), bone, "head", .04); s.limb(h + V(.08, -.03, 0), h + V(.33, -.125, 0), .070, .046, bone, "head", .05); s.limb(h + V(.03, -.10, 0), h + V(.27, -.185, 0), .040, .026, bone, "prop", .02); s.ball(h + V(.345, -.125, 0), V(.045, .040, .042), hoof, "head", .02)
-    for z in (1, -1):
-        s.ball(h + V(.075, .022, .075 * z), V(.036, .034, .030), bone, "head", .01, cut=True); s.ball(h + V(.066, .022, .062 * z), .024, em, "head", .002); s.ball(h + V(-.10, .055, .125 * z), V(.035, .028, .085), fur, "head", .02, rot((0, 1, 0), 25 * z) @ rot((1, 0, 0), -18 * z))
-        P = [h + V(-.02, .09, .045 * z)]; [P.append(P[-1] + V(*d) * V(1, 1, z)) for d in ((-.06, .17, .12), (-.05, .18, .13), (.03, .19, .06), (.09, .16, -.02))]
-        for i in range(4): s.limb(P[i], P[i + 1], .034 - i * .006, .028 - i * .006, bone, "head", .015)
-        for i, d in ((1, (.17, .10, .03)), (1, (-.12, .12, .05)), (2, (.15, .15, .06)), (2, (-.10, .16, .10)), (3, (.02, .16, .09)), (3, (-.09, .13, -.02)), (4, (.04, .11, .03))): e = P[i] + V(*d) * V(1, 1, z); s.limb(P[i], e, .022, .006, bone, "head", .012); s.ball(e, .016, em, "head", .006)
-        for i in range(3): s.limb(P[i + 1], P[i + 1] + V(.01 * i, -.15 - .03 * i, .02 * z), .012, .003, moss, "hair", .01)
-    s.limb(J["hips"] + V(-.20, .10, 0), J["hips"] + V(-.33, -.08, 0), .055, .018, mane, "skirt_b", .03)
-    for i in range(9): x = -.55 + i * .11; s.ball(V(x, 1.335 + .03 * np.sin(i), .05 * np.cos(i * 1.7)), V(.10, .045, .13), moss, "spine" if 2 < i < 7 else ("hips" if i <= 2 else "chest"), .04)
-    for x, z, h2 in ((-.35, .09, .07), (-.28, .05, .05), (.10, -.10, .08), (.16, -.06, .055)): s.limb(V(x, 1.35, z), V(x, 1.37 + h2, z), .011, .009, bone, "spine", .004); s.lathe(V(x, 1.365 + h2, z), [(0, .040), (.028, .024), (.04, .004)], em, "spine")
-    return s
-def iveth():
-    s = Sculpt(height=1.84, shoulder=.170, hip=.09, arm=.80, spread=44); J = s.joints; r = np.random.default_rng(2)
-    sk, gn, gn2, hr, gd, gl, gp = s.mat((.92, .77, .70), SKIN), s.mat((.13, .30, .46), CLOTH), s.mat((.62, .80, .88), CLOTH, rough=.45), s.mat((.93, .93, .97), HAIR), s.mat((.86, .68, .36), METAL), s.mat((.40, .82, 1.0), GLASS, glow=.9), s.mat((.95, .62, .98), GLASS, glow=.9)
-    s.face(sk, lips=(.72, .34, .38), iris=(.28, .62, .85), jaw=.90, nose=.86); s.hand("r", sk, False); s.hand("l", sk, False); s.torso(gn, chest=(.100, .15, .135), waist=(.075, .11, .095), hips=(.105, .10, .125)); s.arms(gn); c = J["head"] + V(.012, .112, 0); y0 = J["hips"][1]
-    s.lathe(V(0, .015, 0), [(0, .40), (.10, .345), (.35, .255), (.65, .190), (.92, .140), (1.02, .110)], gn, "hips", folds=11, amp=.045, squash=(1.0, .95), bone2=["skirt_f"]); s.lathe(V(-.02, .05, 0), [(0, .43), (.12, .365), (.40, .270), (.70, .195), (.93, .145)], gn2, "hips", thick=.008, folds=9, amp=.05, open_front=.55, seed=2, bone2=["skirt_b"])
-    s.lathe(V(0, .02, 0), [(0, .432), (.030, .420)], gd, "skirt_f", thick=.010, folds=0); s.lathe(J["hips"] + V(0, .05, 0), [(-.022, .116), (.022, .108)], gd, "hips", thick=.012, squash=(.86, 1.0)); s.ball(J["hips"] + V(.105, .05, 0), V(.020, .032, .026), gl, "hips"); s.lathe(J["chest"] + V(-.01, .165, 0), [(0, .092), (.07, .118), (.13, .160)], gn2, "chest", thick=.007, open_front=.75, squash=(1, 1.05)); s.ball(J["chest"] + V(.095, .11, 0), V(.016, .026, .018), gp, "chest")
-    for q in "rl":
-        a, e, w = J["arm_" + q], J["fore_" + q], J["hand_" + q]; d = (w - e) / np.linalg.norm(w - e); u = np.cross(d, V(1, 0, 0)); u /= np.linalg.norm(u); R = np.stack([np.cross(-d, u), -d, u], 1); s.lathe(w + d * .03, [(0, .118), (.10, .078), (.24, .048)], gn2, "fore_" + q, R=R, thick=.007, folds=5, amp=.02); s.ring(e - (e - a) * .05, .046, .009, gd, "arm_" + q, R=R); s.ball(a + V(0, .045, .005 if q == "r" else -.005), V(.075, .05, .07), gn2, "arm_" + q, .02)
-        for i in range(3): s.limb(a + V(-.01, .06, (.02 + i * .02) * (1 if q == "r" else -1)), a + V(-.09 - i * .02, .20 - i * .045, (.08 + i * .06) * (1 if q == "r" else -1)), .020, .003, gl, "arm_" + q, .004, flat=(1, 1, 1.6))
-    s.ball(c + V(-.032, .045, 0), V(.113, .108, .100), hr, "head", .03); s.ball(c + V(-.10, .145, 0), V(.075, .070, .075), hr, "hair", .03); s.ball(c + V(.035, .108, .025), V(.065, .034, .062), hr, "head", .03); s.limb(c + V(-.19, .19, .10), c + V(-.02, .11, -.10), .007, .007, gd, "hair"); s.ball(c + V(-.19, .19, .10), .020, gp, "hair")
-    for z in (1, -1): s.limb(c + V(.05, .07, .080 * z), c + V(.045, -.10, .092 * z), .017, .006, hr, "head", .02); s.limb(c + V(-.01, -.065, .098 * z), c + V(-.01, -.12, .098 * z), .006, .009, gl, "head")
-    s.lathe(c + V(.0, .095, 0), [(-.010, .104), (.010, .102)], gd, "head", thick=.007, squash=(1, .92), R=rot((0, 0, 1), -8))
-    for i in range(7):
-        t = i * 2 * np.pi / 7 + .2; p = V(np.cos(t) * .60, 1.18 + .20 * np.sin(i * 2.3), np.sin(t) * .60); R = rot((0, 1, 0), -np.degrees(t)) @ rot((1, 0, 0), 18 * np.sin(i * 3)) @ rot((0, 0, 1), 12); h = .20 + .07 * np.cos(i * 2); m = gl if i % 2 else gp; s.slab(p, V(.010, h, .075), m, "float", R=R, bevel=.004); s.slab(p + R @ V(0, h + .03, 0), V(.010, .045, .045), m, "float", R=R @ rot((1, 0, 0), 45), bevel=.004); s.slab(p + R @ V(0, -h - .02, 0), V(.010, .05, .05), m, "float", R=R @ rot((1, 0, 0), 45), bevel=.004)
-    g = grip(s); s.limb(g + V(-.02, -.10, 0), g + V(.05, .16, 0), .012, .012, gd, "prop"); s.limb(g + V(.05, .14, 0), g + V(.19, .62, 0), .046, .003, gl, "prop", flat=(1, 1, 1.9)); s.limb(g + V(.05, .16, 0), g + V(-.03, .34, 0), .030, .003, gp, "prop", flat=(1, 1, 1.9)); s.ring(g + V(.05, .15, 0), .034, .008, gd, "prop", R=rot((0, 0, 1), -16))
-    return s
-def quill():
-    s = Sculpt(height=1.90, shoulder=.190, hip=.095, arm=.95, leg=.92, spread=40); J = s.joints; r = np.random.default_rng(5)
-    m = basics(s, (.48, .31, .22), (.12, .14, .36), (.13, .13, .19), (.12, .10, .11), lips=(.42, .22, .19), iris=(.75, .60, .15), nose=1.25, jaw=1.0, brow=1.25, old=1); sh, br, pa, hr, em, hat, ink = s.mat((.92, .90, .83), CLOTH), s.mat(BRASS, METAL), s.mat((.95, .91, .78), CLOTH, rough=.8), s.mat((.72, .72, .75), HAIR), s.mat((1.0, .88, .30), GLOW, glow=4.0), s.mat((.075, .08, .17), CLOTH), s.mat((.58, .16, .16), CLOTH)
-    s.torso(m["top"], chest=(.115, .165, .160), waist=(.095, .12, .125), hips=(.108, .10, .135)); s.arms(m["top"], r=(.070, .058, .056, .050)); c = J["head"] + V(.012, .115, 0); H = J["hips"]
-    s.ball(J["chest"] + V(.020, .02, 0), V(.112, .175, .128), ink, "chest", .05); s.ball(J["spine"] + V(.018, .02, 0), V(.096, .14, .118), ink, "spine", .05); s.ball(J["chest"] + V(.062, .150, 0), V(.066, .085, .050), sh, "chest", .02); [s.ball(J["spine"] + V(.118 + .010 * (i < 2), .20 - i * .062, 0), .0085, br, "spine") for i in range(4)]; s.limb(J["neck"] + V(.066, .0, .045), J["neck"] + V(.066, -.02, -.045), .020, .020, ink, "neck", .01)
-    s.lathe(V(-.01, H[1] - .62, 0), [(0, .275), (.25, .225), (.50, .172), (.70, .135)], m["top"], "hips", thick=.011, folds=7, amp=.035, open_front=.62, squash=(1.05, 1.0), bone2=["skirt_b"]); s.lathe(V(-.01, H[1] - .62, 0), [(0, .287), (.022, .283)], br, "skirt_b", thick=.009, folds=7, amp=.035, open_front=.62, squash=(1.05, 1.0)); s.lathe(J["neck"] + V(0, -.075, 0), [(0, .115), (.12, .125)], m["top"], "chest", thick=.012, open_front=.6)
-    for q in "rl": e, w = J["fore_" + q], J["hand_" + q]; z = 1 if q == "r" else -1; s.ring(e + (w - e) * .90, .052, .013, br, "fore_" + q, R=rot((1, 0, 0), -40 * z)); s.ring(e + (w - e) * .99, .042, .013, sh, "fore_" + q, .01, R=rot((1, 0, 0), -40 * z)); s.ball(J["arm_" + q] + V(0, .05, 0), V(.082, .022, .078), br, "arm_" + q, .01); [s.limb(J["arm_" + q] + V(.065 * np.cos(a), .045, .06 * np.sin(a) + .02 * z), J["arm_" + q] + V(.080 * np.cos(a), -.03, .085 * np.sin(a) + .03 * z), .008, .006, br, "arm_" + q, .003) for a in np.linspace(0, 6.28, 10)[:-1]]
-    s.ball(c + V(-.035, .012, 0), V(.105, .080, .100), hr, "head", .03)
-    for z in (1, -1): s.limb(c + V(.045, .01, .088 * z), c + V(.040, -.09, .080 * z), .026, .016, hr, "head", .02); s.limb(c + V(.112, -.044, .008 * z), c + V(.085, -.050, .072 * z), .013, .006, hr, "head", .008); s.limb(c + V(.085, -.050, .072 * z), c + V(.088, -.020, .100 * z), .006, .002, hr, "head", .006); s.ring(c + V(.112, .004, .034 * z), .025, .0055, br, "head", R=rot((0, 0, 1), 90)); s.limb(c + V(.105, .006, .058 * z), c + V(.0, .008, .098 * z), .0035, .0035, br, "head")
-    s.limb(c + V(.116, .006, .010), c + V(.116, .006, -.010), .004, .004, br, "head"); R = rot((0, 0, 1), 5); s.lathe(c + V(-.012, .072, 0), [(0, .175), (.014, .175)], hat, "head", R=R, squash=(1.06, .95)); s.lathe(c + V(-.012, .075, 0), [(0, .104), (.10, .098), (.25, .112), (.268, .104)], hat, "head", R=R); s.lathe(c + V(-.012, .085, 0), [(0, .1065), (.036, .1045)], ink, "head", R=R, thick=.006); s.slab(c + V(.085, .115, .055), V(.004, .040, .028), pa, "head", R=rot((0, 1, 0), -30), bevel=.003)
-    for i in range(9): t = i * 2 * np.pi / 9; p = V(np.cos(t) * (.55 + .08 * (i % 3)), .95 + .16 * (i % 4), np.sin(t) * (.55 + .08 * (i % 3))); s.slab(p, V(.012, .110, .080), pa, "float", R=rot((0, 1, 0), -np.degrees(t) + 25) @ rot((0, 0, 1), 20 * np.sin(i * 2)) @ rot((1, 0, 0), 14 * np.cos(i * 3)), bevel=.003, bend=.028)
-    s.slab(H + V(.02, -.02, .165), V(.075, .085, .028), s.mat((.33, .20, .12), LEATHER), "hips", bevel=.012); [s.slab(H + V(-.02 + i * .03, .075, .165), V(.012, .035, .016), pa, "hips", bevel=.002, R=rot((0, 0, 1), i * 7 - 6)) for i in range(3)]
-    g = grip(s); s.limb(g + V(0, -.80, 0), g + V(0, .72, 0), .015, .015, br, "prop"); s.ball(g + V(0, -.81, 0), .024, br, "prop"); [s.ring(g + V(0, y, 0), .024, .008, br, "prop") for y in (-.15, .15, .58, .66)]; s.ball(g + V(0, .84, 0), .070, em, "prop"); [s.ring(g + V(0, .84, 0), .098, .0075, br, "prop", R=rot((1, 0, 0), a) @ rot((0, 0, 1), b)) for a, b in ((90, 0), (0, 90), (30, 0))]; s.limb(g + V(0, .93, 0), g + V(0, 1.10, 0), .012, .003, br, "prop")
-    return s
-def tamsin():
-    s = Sculpt(height=1.82, shoulder=.180, hip=.095, arm=.86, leg=.95, spread=42); J = s.joints; H = J["hips"]
-    m = basics(s, (.84, .62, .49), (.86, .78, .62), (.25, .20, .17), (.31, .18, .10), lips=(.68, .32, .30), iris=(.30, .42, .30), nose=.95, jaw=.96); po, tr, hat, hr, wd, st, fe, le = s.mat((.56, .12, .13), CLOTH), s.mat((.88, .70, .38), CLOTH), s.mat((.45, .31, .19), LEATHER, rough=.8), s.mat((.46, .20, .08), HAIR), s.mat((.38, .22, .12), WOOD), s.mat(STEEL, METAL), s.mat((.86, .20, .16), CLOTH), s.mat((.24, .15, .09), LEATHER)
-    s.torso(m["top"], chest=(.108, .155, .150), waist=(.082, .11, .108), hips=(.100, .09, .125)); s.ball(H + V(0, -.02, 0), V(.128, .125, .152), m["pants"], "hips", .06); s.arms(m["top"], r=(.060, .050, .048, .040)); c = J["head"] + V(.012, .112, 0); belt(s, le, s.mat(BRASS, METAL), y=.06, r=.146); sh = J["neck"]
-    s.lathe(sh + V(-.01, -.50, 0), [(0, .325), (.16, .280), (.32, .225), (.43, .150), (.50, .080)], po, "chest", thick=.010, folds=8, amp=.034, squash=(.92, 1.08), bone2=["cape1", "cape2"] if False else None); s.lathe(sh + V(-.01, -.50, 0), [(.018, .324), (.050, .315)], tr, "chest", thick=.014, folds=8, amp=.034, squash=(.92, 1.08)); s.lathe(sh + V(-.01, -.50, 0), [(.090, .306), (.103, .302)], tr, "chest", thick=.013, folds=8, amp=.031, squash=(.92, 1.08))
-    s.lathe(sh + V(0, -.045, 0), [(0, .125), (.045, .098), (.10, .088)], tr, "chest", folds=5, amp=.015, thick=.018)
-    for q in "rl": e, w = J["fore_" + q], J["hand_" + q]; s.limb(e + (w - e) * .35, e + (w - e) * .98, .052, .045, le, "fore_" + q)
-    s.ball(c + V(-.038, .030, 0), V(.108, .104, .099), hr, "head", .03)
-    P = [c + V(-.12, .0, .0), c + V(-.165, -.13, .04), c + V(-.15, -.27, .07), c + V(-.10, -.40, .11)]; [s.limb(P[i], P[i + 1], .046 - i * .007, .040 - i * .007, hr, "hair", .012) for i in range(3)]; [s.ball(P[i // 2] * (1 - i % 2 * .5) + P[min(3, i // 2 + 1)] * (i % 2 * .5), V(.050, .034, .050) * (1 - i * .07), hr, "hair", .014) for i in range(7)]; s.ring(P[3], .022, .009, fe, "hair")
-    for z in (1, -1): s.limb(c + V(.062, .065, .070 * z), c + V(.060, -.065, .088 * z), .020, .007, hr, "head", .02)
-    R = rot((0, 0, 1), -5); hc = c + V(-.012, .072, 0); s.lathe(hc, [(-.004, .325), (.004, .315), (.010, .19), (.026, .118)], hat, "head", R=R, folds=2, amp=.0, squash=(1.0, 1.0)); s.lathe(hc, [(0, .118), (.09, .112), (.145, .088), (.158, .04)], hat, "head", R=R); s.ball(hc + V(.02, .165, 0), V(.085, .026, .022), hat, "head", .02, cut=True); s.lathe(hc, [(.022, .1215), (.052, .1185)], fe, "head", R=R, thick=.006)
-    [s.limb(hc + V(-.03, .04, .112), hc + V(-.20 - i * .03, .20 + i * .045, .15), .017, .003, fe, "hair", .008, flat=(1, 1, 2.2)) for i in range(2)]
-    q0 = H + V(-.10, .10, -.13); s.limb(q0 + V(.02, -.22, .0), q0 + V(-.06, .14, .0), .052, .060, le, "hips"); [s.limb(q0 + V(-.05, .10, 0) + V(np.cos(a) * .028, 0, np.sin(a) * .028), q0 + V(-.095, .27, 0) + V(np.cos(a) * .030, 0, np.sin(a) * .030), .006, .006, wd, "hips") or s.ball(q0 + V(-.092, .255, 0) + V(np.cos(a) * .030, 0, np.sin(a) * .030), V(.013, .034, .013), fe, "hips") for a in np.linspace(0, 6.28, 7)[:-1]]
-    g = grip(s); s.slab(g + V(.24, .045, 0), V(.42, .032, .026), wd, "prop", bevel=.014); s.slab(g + V(-.17, .010, 0), V(.085, .052, .022), wd, "prop", R=rot((0, 0, 1), 14), bevel=.016); s.limb(g + V(0, .03, 0), g + V(-.02, -.055, 0), .020, .022, wd, "prop", .02); s.slab(g + V(.26, .080, 0), V(.38, .006, .012), st, "prop", bevel=.004)
-    for z in (1, -1):
-        pts = [g + V(.60, .060, 0), g + V(.60, .060, .14 * z), g + V(.545, .060, .28 * z), g + V(.45, .060, .40 * z), g + V(.42, .060, .44 * z)]; [s.limb(pts[i], pts[i + 1], .023 - i * .003, .020 - i * .003, st, "prop", .008, flat=(1, .75, 1)) for i in range(4)]; s.limb(pts[4], g + V(.12, .082, 0), .0062, .0062, tr, "prop")
-    s.limb(g + V(.10, .094, 0), g + V(.72, .094, 0), .0085, .0085, wd, "prop"); s.limb(g + V(.70, .094, 0), g + V(.80, .094, 0), .022, .002, st, "prop"); s.ring(g + V(.65, .045, 0), .040, .008, st, "prop", R=rot((0, 0, 1), 90)); s.limb(g + V(.05, .06, .03), g + V(.05, .02, .10), .009, .009, st, "prop"); s.limb(g + V(.05, .02, .10), g + V(.02, -.05, .10), .009, .012, st, "prop")
-    return s
-def fenwick():
-    s = Sculpt(height=1.74, shoulder=.235, hip=.125, arm=1.22, leg=1.22, spread=42, head=1.10); J = s.joints; H = J["hips"]
-    m = basics(s, (.78, .53, .41), (.10, .33, .36), (.20, .20, .22), (.16, .14, .13), lips=(.60, .32, .28), iris=(.25, .50, .62), nose=1.55, jaw=1.12, brow=1.35, old=1); oil, bd, wd, ir, br, em, rp, sw = s.mat((.86, .52, .10), LEATHER, rough=.32), s.mat((.86, .84, .79), HAIR), s.mat((.42, .25, .13), WOOD), s.mat((.25, .25, .28), METAL), s.mat(BRASS, METAL), s.mat((1.0, .60, .16), GLOW, glow=6.0), s.mat((.70, .58, .38), CLOTH), s.mat((.80, .74, .62), CLOTH)
-    s.torso(m["top"], chest=(.150, .18, .200), waist=(.145, .14, .175), hips=(.150, .12, .180), belly=1.18); s.arms(sw, r=(.066, .056, .054, .046)); c = J["head"] + V(.013, .115, 0) * 1.05; belt(s, m["boot"], br, y=.02, r=.212, sq=(.90, 1.0)); s.lathe(H + V(0, -.36, 0), [(0, .255), (.2, .225), (.42, .195)], m["top"], "hips", thick=.012, folds=6, amp=.022, open_front=.35, bone2=["skirt_b"])
-    for q in "rl": a, e = J["arm_" + q], J["fore_" + q]; s.limb(a, a + (e - a) * .62, .094, .082, m["top"], "arm_" + q, .04); w = J["hand_" + q]; s.ring(e + (w - e) * .92, .054, .014, sw, "fore_" + q, .01, R=rot((1, 0, 0), 40 if q == "l" else -40))
-    s.lathe(J["neck"] + V(0, -.05, 0), [(0, .13), (.05, .115), (.11, .108)], sw, "chest", thick=.022)
-    for i in range(19): t = (i / 18 - .5) * 2.5; o = c + V(.060 + .038 * np.cos(t), -.075, .092 * np.sin(t)); L = .23 - .07 * abs(t) + .025 * np.sin(i * 2.2); s.limb(o, o + V(.035 * np.cos(t), -L * .55, .012 * np.sin(t * 2)), .030, .024, bd, "head", .018); s.limb(o + V(.035 * np.cos(t), -L * .55, .012 * np.sin(t * 2)), o + V(.018 * np.cos(t), -L, .01 * np.sin(i)), .022, .004, bd, "head", .014)
-    for z in (1, -1): s.limb(c + V(.125, -.046, .010 * z), c + V(.092, -.070, .080 * z), .022, .007, bd, "head", .01); s.limb(c + V(.115, .036, .014 * z), c + V(.085, .034, .066 * z), .014, .007, bd, "head", .006); s.limb(c + V(.03, .02, .100 * z), c + V(.045, -.09, .092 * z), .026, .022, bd, "head", .02)
-    R = rot((0, 0, 1), 10); hc = c + V(-.015, .050, 0); s.lathe(hc, [(0, .128), (.06, .124), (.12, .096), (.150, .04)], oil, "head", R=R); s.lathe(hc, [(-.055, .235), (-.015, .180), (.022, .124)], oil, "head", R=R, thick=.009, folds=3, amp=.018, squash=(1.12, .95)); [s.ring(hc + V(0, y, 0), r_, .005, oil, "head", R=R) for y, r_ in ((.035, .128), (.085, .117))]
-    b = J["chest"] + V(-.33, -.08, 0); s.lathe(b + V(0, 0, -.25), [(0, .155), (.08, .186), (.25, .200), (.42, .186), (.50, .155)], wd, "chest", R=rot((1, 0, 0), 90)); [s.ring(b + V(0, 0, z), r_, .013, ir, "chest", R=rot((1, 0, 0), 90)) for z, r_ in ((-.20, .180), (-.09, .200), (.09, .200), (.20, .180))]; [s.limb(b + V(np.cos(a) * .200, np.sin(a) * .200, -.24), b + V(np.cos(a) * .200, np.sin(a) * .200, .24), .004, .004, wd, "chest", .003, cut=True) for a in np.linspace(0, 6.28, 15)[:-1]]
-    s.limb(b + V(.02, .19, .05), b + V(.0, .29, .07), .008, .007, rp, "chest"); s.limb(b + V(.0, .29, .07), b + V(-.05, .34, .04), .007, .006, rp, "chest"); s.ball(b + V(-.055, .347, .035), .024, em, "chest"); [s.limb(J["arm_" + q] + V(.09, .06, -.05 * z), b + V(.12, .10, .15 * z), .020, .020, m["boot"], "chest") for q, z in (("r", 1), ("l", -1))]; [s.ring(H + V(.06, -.06, -.19), .065 - i * .005, .012, rp, "hips", R=rot((1, 0, 0), 78 + i * 8)) for i in range(3)]
-    g = grip(s); s.limb(g + V(-.16, .035, 0), g + V(.52, .055, 0), .058, .066, br, "prop", flat=(1, 1, 1)); s.limb(g + V(.50, .055, 0), g + V(.62, .058, 0), .072, .092, ir, "prop"); s.limb(g + V(.60, .058, 0), g + V(.80, .060, 0), .068, .068, s.mat((.03, .03, .03), METAL), "prop", 0, cut=False) if False else None; [s.ring(g + V(x, .045, 0), .070, .012, ir, "prop", R=rot((0, 0, 1), 90)) for x in (-.10, .12, .34)]; s.slab(g + V(-.24, .0, 0), V(.11, .062, .030), wd, "prop", R=rot((0, 0, 1), 18), bevel=.02); s.limb(g + V(-.01, .02, 0), g + V(-.03, -.07, 0), .024, .026, wd, "prop", .02)
-    s.limb(g + V(.58, .060, 0), g + V(.92, .064, 0), .012, .012, ir, "prop"); s.limb(g + V(.90, .064, 0), g + V(1.04, .066, 0), .030, .002, s.mat(STEEL, METAL), "prop"); [s.limb(g + V(.96, .065, 0), g + V(.86, .065 + .055 * np.cos(a), .055 * np.sin(a)), .010, .003, ir, "prop") for a in (0, 2.09, 4.19)]; s.ring(g + V(.20, -.045, 0), .040, .014, rp, "prop", R=rot((1, 0, 0), 90))
-    return s
-def maren():
-    s = Sculpt(height=1.80, shoulder=.172, hip=.092, arm=.86, leg=.9, spread=42); J = s.joints; H = J["hips"]
-    m = basics(s, (.44, .28, .20), (.72, .62, .46), (.20, .20, .28), (.24, .16, .12), lips=(.42, .19, .19), iris=(.42, .26, .10), nose=.98, jaw=.94); co, ho, tr, hr, br, em, wd, dk = s.mat((.15, .19, .36), CLOTH), s.mat((.19, .24, .44), CLOTH), s.mat((.93, .72, .34), CLOTH, rough=.6), s.mat((.075, .055, .05), HAIR), s.mat(BRASS, METAL), s.mat((1.0, .74, .30), GLOW, glow=6.0), s.mat((.31, .20, .12), WOOD), s.mat((.13, .13, .16), METAL)
-    s.torso(co, chest=(.108, .155, .145), waist=(.086, .11, .110), hips=(.110, .10, .132)); s.arms(co, r=(.064, .056, .056, .052)); c = J["head"] + V(.012, .112, 0)
-    s.lathe(V(0, .20, 0), [(0, .335), (.20, .270), (.45, .200), (.72, .135), (.80, .118)], co, "hips", thick=.012, folds=10, amp=.038, open_front=.20, bone2=["skirt_f"]); s.lathe(V(0, .20, 0), [(.004, .346), (.045, .334)], tr, "skirt_f", thick=.009, folds=10, amp=.038, open_front=.20); s.ball(H + V(.085, -.12, 0), V(.05, .22, .10), m["top"], "skirt_f", .03); belt(s, m["boot"], br, y=.07, r=.142)
-    for i in range(5): s.ball(J["chest"] + V(.113 - .012 * i * (i > 2), .10 - i * .062, .0), .0115, br, "chest" if i < 3 else "spine")
-    for q in "rl": e, w = J["fore_" + q], J["hand_" + q]; s.ring(e + (w - e) * .93, .054, .017, tr, "fore_" + q, .01, R=rot((1, 0, 0), 40 if q == "l" else -40))
-    s.lathe(J["neck"] + V(-.01, -.26, 0), [(0, .265), (.08, .240), (.18, .175), (.26, .105)], ho, "chest", thick=.011, folds=7, amp=.022, squash=(.95, 1.1), open_front=.10); s.lathe(J["neck"] + V(-.01, -.26, 0), [(.004, .276), (.028, .268)], tr, "chest", thick=.009, folds=7, amp=.022, squash=(.95, 1.1), open_front=.10); s.ball(J["neck"] + V(.108, -.055, 0), V(.020, .026, .022), em, "chest"); s.ring(J["neck"] + V(.112, -.055, 0), .026, .006, br, "chest", R=rot((0, 0, 1), 90))
-    s.ball(c + V(-.040, .035, 0), V(.142, .142, .132), ho, "head", .03); s.ball(c + V(.085, -.010, 0), V(.120, .122, .098), ho, "head", .02, cut=True); s.limb(c + V(-.10, .10, 0), c + V(-.29, .10, 0), .080, .018, ho, "hair", .06); s.limb(c + V(-.09, -.05, 0), J["neck"] + V(-.05, -.04, 0), .105, .11, ho, "head", .05); s.lathe(c + V(.045, .02, 0), [(-.008, .130), (.008, .130)], tr, "head", thick=.010, R=rot((0, 0, 1), 78), squash=(1.08, .98), open_front=0)
-    s.ball(c + V(-.020, .052, 0), V(.100, .090, .092), hr, "head", .02); [s.ball(c + V(.062 + .022 * np.sin(i * 1.9), .074 - .014 * abs(i - 4), (i - 4) * .021), .023, hr, "head", .008) for i in range(9)]; [s.ball(c + V(.052, .03 - i * .034, z * (.086 + .003 * i)), .020, hr, "head", .008) for i in range(4) for z in (1, -1)]
-    g = grip(s); s.limb(g + V(0, -.86, 0), g + V(0, .98, 0), .0175, .0165, wd, "prop"); s.ball(g + V(0, -.87, 0), V(.024, .035, .024), br, "prop"); P = [g + V(0, .96, 0), g + V(.04, 1.08, 0), g + V(.15, 1.12, 0), g + V(.25, 1.07, 0), g + V(.27, .99, 0)]; [s.limb(P[i], P[i + 1], .014, .013, dk, "prop", .008) for i in range(4)]; [s.ring(g + V(0, y, 0), .022, .007, br, "prop") for y in (-.2, .12, .90)]
-    L = g + V(.27, .80, 0); s.limb(L + V(0, .19, 0), L + V(0, .15, 0), .006, .006, dk, "prop"); s.lathe(L, [(.098, .098), (.125, .070), (.160, .012)], dk, "prop"); s.lathe(L, [(-.125, .080), (-.095, .092), (-.088, .070)], dk, "prop"); s.lathe(L, [(-.092, .046), (-.01, .062), (.085, .034)], em, "prop"); [s.limb(L + V(np.cos(a) * .082, -.10, np.sin(a) * .082), L + V(np.cos(a) * .088, .105, np.sin(a) * .088), .0075, .0075, br, "prop") for a in np.linspace(0, 6.28, 7)[:-1]]; s.ring(L + V(0, .0, 0), .086, .006, br, "prop"); s.slab(H + V(.0, -.03, -.155), V(.060, .070, .035), m["boot"], "hips", bevel=.015); s.limb(H + V(.02, -.02, .150), H + V(.02, -.13, .150), .024, .030, br, "hips")
-    return s
-def osk():
-    s = Sculpt(height=2.10, shoulder=.33, hip=.155, arm=1.62, leg=1.5, spread=38, head=.95); J = s.joints; H = J["hips"]
-    m = basics(s, (.66, .46, .34), (.24, .31, .36), (.19, .24, .28), (.20, .14, .10), lips=(.52, .29, .25), iris=(.35, .28, .16), nose=1.45, jaw=1.30, brow=1.5, old=1); bz, bd, ir, hr, le, ver = s.mat((.66, .44, .17), METAL, rough=.36), s.mat((.44, .29, .12), METAL, rough=.45), s.mat((.24, .24, .27), METAL), s.mat((.22, .12, .07), HAIR), s.mat((.27, .17, .11), LEATHER), s.mat((.62, .56, .44), CLOTH)
-    s.torso(m["top"], chest=(.20, .21, .28), waist=(.18, .15, .22), hips=(.18, .13, .22)); s.arms(m["skin"]); c = J["head"] + V(.011, .11, 0); b = V(-.01, .62, 0)
-    s.lathe(b, [(0, .485), (.05, .455), (.18, .400), (.42, .352), (.66, .318), (.80, .262), (.88, .165)], bz, "spine", thick=.022, squash=(.96, 1.04), bone2=["chest"]) if False else s.lathe(b, [(0, .485), (.05, .455), (.18, .400), (.42, .352), (.66, .318), (.80, .262), (.88, .165)], bz, "spine", squash=(.96, 1.04))
-    for y, r_, w in ((.03, .482, .026), (.13, .428, .013), (.36, .368, .013), (.40, .362, .009), (.64, .326, .015)): s.ring(b + V(0, y, 0), r_, w, bd, "spine", squash=(.96, 1.04))
-    for i in range(16): t = i * np.pi / 8; s.ball(b + V(np.cos(t) * .384 * .96, .245, np.sin(t) * .384 * 1.04), V(.020, .042, .020) if i % 2 else .020, bd, "spine", .003)
-    for i in range(8): t = i * np.pi / 4 + .2; p = b + V(np.cos(t) * .343, .52, np.sin(t) * .343 * 1.06); s.limb(p, p + V(0, .075, 0), .016, .006, bd, "spine"); s.limb(p + V(0, .03, 0), p + V(-np.sin(t) * .035, .055, np.cos(t) * .035), .010, .004, bd, "spine"); s.limb(p + V(0, .03, 0), p + V(np.sin(t) * .035, .055, -np.cos(t) * .035), .010, .004, bd, "spine")
-    for q, z in (("r", 1), ("l", -1)):
-        a, e, w = J["arm_" + q], J["fore_" + q], J["hand_" + q]; s.limb(a, a + (e - a) * .45, .128, .115, m["top"], "arm_" + q, .04); s.ring(a + (e - a) * .47, .108, .022, m["top"], "arm_" + q, .02, R=rot((1, 0, 0), -38 * z)); s.limb(e + (w - e) * .30, e + (w - e) * .96, .083, .070, le, "fore_" + q); [s.ring(e + (w - e) * f, .083 - f * .012, .010, bz, "fore_" + q, R=rot((1, 0, 0), -38 * z)) for f in (.32, .62, .94)]; s.ball(a + V(0, .055, .03 * z), V(.15, .095, .14), bz, "arm_" + q, .01); s.ring(a + V(0, .01, .045 * z), .145, .013, bd, "arm_" + q, R=rot((1, 0, 0), 22 * z))
-    s.lathe(J["neck"] + V(0, -.10, 0), [(0, .185), (.06, .155), (.10, .125)], ver, "chest", thick=.022, folds=5, amp=.012); s.ball(c + V(-.030, .040, 0), V(.110, .100, .098), hr, "head", .03); s.ring(c + V(-.01, .072, 0), .108, .014, bz, "head", R=rot((0, 0, 1), -8), squash=(1.02, .94))
-    for i in range(13): t = (i / 12 - .5) * 2.4; o = c + V(.050 + .040 * np.cos(t), -.080, .084 * np.sin(t)); s.limb(o, o + V(.03 * np.cos(t), -.20 + .06 * abs(t), .01 * np.sin(t)), .030, .010, hr, "head", .016)
-    s.limb(c + V(.118, -.135, 0), c + V(.108, -.34, 0), .034, .022, hr, "head", .02); s.ring(c + V(.112, -.27, 0), .030, .011, bz, "head"); [s.limb(c + V(.118, -.046, .010 * z), c + V(.080, -.085, .070 * z), .019, .010, hr, "head", .01) or s.limb(c + V(.105, .034, .014 * z), c + V(.078, .034, .060 * z), .012, .008, hr, "head", .006) for z in (1, -1)]
-    g = grip(s); wd = s.mat((.30, .18, .10), WOOD); s.limb(g + V(-.28, -.09, 0), g + V(.48, .16, 0), .028, .028, le, "prop"); s.ring(g + V(-.31, -.10, 0), .038, .013, ir, "prop", R=rot((1, 0, 0), 90)); C = g + V(.62, .205, 0); s.ball(C, V(.175, .165, .175), bd, "prop"); s.ring(C, .172, .018, bz, "prop", R=rot((0, 0, 1), 108)); s.ring(C, .172, .014, bz, "prop", R=rot((0, 0, 1), 18)); s.limb(C + V(.13, .04, 0), C + V(.25, .08, 0), .055, .030, bz, "prop"); [s.ring(H + V(-.27 + .02 * i, .02 - i * .062, .36), .030, .010, ir, "hips", R=rot((1, 0, 0), 90) @ rot((0, 0, 1), 0 if i % 2 else 90)) for i in range(5)]
+def gennaro():
+    s = Sculpt(height=1.96, shoulder=.300, hip=.140, arm=1.50, leg=1.40, spread=38, head=1.08); J = s.joints; H = J["hips"]
+    m = basics(s, (.82, .57, .42), CREAM, (.30, .31, .35), (.50, .16, .10), lips=(.62, .32, .27), iris=(.30, .19, .09), nose=1.55, jaw=1.22, brow=1.5, old=1)
+    red, grn, hr, br, brk, em, iron, wd, fl = s.mat(TOMATO, CLOTH), s.mat(BASIL, CLOTH), s.mat((.06, .045, .04), HAIR), s.mat((.62, .30, .18), STONE), s.mat((.78, .50, .34), STONE), s.mat((1.0, .42, .08), GLOW, glow=5.0), s.mat(IRON, METAL), s.mat((.52, .34, .18), WOOD), s.mat((.97, .96, .93), CLOTH)
+    s.torso(m["top"], chest=(.180, .200, .250), waist=(.180, .160, .220), hips=(.175, .130, .215), belly=1.45); s.arms(m["skin"]); c = J["head"] + V(.012, .115, 0) * 1.04
+    for q, z in SIDES: sleeve(s, q, m["top"], .95, .118, .100, m["top"]); e, w = J["fore_" + q], J["hand_" + q]; s.limb(e + (w - e) * .6, w, .062, .056, fl, "fore_" + q, .02)
+    # the apron over the belly, tied behind
+    s.ball(J["spine"] + V(.105, -.010, 0), V(.196, .230, .222), red, "spine", .05); s.ball(J["chest"] + V(.100, -.01, 0), V(.128, .130, .125), red, "chest", .05); apron(s, H + V(0, -.42, 0), [(0, .305), (.20, .282), (.42, .252)], red, wide=1.35, folds=7, amp=.020, squash=(1.0, 1.04)); belt(s, red, None, y=.02, r=.243, sq=(.95, 1.0))
+    s.slab(H + V(.275, -.14, .02), V(.012, .070, .090), fl, "skirt_f", bevel=.010)
+    for z in (1, -1): s.limb(J["arm_r"] * V(1, 1, z) + V(.03, .09, -.10 * z), J["chest"] + V(.150, .08, .100 * z), .018, .018, red, "chest")
+    for i in range(4): s.ball(J["chest"] + V(.182 - .010 * abs(i - 1), .145 - i * .04, .125), .011, br, "chest", .002)
+    s.lathe(J["neck"] + V(.01, -.07, 0), [(0, .150), (.05, .125), (.09, .112)], grn, "chest", thick=.018, folds=5, amp=.012); s.ball(J["neck"] + V(.150, -.075, 0), V(.030, .028, .034), grn, "chest", .01); [s.limb(J["neck"] + V(.155, -.08, .01 * z), J["neck"] + V(.175, -.19, .045 * z), .022, .010, grn, "chest", .01) for z in (1, -1)]
+    # head: toque, brows, a moustache with its own opinions
+    s.ball(c + V(-.040, .020, 0), V(.108, .090, .108), hr, "head", .03); [s.limb(c + V(.02, .03, .100 * z), c + V(.040, -.055, .098 * z), .024, .012, hr, "head", .02) for z in (1, -1)]; [s.limb(c + V(.116, .040, .012 * z), c + V(.086, .046, .072 * z), .017, .009, hr, "head", .006) for z in (1, -1)]
+    moustache(s, c, hr, 1.42, 1.6); T = c + V(-.018, .075, 0); R = rot(Z, 6); s.lathe(T, [(-.01, .124), (.10, .128)], fl, "head", R=R); s.ball(T + R @ V(0, .175, 0), V(.185, .110, .180), fl, "head", .03); [s.ball(T + R @ V(.12 * np.cos(a), .185, .12 * np.sin(a)), V(.075, .085, .075), fl, "head", .035) for a in np.linspace(0, 6.28, 8)[:-1]]
+    # the oven on his back: brick dome, iron chimney, fire looking out behind and through both sides
+    b = J["chest"] + V(-.40, -.05, 0); s.slab(b + V(.0, -.20, 0), V(.24, .045, .32), iron, "chest", bevel=.02); s.lathe(b + V(0, -.16, 0), [(0, .300), (.12, .300), (.24, .262), (.34, .190), (.40, .100), (.42, .02)], brk, "chest", squash=(.86, 1.06))
+    [s.ring(b + V(0, y, 0), r, .013, br, "chest", squash=(.86, 1.06)) for y, r in ((-.09, .300), (-.02, .300), (.05, .279), (.12, .232), (.185, .172))]
+    for d, R, off in ((V(-1, 0, 0), np.eye(3), .250), (V(0, 0, 1), rot(Y, 90), .300), (V(0, 0, -1), rot(Y, 90), .300)): p = b + d * off + V(0, -.055, 0); s.slab(p, V(.040, .105, .125), br, "chest", R=R, bevel=.045); s.slab(p + d * .014, V(.038, .080, .096), em, "chest", R=R, bevel=.040); [s.limb(p + d * .050 + R @ V(0, -.070, z0), p + d * .050 + R @ V(0, -.048, z0 + .05), .015, .015, wd, "chest") for z0 in (-.07, .02)]
+    s.limb(b + V(-.04, .24, .08), b + V(-.06, .52, .08), .056, .050, iron, "chest"); s.lathe(b + V(-.06, .50, .08), [(0, .085), (.05, .050), (.10, .012)], iron, "chest", thick=.012); s.ball(b + V(-.06, .515, .08), V(.044, .016, .044), em, "chest", .002)
+    for q, z in SIDES: s.limb(J["arm_" + q] + V(.07, .09, -.05 * z), b + V(.10, .10, .17 * z), .026, .026, m["boot"], "chest"); s.limb(J["arm_" + q] + V(.07, .09, -.05 * z), J["spine"] + V(.02, .02, .215 * z), .022, .022, m["boot"], "chest")
+    # the long peel, with somebody's dinner on it
+    g = grip(s); u = V(.95, .30, 0); u /= np.linalg.norm(u); R = rot(Z, 17.5); s.limb(g - u * .55, g + u * .62, .024, .026, wd, "prop"); s.slab(g + u * .86, V(.27, .014, .235), wd, "prop", R=R, bevel=.012); s.slab(g + u * 1.10, V(.05, .012, .20), iron, "prop", R=R, bevel=.010); pizza(s, g + u * .87 + R @ V(0, .026, 0), .215, "prop", R); s.ring(g - u * .56, .034, .010, br, "prop", R=rot(X, 90)); return s
+
+def concetta():
+    s = Sculpt(height=1.60, shoulder=.225, hip=.115, arm=1.20, leg=1.12, spread=44, head=1.24); J = s.joints; H = J["hips"]
+    m = basics(s, (.84, .63, .51), (.23, .13, .22), (.55, .43, .38), (.42, .15, .20), bootkw=dict(top=.10, big=1.05), lips=(.66, .30, .30), iris=(.28, .20, .12), jaw=1.08, nose=1.35, brow=.9, old=1)
+    ap, sh, hr, gd, wd, rind, wax, rope, prl = s.mat(CREAM, CLOTH), s.mat((.62, .12, .20), CLOTH), s.mat((.80, .79, .78), HAIR), s.mat(GOLD, METAL), s.mat((.74, .54, .32), WOOD), s.mat((.95, .72, .24), LEATHER, rough=.42), s.mat((.70, .10, .08), LEATHER, rough=.4), s.mat((.62, .48, .28), CLOTH), s.mat((.95, .92, .86), GLASS, glow=.15)
+    s.torso(m["top"], chest=(.155, .175, .205), waist=(.150, .130, .185), hips=(.155, .120, .195), belly=1.12); s.arms(m["skin"]); c = J["head"] + V(.012, .115, 0) * 1.05; k = 1.05
+    for q, z in SIDES: sleeve(s, q, m["top"], 1.15, .092, .074, m["top"])
+    s.lathe(V(0, .24, 0), [(0, .300), (.20, .275), (.42, .235), (.60, .190), (.66, .165)], m["top"], "hips", folds=10, amp=.030, squash=(.98, 1.05), bone2=["skirt_f"])
+    apron(s, V(.012, .28, 0), [(0, .306), (.20, .284), (.40, .242), (.56, .205)], ap, wide=1.10, folds=6, amp=.020, squash=(.98, 1.05)); s.ball(J["spine"] + V(.055, .02, 0), V(.142, .165, .158), ap, "spine", .05); s.ball(J["chest"] + V(.052, .00, 0), V(.128, .120, .128), ap, "chest", .05); belt(s, ap, None, y=.05, r=.205, sq=(.93, 1.0)); s.flower = (ap, wax)
+    # shawl with a fringe
+    n = J["neck"]; prof = [(0, .300), (.08, .280), (.18, .205), (.25, .115)]; s.lathe(n + V(-.02, -.24, 0), prof, sh, "chest", thick=.014, folds=8, amp=.022, squash=(.92, 1.10), open_front=.32)
+    for i in range(30): t = .36 + (2 * np.pi - .72) * i / 29; p = n + V(-.02 + np.cos(t) * .300 * .92, -.235, np.sin(t) * .300 * 1.10); s.limb(p, p + V(np.cos(t) * .012, -.055, np.sin(t) * .012), .010, .006, sh, "chest", .004)
+    s.ball(n + V(.128, -.115, 0), V(.016, .030, .026), gd, "chest"); s.ball(n + V(.140, -.115, 0), V(.010, .017, .014), wax, "chest")
+    # hair in a bun, round glasses, earrings
+    s.ball(c + V(-.034, .046, 0), V(.128, .122, .120), hr, "head", .03); s.ball(c + V(.045, .115, 0), V(.082, .038, .092), hr, "head", .03); s.ball(c + V(-.095, .175, 0), V(.092, .082, .092), hr, "hair", .012); s.ring(c + V(-.080, .128, 0), .066, .014, sh, "hair", R=rot(Z, 28)); [s.limb(c + V(-.17, .16, z * .03), c + V(-.02, .20, -z * .08), .006, .006, gd, "hair") for z in (1, -1)]
+    for z in (1, -1): s.limb(c + V(.058, .085, .085 * z), c + V(.030, -.020, .112 * z), .022, .010, hr, "head", .02); s.ring(c + V(.128, .002, .042 * z), .034, .0052, gd, "head", R=rot(Z, 90)); s.limb(c + V(.124, .006, .074 * z), c + V(.0, .010, .118 * z), .0038, .0038, gd, "head"); s.ball(c + V(-.006, -.070, .116 * z), .014, gd, "head")
+    s.limb(c + V(.132, .006, .010), c + V(.132, .006, -.010), .0042, .0042, gd, "head"); [s.ball(n + V(.02 + .092 * np.cos(t), -.030 - .020 * np.cos(t), .092 * np.sin(t)), .0125, prl, "chest", .002) for t in np.linspace(-2.2, 2.2, 15)]
+    # the good cheese, roped to her back
+    b = J["chest"] + V(-.32, -.06, 0); R = rot(Z, 84); s.lathe(b, [(-.095, .325), (-.075, .350), (.075, .350), (.095, .325)], rind, "chest", R=R); s.lathe(b, [(-.103, .120), (-.090, .125)], wax, "chest", R=R); s.lathe(b, [(.090, .125), (.103, .120)], wax, "chest", R=R); [s.ring(b + R @ V(y, 0, 0) * 0 + R @ V(0, y, 0), .353, .010, rope, "chest", R=R) for y in (-.035, .035)]
+    for t in np.linspace(0, 2 * np.pi, 8, endpoint=False): u = R @ V(np.cos(t), 0, np.sin(t)); s.limb(b + u * .15 + R @ V(0, .098, 0), b + u * .32 + R @ V(0, .098, 0), .006, .010, rind, "chest", .004, cut=True)
+    for q, z in SIDES: s.limb(J["arm_" + q] + V(.10, .05, -.05 * z), b + V(.08, .16, .16 * z), .014, .014, rope, "chest"); s.limb(J["arm_" + q] + V(.10, .05, -.05 * z), J["spine"] + V(.0, -.02, .185 * z), .014, .014, rope, "chest")
+    g = grip(s); u = V(.96, .27, 0); u /= np.linalg.norm(u); s.limb(g - u * .16, g + u * .14, .026, .030, wax, "prop"); s.limb(g + u * .15, g + u * .80, .088, .088, wd, "prop", 0); [s.ring(g + u * x, .089, .008, gd, "prop", R=rot(Z, 105.7)) for x in (.20, .75)]; s.limb(g + u * .80, g + u * 1.00, .030, .026, wax, "prop"); s.ball(g + u * 1.02, .036, wax, "prop"); return s
+
+def nunzia():
+    s = Sculpt(height=1.76, shoulder=.188, hip=.098, arm=.90, leg=.95, spread=42, head=1.06); J = s.joints; H = J["hips"]
+    m = basics(s, (.74, .50, .37), (.06, .52, .50), (.13, .14, .20), (.93, .90, .84), lips=(.62, .24, .24), iris=(.36, .24, .10), jaw=.94, nose=1.02, bootkw=dict(top=.13, big=1.12))
+    og, wh, box, lid, hr, st, blk, lens, tail = s.mat((.98, .38, .10), CLOTH), s.mat(CREAM, CLOTH), s.mat(TOMATO, LEATHER, rough=.5), s.mat((.96, .92, .82), LEATHER, rough=.5), s.mat((.10, .05, .035), HAIR), s.mat(STEEL, METAL, rough=.22), s.mat((.09, .09, .10), LEATHER), s.mat((.98, .62, .16), GLASS, glow=.7), s.mat((1.0, .22, .10), GLOW, glow=2.6); shell = s.mat((.08, .66, .62), LEATHER, rough=.22)
+    s.torso(m["top"], chest=(.122, .160, .165), waist=(.108, .115, .130), hips=(.108, .100, .138)); s.arms(m["top"], r=(.074, .062, .060, .050)); c = J["head"] + V(.012, .112, 0) * 1.03
+    s.lathe(H + V(0, .02, 0), [(0, .150), (.05, .156), (.10, .148)], m["top"], "spine", thick=.016, folds=9, amp=.006, squash=(.90, 1.05)); s.slab(J["chest"] + V(.112, -.03, 0), V(.022, .17, .007), wh, "chest", bevel=.005); s.lathe(J["neck"] + V(0, -.055, 0), [(0, .108), (.075, .112)], m["top"], "chest", thick=.018, open_front=.45)
+    s.ring(J["chest"] + V(.0, -.015, 0), .150, .020, og, "chest", squash=(.86, 1.12)); s.ring(J["chest"] + V(.0, -.052, 0), .146, .009, wh, "chest", squash=(.86, 1.12))
+    for q, z in SIDES:
+        a, e, w = J["arm_" + q], J["fore_" + q], J["hand_" + q]; R = rot(X, -42 * z); s.ring(a + (e - a) * .55, .070, .012, og, "arm_" + q, R=R); s.ring(a + (e - a) * .68, .068, .007, wh, "arm_" + q, R=R); s.ring(e + (w - e) * .93, .050, .015, m["top"], "fore_" + q, .01, R=R); s.ball(w + (w - e) * .20, V(.036, .040, .034), blk, "hand_" + q, .02)
+        n, f = J["shin_" + q], J["foot_" + q]; s.ball(n + V(.052, .0, 0), V(.034, .070, .058), blk, "shin_" + q, .02); s.limb(J["leg_" + q] + V(-.01, -.04, .085 * z), n + V(-.005, .06, .055 * z), .010, .010, og, "leg_" + q); s.slab(f + V(.10, -.045, .040 * z), V(.05, .012, .014), og, "foot_" + q, bevel=.006)
+    # helmet with goggles pushed up, curls escaping at the back
+    s.ball(c + V(-.022, .042, 0), V(.158, .150, .146), shell, "head", .02); s.ball(c + V(.110, -.030, 0), V(.120, .110, .108), shell, "head", .02, cut=True); s.ball(c + V(.03, -.15, 0), V(.20, .10, .20), shell, "head", .02, cut=True); s.ring(c + V(-.02, .045, 0), .150, .010, wh, "head", R=rot(X, 90), squash=(1.05, 1.0)); s.slab(c + V(.118, .112, 0), V(.055, .010, .100), blk, "head", R=rot(Z, -22), bevel=.009)
+    s.ring(c + V(-.018, .100, 0), .140, .016, blk, "head", R=rot(Z, 12), squash=(1.05, 1.0)); [s.ball(c + V(.128, .142, .048 * z), V(.026, .036, .044), blk, "head", .01) or s.ball(c + V(.144, .146, .048 * z), V(.018, .027, .034), lens, "head", .002) for z in (1, -1)]
+    r = np.random.default_rng(4)
+    for i in range(20): t = np.pi + (r.random() - .5) * 2.5; y = -.05 - r.random() * .20; q = c + V(-.01 + np.cos(t) * .125, y, np.sin(t) * .125); s.ball(q, V(.042, .040, .042) * (1 - .2 * r.random()), hr, "hair" if y < -.10 else "head", .012)
+    [s.ball(c + V(.050, -.045 - .030 * i, z * (.094 + .006 * i)), .023, hr, "head", .010) for i in range(3) for z in (1, -1)]
+    # the box: dinner for somebody, still hot
+    b = J["chest"] + V(-.33, .03, 0); s.slab(b, V(.180, .205, .215), box, "chest", bevel=.030); s.slab(b + V(0, .205, 0), V(.192, .030, .227), lid, "chest", bevel=.020); s.slab(b + V(-.180, .02, 0), V(.008, .110, .130), lid, "chest", bevel=.006); [s.slab(b + V(-.186, -.135, z * .13), V(.010, .020, .045), tail, "chest", bevel=.006) for z in (1, -1)]
+    s.ball(b + V(-.188, .035, 0), V(.008, .070, .080), og, "chest", .002); [s.ball(b + V(-.194, .035 + y, z), V(.008, .016, .017), box, "chest", .002) for y, z in ((.02, .03), (-.02, -.02), (.03, -.035), (-.035, .03))]; [s.slab(b + V(0, .0, z * .218), V(.13, .018, .006), wh, "chest", bevel=.004) for z in (1, -1)]
+    for q, z in SIDES: s.limb(J["arm_" + q] + V(.055, .045, -.055 * z), b + V(.16, .10, .10 * z), .018, .018, blk, "chest"); s.limb(J["arm_" + q] + V(.055, .045, -.055 * z), J["spine"] + V(.03, .0, .125 * z), .016, .016, blk, "chest")
+    for q, z in SIDES:
+        g = grip(s, q); B = "prop" if q == "r" else "hand_l"; s.limb(g + V(-.10, 0, 0), g + V(.10, .01, 0), .020, .017, og, B); s.limb(g + V(.10, .01, 0), g + V(.26, .03, 0), .012, .012, st, B); C = g + V(.31, .035, 0); s.lathe(C, [(-.010, .155), (0, .168), (.010, .155)], st, B, R=rot(X, 90)); s.lathe(C, [(-.022, .034), (.022, .034)], og, B, R=rot(X, 90))
     return s
 
-HEROES = dict(brannoc=brannoc, ondra=ondra, kessa=kessa, hobb=hobb, iveth=iveth, quill=quill, tamsin=tamsin, fenwick=fenwick, maren=maren, osk=osk)
+def ciuccio():
+    s = Sculpt(); J = s.joints; J.update(hips=V(-.50, 1.02, 0), spine=V(-.18, 1.05, 0), chest=V(.20, 1.08, 0), neck=V(.44, 1.22, 0), head=V(.76, 1.62, 0), hair=V(.74, 1.80, 0), prop=V(.98, 1.50, 0), float=V(0, 1.1, 0))
+    for q, z in SIDES: J.update({"arm_" + q: V(.28, .98, .16 * z), "fore_" + q: V(.32, .57, .17 * z), "hand_" + q: V(.27, .16, .17 * z), "leg_" + q: V(-.56, .97, .16 * z), "shin_" + q: V(-.48, .61, .19 * z), "foot_" + q: V(-.65, .29, .18 * z)})
+    J.update(cape1=V(-.10, 1.34, 0), cape2=V(-.40, 1.30, 0), cape3=V(-.78, 1.12, 0), skirt_f=V(.2, .9, 0), skirt_b=V(-.68, 1.06, 0))
+    fur, pale, dark, hoof, eye, pink, straw, red, wicker, lem, tom, leaf, wh, gd, tooth = s.mat((.43, .37, .33), HAIR), s.mat((.86, .80, .71), HAIR), s.mat((.13, .10, .09), HAIR), s.mat((.12, .10, .09), LEATHER), s.mat((.03, .02, .02), LEATHER, rough=.10), s.mat((.72, .46, .42), SKIN), s.mat((.93, .74, .34), CLOTH, rough=.8), s.mat(TOMATO, CLOTH), s.mat((.60, .40, .20), WOOD), s.mat(LEMON, LEATHER, rough=.45), s.mat((.86, .12, .06), LEATHER, rough=.25), s.mat(BASIL, CLOTH), s.mat(CREAM, CLOTH), s.mat(GOLD, METAL), s.mat((.93, .88, .74), STONE, rough=.4)
+    s.limb(J["hips"], J["spine"], .245, .255, fur, "hips", .10); s.limb(J["spine"], J["chest"] + V(.10, .02, 0), .255, .235, fur, "chest", .10); s.ball(J["spine"] + V(0, -.12, 0), V(.33, .19, .20), pale, "spine", .06)
+    s.limb(J["neck"] - V(.14, .10, 0), J["head"] - V(.10, .06, 0), .185, .118, fur, "neck", .08, bone2="head")
+    for i in range(11): f = i / 10; p = J["neck"] * (1 - f) + (J["head"] - V(.09, .02, 0)) * f; s.ball(p + V(-.135 + .03 * f, .115, .012 * np.sin(i * 2.5)), V(.040, .070, .026), dark, "neck" if i < 8 else "head", .02, R=rot(Z, 35))
+    for q, z in SIDES:
+        a, e, w = J["arm_" + q], J["fore_" + q], J["hand_" + q]; s.limb(a + V(0, .05, -.01 * z), e, .118, .060, fur, "arm_" + q, .07); s.limb(e, w, .056, .042, fur, "fore_" + q, .04); s.ball(e, V(.060, .064, .056), fur, "fore_" + q, .03); s.limb(w, w + V(.05, -.08, 0), .050, .058, pale, "hand_" + q, .03); s.lathe(w + V(.065, -.155, 0), [(0, .074), (.085, .052)], hoof, "hand_" + q, squash=(1.15, .88))
+        a, n, f = J["leg_" + q], J["shin_" + q], J["foot_" + q]; s.limb(a + V(.02, .05, -.01 * z), n, .165, .084, fur, "leg_" + q, .08); s.limb(n, f, .076, .050, fur, "shin_" + q, .05); s.limb(f, f + V(.06, -.19, 0), .048, .052, pale, "foot_" + q, .03); s.lathe(f + V(.085, -.29, 0), [(0, .074), (.10, .052)], hoof, "foot_" + q, squash=(1.15, .88))
+    # head: long face, pale nose, lids at half mast
+    h = J["head"]; s.ball(h + V(-.01, .01, 0), V(.155, .130, .115), fur, "head", .05); s.limb(h + V(.06, -.02, 0), h + V(.24, -.115, 0), .096, .080, fur, "head", .05); s.ball(h + V(.285, -.135, 0), V(.098, .080, .086), pale, "head", .035); s.limb(h + V(.06, -.12, 0), h + V(.27, -.205, 0), .060, .044, pale, "prop", .03); s.limb(h + V(.285, -.192, .045), h + V(.285, -.192, -.045), .013, .013, tooth, "head", .004)
+    [s.ball(h + V(.365, -.115, .038 * z), V(.018, .015, .013), hoof, "head", .006) for z in (1, -1)]
+    for z in (1, -1):
+        s.ball(h + V(.090, .036, .080 * z), V(.052, .050, .036), pale, "head", .02); s.ball(h + V(.104, .032, .096 * z), .029, eye, "head", .002); s.ball(h + V(.098, .056, .094 * z), V(.040, .021, .036), fur, "head", .004, rot(X, 10 * z)); s.ball(h + V(.120, .036, .118 * z), .006, tooth, "head", .001)
+        o = h + V(-.045, .085, .070 * z); t = h + V(-.13, .44, .200 * z); s.limb(o, (o + t) / 2 + V(.02, 0, .03 * z), .038, .060, fur, "hair", .03, flat=(1, 1, 1)); s.limb((o + t) / 2 + V(.02, 0, .03 * z), t, .058, .012, fur, "hair", .03); s.limb(o + (t - o) * .22 + V(.040, 0, .026 * z), o + (t - o) * .80 + V(.034, 0, .022 * z), .034, .012, pink, "hair", .01); s.ball(t, V(.018, .035, .018), dark, "hair", .01)
+    # straw hat between the ears, with a red band and a lemon
+    R = rot(Z, -10); hc = h + V(-.015, .125, 0); s.lathe(hc, [(-.006, .250), (.004, .240), (.012, .120)], straw, "head", R=R, squash=(1.12, .62)); s.lathe(hc, [(0, .100), (.09, .092), (.125, .062), (.135, .02)], straw, "head", R=R, squash=(1.05, .80)); s.lathe(hc, [(.010, .106), (.042, .102)], red, "head", R=R, thick=.007, squash=(1.05, .80)); s.ball(hc + V(.105, .050, .040), V(.040, .032, .032), lem, "head"); s.ball(hc + V(.085, .070, .075), V(.040, .010, .020), leaf, "head")
+    # blanket, collar with pompoms and a bell, two baskets of the best
+    for i in range(7): x = -.36 + i * .065; s.ring(V(x, 1.055, 0), .262, .036, (red, wh, leaf, wh, red, wh, leaf)[i], "spine", R=rot(Z, 90), k=.012, squash=(1.0, 1.0))
+    s.ring(J["neck"] + V(.02, .02, 0), .190, .032, red, "neck", R=rot(Z, 48)); [s.ball(J["neck"] + rot(Z, 48) @ V(np.cos(a) * .215, -.02, np.sin(a) * .215) + V(.02, .02, 0), .040, (lem, leaf, wh)[i % 3], "neck", .004) for i, a in enumerate(np.linspace(0, 6.28, 10)[:-1])]; s.lathe(J["neck"] + V(.24, -.20, 0), [(-.045, .060), (0, .048), (.045, .028), (.055, .010)], gd, "neck")
+    r = np.random.default_rng(6)
+    for z, fruit in ((1, lem), (-1, tom)):
+        B = V(-.16, .985, .385 * z); s.lathe(B, [(-.17, .125), (0, .165), (.13, .175)], wicker, "spine", squash=(1.25, .80)); [s.ring(B + V(0, y, 0), q, .012, wicker, "spine", squash=(1.25, .80)) for y, q in ((-.15, .132), (-.08, .150), (0, .167), (.07, .173), (.13, .178))]; s.limb(B + V(0, .13, -.10 * z), V(-.16, 1.335, 0), .022, .022, hoof, "spine")
+        [s.ball(B + V(x, .155 + .035 * r.random(), zz), V(.060, .048, .048) if fruit == lem else V(.054, .047, .054), fruit, "spine", .002, R=rot(Y, 60 * r.random())) for x in (-.13, -.04, .05, .14) for zz in (-.055, .055)]; [s.ball(B + V(x, .205, zz), V(.050, .008, .022), leaf, "spine", .002, R=rot(Y, a) @ rot(Z, 15)) for x, zz, a in ((-.08, .02, 30), (.09, -.02, 110), (.01, .05, 70))]
+    s.limb(J["skirt_b"] + V(-.04, .04, 0), J["skirt_b"] + V(-.16, -.30, 0), .034, .020, fur, "skirt_b", .03); [s.ball(J["skirt_b"] + V(-.165 - .01 * i, -.33 - i * .05, .01 * (-1) ** i), V(.034, .055, .032), dark, "skirt_b", .02) for i in range(3)]; return s
+
+def fiammetta():
+    s = Sculpt(height=1.90, shoulder=.186, hip=.105, arm=.94, spread=44, head=1.06); J = s.joints; n = J["neck"]
+    sk, gn, gn2, hr, gd, gl, wh, ros, blk = s.mat((.88, .69, .59), SKIN), s.mat((.50, .045, .11), CLOTH, rough=.55), s.mat((.80, .10, .17), CLOTH, rough=.45), s.mat((.075, .04, .035), HAIR), s.mat(GOLD, METAL), s.mat((1.0, .88, .66), GLASS, glow=1.1), s.mat((.95, .91, .85), CLOTH, rough=.5), s.mat((.95, .22, .26), CLOTH), s.mat((.05, .03, .04), CLOTH)
+    s.face(sk, lips=(.76, .06, .10), iris=(.20, .34, .16), jaw=1.0, nose=1.08, brow=1.05); s.hand("r", wh, False); s.hand("l", wh, False); s.torso(gn, chest=(.140, .165, .180), waist=(.100, .115, .120), hips=(.125, .110, .150)); s.arms(sk); c = J["head"] + V(.012, .112, 0) * 1.03
+    s.ball(J["chest"] + V(.048, .11, 0), V(.110, .085, .142), sk, "chest", .04); [s.ball(J["chest"] + V(.082, .015, .062 * z), V(.078, .080, .078), gn, "chest", .03) for z in (1, -1)]
+    # a gown that needs its own dressing room
+    s.lathe(V(0, .015, 0), [(0, .540), (.08, .500), (.30, .395), (.60, .270), (.86, .170), (1.00, .125)], gn, "hips", folds=13, amp=.055, squash=(1.0, 1.0), bone2=["skirt_f"]); s.lathe(V(-.02, .10, 0), [(0, .555), (.10, .500), (.36, .385), (.66, .255), (.90, .160)], gn2, "hips", thick=.010, folds=9, amp=.060, open_front=.60, seed=2, bone2=["skirt_b"])
+    [s.lathe(V(0, y, 0), [(0, r), (.034, r - .014)], gd, "skirt_f", thick=.010, folds=13, amp=0) for y, r in ((.02, .560),)]; s.lathe(V(-.02, .10, 0), [(0, .568), (.030, .553)], gd, "skirt_b", thick=.009, folds=9, amp=.060, open_front=.60, seed=2); [s.ball(V(.42 - .28 * (y - .2), y, 0) + V(.02, 0, 0), V(.030, .038, .044), ros, "skirt_f", .004) for y in (.30, .46, .62)]
+    s.lathe(J["hips"] + V(0, .06, 0), [(-.030, .142), (.030, .130)], gd, "hips", thick=.012, squash=(.88, 1.0)); s.ball(J["hips"] + V(.128, .06, 0), V(.018, .034, .030), gl, "hips")
+    # feather boa and pearls
+    for i in range(26): t = .55 + (2 * np.pi - 1.10) * i / 25; s.ball(n + V(-.02 + np.cos(t) * .175, -.075 - .055 * np.cos(t) + .012 * np.sin(i * 2.3), np.sin(t) * .225), V(.060, .055, .060), gn2 if i % 2 else ros, "chest", .012)
+    for z in (1, -1): [s.ball(n + V(.128 + .008 * i, -.13 - i * .060, z * (.118 - .006 * i)), V(.046, .046, .046), ros if i % 2 else gn2, "chest", .012) for i in range(6)]
+    [s.ball(n + V(.006 + .076 * np.cos(t), -.016 - .024 * np.cos(t), .076 * np.sin(t)), .0125, gl, "chest", .002) for t in np.linspace(-2.3, 2.3, 15)]; s.ball(n + V(.108, -.085, 0), V(.012, .026, .018), gl, "chest")
+    for q, z in SIDES: a, e, w = J["arm_" + q], J["fore_" + q], J["hand_" + q]; s.limb(a + (e - a) * .55, e, .058, .052, wh, "arm_" + q, .02); s.limb(e, w, .052, .040, wh, "fore_" + q, .02); s.ring(a + (e - a) * .55, .058, .008, gd, "arm_" + q, R=rot(X, -44 * z)); s.ring(e + (w - e) * .88, .044, .010, gd, "fore_" + q, R=rot(X, -44 * z)); s.ball(a + V(0, .010, .02 * z), V(.095, .085, .090), gn2, "arm_" + q, .03)
+    # hair piled up like a wedding cake, tiara, roses
+    s.ball(c + V(-.030, .045, 0), V(.122, .118, .112), hr, "head", .03); s.ball(c + V(-.050, .175, 0), V(.130, .105, .128), hr, "hair", .035); s.ball(c + V(-.070, .285, 0), V(.092, .080, .092), hr, "hair", .03); [s.ball(c + V(-.04 + .115 * np.cos(a), .135, .115 * np.sin(a)), V(.042, .036, .042), hr, "head", .012) for a in np.linspace(0, 6.28, 10)[:-1]]
+    for z in (1, -1): [s.ball(c + V(.022 - .012 * i, -.02 - i * .046, z * (.104 + .004 * i)), .023 - .002 * i, hr, "head", .010) for i in range(5)]; s.limb(c + V(-.006, -.052, .106 * z), c + V(-.006, -.115, .108 * z), .007, .013, gl, "head")
+    s.ring(c + V(-.02, .110, 0), .124, .010, gd, "head", R=rot(Z, -12)); [s.limb(c + V(.098 - .10 * abs(t) ** 2, .128 - .02 * abs(t), .112 * np.sin(t)), c + V(.104 - .10 * abs(t) ** 2, .225 - .06 * abs(t), .118 * np.sin(t)), .012, .003, gd, "head", .004) or s.ball(c + V(.108 - .10 * abs(t) ** 2, .165 - .03 * abs(t), .114 * np.sin(t)), .013, gl, "head", .002) for t in np.linspace(-1.1, 1.1, 7)]; [s.ball(c + V(-.02 + .13 * np.cos(a), .235 + .02 * np.sin(3 * a), .13 * np.sin(a)), V(.038, .034, .038), ros, "hair", .006) for a in (.9, 2.6, 4.0)]
+    s.ball(c + V(.088, -.044, .048), .0055, blk, "head", .001)
+    # drops from the chandelier she has not finished with
+    for i in range(9):
+        t = i * 2 * np.pi / 9 + .2; p = V(np.cos(t) * .74, 1.30 + .24 * np.sin(i * 2.3), np.sin(t) * .74); q = .10 + .03 * np.cos(i * 2); s.lathe(p, [(-q * 1.4, .004), (-q * .4, .046), (0, .038), (q * .7, .008)], gl, "float"); s.ring(p + V(0, q * .82, 0), .014, .005, gd, "float", R=rot(X, 90)); s.limb(p + V(0, q * .7, 0), p + V(0, q * .75, 0), .010, .010, gd, "float")
+    g = grip(s)
+    for i in range(11): a = np.radians(-62 + i * 14.4 + 45); d = V(np.cos(a), np.sin(a), 0); s.limb(g - V(.02, .03, 0), g + d * .15, .006, .008, gd, "prop", .002); s.limb(g + d * .13, g + d * .42, .012, .050, gn2 if i % 2 else gn, "prop", .006, flat=(1, 1, 5)); s.ball(g + d * .455, V(.030, .030, .013), gd if i % 2 else ros, "prop", .004)
+    return s
+
+def pasquale():
+    s = Sculpt(height=1.98, shoulder=.192, hip=.095, arm=.94, leg=.90, spread=40, head=1.02); J = s.joints; H = J["hips"]; n = J["neck"]
+    m = basics(s, (.80, .58, .45), (.075, .07, .11), (.12, .12, .16), (.08, .06, .06), lips=(.56, .29, .25), iris=(.22, .15, .08), nose=1.60, jaw=.94, brow=1.35, old=1)
+    wh, gd, pa, hr, red, sil, nib, blk, inkm = s.mat((.96, .95, .92), CLOTH), s.mat(GOLD, METAL), s.mat((.97, .94, .84), CLOTH, rough=.8), s.mat((.045, .04, .05), HAIR, rough=.35), s.mat((.72, .08, .09), CLOTH), s.mat((.66, .52, .22), CLOTH, rough=.45), s.mat((1.0, .80, .36), METAL, rough=.18, glow=.8), s.mat((.035, .035, .05), LEATHER, rough=.12), s.mat((.36, .44, 1.0), GLOW, glow=3.4)
+    s.torso(m["top"], chest=(.120, .165, .165), waist=(.098, .12, .128), hips=(.108, .10, .135)); s.arms(m["top"], r=(.076, .066, .066, .062)); c = J["head"] + V(.012, .115, 0) * 1.02
+    # the gown: wide, black, swishes on purpose
+    s.lathe(V(-.02, .20, 0), [(0, .390), (.25, .315), (.55, .225), (.85, .165), (1.12, .150)], m["top"], "hips", thick=.012, folds=11, amp=.050, open_front=.42, squash=(1.0, 1.08), bone2=["skirt_b"]); s.lathe(n + V(-.01, -.30, 0), [(0, .250), (.12, .225), (.24, .150), (.31, .105)], m["top"], "chest", thick=.014, folds=9, amp=.020, squash=(.92, 1.12), open_front=.45)
+    for z in (1, -1): s.limb(n + V(.085, -.03, .055 * z), J["spine"] + V(.128, .06, .082 * z), .022, .026, sil, "chest", .01, flat=(1.6, 1, 1)); s.limb(J["spine"] + V(.128, .06, .082 * z), H + V(.165, -.10, .110 * z), .026, .026, sil, "spine", .01, flat=(1.6, 1, 1))
+    # white bands at the throat, gold cords on the shoulder
+    s.ball(n + V(.088, -.045, 0), V(.034, .040, .052), wh, "chest", .02); [s.slab(n + V(.128 + .012 * i, -.13 - .048 * i, 0), V(.012, .050, .052 - .004 * i), wh, "chest", R=rot(Z, 8), bevel=.010) for i in range(3)]; s.ball(J["chest"] + V(.05, .06, 0), V(.082, .140, .086), wh, "chest", .03)
+    for z in (1, -1): o = J["arm_r"] * V(1, 1, z) + V(.02, .070, -.02 * z); s.ball(o, V(.062, .022, .055), gd, "chest", .01); [s.limb(o + V(.03 + .012 * i, -.01, .010 * i * z), o + V(.095 + .010 * i, -.20 - .022 * i, .010 * i * z), .007, .010, gd, "chest", .004) for i in range(4)]
+    for q, z in SIDES: e, w = J["fore_" + q], J["hand_" + q]; d = (w - e) / np.linalg.norm(w - e); u = np.cross(d, V(1, 0, 0)); u /= np.linalg.norm(u); R = np.stack([np.cross(-d, u), -d, u], 1); s.lathe(w + d * .00, [(0, .135), (.12, .090), (.26, .060)], m["top"], "fore_" + q, R=R, thick=.010, folds=6, amp=.018); s.ring(w - d * .02, .044, .014, wh, "fore_" + q, .01, R=R)
+    # slicked hair, a pencil moustache, half-moon glasses down the nose
+    s.ball(c + V(-.036, .040, 0), V(.112, .106, .100), hr, "head", .02); s.ball(c + V(.022, .108, 0), V(.082, .030, .078), hr, "head", .03); s.limb(c + V(.082, .092, 0), c + V(.02, .125, 0), .012, .020, hr, "head", .02); s.ball(c + V(-.128, -.052, 0), V(.036, .040, .052), hr, "hair", .03); moustache(s, c, hr, .72, .5)
+    for z in (1, -1): s.limb(c + V(.040, .02, .092 * z), c + V(.040, -.058, .090 * z), .017, .008, hr, "head", .015); s.ring(c + V(.128, -.016, .034 * z), .025, .0050, gd, "head", R=rot(Z, 90)); s.limb(c + V(.122, -.012, .058 * z), c + V(-.005, .006, .098 * z), .0036, .0036, gd, "head"); s.limb(c + V(.112, .046, .014 * z), c + V(.082, .060, .064 * z), .010, .006, hr, "head", .004)
+    s.limb(c + V(.133, -.012, .010), c + V(.133, -.012, -.010), .004, .004, gd, "head")
+    for i in range(9): t = i * 2 * np.pi / 9; q = .62 + .09 * (i % 3); p = V(np.cos(t) * q, .98 + .17 * (i % 4), np.sin(t) * q); R = rot(Y, -np.degrees(t) + 25) @ rot(Z, 20 * np.sin(i * 2)) @ rot(X, 14 * np.cos(i * 3)); s.slab(p, V(.011, .125, .092), pa, "float", R=R, bevel=.003, bend=.030); [s.slab(p + R @ V(.012, y, -.008), V(.004, .006, .060 - .02 * (y < -.02)), m["top"], "float", R=R, bevel=.002) for y in (.075, .045, .015, -.015)]; s.ball(p + R @ V(.014, -.075, .045), V(.012, .022, .022), red, "float", .002, R=R)
+    s.slab(H + V(-.02, -.10, .205), V(.125, .090, .032), s.mat((.40, .20, .10), LEATHER), "hips", bevel=.014); s.slab(H + V(-.02, -.10, .238), V(.022, .016, .006), gd, "hips", bevel=.004); s.ring(H + V(-.02, .002, .205), .034, .009, blk, "hips", R=rot(X, 90))
+    # a fountain pen as tall as he is
+    g = grip(s); s.limb(g + V(0, -.86, 0), g + V(0, .56, 0), .026, .032, blk, "prop"); s.ball(g + V(0, -.87, 0), V(.028, .040, .028), gd, "prop"); [s.ring(g + V(0, y, 0), .030, .009, gd, "prop") for y in (-.55, -.50, .14, .54)]; s.limb(g + V(.036, -.52, 0), g + V(.044, -.20, 0), .009, .012, gd, "prop"); s.lathe(g + V(0, .56, 0), [(0, .034), (.08, .040), (.12, .030)], blk, "prop")
+    s.limb(g + V(0, .66, 0), g + V(0, .80, 0), .030, .056, nib, "prop", .01, flat=(1.8, 1, 1)); s.limb(g + V(0, .80, 0), g + V(0, 1.06, 0), .056, .005, nib, "prop", .01, flat=(1.8, 1, 1)); [s.ball(g + V(x, .80, 0), V(.012, .017, .013), inkm, "prop", .001) or s.limb(g + V(x, .82, 0), g + V(x * .3, 1.04, 0), .0045, .003, inkm, "prop", .001) for x in (.030, -.030)]; s.ball(g + V(0, 1.10, 0), V(.022, .032, .022), inkm, "prop", .004); return s
+
+def carmela():
+    s = Sculpt(height=1.80, shoulder=.186, hip=.102, arm=.92, leg=1.06, spread=40, head=1.04); J = s.joints; H = J["hips"]; J["float"] = V(.40, .15, .03)
+    m = basics(s, (.76, .53, .39), (.97, .78, .10), (.08, .34, .22), (.10, .10, .12), lips=(.62, .28, .26), iris=(.30, .20, .10), nose=1.02, jaw=.98, bootkw=dict(top=.05, big=1.10))
+    wh, grn, hr, tape, leather, patch, gd, stud = s.mat((.95, .94, .90), CLOTH), m["pants"], s.mat((.085, .045, .03), HAIR), s.mat(TOMATO, CLOTH), s.mat((.94, .93, .90), LEATHER, rough=.38), s.mat((.05, .05, .07), LEATHER, rough=.38), s.mat(GOLD, METAL), s.mat((.98, .36, .12), LEATHER)
+    s.torso(m["top"], chest=(.116, .160, .168), waist=(.098, .118, .126), hips=(.108, .10, .140)); s.arms(m["skin"]); c = J["head"] + V(.012, .112, 0) * 1.02
+    for q, z in SIDES:
+        sleeve(s, q, m["top"], .62, .088, .092, wh); a, k, f = J["leg_" + q], J["shin_" + q], J["foot_" + q]; s.limb(a + V(0, .02, 0), a + (k - a) * .52, .122, .126, grn, "leg_" + q, .05); s.ring(a + (k - a) * .52, .122, .010, wh, "leg_" + q, R=rot(X, 0)); s.limb(a + (k - a) * .58, k + V(.004, .0, 0), .088, .068, m["skin"], "leg_" + q, .03); s.ball(k + V(.030, .005, 0), V(.050, .058, .054), m["skin"], "shin_" + q, .03)
+        s.limb(k + (f - k) * .20, f + V(0, .02, 0), .070, .052, wh, "shin_" + q, .03); [s.ring(k + (f - k) * t, .071 - .006 * i, .012, grn, "shin_" + q) for i, t in enumerate((.20, .27))]; s.ball(k + (f - k) * .55 + V(.045, 0, 0), V(.024, .095, .040), wh, "shin_" + q, .02); [s.limb(f + V(.075 + i * .026, .012 - i * .012, -.022), f + V(.075 + i * .026, .012 - i * .012, .022), .006, .006, stud, "foot_" + q) for i in range(3)]
+        e, w = J["fore_" + q], J["hand_" + q]; s.ring(e + (w - e) * .90, .044, .017, tape if q == "l" else wh, "fore_" + q, .01, R=rot(X, -40 * z))
+    s.ball(H + V(0, .0, 0), V(.128, .118, .162), grn, "hips", .05); s.ring(H + V(0, .085, 0), .130, .014, wh, "hips", squash=(.90, 1.06)); s.ring(J["neck"] + V(.006, -.030, 0), .070, .015, wh, "chest", R=rot(Z, -14)); a, e = J["arm_l"], J["fore_l"]; s.ring(a + (e - a) * .42, .094, .020, tape, "arm_l", R=rot(X, 40))
+    [s.ring(J["chest"] + V(-.118, y, 0), .036, .013, wh, "chest", R=rot(Z, 90)) for y in (.050, -.028)]; s.ball(J["chest"] + V(.108, .07, -.062), V(.014, .030, .026), tape, "chest")
+    # headband and a long braid
+    s.ball(c + V(-.036, .036, 0), V(.112, .110, .104), hr, "head", .03); s.ball(c + V(.030, .108, 0), V(.072, .028, .076), hr, "head", .03); s.lathe(c + V(-.012, .072, 0), [(-.016, .116), (.016, .113)], tape, "head", thick=.010, R=rot(Z, -10), squash=(1.0, .95)); P = [c + V(-.13, .06, 0), c + V(-.24, .01, .01), c + V(-.30, -.12, .02), c + V(-.31, -.27, .03), c + V(-.28, -.41, .03)]
+    for i in range(4): [s.ball(P[i] + (P[i + 1] - P[i]) * f + V(0, 0, .014 * (-1) ** j), V(.058, .050, .056) * (1 - .13 * i), hr, "hair", .016) for j, f in enumerate((0, .5))]
+    s.ring(P[0] + V(-.03, -.01, 0), .040, .014, tape, "hair", R=rot(Z, 70)); s.ring(P[4] + V(0, .02, 0), .026, .011, tape, "hair"); s.limb(P[4], P[4] + V(.02, -.09, 0), .034, .008, hr, "hair", .01); [s.limb(c + V(.064, .062, .072 * z), c + V(.052, -.045, .094 * z), .015, .005, hr, "head", .015) for z in (1, -1)]
+    # the ball, never far from her foot
+    o = J["float"]; R0 = .150; s.ball(o, R0, leather, "float"); g = (1 + 5 ** .5) / 2
+    for v in [(0, a, b * g) for a in (1, -1) for b in (1, -1)] + [(a, b * g, 0) for a in (1, -1) for b in (1, -1)] + [(b * g, 0, a) for a in (1, -1) for b in (1, -1)]: d = rot((1, 1, 0), 20) @ V(*v); d /= np.linalg.norm(d); u = np.cross(d, V(.3, .9, .2)); u /= np.linalg.norm(u); s.ball(o + d * (R0 - .004), V(.052, .009, .052), patch, "float", .002, R=np.stack([u, d, np.cross(u, d)], 1))
+    return s
+
+def gaetano():
+    s = Sculpt(height=1.72, shoulder=.240, hip=.125, arm=1.25, leg=1.22, spread=42, head=1.14); J = s.joints; H = J["hips"]; n = J["neck"]
+    m = basics(s, (.72, .47, .35), (.98, .72, .08), (.14, .20, .34), (.12, .26, .22), lips=(.58, .30, .26), iris=(.22, .42, .55), nose=1.65, jaw=1.12, brow=1.35, old=1, bootkw=dict(top=.36, big=1.12))
+    sw, bd, cap, wd, iron, em, tube, blue, grn, rope, fish, gd, blk = s.mat((.92, .91, .87), CLOTH), s.mat((.91, .90, .87), HAIR), s.mat((.62, .10, .10), CLOTH), s.mat((.50, .32, .17), WOOD), s.mat(IRON, METAL), s.mat((1.0, .62, .18), GLOW, glow=6.0), s.mat((.84, .12, .10), LEATHER, rough=.5), s.mat((.10, .26, .66), LEATHER, rough=.5), s.mat((.10, .50, .24), LEATHER, rough=.5), s.mat((.70, .58, .38), CLOTH), s.mat((.62, .70, .78), METAL, rough=.28), s.mat(GOLD, METAL), s.mat(INK, LEATHER)
+    s.torso(m["top"], chest=(.155, .180, .205), waist=(.150, .140, .180), hips=(.155, .120, .185), belly=1.22); s.arms(sw, r=(.070, .060, .058, .050)); c = J["head"] + V(.013, .115, 0) * 1.09; s.stripe = (sw, (.12, .22, .46))
+    s.lathe(H + V(0, -.34, 0), [(0, .275), (.2, .245), (.42, .205)], m["top"], "hips", thick=.014, folds=6, amp=.024, open_front=.32, bone2=["skirt_b"]); s.ball(J["chest"] + V(.062, .075, 0), V(.110, .110, .088), sw, "chest", .03); belt(s, m["boot"], gd, y=.02, r=.226, sq=(.92, 1.0)); [s.ball(J["spine"] + V(.205 - .01 * i, .12 - i * .10, .04), .015, gd, "spine", .002) for i in range(2)]
+    for q, z in SIDES: sleeve(s, q, m["top"], .60, .100, .090, m["top"]); e, w = J["fore_" + q], J["hand_" + q]; s.ring(e + (w - e) * .93, .054, .015, sw, "fore_" + q, .01, R=rot(X, -40 * z))
+    s.lathe(n + V(0, -.05, 0), [(0, .145), (.06, .130), (.12, .122)], m["top"], "chest", thick=.018, open_front=.55)
+    # white beard, wool cap that has been to sea
+    for i in range(21): t = (i / 20 - .5) * 2.6; o = c + V(.060 + .044 * np.cos(t), -.080, .100 * np.sin(t)); L = .25 - .07 * abs(t) + .03 * np.sin(i * 2.2); s.limb(o, o + V(.040 * np.cos(t), -L * .55, .012 * np.sin(t * 2)), .034, .028, bd, "head", .018); s.limb(o + V(.040 * np.cos(t), -L * .55, .012 * np.sin(t * 2)), o + V(.020 * np.cos(t), -L, .01 * np.sin(i)), .026, .004, bd, "head", .014)
+    moustache(s, c * 1.0 + V(.004, 0, 0), bd, 1.15, .1); [s.limb(c + V(.122, .042, .014 * z), c + V(.090, .046, .074 * z), .017, .009, bd, "head", .006) or s.limb(c + V(.03, .02, .108 * z), c + V(.045, -.09, .100 * z), .028, .024, bd, "head", .02) for z in (1, -1)]
+    R = rot(Z, 12); hc = c + V(-.014, .064, 0); s.lathe(hc, [(-.012, .136), (.040, .138)], cap, "head", R=R, thick=.018); s.lathe(hc, [(.0, .130), (.10, .120), (.17, .082), (.20, .03)], cap, "head", R=R); s.ball(hc + R @ V(-.01, .215, 0), .046, sw, "hair", .01)
+    # crate of rockets on his back, one of them lit
+    b = J["chest"] + V(-.34, -.10, 0); [s.slab(b + V(0, y, 0), V(.155, .040, .240), wd, "chest", bevel=.008) for y in (-.15, -.06, .03)]; [s.slab(b + V(x, -.06, z), V(.018, .145, .020), wd, "chest", bevel=.006) for x in (-.155, .155) for z in (-.22, .22)]; s.slab(b + V(-.165, -.06, 0), V(.006, .070, .100), tube, "chest", bevel=.004)
+    for i, (x, z, h, M) in enumerate(((-.07, -.15, .30, tube), (.05, -.08, .40, blue), (-.08, .0, .47, m["top"]), (.06, .07, .35, grn), (-.05, .15, .42, tube))): p = b + V(x, .05, z); q = p + V(-.05, h, z * .20); s.limb(p, q, .046, .046, M, "chest", 0); u = (q - p) / np.linalg.norm(q - p); [s.ring(p + u * h * f, .046, .010, sw, "chest", R=rot(Z, 7)) for f in (.55, .75)]; s.limb(q, q + u * .12, .060, .003, cap if M != tube else blue, "chest", 0)
+    s.limb(b + V(-.06, .20, .22), b + V(-.10, .33, .27), .007, .006, rope, "chest"); s.ball(b + V(-.105, .345, .272), .026, em, "chest")
+    for q, z in SIDES: s.limb(J["arm_" + q] + V(.10, .06, -.05 * z), b + V(.14, .06, .16 * z), .020, .020, m["boot"], "chest"); s.limb(J["arm_" + q] + V(.10, .06, -.05 * z), J["spine"] + V(.03, .0, .195 * z), .018, .018, m["boot"], "chest")
+    # supper on the belt
+    f = H + V(.03, -.13, .255); s.limb(f + V(0, .10, 0), f + V(0, -.10, 0), .024, .046, fish, "hips", .02, flat=(1, 1, 2.0)); s.limb(f + V(0, -.10, 0), f + V(.01, -.20, 0), .046, .020, fish, "hips", .02, flat=(1, 1, 2.0)); s.limb(f + V(0, .09, 0), f + V(0, .16, 0), .012, .040, fish, "hips", .01, flat=(1, 1, 4)); s.ball(f + V(.018, -.155, .016), .007, blk, "hips"); s.limb(f + V(0, .15, 0), H + V(.03, .03, .235), .006, .006, rope, "hips")
+    # three launch tubes roped together, fuse at the back
+    g = grip(s)
+    for i, (y, z, M) in enumerate(((.105, 0, tube), (.015, .052, m["top"]), (.015, -.052, blue))): o = g + V(0, y, z); s.limb(o + V(-.20, 0, 0), o + V(.62, .02, 0), .052, .054, M, "prop", 0); s.limb(o + V(.56, .019, 0), o + V(.64, .02, 0), .062, .062, iron, "prop", 0); s.limb(o + V(.62, .02, 0), o + V(.74, .023, 0), .044, .004, (gd, cap, grn)[i], "prop", 0); [s.ring(o + V(x, .008, 0), .054, .008, sw, "prop", R=rot(Z, 90)) for x in (.18, .40)]
+    [s.ring(g + V(x, .05, 0), .108, .013, rope, "prop", R=rot(Z, 90)) for x in (-.10, .02, .50)]; s.limb(g + V(-.01, .0, 0), g + V(-.03, -.08, 0), .026, .028, wd, "prop", .02); s.limb(g + V(-.20, .10, 0), g + V(-.30, .15, .02), .007, .006, rope, "prop"); s.ball(g + V(-.31, .158, .022), .024, em, "prop"); return s
+
+def rosaria():
+    s = Sculpt(height=1.78, shoulder=.180, hip=.100, arm=.92, leg=.94, spread=42, head=1.05); J = s.joints; H = J["hips"]; n = J["neck"]
+    m = basics(s, (.70, .47, .35), (.95, .92, .86), (.16, .12, .12), (.20, .10, .07), lips=(.64, .22, .22), iris=(.32, .19, .08), nose=1.04, jaw=.98)
+    br, ap, hr, gd, st, em, wd, blk, coffee, cup, red = s.mat((.36, .17, .09), CLOTH), s.mat((.55, .30, .15), CLOTH), s.mat((.12, .055, .035), HAIR), s.mat(BRASS, METAL), s.mat((.78, .78, .80), METAL, rough=.20), s.mat((1.0, .52, .14), GLOW, glow=4.5), s.mat((.42, .26, .14), WOOD), s.mat(INK, LEATHER, rough=.3), s.mat((.20, .09, .04), LEATHER, rough=.15), s.mat((.96, .95, .92), LEATHER, rough=.18), s.mat(TOMATO, CLOTH)
+    s.torso(m["top"], chest=(.115, .158, .160), waist=(.096, .116, .122), hips=(.112, .10, .140)); s.arms(m["top"], r=(.074, .062, .058, .046)); c = J["head"] + V(.012, .112, 0) * 1.03
+    s.ball(J["spine"] + V(.002, .04, 0), V(.110, .150, .134), br, "spine", .04); s.ball(J["chest"] + V(.004, -.04, 0), V(.122, .120, .160), br, "chest", .04); s.ball(J["chest"] + V(.105, .070, 0), V(.060, .110, .048), m["top"], "chest", .02); [s.ball(J["spine"] + V(.112 - .003 * i, .19 - i * .058, 0), .010, gd, "spine", .002) for i in range(3)]
+    s.lathe(H + V(0, -.40, 0), [(0, .215), (.20, .188), (.40, .150), (.47, .138)], m["pants"], "hips", thick=.012, folds=8, amp=.012, open_front=.0, bone2=["skirt_f"]); apron(s, H + V(0, -.50, 0), [(0, .285), (.25, .248), (.50, .180), (.56, .156)], ap, wide=1.30, folds=6, amp=.018); belt(s, ap, None, y=.06, r=.150, sq=(.90, 1.0)); s.slab(H + V(.215, -.16, .02), V(.010, .050, .075), br, "skirt_f", R=rot(Z, 9), bevel=.008); [s.limb(H + V(.225, -.13, .02 + z), H + V(.222, -.06, .02 + z * 1.3), .009, .013, st, "skirt_f") for z in (-.03, .02)]
+    s.ball(H + V(-.150, .06, 0), V(.030, .040, .034), ap, "hips", .01); [s.ball(H + V(-.165, .075, .060 * z), V(.022, .038, .056), ap, "hips", .01, rot(X, 20 * z)) or s.limb(H + V(-.16, .05, .02 * z), H + V(-.20, -.20, .07 * z), .020, .030, ap, "skirt_b", .01, flat=(1.8, 1, 1)) for z in (1, -1)]
+    for q, z in SIDES: e, w = J["fore_" + q], J["hand_" + q]; s.ring(e + (w - e) * .30, .062, .018, m["top"], "fore_" + q, .015, R=rot(X, -42 * z)); s.limb(e + (w - e) * .40, w, .042, .034, m["skin"], "fore_" + q, .02); s.ring(J["arm_" + q] + (e - J["arm_" + q]) * .50, .070, .009, br, "arm_" + q, R=rot(X, -42 * z))
+    s.ball(n + V(.080, -.030, 0), V(.022, .020, .020), red, "chest", .005); [s.ball(n + V(.080, -.030, .044 * z), V(.018, .030, .036), red, "chest", .008, rot(X, 12 * z)) for z in (1, -1)]
+    # hair up, held by a coffee spoon
+    s.ball(c + V(-.034, .042, 0), V(.118, .112, .106), hr, "head", .03); s.limb(c + V(.075, .092, .045), c + V(-.02, .125, -.05), .036, .040, hr, "head", .03); s.ball(c + V(-.110, .150, 0), V(.082, .076, .082), hr, "hair", .016); [s.ball(c + V(-.110 + .055 * np.cos(a), .150 + .055 * np.sin(a), .045 * np.cos(2 * a)), V(.040, .040, .040), hr, "hair", .012) for a in np.linspace(0, 6.28, 7)[:-1]]; s.limb(c + V(-.20, .23, .09), c + V(-.02, .08, -.09), .0075, .0075, gd, "hair"); s.ball(c + V(-.215, .243, .100), V(.026, .032, .018), gd, "hair")
+    for z in (1, -1): s.limb(c + V(.060, .070, .078 * z), c + V(.058, -.085, .092 * z), .019, .006, hr, "head", .02); s.ring(c + V(-.004, -.062, .100 * z), .015, .0042, gd, "head", R=rot(X, 90))
+    # cups on the hip, tray under them
+    for i in range(3): p = H + V(.02, -.10 + i * .052, -.200); s.lathe(p, [(-.026, .028), (.026, .046)], cup, "hips"); s.lathe(p, [(.018, .036), (.0275, .038)], coffee, "hips")
+    s.lathe(H + V(.02, -.135, -.200), [(-.006, .078), (.006, .084)], st, "hips")
+    # the pot: eight-sided, on its burner, on a pole
+    g = grip(s); s.limb(g + V(0, -.84, 0), g + V(0, .64, 0), .019, .021, wd, "prop"); s.ball(g + V(0, -.85, 0), V(.026, .036, .026), gd, "prop"); [s.ring(g + V(0, y, 0), .024, .008, gd, "prop") for y in (-.18, .13, .60)]; P = g + V(0, .66, 0); s.lathe(P, [(0, .030), (.03, .095), (.05, .100)], blk, "prop"); s.lathe(P, [(.048, .085), (.075, .070)], em, "prop")
+    def facet(base, prof, m2):
+        ys, rs = np.array(prof).T; b0 = base
+        def fn(p):
+            q = p - b0; t = np.arctan2(q[:, 2], q[:, 0]); l = np.hypot(q[:, 0], q[:, 2]) * np.cos((t + np.pi / 8) % (np.pi / 4) - np.pi / 8); return np.maximum((l - np.interp(q[:, 1], ys, rs)) * .85, np.maximum(ys[0] - q[:, 1], q[:, 1] - ys[-1]))
+        R = rs.max() * 1.1; s.add(fn, b0 + V(-R, ys[0], -R), b0 + V(R, ys[-1], R), m2, "prop", .004)
+    facet(P, [(.075, .118), (.11, .122), (.235, .078)], st); s.ring(P + V(0, .240, 0), .078, .013, gd, "prop"); facet(P, [(.245, .078), (.40, .118)], st); s.lathe(P, [(.400, .122), (.420, .108), (.445, .030)], st, "prop"); s.ball(P + V(0, .470, 0), V(.022, .028, .022), blk, "prop")
+    s.limb(P + V(.10, .33, 0), P + V(.185, .415, 0), .034, .014, st, "prop", .02); [s.limb(a0, a1, .017, .017, blk, "prop", .01) for a0, a1 in ((P + V(-.10, .385, 0), P + V(-.205, .375, 0)), (P + V(-.205, .375, 0), P + V(-.190, .215, 0)))]; s.ball(P + V(.112, .17, 0) * V(.82, 1, 1), V(.012, .015, .015), gd, "prop"); return s
+
+def pulcinella():
+    s = Sculpt(height=1.98, shoulder=.285, hip=.140, arm=1.42, leg=1.40, spread=40, head=1.06); J = s.joints; H = J["hips"]; n = J["neck"]
+    m = basics(s, (.80, .57, .45), (.96, .95, .92), (.95, .94, .91), (.07, .06, .07), lips=(.70, .20, .18), iris=(.20, .13, .07), nose=1.0, jaw=1.15, brow=1.0, ears=False, bootkw=dict(top=.05, big=1.18))
+    msk, red, rope, wd, st, skin2, gd, hat = s.mat((.055, .045, .05), LEATHER, rough=.30), s.mat((.78, .08, .09), CLOTH), s.mat((.13, .11, .12), CLOTH), s.mat((.56, .37, .20), WOOD), s.mat(STEEL, METAL), s.mat((.93, .84, .68), LEATHER, rough=.6), s.mat(GOLD, METAL), s.mat((.95, .94, .90), CLOTH)
+    s.torso(m["top"], chest=(.185, .195, .245), waist=(.185, .160, .225), hips=(.180, .130, .220), belly=1.38); s.arms(m["top"], r=(.080, .070, .064, .052)); c = J["head"] + V(.012, .115, 0) * 1.03
+    # smock down to the knee, sleeves a size too big, trousers two
+    s.lathe(H + V(0, -.36, 0), [(0, .345), (.16, .310), (.36, .262), (.50, .235)], m["top"], "hips", thick=.016, folds=11, amp=.036, squash=(.98, 1.04), bone2=["skirt_f"]); belt(s, rope, None, y=-.015, r=.296, sq=(.97, 1.02)); s.limb(H + V(.295, -.02, .05), H + V(.335, -.24, .08), .018, .014, rope, "skirt_f"); s.ball(H + V(.337, -.26, .08), V(.024, .034, .024), rope, "skirt_f")
+    for q, z in SIDES:
+        e, w = J["fore_" + q], J["hand_" + q]; d = (w - e) / np.linalg.norm(w - e); u = np.cross(d, V(1, 0, 0)); u /= np.linalg.norm(u); R = np.stack([np.cross(-d, u), -d, u], 1); s.lathe(w + d * .0, [(0, .128), (.10, .112), (.24, .092)], m["top"], "fore_" + q, R=R, thick=.014, folds=6, amp=.018); s.ball(J["arm_" + q] + V(0, .01, .03 * z), V(.135, .110, .130), m["top"], "arm_" + q, .05)
+        k, f = J["shin_" + q], J["foot_" + q]; s.lathe(f + V(0, .05, 0), [(0, .125), (.12, .118), (.34, .112)], m["pants"], "shin_" + q, folds=7, amp=.016)
+    [s.ball(J["spine"] + V(.225 - .012 * abs(i - 1) ** 2, .20 - i * .105, 0), V(.018, .026, .026), red, "spine", .003) for i in range(4)]
+    s.lathe(n + V(-.005, -.075, 0), [(0, .200), (.03, .205), (.06, .115)], hat, "chest", thick=.014, folds=12, amp=.026); s.lathe(n + V(0, -.03, 0), [(0, .112), (.05, .100)], red, "neck", thick=.016)
+    # half mask with a beak, black cap, a white hat like a sugar loaf
+    s.ball(c + V(.036, .026, 0), V(.100, .064, .104), msk, "head", .02); s.ball(c + V(.082, .050, 0), V(.050, .034, .074), msk, "head", .02); [s.ball(c + V(.122, .002, .0365 * z), V(.040, .0185, .0235), msk, "head", .010, cut=True) or s.limb(c + V(.118, .046, .016 * z), c + V(.096, .070, .070 * z), .014, .009, msk, "head", .012) or s.ball(c + V(.092, -.026, .056 * z), V(.026, .022, .026), msk, "head", .02) for z in (1, -1)]
+    P = [c + V(.112, .024, 0), c + V(.176, .010, 0), c + V(.206, -.034, 0), c + V(.196, -.074, 0)]; [s.limb(P[i], P[i + 1], (.022, .025, .021, .007)[i], (.025, .021, .007)[i], msk, "head", .014) for i in range(3)]; s.ball(c + V(.098, .070, .030), .012, msk, "head", .004)
+    s.ball(c + V(-.036, .028, 0), V(.118, .112, .114), msk, "head", .02); hc = c + V(-.030, .085, 0); R = rot(Z, 13); s.lathe(hc, [(-.02, .148), (.05, .150), (.20, .128), (.34, .088), (.42, .045), (.44, .012)], hat, "head", R=R); s.ring(hc + R @ V(0, -.008, 0), .142, .020, hat, "head", R=R)
+    # drum on the hip, ladle over the shoulder
+    D = H + V(-.02, -.04, -.345); R = rot(X, 78); s.lathe(D, [(-.050, .200), (.050, .200)], wd, "hips", R=R, thick=.014); s.lathe(D, [(-.046, .188), (-.036, .188)], skin2, "hips", R=R); [s.lathe(D + R @ V(np.cos(a) * .206, 0, np.sin(a) * .206), [(-.018, .024), (-.010, .026), (.010, .026), (.018, .024)], gd, "hips", R=R) for a in np.linspace(0, 6.28, 9)[:-1]]; [s.ring(D + R @ V(0, y, 0), .204, .008, red, "hips", R=R) for y in (-.045, .045)]; s.limb(D + V(0, .19, .02), J["arm_r"] + V(-.02, .10, -.08), .014, .014, red, "chest")
+    g = grip(s); u = V(.95, .30, 0); u /= np.linalg.norm(u); s.limb(g - u * .42, g + u * .62, .024, .028, wd, "prop"); C = g + u * .80; s.ball(C, V(.205, .150, .205), st, "prop"); s.ball(C + V(-.03, .095, 0), V(.182, .140, .182), st, "prop", .01, cut=True); s.ring(C + V(-.012, .040, 0), .196, .013, gd, "prop", R=rot(Z, 14)); s.ball(g - u * .44, .036, red, "prop"); s.limb(g + u * .56, g + u * .66, .034, .040, gd, "prop"); return s
+
+HEROES = {f.__name__: f for f in (gennaro, concetta, nunzia, ciuccio, fiammetta, pasquale, carmela, gaetano, rosaria, pulcinella)}
+def paint(s):
+    """Prints on cloth that would be too fine to sculpt: flowers on an apron, sailor's stripes."""
+    def fn(P, N, col, rough, glow, mi):
+        if hasattr(s, "flower"):
+            m, red = s.flower; on = mi == m; q = P[on] / .062; cell = np.floor(q[:, 1:]); f = q[:, 1:] - cell - .5; h = np.abs(np.sin(cell @ V(12.9, 78.2)) * 43758.5) % 1; d = np.linalg.norm(f - np.stack([np.cos(h * 6.28), np.sin(h * 6.28)], 1) * .16, axis=1)
+            c = col[on]; c[(d < .27) & (h < .72)] = np.array((.80, .16, .20)); c[(d < .10) & (h < .72)] = np.array((.98, .80, .20)); col[on] = c
+        if hasattr(s, "stripe"):
+            m, ink = s.stripe; on = mi == m; a = s.joints; q = P[on]; r = np.abs(q[:, 2]) > a["arm_r"][2] * .75; v = np.where(r, np.hypot(q[:, 1] - a["arm_r"][1], np.abs(q[:, 2]) - a["arm_r"][2]), q[:, 1]); c = col[on]; c[(v / .052) % 1 < .45] = np.array(ink); col[on] = c
+        return col, rough, glow
+    return fn
 def job(k):
-    fine = float(os.environ.get("VOXEL", ".0078")); big = k in ("brannoc", "osk", "hobb"); return k, HEROES[k]().build(f"{OUT}/{k}.bin", voxel=fine * (1.15 if big else 1.0), faces=26000)
+    fine = float(os.environ.get("VOXEL", ".0078")); s = HEROES[k](); return k, s.build(f"{OUT}/{k}.bin", voxel=fine * (1.15 if k in ("gennaro", "pulcinella", "ciuccio", "fiammetta") else 1.0), faces=26000, extra=paint(s))
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    with ProcessPoolExecutor(2) as ex:
+    with ProcessPoolExecutor(int(os.environ.get("JOBS", "2"))) as ex:
         for k, r in ex.map(job, sys.argv[1:] or list(HEROES)): print("sculpted", k, r, flush=True)

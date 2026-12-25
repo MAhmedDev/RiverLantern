@@ -9,8 +9,7 @@ out=${1:-$(mktemp -d)}; mkdir -p "$out"
 G=${GODOT:-godot}
 $G --headless --path . --import > "$out/import.log" 2>&1
 if grep -qE 'SCRIPT ERROR|Parse Error|Failed to load' "$out/import.log"; then grep -E -A3 'SCRIPT ERROR|Parse Error|Failed to load' "$out/import.log" | head -40; echo "IMPORT FAILED"; exit 1; fi
-screen=(); command -v xvfb-run > /dev/null && screen=(xvfb-run -a -s "-screen 0 1600x900x24")
-"${screen[@]}" timeout 200 $G --path . --resolution 1600x900 --audio-driver Dummy -s tools/play_test.gd -- hero="${HERO:-tamsin}" seed=3 enemy=normal quality=0 > "$out/controls.log" 2>&1 &
+tools/screen.sh timeout 200 $G --path . --resolution 1600x900 --audio-driver Dummy -s tools/play_test.gd -- hero="${HERO:-carmela}" seed=3 enemy=normal quality=0 > "$out/controls.log" 2>&1 &
 for s in 1 5 9 13; do timeout 200 $G --headless --path . -s tools/soak.gd -- n=1 seed=$s > "$out/match_$s.log" 2>&1 & done
 timeout 200 $G --headless --path . -s tools/soak.gd -- view=1 seed=2 speed=8 secs=20 > "$out/view.log" 2>&1 &
 timeout 200 $G --headless --path . -s tools/same_match.gd -- seed=1 n=1 minutes=5 > "$out/same.log" 2>&1 &

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Measures how the controls feel in the real match view: delay from a click to the first visible change, how long a turn takes,
 ## how evenly the hero moves on screen, and how far the camera trails. Works headless.
-## godot --headless --path . --fixed-fps 60 -s tools/look_feel.gd -- hero=tamsin seed=3 fps=60
+## godot --headless --path . --fixed-fps 60 -s tools/look_feel.gd -- hero=carmela seed=3 fps=60
 var main: Node
 var g: Node
 var fps := 60.0

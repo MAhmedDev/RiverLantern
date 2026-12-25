@@ -1,11 +1,11 @@
 extends Node
 ## Entry point: menu, hero selection, starting and ending matches.
 ##
-## Test options (after --): pick=maren (menu only) quality=0-2 hero=tamsin auto=1 enemy=hard ally=hard skip=120 shot=/path.png quit=1
+## Test options (after --): pick=rosaria (menu only) quality=0-2 hero=carmela auto=1 enemy=hard ally=hard skip=120 shot=/path.png quit=1
 
 const SAVE := "user://settings.json"
 const HABITS := "user://how_you_dodge.json"
-var settings := {"hero": "tamsin", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.4, "cast_on_release": false, "quality": 1, "edge_pan": true, "shadows": true}
+var settings := {"hero": "carmela", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.4, "cast_on_release": false, "quality": 1, "edge_pan": true, "shadows": true}
 var sfx: Sfx
 var menu: Menu
 var match_view: MatchView
@@ -25,7 +25,7 @@ func _ready() -> void:
 	sfx.set_levels(settings.sound, settings.music)
 	await _make_portraits()
 	if opts.has("hero") or opts.has("watch"):
-		settings.merge({"hero": opts.get("hero", "tamsin"), "enemy": opts.get("enemy", "hard"), "ally": opts.get("ally", "hard")}, true)
+		settings.merge({"hero": opts.get("hero", "carmela"), "enemy": opts.get("enemy", "hard"), "ally": opts.get("ally", "hard")}, true)
 		start(opts.has("watch"))
 		await _test_run()
 	else:
@@ -44,6 +44,8 @@ func _load() -> void:
 	settings.quality = int(opts.get("quality", settings.quality))
 	if opts.has("pick"):
 		settings.hero = opts.pick
+	if not Heroes.DB.has(settings.hero):                     # saved by an older version with another cast
+		settings.hero = "carmela"
 	if FileAccess.file_exists(HABITS):
 		var h: Variant = JSON.parse_string(FileAccess.get_file_as_string(HABITS))
 		if h is Dictionary:
@@ -80,7 +82,7 @@ func _make_portraits() -> void:
 		var at := Vector3(0, 1.62, 0)
 		m.force_update_transform()
 		at = m.transform * (m.sk.get_bone_global_pose(m.id.head).origin + Vector3(0.03, 0.05, 0))
-		c.fov = {"hobb": 21.0, "brannoc": 16.0, "osk": 14.0}.get(key, 12.5)
+		c.fov = {"ciuccio": 21.0, "gennaro": 16.0, "pulcinella": 14.0}.get(key, 12.5)
 		c.position = at + Vector3(0, 0.35, 3.4)
 		c.look_at(at)
 		var l := DirectionalLight3D.new()
