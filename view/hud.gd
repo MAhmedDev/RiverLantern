@@ -170,7 +170,7 @@ func _process(dt: float) -> void:
 	chat_lines = chat_lines.filter(func(n: Dictionary) -> bool: return n.t < 9.0)
 	pings = pings.filter(func(n: Dictionary) -> bool: return n.t < 3.0)
 	hints.tick(dt)
-	if not banner.is_empty():
+	if not banner.is_empty() and game.intro <= 0.0:
 		banner.t += dt
 		if banner.t > banner.dur:
 			banner = {}
@@ -193,7 +193,7 @@ func _draw() -> void:
 		txt(Vector2(size.x * 0.5, size.y - 20), "Watching bots   -   speed x%s   (+ and - to change, arrow keys to look around, Tab for scores)" % str(game.speed), 15, PAPER, 1)
 	_minimap()
 	_chat()
-	if not banner.is_empty():
+	if not banner.is_empty() and game.intro <= 0.0:
 		var a := clampf(minf(banner.t * 6.0, (banner.dur - banner.t) * 3.0), 0, 1)
 		txt(Vector2((size.x + 700.0 if shop_open and game.me else size.x) * 0.5, size.y * 0.21), banner.s, 32 if not shop_open else 26, Color(banner.c.r, banner.c.g, banner.c.b, a), 1, serif, 7)
 	if game.me and not game.me.alive and result < 0:
@@ -211,6 +211,8 @@ func _draw() -> void:
 		_board()
 	if hints.now != "" and not modal() and result < 0:
 		_hint()
+	if game.intro > 0.0:
+		_tonight()
 	if shop_open and game.me:
 		_shop()
 	if menu_open:
@@ -218,6 +220,43 @@ func _draw() -> void:
 	draw_tip()
 	game.lap["hud"] = Time.get_ticks_usec() - t0
 	game.cost["hud"] = lerpf(game.cost.get("hud", 0.0), Time.get_ticks_usec() - t0, 0.05)
+
+## Who plays whom tonight, while the camera comes down: one row for each place in the team. A click or a key puts it away.
+func _tonight() -> void:
+	var p := 1.0 - game.intro
+	var a := clampf(minf(p * 7.0, (1.0 - p) * 7.0), 0.0, 1.0)
+	var c := Vector2(size.x * 0.5, 128)
+	var wide := 940.0
+	draw_rect(Rect2(c.x - wide * 0.5, c.y, wide, 570), Color(0.06, 0.05, 0.08, 0.86 * a))
+	draw_rect(Rect2(c.x - wide * 0.5, c.y, wide, 570), Color(BRASS, 0.8 * a), false, 1.5)
+	txt(c + Vector2(0, 46), "Tonight", 34, Color(1.0, 0.82, 0.48, a), 1, serif, 7)
+	for t in 2:
+		txt(c + Vector2(-250 if t == 0 else 250, 46), Game.TEAM[t], 26, Color(Game.TEAM_COLOR[t].lightened(0.15), a), 1, serif, 6)
+	for i in 5:
+		var role: String = Heroes.ROLES[i]
+		var late := clampf((p * 7.0 - 0.25 * i) * 1.4, 0.0, 1.0)            # they come in one row after another
+		var slide := 90.0 * pow(1.0 - late, 3.0)
+		var y := c.y + 78 + i * 96.0
+		txt(Vector2(c.x, y + 48), role.capitalize(), 14, Color(BRASS.lightened(0.25), a * late), 1)
+		for u in game.world.heroes:
+			if u.role != role or u.team > 1:
+				continue
+			var s := -1.0 if u.team == 0 else 1.0
+			var r := Rect2(c.x + s * (wide * 0.5 - 64 + slide) - 42, y, 84, 84)
+			var shade := Color(1, 1, 1, a * late)
+			draw_rect(r, Color(Heroes.DB[u.key].color.darkened(0.6), shade.a))
+			if portraits.has(u.key):
+				draw_texture_rect(portraits[u.key], r, false, shade)
+			draw_rect(r, Color(1.0, 0.85, 0.5, shade.a) if u == game.me else Color(Game.TEAM_COLOR[u.team], 0.8 * shade.a), false, 3.0 if u == game.me else 1.5)
+			var x := c.x + s * (wide * 0.5 - 122 + slide)
+			_beside(Vector2(x, y + 38), u.name, 21, Color(PAPER if u != game.me else Color(1.0, 0.88, 0.55), shade.a), s, serif)
+			_beside(Vector2(x, y + 60), Heroes.DB[u.key].title + ("  -  you" if u == game.me else ""), 13, Color(0.80, 0.76, 0.72, shade.a), s, font)
+
+## Text that starts (left half) or ends (right half) at a point.
+func _beside(p: Vector2, s: String, size_: int, c: Color, side: float, f: Font) -> void:
+	if side > 0.0:
+		p.x -= f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
+	txt(p, s, size_, c, 0, f)
 
 func _hue(u: Unit) -> Color:
 	if u.team == 2:

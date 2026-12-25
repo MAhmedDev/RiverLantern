@@ -165,7 +165,7 @@ var intro := 0.0           # counts down while the camera settles at the start o
 
 func _camera(dt: float) -> void:
 	if intro > 0.0:
-		intro = maxf(0.0, intro - dt / 2.6)
+		intro = maxf(0.0, intro - dt / 4.6)
 		if intro == 0.0 and me and me.is_player and world.t < 20.0:
 			hud.shop_open = true      # the camera has settled: time to buy a first item
 	var follow := me != null and (locked or Input.is_key_pressed(KEY_SPACE))
@@ -726,6 +726,9 @@ func _held_mouse() -> void:
 			world.cmd_move(me, ground_at(mp))
 
 func _unhandled_input(e: InputEvent) -> void:
+	if intro > 0.14 and e.is_pressed() and (e is InputEventMouseButton or e is InputEventKey):
+		intro = 0.14                    # seen enough: straight to the match
+		return
 	if e is InputEventMouseButton and e.pressed:
 		_mouse(e)
 	elif e is InputEventKey and not e.echo:
