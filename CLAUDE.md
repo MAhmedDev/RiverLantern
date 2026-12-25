@@ -10,6 +10,27 @@ rules that do not change from task to task. **When the user corrects something, 
 - Report what is still wrong. No praise, no score from whoever built it.
 - Several sessions may be open. If someone else is working in this folder, use your own branch and worktree.
 
+## How a piece of work goes
+
+- One small piece to a high standard first (one hero, one oven, one stretch of street). It spreads to the rest when the user says it is good.
+- Stills first: one finished picture from the match camera before anything is animated.
+- Look at your own pictures before showing them. Anything that looks like plastic or like a template is redone, not shown.
+- Judge as a picky player who has seen the best games of this kind and is looking for a reason to close this one: name what gives it
+  away as cheap, then fix that. At most 3 rounds, then the user decides.
+- A second version starts from three lists: **push** (what should be stronger), **kill** (what goes), **leave alone** (what must not
+  change). If the user gives loose notes, sort them into these lists and show the lists first.
+- Old and new side by side, same camera, same moment. Where the old one wins, that part comes back.
+- Small, quick previews while working. Full quality only at the end.
+- Names, jokes and headlines the user has not given: write [TEXT] and ask. Everything visible is our own work or something the user supplied or approved.
+
+## Working with several agents
+
+- One agent, one narrow job (trees only, water only, sound only), each in its own worktree.
+- The tester comes first. `tools/stroll.sh <folder>` (about a minute) walks to every corner, looks at every street for flicker by day and
+  night, and rides through a match looking for stutter. Its list is the work: builders fix what is on it, nothing else.
+- Run it again afterwards. A finding is closed when the list no longer has it, not when somebody says so.
+- Speed is its own job, for one or two agents, after the rest is done.
+
 ## Which way to make a model
 
 - Could you measure it with a ruler (ovens, houses, stalls, props)? Build it in code.

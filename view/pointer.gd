@@ -21,6 +21,7 @@ var ring_on := 0.0
 var pip_on := 0.0
 var blink: Dictionary = {}               # unit id -> seconds left of the "you clicked this" flash
 static var _lines: Dictionary = {}
+static var _shells := {}      # the unit's own shader -> the outline made from it
 static var _shader: Shader
 
 func _ready() -> void:
@@ -192,8 +193,11 @@ static func _line(kind: String, c: Color, mesh: MeshInstance3D) -> ShaderMateria
 		m.shader = _shader
 	else:
 		var src: ShaderMaterial = mesh.material_override
-		m.shader = Shader.new()
-		m.shader.code = _shell(src.shader.code)
+		if not _shells.has(src.shader):      # one for all animals and ovens in every colour: building it costs 10 ms, which is felt
+			var shell := Shader.new()
+			shell.code = _shell(src.shader.code)
+			_shells[src.shader] = shell
+		m.shader = _shells[src.shader]
 		for p: String in ["hip", "leg_swing", "bob", "melts", "beast"]:
 			var val: Variant = src.get_shader_parameter(p)
 			if val != null:
