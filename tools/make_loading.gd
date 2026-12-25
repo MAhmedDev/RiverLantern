@@ -1,0 +1,82 @@
+extends SceneTree
+## Step 1 of the pictures on the loading screen (tools/make_loading.sh): poses every hero and photographs them twice, in light and as the
+## direction and distance of each surface, from which step 2 draws the ink.   -- out=<folder> [only=carmela,mimi] [size=2600]
+const POSE := {        # what they are doing, how many seconds in, and how far they turn to us
+	"gennaro": ["line", 0.36, -58], "concetta": ["attack", 0.33, -52], "nunzia": ["zone", 0.36, -58], "ciuccio": ["", 0.0, -52], "fiammetta": ["zone", 0.36, -62],
+	"pasquale": ["zone", 0.36, -62], "carmela": ["attack", 0.33, -56], "gaetano": ["attack", 0.33, -48], "rosaria": ["nova", 0.36, -60], "pulcinella": ["zone", 0.36, -62],
+	"totonno": ["attack", 0.33, -50], "munaciello": ["zone", 0.36, -60], "assunta": ["nova", 0.36, -60], "mimi": ["", 0.0, -60], "sasa": ["line", 0.36, -60]}
+const SHAPE := "shader_type spatial; render_mode unshaded, cull_disabled; void fragment() { ALBEDO = pow(vec3(NORMAL.xy * 0.5 + 0.5, clamp((-VERTEX.z - 5.0) / 4.0, 0.0, 1.0)), vec3(2.2)); }"
+
+func _init() -> void:
+	_go()
+
+func _go() -> void:
+	await process_frame
+	var o := {}
+	for a in OS.get_cmdline_user_args():
+		o[a.get_slice("=", 0)] = a.get_slice("=", 1)
+	var n := int(o.get("size", "2600"))
+	var marks := {}
+	for key: String in (Array(o.only.split(",")) if o.has("only") else Heroes.DB.keys()):
+		seed(7)
+		var vp := SubViewport.new()
+		vp.size = Vector2i(n, n)
+		vp.own_world_3d = true
+		vp.transparent_bg = true
+		vp.msaa_3d = Viewport.MSAA_4X
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		root.add_child(vp)
+		var cam := Camera3D.new()
+		vp.add_child(cam)
+		cam.fov = 28
+		cam.look_at_from_position(Vector3(0, 0.75, 6.4), Vector3(0, 1.36, 0))      # from a little below: they are heroes
+		var m := Rig.make(key, true)
+		vp.add_child(m)
+		m.clock = 1.0
+		for i in 40:
+			m.animate(0.03)
+		var p: Array = POSE[key]
+		if p[0] == "attack":
+			m.attack(0.4)
+		elif p[0] != "":
+			m.cast(0, 0.5, p[0])
+		for i in int(p[1] / 0.03):
+			m.animate(0.03)
+		m.rotation_degrees.y = p[2]
+		m.force_update_transform()
+		if m.glow_light:
+			m.glow_light.visible = false
+		for t: Array in [[Vector3(-30, 52, 0), 1.9, Color(1.0, 0.90, 0.76)], [Vector3(-6, 14, 0), 0.75, Color(1.0, 0.94, 0.88)], [Vector3(-10, -128, 0), 1.7, Color(0.45, 0.68, 1.0)], [Vector3(-25, 150, 0), 1.0, Color(1.0, 0.55, 0.30)]]:
+			var l := DirectionalLight3D.new()
+			l.rotation_degrees = t[0]
+			l.light_energy = t[1]
+			l.light_color = t[2]
+			vp.add_child(l)
+		var we := WorldEnvironment.new()
+		var e := Environment.new()
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		e.ambient_light_color = Color(0.55, 0.60, 0.95)
+		e.ambient_light_energy = 0.62
+		e.tonemap_mode = Environment.TONE_MAPPER_ACES
+		we.environment = e
+		vp.add_child(we)
+		var head := cam.unproject_position(m.transform * (m.sk.get_bone_global_pose(m.id.head).origin + Vector3(0.03, 0.05, 0)))
+		marks[key] = [head.x / n, head.y / n]
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		vp.get_texture().get_image().save_png("%s/%s_light.png" % [o.out, key])
+		var sh := Shader.new()
+		sh.code = SHAPE
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		for g: GeometryInstance3D in vp.find_children("*", "GeometryInstance3D", true, false):
+			g.material_override = sm
+		for i in 2:
+			await RenderingServer.frame_post_draw
+		vp.get_texture().get_image().save_png("%s/%s_shape.png" % [o.out, key])
+		vp.queue_free()
+		print("posed ", key)
+	var f := FileAccess.open(o.out + "/heads.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(marks))
+	quit()
