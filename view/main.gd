@@ -48,6 +48,7 @@ func _ready() -> void:
 	else:
 		show_menu()
 		await get_tree().process_frame      # the title first, then the faces, one by one
+		await Warmup.run(self)
 		await _make_portraits()
 		if opts.has("stall"):       # stall=carmela,sasa: look at the stall with these painted
 			for k: String in opts.stall.split(","):

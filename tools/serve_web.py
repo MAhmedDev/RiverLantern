@@ -34,4 +34,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 port = int(sys.argv[2]) if len(sys.argv) > 2 else 8060
-http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Handler, directory=FOLDER)).serve_forever()
+try:
+    http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Handler, directory=FOLDER)).serve_forever()
+except KeyboardInterrupt:
+    print("\nStopped. A game that is already open runs on in the browser until its tab is closed.")

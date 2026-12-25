@@ -92,6 +92,10 @@ static func light(parent: Node3D, q: int) -> Environment:
 	var sky := Sky.new()
 	var sm := ShaderMaterial.new()
 	sm.shader = load("res://view/sky.gdshader")
+	if plain and parent is Scenery:      # WebGL works out all reflections anew in every frame if the clouds move, and a match never shows the sky
+		var still := Shader.new()
+		still.code = sm.shader.code.replace("TIME", "0.0")
+		sm.shader = still
 	sm.set_shader_parameter("noise_tex", tex("noise"))
 	sky.sky_material = sm
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
@@ -137,7 +141,7 @@ static func light(parent: Node3D, q: int) -> Environment:
 	s.shadow_enabled = true
 	s.shadow_blur = 1.3
 	s.shadow_normal_bias = 1.2
-	s.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	s.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if plain else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS      # one map: half the work
 	s.directional_shadow_max_distance = 62.0
 	parent.add_child(s)
 	_preset(env, s, q)

@@ -236,8 +236,8 @@ func _balconies() -> void:
 
 ## A golden saucer: the next one is paid for.
 func _saucer(p: Vector2) -> void:
-	draw_circle(p, 9.6, Color(0, 0, 0, 0.6))
-	draw_arc(p, 8.0, 0.0, TAU, 20, Color(1.0, 0.82, 0.32), 2.4, true)
+	dot(p, 9.6, Color(0, 0, 0, 0.6))
+	draw_texture_rect(_hoop_tex(), Rect2(p - Vector2(9.2, 9.2), Vector2(18.4, 18.4)), false, Color(1.0, 0.82, 0.32))
 
 ## Cups waiting at the bars on screen, and how soon the next is ready.
 func _cups() -> void:
@@ -249,17 +249,17 @@ func _cups() -> void:
 			continue
 		if l.team < 0:                                 # shut, but somebody has paid for a coffee here
 			_saucer(p)
-			draw_circle(p, 5.4, Color(0.97, 0.95, 0.90))
-			draw_circle(p, 3.7, Color(0.30, 0.15, 0.07))
+			dot(p, 5.4, Color(0.97, 0.95, 0.90))
+			dot(p, 3.7, Color(0.30, 0.15, 0.07))
 			continue
 		for i in World.CAFE_CUPS:
 			var c := p + Vector2((i - 1) * 15.0, 0)
 			var full: bool = i < l.cups
-			draw_circle(c, 6.6, Color(0, 0, 0, 0.6))
-			draw_circle(c, 5.4, Color(0.97, 0.95, 0.90) if full else Color(0.30, 0.28, 0.27, 0.8))
+			dot(c, 6.6, Color(0, 0, 0, 0.6))
+			dot(c, 5.4, Color(0.97, 0.95, 0.90) if full else Color(0.30, 0.28, 0.27, 0.8))
 			if i == 0 and l.paid >= 0:
 				_saucer(c)
 			if full:
-				draw_circle(c, 3.7, Color(0.30, 0.15, 0.07))
+				dot(c, 3.7, Color(0.30, 0.15, 0.07))
 			elif i == l.cups:
 				draw_arc(c, 5.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(l.brewed / World.CAFE_BREW, 0.0, 1.0), 14, Color(0.95, 0.72, 0.42), 1.8, true)

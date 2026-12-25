@@ -122,18 +122,31 @@ func skin(n: String, r: Rect2, tint := Color.WHITE, fine := 1.0) -> void:
 
 ## A plain box with round corners.
 func slab(r: Rect2, c: Color, line := Color.TRANSPARENT, wide := 0.0, round_ := 7.0) -> void:
+	round_ = minf(floorf(round_), minf(r.size.x, r.size.y) * 0.5)
 	var key := [c, line, wide, round_]
 	if not _boxes.has(key):
-		var b := StyleBoxFlat.new()
-		b.bg_color = c
-		b.border_color = line
-		b.set_border_width_all(ceili(wide))
-		b.set_corner_radius_all(int(round_))
-		_boxes[key] = b
 		if _boxes.size() > 600:
 			_boxes.clear()
-			_boxes[key] = b
-	draw_style_box(_boxes[key], r)
+		_boxes[key] = _round_box(c, line, ceilf(wide), round_)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 0.5)
+	draw_style_box(_boxes[key], Rect2(r.position * 2.0, r.size * 2.0))
+	draw_set_transform(Vector2.ZERO)
+
+## As a small picture whose middle is stretched, twice as fine as the screen: a StyleBoxFlat would get a new graphics buffer at every redraw (see Stamps).
+static func _round_box(c: Color, line: Color, wide: float, round_: float) -> StyleBoxTexture:
+	var rim := ceili(maxf(round_, wide) * 2.0)
+	var n := rim * 2 + 2
+	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var q := Vector2(absf(x + 0.5 - n * 0.5), absf(y + 0.5 - n * 0.5)) - Vector2.ONE * (n * 0.5 - round_ * 2.0)
+			var d := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - round_ * 2.0      # how far outside the edge
+			var paint := c.lerp(line, clampf(d + wide * 2.0 + 0.5, 0.0, 1.0)) if wide > 0.0 else c
+			img.set_pixel(x, y, Color(paint, paint.a * clampf(0.5 - d, 0.0, 1.0)))
+	var b := StyleBoxTexture.new()
+	b.texture = ImageTexture.create_from_image(img)
+	b.set_texture_margin_all(rim)
+	return b
 
 ## A striped awning along the top of a panel.
 func awning(r: Rect2) -> void:
@@ -159,9 +172,26 @@ func card(r: Rect2) -> void:
 	slab(r, Color(0.16, 0.12, 0.10), Color(BRASS, 0.6), 1.0)
 
 static var _hoop: ImageTexture
+static var _round: Dictionary = {}
 
-## A round picture with a coloured ring.
-func round_face(p: Vector2, r: float, pic: Texture2D, back: Color, ring: Color, tint := Color.WHITE, wide := 0.12) -> void:
+## The part of a portrait that shows in a round frame, cut out once: a textured polygon would get a new graphics buffer at every redraw.
+static func _cut_round(pic: Texture2D) -> ImageTexture:
+	var src := pic.get_image()
+	src.convert(Image.FORMAT_RGBA8)
+	var n := int(src.get_width() * 0.80)
+	var from := Vector2i(int(src.get_width() * 0.5 - n * 0.5), clampi(int(src.get_height() * 0.42 - n * 0.5), 0, maxi(0, src.get_height() - n)))
+	src = src.get_region(Rect2i(from, Vector2i(n, n)))
+	src.fix_alpha_edges()
+	var mask := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:                            # one line of the circle at a time
+		var half := sqrt(maxf(0.0, n * n * 0.25 - pow(y + 0.5 - n * 0.5, 2.0)))
+		mask.fill_rect(Rect2i(roundi(n * 0.5 - half), y, roundi(half * 2.0), 1), Color.WHITE)
+	var out := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	out.blit_rect_mask(src, mask, Rect2i(0, 0, n, n), Vector2i.ZERO)
+	out.resize(144, 144, Image.INTERPOLATE_LANCZOS)      # without smaller copies: those make the little faces blurred
+	return ImageTexture.create_from_image(out)
+
+static func _hoop_tex() -> ImageTexture:
 	if _hoop == null:
 		var img := Image.create_empty(96, 96, false, Image.FORMAT_RGBA8)
 		for y in 96:
@@ -170,18 +200,18 @@ func round_face(p: Vector2, r: float, pic: Texture2D, back: Color, ring: Color, 
 				img.set_pixel(x, y, Color(1, 1, 1, clampf(47.5 - d, 0.0, 1.0) * clampf(d - 40.0, 0.0, 1.0)))
 		img.generate_mipmaps()
 		_hoop = ImageTexture.create_from_image(img)
+	return _hoop
+
+## A round picture with a coloured ring.
+func round_face(p: Vector2, r: float, pic: Texture2D, back: Color, ring: Color, tint := Color.WHITE, wide := 0.12) -> void:
 	dot(p, r, back)
 	if pic:
-		var pts := PackedVector2Array()
-		var uvs := PackedVector2Array()
-		for i in 28:
-			var d := Vector2.from_angle(i * TAU / 28.0)
-			pts.append(p + d * (r - 0.5))
-			uvs.append(Vector2(0.5, 0.42) + d * Vector2(0.40, 0.40 * pic.get_width() / pic.get_height()))
-		draw_polygon(pts, PackedColorArray([tint]), uvs, pic)
+		if not _round.has(pic):
+			_round[pic] = _cut_round(pic)
+		draw_texture_rect(_round[pic], Rect2(p - Vector2(r, r) + Vector2(0.5, 0.5), Vector2(r, r) * 2.0 - Vector2.ONE), false, tint)
 	if ring.a > 0.0:
 		var q := r + r * wide * 0.5
-		draw_texture_rect(_hoop, Rect2(p - Vector2(q, q), Vector2(q, q) * 2.0), false, ring)
+		draw_texture_rect(_hoop_tex(), Rect2(p - Vector2(q, q), Vector2(q, q) * 2.0), false, ring)
 
 func bar(r: Rect2, f: float, c: Color, back := Color(0.05, 0.05, 0.08, 0.85)) -> void:
 	var w := r.size.x * clampf(f, 0, 1)

@@ -590,7 +590,7 @@ func _minimap() -> void:
 	var k := ms / Vector2(GameMap.W, GameMap.H)
 	for sc in w.scooters:
 		if sc.s > 0.0:
-			draw_circle(map_rect.position + sc.pos * k, 2.2, Color(1.0, 0.86, 0.3))
+			dot(map_rect.position + sc.pos * k, 2.2, Color(1.0, 0.86, 0.3))
 	for l in w.cafes:
 		var p: Vector2 = map_rect.position + l.pos * k
 		dot(p, 3.6, Color(0, 0, 0, 0.7))
@@ -600,7 +600,7 @@ func _minimap() -> void:
 		var p: Vector2 = map_rect.position + c.pos * k
 		if c.side == 2:
 			if w.t >= c.at and c.unit != null:
-				draw_circle(p, 5.0, Color(0.55, 1.0, 0.7) if c.type == "siren" else Color(0.6, 0.8, 1.0))
+				dot(p, 5.0, Color(0.55, 1.0, 0.7) if c.type == "siren" else Color(0.6, 0.8, 1.0))
 		elif game.dens.due(i) <= w.t:
 			round_face(p, 7.5, portraits.get(c.type), Dens.HUE[c.type].darkened(0.62), Dens.HUE[c.type].lightened(0.15), Color.WHITE, 0.16)
 		else:
@@ -611,9 +611,9 @@ func _minimap() -> void:
 	for side in 2:
 		if w.baskets.pair >= 0 and w.baskets.left[side]:
 			var p: Vector2 = map_rect.position + World.basket_spot(w.baskets.pair, side) * k
-			draw_circle(p, 4.6, Color(0, 0, 0, 0.7))
-			draw_circle(p, 3.6, Color(0.86, 0.60, 0.28))
-			draw_circle(p, 1.9, Color(1.0, 0.95, 0.85))
+			dot(p, 4.6, Color(0, 0, 0, 0.7))
+			dot(p, 3.6, Color(0.86, 0.60, 0.28))
+			dot(p, 1.9, Color(1.0, 0.95, 0.85))
 	for f in w.food:
 		if game._seen(f.pos):
 			food_face(map_rect.position + f.pos * k, 6.5, f.kind)

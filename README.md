@@ -50,6 +50,8 @@ Then open http://localhost:8060, or http://localhost:8060/?bench=1 to measure th
 
 A browser draws with WebGL 2, so there is no lit haze, no ambient occlusion and no edge smoothing on Low and High, and sounds do without echo and the muffled effect of being dead. Rules that keep it working: no shader may read more than 12 textures (the build checks this), and at most 256 objects on the map may have shader settings of their own, so whatever never moves is made with `Creatures.spawn(key, true)`. `tools/web_project.py` makes the lighter copy of the project that is exported.
 
+If it hangs or stutters: http://localhost:8060/diag.html?cold=1 is the same game with a log in `build/web_diag.log` of every shader, freeze and message. `cold=1` makes the browser translate all shaders anew, as for somebody who plays for the first time. `tools/web_head.js` goes into the page: it answers questions the engine would otherwise ask the graphics card in every frame, skips the shaders the engine never draws with, and has the others translated in the background while the title is on the screen. New shaders for the match belong in the lists in `view/warmup.gd`.
+
 ## What is different here
 
 - **Three lanes, three streets.** The Hundred Steps in the north, Spaccanapoli through the old town, the Seafront in the south. Alleys and piazzas in between, and a harbour channel down the middle.

@@ -58,7 +58,7 @@ func build(quality: int) -> void:
 	face.light_energy = 7.5
 	face.spot_range = 12.0
 	face.spot_angle = 30.0
-	face.shadow_enabled = quality > 0
+	face.shadow_enabled = quality > 0 and not Scenery.plain      # in WebGL this shadow falls on the hero in dark bands
 	add_child(face)
 	face.look_at_from_position(Vector3(2.6, 3.6, 5.6), Vector3(0, 1.1, 0))
 	var cool := OmniLight3D.new()

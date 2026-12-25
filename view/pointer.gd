@@ -55,8 +55,8 @@ func refresh(dt: float) -> void:
 			blink.erase(id)
 			if game.views.has(id):
 				_outline(game.views[id].unit)
-	# The mouse stays inside the window during play, so an edge can be pushed on a computer with two screens. Pausing frees it.
-	var hold := game.me != null and game.me.is_player and not game.over and not game.paused and bool(game.settings.get("edge_pan", true))
+	# The mouse stays inside the window during play, so an edge can be pushed on a computer with two screens. Pausing frees it. Browsers cannot do this.
+	var hold := not OS.has_feature("web") and game.me != null and game.me.is_player and not game.over and not game.paused and bool(game.settings.get("edge_pan", true))
 	var mode := Input.MOUSE_MODE_CONFINED if hold else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != mode:
 		Input.mouse_mode = mode

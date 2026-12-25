@@ -8,7 +8,8 @@
   addEventListener('error', e => tell('PAGE ERROR ' + e.message));
   const P = WebGL2RenderingContext.prototype, parts = new WeakMap(), info = new WeakMap(); let n = 0, spent = 0, known = false;
   const wrap = (name, f) => { const old = P[name]; P[name] = function (...a) { return f.call(this, old, a); }; };
-  wrap('shaderSource', function (old, a) { parts.set(a[0], a[1]); return old.apply(this, a); });
+  const cold = new URLSearchParams(location.search).has('cold') ? '\n// ' + Math.random() : '';      // ?cold=1: nothing the browser has kept from last time fits
+  wrap('shaderSource', function (old, a) { parts.set(a[0], a[1]); return old.call(this, a[0], a[1] + cold); });
   wrap('attachShader', function (old, a) { const i = info.get(a[0]) || { src: [] }; i.src.push(parts.get(a[1]) || ''); info.set(a[0], i); return old.apply(this, a); });
   wrap('linkProgram', function (old, a) {
     if (!known) { known = true; const e = this.getExtension('WEBGL_debug_renderer_info'); tell('CARD ' + (e ? this.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?') + ', textures ' + this.getParameter(this.MAX_TEXTURE_IMAGE_UNITS)); }

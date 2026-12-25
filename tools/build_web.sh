@@ -17,15 +17,19 @@ for f in view/*.gdshader; do      # many browsers let a shader read 16 textures,
   n=$(awk '/^#if CURRENT_RENDERER == RENDERER_COMPAT/{on=1} /^#else/{if(on)off=1} /^#endif/{on=off=0} !off&&/^(global )?uniform sampler/{n++} END{print n+0}' "$f")
   [ "$n" -le 12 ] || { echo "$f reads $n textures; a browser may refuse more than 12"; exit 1; }
 done
-rm -rf build/web; mkdir -p build/web build/web_project && touch build/.gdignore; W=$PWD/build/web
+OUT=${WEB_OUT:-build/web}      # WEB_OUT=build/web_try leaves the build that is being served alone
+case $OUT in build/web|build/web_*) ;; *) echo "WEB_OUT has to be build/web_something"; exit 1;; esac
+[ "$OUT" != build/web_project ] || exit 1
+rm -rf "${OUT:?}"; mkdir -p "$OUT" build/web_project && touch build/.gdignore; W=$PWD/$OUT
 [ -d .godot/imported ] || godot --headless --path . --import > build/import.log 2>&1
 python3 tools/web_project.py build/web_project || exit 1
 godot --headless --path build/web_project --import > build/import.log 2>&1
 godot --headless --path build/web_project --export-release Web "$W/index.html" > build/web.log 2>&1
 godot --headless --path build/web_project --export-pack WebLater "$W/later.pck" >> build/web.log 2>&1
-[ -s build/web/index.wasm ] && [ -s build/web/index.pck ] && [ -s build/web/later.pck ] || { echo "Export failed:"; grep -E 'ERROR|error' build/web.log | head; exit 1; }
-if grep -E 'SCRIPT ERROR|Parse Error' build/web.log; then exit 1; fi
-for f in index.wasm index.pck index.js later.pck; do echo "$f $(stat -c %s build/web/$f) $(gzip -6 -c build/web/$f | wc -c)"; done |
+[ -s "$W/index.wasm" ] && [ -s "$W/index.pck" ] && [ -s "$W/later.pck" ] || { echo "Export failed:"; grep -E 'ERROR|error' build/web.log | head; exit 1; }
+if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' build/web.log; then exit 1; fi
+cp tools/web_head.js "$W/" && sed -i '0,/<head>/s//<head><script src="web_head.js"><\/script>/' "$W/index.html" && grep -q web_head.js "$W/index.html" || { echo "the page script could not be put into the page"; exit 1; }
+for f in index.wasm index.pck index.js later.pck; do echo "$f $(stat -c %s "$W/$f") $(gzip -6 -c "$W/$f" | wc -c)"; done |
   awk '{printf "%-11s %6.1f MB, %5.1f MB compressed\n", $1, $2/1e6, $3/1e6; if ($1 != "later.pck") s += $3} END{printf "before the title appears: %.1f MB compressed\n", s/1e6}'
 [ "$1" = --serve ] && serve
 exit 0
