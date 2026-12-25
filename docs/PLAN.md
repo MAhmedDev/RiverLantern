@@ -171,3 +171,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   `Sculpt.touch` takes a `reach`, so details can be laid on coats as well as faces. Next plainest: Carmela's shirt and Rosaria's blouse.
 - Carmela wears the 17, the unlucky number in Naples (front and back, stripes on the shoulders and shorts, and a line about it when she puts someone out). Rosaria has a proper waistcoat with satin edges, a striped
   bar towel over one shoulder and a coffee cup sewn on the apron. `Sculpt.skin` and `touch` take several bones at once, and a ray that misses now says which one. A recipe runs in half a second without building it.
+- Step 3 again. Processor: 3 ms a frame on average, never over 9 ms (two matches, without drawing). Memory: seven matches started and left in a row, not one object more. Screens: the text check knows other shapes
+  (`shape=2100x900`) and `tools/test.sh` now also tries ultrawide and 4:3. Found: on tall screens (16:10, 4:3) the hint on the stall lay over other names. It now has a fixed place under the panel, and the name lights up.

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Goes through every page and panel and reports texts that lie on top of each other, leave their panel or leave the screen. Needs no screen.
-## godot --headless --path . -s tools/look_text.gd -- [all=1: print every text as well]
+## godot --headless --path . -s tools/look_text.gd -- [all=1: print every text as well] [shape=2100x900: another screen]
 ## Prints one TEXT line for each fault, then "TEXT good" or "TEXT n faults".
 var faults := {}
 var pages := 0
@@ -11,6 +11,10 @@ var shape := Vector2.ZERO
 func _initialize() -> void:
 	all = OS.get_cmdline_user_args().has("all=1")
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP          # 1600 x 900 even without a window
+	for o in OS.get_cmdline_user_args():
+		if o.begins_with("shape="):                                       # what the page measures on another screen: 21:9 is 2100x900, 16:10 is 1600x1000, 4:3 is 1600x1200
+			var two := o.trim_prefix("shape=").split("x")
+			root.content_scale_size = Vector2i(int(two[0]), int(two[1]))
 	var main: Node = load("res://view/main.tscn").instantiate()
 	main.opts = {"seed": "4"}
 	root.add_child(main)

@@ -138,10 +138,11 @@ func _stall() -> void:
 		var p := scene.figure_at(i) * (size / get_viewport().get_visible_rect().size)
 		var n := int(won.get(k, 0))
 		var name_: String = Heroes.DB[k].name
-		txt(p + Vector2(0, 15), name_, 14, Color(1.0, 0.86, 0.55) if n > 0 else Color(0.72, 0.68, 0.64), 1, serif)
 		var r := Rect2(p + Vector2(-62, -150), Vector2(124, 170))
-		if r.has_point(mouse()):
-			tip = {"title": name_ + ", " + Heroes.DB[k].title, "body": ("Won once." if n == 1 else "Won %d times." % n) if n > 0 else "Bare clay. Win a match with %s to have it painted." % name_, "pos": r.position + Vector2(130, 0)}
+		var on := r.has_point(mouse())
+		txt(p + Vector2(0, 15), name_, 14, Color(1.0, 0.97, 0.88) if on else Color(1.0, 0.86, 0.55) if n > 0 else Color(0.72, 0.68, 0.64), 1, serif)
+		if on:                                          # always told in the same place, where it hides nobody
+			tip = {"title": name_ + ", " + Heroes.DB[k].title, "body": ("Won once." if n == 1 else "Won %d times." % n) if n > 0 else "Bare clay. Win a match with %s to have it painted." % name_, "pos": Vector2(201, 296)}
 		hot(r, _choose_here.bind(k))
 	draw_tip()
 

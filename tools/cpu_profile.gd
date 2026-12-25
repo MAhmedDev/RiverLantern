@@ -4,6 +4,8 @@ extends SceneTree
 ##
 ## On a computer that draws with its processor use --headless instead of tools/screen.sh: the script times stay true, "draw" means nothing.
 ##
+## A quick look, half a minute: skip=300 secs=15 top=8
+##
 ## skip=600       match time to jump to before measuring      secs=40   real seconds to measure
 ## quality=1      graphics preset                             fps=60    pace, so nothing waits for the graphics card
 ## until=fight    run on to the first big hero fight          top=12    how many of the slowest frames to list
