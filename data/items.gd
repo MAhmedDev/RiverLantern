@@ -96,6 +96,15 @@ static func build_of(u: Unit) -> Array:
 	var style: String = Heroes.DB[u.key].style
 	return BUILDS["support_tank" if u.role == "support" and style == "tank" else style]
 
+## Whether a hero following this build has a use for the item: it is in the build, or the next thing in it is made of it.
+static func wants(u: Unit, id: String, build: Array) -> bool:
+	if u.items.has(id):
+		return false
+	if build.has(id):
+		return not DB[id].has("starter")
+	var goal := next_of(u, build)
+	return goal != "" and DB[goal].get("from", []).has(id)
+
 static func is_part(id: String) -> bool:
 	return DB[id].cost < 1100 and not id.begins_with("boots")
 

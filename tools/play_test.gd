@@ -281,6 +281,22 @@ func _run() -> void:
 	await key(KEY_A)
 	await mouse(g.screen_of(me.pos + Vector2(2, 0)), 1)
 	check("A + click attack-moves", me.order in [Unit.Order.AMOVE, Unit.Order.ATTACK])
+	# The man with the coat: T buys, and throws what he sold
+	var kept := [me.pos, me.gold, me.items.duplicate()]
+	me.items.clear()
+	me.gold = 4000.0
+	w.coat.merge({"spot": 0, "item": "red_horn", "trick": true, "until": w.t + 30.0}, true)
+	me.pos = w.coat_pos()
+	await key(KEY_T)
+	check("T buys from the man with the coat", me.brick and me.gold > 3900.0 and me.gold < 4000.0, "%.0f gold left" % me.gold)
+	await mouse(g.screen_of(me.pos + Vector2(-3, 0)))
+	await key(KEY_T)
+	check("T throws the brick", not me.brick)
+	me.pos = kept[0]
+	me.gold = kept[1]
+	me.items.assign(kept[2])
+	w.recalc(me)
+	await wait(0.2)
 	# Rally allies
 	await mouse(g.screen_of(me.pos + Vector2(-2, 0)))
 	await key(KEY_G)

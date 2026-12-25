@@ -29,6 +29,7 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 | Ctrl + Q W E R | Learn an ability |
 | D / F | Blink / Mend |
 | B / P / Tab | Recall / shop / scoreboard |
+| T | Buy from the man with the coat, or throw his brick |
 | G, or Alt + left click | Call your team to a place |
 | 1 2 3 4 | Speak with your hands: what do you want, perfect, against bad luck, come here |
 | Space / Y | Centre on your hero / lock or free the camera |

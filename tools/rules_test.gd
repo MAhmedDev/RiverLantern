@@ -27,6 +27,7 @@ func _init() -> void:
 	_wade()
 	_hunt()
 	_cook()
+	_bargain()
 	for n in 3:                                      # the first, second and third hero of every place
 		_dash(n)
 	quit(bad)
@@ -113,6 +114,42 @@ func _cook() -> void:
 	w.t = w.kitchens[0].until + 0.1
 	w._update_food()
 	ok("and then it is eaten up", absf(mate.max_hp - plain[0]) < 0.5, "%.0f, before %.0f" % [mate.max_hp, plain[0]])
+	w.dispose()
+
+## The man with the coat sells one thing under the price to whoever comes first, now and then it is a brick, and a brick stuns.
+func _bargain() -> void:
+	var w := world()
+	var u: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == 0)[0]
+	var foe: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == 1)[0]
+	var halves := []
+	for h in w.heroes:
+		h.gold = 5000.0
+	for n in 2:
+		w.t = w.coat.at + 0.1
+		w._update_coat()
+		halves.append(w.coat_pos().x < GameMap.W * 0.5)
+		if n == 0:
+			var id: String = w.coat.item
+			var cost := w.coat_price(u)
+			w.coat.trick = false
+			ok("he is out of reach from home", not w.coat_buy(u) and u.items.is_empty())
+			u.pos = w.coat_pos()
+			ok("he sells for less than the shop", w.coat_buy(u) and u.items.has(id) and absf(5000.0 - u.gold - cost) < 0.5 and cost < Items.DB[id].cost * 0.71, "%s for %d, not %d" % [id, cost, Items.DB[id].cost])
+			ok("whoever comes first", w.coat.spot < 0 and not w.coat_buy(u))
+	ok("one time on each half", halves[0] != halves[1])
+	u.pos = w.coat_pos()
+	u.items.clear()
+	u.gold = 5000.0
+	w.coat.trick = true
+	ok("a brick costs only his fee", w.coat_buy(u) and u.brick and u.items.is_empty() and absf(5000.0 - World.COAT_FEE - u.gold) < 0.5)
+	u.pos = w.map.clamp_walk(Vector2(80, 50))
+	foe.pos = u.pos + Vector2(4, 0)
+	foe.prev = foe.pos
+	var hp := foe.hp
+	ok("one throw", w.throw_brick(u, foe.pos) and not w.throw_brick(u, foe.pos))
+	for i in 12:
+		w._update_shots()
+	ok("a brick hurts and stuns", foe.hp < hp and foe.stunned(w.t), "%.0f off" % (hp - foe.hp))
 	w.dispose()
 
 ## From the water beside each bridge a hero climbs straight onto it, wherever they stand.

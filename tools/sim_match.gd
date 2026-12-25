@@ -37,7 +37,7 @@ static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, ver
 	var by_hero := {}
 	var log_at := 60.0
 	var casts := 0
-	var stat := {"siren": [0, 0], "mountain": [0, 0], "cafe": [0, 0], "tower_deaths": 0, "recalls": 0, "coffee": 0, "bonk": 0, "lotto": [0, 0], "numbers": {}, "lotto_gone": 0, "order": [0, 0], "order_box": 0, "order_lost": 0, "order_gone": 0, "food": {}, "food_lost": 0, "pizza": [0, 0]}
+	var stat := {"siren": [0, 0], "mountain": [0, 0], "cafe": [0, 0], "tower_deaths": 0, "recalls": 0, "coffee": 0, "bonk": 0, "lotto": [0, 0], "numbers": {}, "lotto_gone": 0, "order": [0, 0], "order_box": 0, "order_lost": 0, "order_gone": 0, "food": {}, "food_lost": 0, "pizza": [0, 0], "coat": [0, 0], "coat_n": 0, "coat_brick": 0, "brick": 0, "coat_role": {}}
 	while world.winner < 0 and world.t < max_t:
 		world.step()
 		if not food:                       # food=0: to compare with matches without ingredients
@@ -61,6 +61,12 @@ static func play(map: GameMap, seed_value: int, levels: Array, max_t: float, ver
 				"food": stat.food[e.u.role] = int(stat.food.get(e.u.role, 0)) + 1
 				"food_lost": stat.food_lost += e.n
 				"pizza": stat.pizza[e.team] += 1
+				"coat": stat.coat_n += 1
+				"brick": stat.brick += 1
+				"coat_sold":
+					stat.coat[e.u.team] += 1
+					stat.coat_brick += int(e.trick)
+					stat.coat_role[e.u.role] = int(stat.coat_role.get(e.u.role, 0)) + 1
 				"coffee": stat.coffee += 1
 				"bonk": stat.bonk += 1 if e.u.kind == Unit.Kind.HERO else 0
 				"kill":

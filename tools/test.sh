@@ -31,7 +31,7 @@ grep -hP '^PROBLEM (?!none)' "$out"/match_*.log "$out/wild.log" "$out/view.log" 
 grep -q '^MATCH' "$out/wild.log" || { bad=1; echo "the match with random players did not finish"; }
 grep -hE 'SAME|DIFF' "$out/same.log" | tail -1; grep -q 'SAME' "$out/same.log" || bad=1
 for f in "$out"/text.log "$out"/text_2100x900.log "$out"/text_1600x1200.log; do grep -h '^TEXT' "$f"; grep -q '^TEXT good' "$f" || { bad=1; echo "texts overlap or stick out: $f"; }; done
-grep -h '^FAIL' "$out/rules.log" && bad=1; echo "rules: $(grep -c '^PASS' "$out/rules.log") pass"; [ "$(grep -c '^PASS' "$out/rules.log")" -ge 25 ] || bad=1
+grep -h '^FAIL' "$out/rules.log" && bad=1; echo "rules: $(grep -c '^PASS' "$out/rules.log") pass"; [ "$(grep -c '^PASS' "$out/rules.log")" -ge 32 ] || bad=1
 grep -h '^BAD' "$out/power.log" && { bad=1; echo "a price or an upgrade in the shop makes no sense"; }; grep -q 'thermos' "$out/power.log" || bad=1
 if grep -lE 'SCRIPT ERROR|Parse Error' "$out"/*.log; then grep -hE -A4 'SCRIPT ERROR|Parse Error' "$out"/*.log | sort | uniq -c | sort -rn | head -20; bad=1; fi
 [ $bad = 0 ] && echo "ALL GOOD" || echo "SOMETHING IS WRONG, logs in $out"

@@ -17,6 +17,7 @@ func _draw() -> void:
 	_lotto()
 	_order()
 	_dens()
+	_coat()
 	_bars()
 	for n in hud.numbers:
 		var p: Vector2 = hud.game.screen_of(n.pos, 1.8) + Vector2(n.dx, -46.0 * n.t - 8.0)
@@ -53,6 +54,23 @@ func _dens() -> void:
 
 func hud_face(p: Vector2, r: float, kind: String, gray := false) -> void:
 	round_face(p, r, hud.portraits.get(kind), Dens.HUE[kind].darkened(0.62), Dens.HUE[kind].lightened(0.15) if not gray else Color(0.45, 0.45, 0.5), Color(0.5, 0.5, 0.55) if gray else Color.WHITE)
+
+## Over the man with the coat: what he has, what he wants for it, and how long he stays.
+func _coat() -> void:
+	var game := hud.game
+	var w := game.world
+	if w.coat.spot < 0:
+		return
+	var p := game.screen_of(w.coat_pos() + Vector2(0, -0.7), 3.3)
+	if not Rect2(Vector2(-60, -60), size + Vector2(120, 120)).has_point(p):
+		return
+	var r := Rect2(p - Vector2(19, 44), Vector2(38, 38))
+	draw_arc(r.get_center(), 28.0, -PI * 0.5, -PI * 0.5 + TAU * clampf((w.coat.until - w.t) / World.COAT_STAYS, 0.0, 1.0), 36, CoatMan.WARM, 4.0, true)
+	item_icon(r, w.coat.item)
+	edge(r)
+	var cost := w.coat_price(game.me) if game.me else ceili(Items.DB[w.coat.item].cost * (1.0 - World.COAT_OFF))
+	slab(Rect2(p + Vector2(-40, -4), Vector2(80, 20)), Color(0.03, 0.06, 0.15, 0.9), CoatMan.WARM.darkened(0.2), 1.0, 9.0)
+	txt(p + Vector2(0, 11), "%d gold" % cost, 13, Color(1.0, 0.88, 0.5) if game.me == null or game.me.gold >= cost else Color(0.75, 0.70, 0.66), 1)
 
 func _food(p: Vector2, r: float, kind: String) -> void:
 	round_face(p, r, hud.portraits.get(kind), Color(0.10, 0.17, 0.33), Larder.HUE[kind])

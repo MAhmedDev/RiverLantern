@@ -18,6 +18,7 @@ const TEXT := {
 	"washing": ["Behind the washing", "Nobody outside these sheets can see you, unless they walk in too. Good for waiting. They know that as well."],
 	"dens": ["Animals in the alleys", "A cat, a gull and a crab live in each corner between the streets, on their own tiled floors. Beat one for gold and experience, most of all if you work the alleys. It comes back after a minute and a half, stronger and worth more. The small map shows their faces."],
 	"food": ["Stolen goods", "The animals took food from the kitchens. It helps you while you carry it. Three pieces brought to your Great Oven (B takes you home) make a pizza that strengthens the whole team. If you fall, you drop them."],
+	"coat": ["The man with the coat", "He sells one thing for 30% less than the shop, wherever you are, to whoever comes first. Stand in front of him and press T. He is on the small map while he is here, and he is not always honest."],
 	"siren": ["Parthenope is singing", "She is in the harbour, south of the middle. Win her over with your team and your side stays stronger for the whole match."],
 	"mountain": ["The Mountain is awake", "It stands north of the middle. Beat it as a team and your side hits harder for two and a half minutes."]}
 const SHOW := 9.0

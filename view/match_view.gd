@@ -36,6 +36,7 @@ var neighbours: Neighbours
 var bakery: Bakery
 var dens: Dens
 var larder: Larder
+var coat_man: CoatMan
 var ruins: Ruins
 var traffic: Traffic
 var fog_now := PackedFloat32Array()
@@ -125,6 +126,9 @@ func _ready() -> void:
 	larder = Larder.new()
 	larder.game = self
 	add_child(larder)
+	coat_man = CoatMan.new()
+	coat_man.game = self
+	add_child(coat_man)
 	var pigeons := Pigeons.new()
 	pigeons.game = self
 	add_child(pigeons)
@@ -387,10 +391,10 @@ func _sync_shots(alpha: float) -> void:
 		if s.src.kind == Unit.Kind.TOWER and s.homing:
 			h = lerpf(1.0, 4.6, clampf(p.distance_to(s.homing.pos) / 8.0, 0.0, 1.0))
 		n.position = Vector3(p.x, h, p.y)
-		if s.slot >= 0 and s.src.key in ["concetta", "fiammetta", "pasquale", "munaciello", "assunta", "sasa"]:
+		if s.slot >= 0 and (s.slot == 6 or s.src.key in ["concetta", "fiammetta", "pasquale", "munaciello", "assunta", "sasa"]):
 			var thing := n.get_node_or_null("thing")
 			if thing:
-				thing.rotation = Vector3(0, 0, -world.t * s.speed / maxf(0.4, s.width)) if s.src.key == "concetta" else Vector3(world.t * 9.0, 0, 0)
+				thing.rotation = Vector3(0, 0, -world.t * s.speed / maxf(0.4, s.width)) if s.src.key == "concetta" or s.slot == 6 else Vector3(world.t * 9.0, 0, 0)
 		n.rotation.y = -s.dir.angle()
 		n.visible = me == null or s.team == my_team or fog_at_point(p) > 0.4
 	for id: int in shot_views.keys():
@@ -409,10 +413,13 @@ func _make_shot(s: Shot) -> Node3D:
 		var w := s.width
 		c = Fx.vivid(Heroes.DB[s.src.key].color.lerp(Heroes.DB[s.src.key].accent, 0.25))
 		var look: String = SHOT_LOOK.get(s.src.key, "")
+		if s.slot == 6:
+			look = "brick"
+			c = Color(0.95, 0.42, 0.22)
 		if look != "":
 			var m := Creatures.spawn(look)
 			m.name = "thing"
-			m.scale = Vector3.ONE * (w if look == "p_cheese" else clampf(w * 1.5, 0.75, 1.9))
+			m.scale = Vector3.ONE * (w if look == "p_cheese" else (1.25 if look == "brick" else clampf(w * 1.5, 0.75, 1.9)))
 			if look == "p_cheese":
 				m.position.y = w - 1.0
 			n.add_child(m)
@@ -686,6 +693,9 @@ func _consume_events() -> void:
 				if _seen(e.pos):
 					fx.sparks(e.pos, Heroes.DB[e.u.key].color, 6, 4.5)
 					fx.scraps(e.pos, e.u.key, 7)
+					if e.slot == 6:
+						fx.dust(e.pos, 1.2)
+						sfx.at("slam_wall", e.pos, 1.0, 1.15)
 			"dash":
 				if shown(e.u):
 					fx.ring(e.u.pos, 1.2, Heroes.DB[e.u.key].color, 0.3)
@@ -758,6 +768,8 @@ func _consume_events() -> void:
 				delivery.news(e)
 			"taxi", "taxi_off":
 				taxi.news(e)
+			"coat", "coat_gone", "coat_sold", "brick":
+				coat_man.news(e)
 			"food", "food_lost", "food_in", "baking", "pizza", "pizza_gone":
 				larder.news(e)
 			"basket_down", "basket_taken":
@@ -1002,6 +1014,7 @@ func _key(e: InputEventKey) -> void:
 		KEY_S, KEY_H: world.cmd_stop(me)
 		KEY_B: world.cmd_recall(me)
 		KEY_P: hud.toggle_shop()
+		KEY_T: deal()
 		KEY_1, KEY_2, KEY_3, KEY_4:
 			if me.alive and world.t >= _waved:
 				_waved = world.t + 1.5
@@ -1009,6 +1022,20 @@ func _key(e: InputEventKey) -> void:
 		KEY_G:
 			var p := hud.minimap_point(get_viewport().get_mouse_position())
 			rally(p if p != Vector2.INF else ground_at(get_viewport().get_mouse_position()))
+
+## Buys from the man with the coat, or throws what he sold.
+func deal() -> void:
+	var no := world.coat_no(me)
+	if no == "" and world.coat_buy(me):
+		return
+	if me.brick and no in ["", "far"]:
+		world.throw_brick(me, aim_at(get_viewport().get_mouse_position()))
+	elif no == "gold":
+		hud.note("That costs %d gold" % world.coat_price(me), Color(1, 0.8, 0.6), 1.2)
+	elif no == "room":
+		hud.note("Your bag is full: sell something first", Color(1, 0.8, 0.6), 1.2)
+	elif no == "have":
+		hud.note("You already have one", Color(1, 0.8, 0.6), 1.2)
 
 func rally(p: Vector2) -> void:
 	var b: TeamBrain = world.brains[my_team]

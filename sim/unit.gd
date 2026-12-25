@@ -136,6 +136,7 @@ var dmg_heroes := 0.0
 var respawn_at := 0.0
 var hail := -1                 # which water taxi they are walking to
 var boat := -1                 # which one they sit in
+var brick := false            # what the man with the coat had in the parcel
 var pizza := false            # carries a hot box to whoever ordered
 var coffee_at := 0.0           # when they may have another
 var hurt_by: Dictionary = {}   # hero id -> time of last damage, for assists

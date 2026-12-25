@@ -702,6 +702,26 @@ def p_clams(_=0):
     s.limb(V(-.08, -.05, -.22), V(-.08, -.05, .10), .045, .045, b, "root", .01)
     R = rot(Y, 25); s.ball(V(.24, -.05, .44), V(.21, .115, .17), a, "root", 0, R); [s.ball(V(.24, -.05, .44) + R @ V(-.05 * i, .012 * i, 0), V(.212 - .045 * i, .117 - .006 * i, .172 - .032 * i), (b, a)[i % 2], "root", 0, R) for i in (1, 2, 3)]
     return s, dict(voxel=.0095, faces=4200)
+def coatman(_=0):
+    """A hat, a coat and what hangs in it. Nobody has seen more of him than that."""
+    s = Creature(dict(hips=(0, 9, 0), hair=(0, 9, 0)), floor=-.02); ct, ct2, li, hat, bd, sh, tr, gv, gd, red, st, sc = s.mat((.60, .44, .25), CLOTH), s.mat((.45, .31, .16), CLOTH), s.mat((.50, .05, .10), CLOTH), s.mat((.24, .17, .13), CLOTH), s.mat((.70, .12, .10), CLOTH), s.mat((.035, .03, .045), CLOTH), s.mat((.15, .14, .19), CLOTH), s.mat((.16, .10, .07), LEATHER, rough=.4), s.mat((.98, .74, .26), METAL, rough=.2, glow=.35), s.mat((.86, .05, .05), LEATHER, rough=.15, glow=.1), s.mat((.80, .84, .90), METAL, rough=.2, glow=.15), s.mat((.12, .42, .44), CLOTH)
+    [s.limb(V(.0, .30, .060 * z), V(.01, .06, .070 * z), .058, .046, tr, "root", .01) or s.ball(V(.045, .035, .075 * z), V(.085, .038, .045), gv, "root", .01) for z in (1, -1)]; s.ball(V(-.015, .42, 0), V(.112, .190, .140), tr, "root", .02); s.limb(V(.085, .56, 0), V(.100, .36, 0), .030, .016, sc, "root", .004, flat=(1, 1, .7)); [s.ball(V(.098, y, .045), V(.010, .011, .011), gd, "root", .001) for y in (.33, .40, .47)]
+    s.lathe(V(-.015, .085, 0), [(0, .235), (.16, .205), (.34, .180), (.46, .150), (.52, .095)], ct, "root", thick=.020, folds=7, amp=.010, open_front=1.75)
+    for z in (1, -1):
+        a, b = V(.10, .33, .155 * z), V(.20, .33, .47 * z); d = (b - a) / np.linalg.norm(b - a); R = rot(Y, -np.degrees(np.arctan2(d[2], d[0]))); n = R @ V(0, 0, 1); n = n if n[0] > 0 else -n; c = (a + b) / 2
+        s.slab(c, V(.180, .240, .014), ct, "root", R=R, bevel=.010); s.slab(c + n * .012, V(.166, .226, .008), li, "root", R=R, bevel=.004)
+        e = V(.03, .50, .245 * z); h = b + V(0, .215, 0) - d * .02; s.limb(V(-.01, .575, .120 * z), e, .062, .056, ct, "root", .03); s.limb(e, h, .054, .046, ct, "root", .02); s.ring(h - (h - e) * .16, .046, .014, ct2, "root", R=rot(Z, 60)); s.ball(h, V(.060, .062, .060), gv, "root", .01)
+        P = lambda u, v: c + d * u + V(0, v, 0) + n * .026
+        if z > 0:          # watches in a row, a horn against bad luck, a ladle
+            [s.ring(P(u, .12), .036, .011, gd, "root", R=R @ rot(X, 90)) or s.ball(P(u, .12), V(.024, .024, .024), st, "root", .001) for u in (-.10, .0, .10)]; s.limb(P(-.09, .02), P(-.05, -.13), .030, .006, red, "root", 0); s.ball(P(-.09, .035), .030, gd, "root", 0); s.limb(P(.06, .03), P(.06, -.10), .010, .010, st, "root", 0); s.ball(P(.06, -.125), V(.042, .042, .030), st, "root", .004)
+        else:              # a pan, two pairs of glasses, a fork
+            s.lathe(P(-.05, -.07) - n * .010, [(0, .060), (.026, .070)], st, "root", R=np.stack([d, n, np.cross(d, n)], 1), thick=.010); s.limb(P(-.05, .0), P(-.05, .12), .012, .012, gv, "root", 0); [s.ring(P(.07 + .032 * j, y), .023, .0085, gd, "root", R=R @ rot(X, 90)) for j in (-1, 1) for y in (.13, .06)]; s.limb(P(.08, .0), P(.08, -.15), .009, .009, gd, "root", 0); [s.limb(P(.08 + .018 * j, -.10), P(.08 + .018 * j, -.16), .006, .005, gd, "root", 0) for j in (-1, 0, 1)]
+    s.ball(V(.01, .685, 0), V(.088, .098, .088), sh, "root", .01); s.lathe(V(-.012, .575, 0), [(0, .120), (.07, .122), (.135, .150)], ct2, "root", thick=.018, open_front=1.5); s.ring(V(.0, .592, 0), .098, .034, sc, "root", .01)
+    H = V(.012, .765, 0); T = rot(Z, -9); s.lathe(H, [(-.012, .205), (.004, .212), (.018, .120)], hat, "root", R=T, squash=(1, .94)); s.lathe(H, [(.0, .122), (.075, .116), (.128, .092), (.140, .050)], hat, "root", .012, R=T); s.ball(H + T @ V(.0, .150, 0), V(.085, .022, .026), hat, "root", .01, T, cut=True); s.lathe(H, [(.018, .128), (.050, .126)], bd, "root", R=T)
+    [s.ball(V(.088, .690, .032 * z), V(.010, .011, .015), gd, "root", .001) for z in (1, -1)]
+    return s, dict(voxel=.0066, faces=9000)
+def brick(_=0):
+    s = Creature({}, floor=-9); b, m, p, t = s.mat((.70, .24, .14), STONE, rough=.8), s.mat((.80, .76, .68), STONE), s.mat((.78, .62, .40), LEATHER, rough=.8), s.mat((.90, .84, .70), CLOTH); s.slab(V(0, 0, 0), V(.34, .13, .19), b, "root", bevel=.022); [s.slab(V(x, .125, 0), V(.055, .03, .095), m, "root", bevel=.02) for x in (-.17, .0, .17)]; s.slab(V(-.20, 0, 0), V(.155, .142, .202), p, "root", bevel=.012); s.ring(V(-.12, 0, 0), .185, .016, t, "root", R=rot(Z, 90), squash=(.80, 1.18)); return s, dict(voxel=.011, faces=1800)
 def piano(_=0):
     """Still not delivered. Origin under its feet."""
     s = Creature(dict(hips=(0, 9, 0), hair=(0, 9, 0)), floor=-.02); w, d, iv, bk, gd, rp = s.mat((.44, .17, .08), WOOD, rough=.2), s.mat((.26, .10, .05), WOOD, rough=.2), s.mat((.98, .96, .90), LEATHER, rough=.15, glow=.1), s.mat((.07, .06, .08), LEATHER, rough=.15), s.mat((.95, .72, .28), METAL, rough=.2), s.mat((.80, .66, .42), CLOTH)
@@ -728,7 +748,7 @@ def pot(_=0):
     r = np.random.default_rng(3); [s.ball(V(.26 * np.cos(a) * q, .55 + .22 * (1 - q) + .06 * np.sin(5 * a), .26 * np.sin(a) * q), V(.13, .05, .10), (l, l2)[i % 2], "root", .01, rot(Y, np.degrees(-a)) @ rot(Z, 24 * r.uniform(-1, 1.4))) for i, (a, q) in enumerate((x, q) for q, n in ((1.05, 9), (.55, 6), (.1, 2)) for x in np.linspace(0, 6.28, n + 1)[:-1])]; return s, dict(voxel=.013, faces=2200)
 
 ALL = {f"{f.__name__}{t}": (f, t) for f in (melee, ranged, siege, tower, core, baker) for t in (0, 1)}
-ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, signora, panaro, player, musician, zampognaro, supporter, strillone, taxi, tourist, chandelier, drum, hoof, scooter, riders_couple, riders_boxes, riders_family, riders_nonna, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ, p_keys, p_card, p_note, p_lemon, p_mozzarella, p_anchovies, p_clams, p_box, customer, piano, horn, haunt, pot)})
+ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, signora, panaro, player, musician, zampognaro, supporter, strillone, taxi, tourist, chandelier, drum, hoof, scooter, riders_couple, riders_boxes, riders_family, riders_nonna, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ, p_keys, p_card, p_note, p_lemon, p_mozzarella, p_anchovies, p_clams, coatman, brick, p_box, customer, piano, horn, haunt, pot)})
 ALL.update({f"{f.__name__}{t}{x}": (lambda t, f=f, who=who: f(t, who), t) for f, x, who in ((melee, "b", "zia"), (melee, "c", "nonno"), (ranged, "b", "ninnella"), (ranged, "c", "spilungone")) for t in (0, 1)})
 PAINTS = {"": (.05, .62, .58), "_r": (.80, .06, .05), "_y": (.97, .70, .16)}
 def parked(paint): s, o = scooter(paint=paint, lit=False); return s, dict(voxel=.0135, faces=1500)       # the same one, seen from further away and never close

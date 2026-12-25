@@ -46,6 +46,15 @@ const BASKET_EVERY := 70.0
 const BASKET_STAYS := 45.0
 const BASKET_R := 1.9
 const BASKET_GOLD := 30.0
+## The man with the coat: every few minutes in one of the alleys, one thing cheaper than in the shop, and gone when it is sold.
+const COAT_SPOTS := [Vector2(72, 33.5), Vector2(72, 67.5), Vector2(45, 36), Vector2(45, 61.5)]      # on the west half; the east half mirrors them
+const COAT_FIRST := 165.0
+const COAT_EVERY := 160.0
+const COAT_STAYS := 50.0
+const COAT_R := 2.6
+const COAT_OFF := 0.30
+const COAT_TRICK := 0.25         # how often the parcel holds a brick
+const COAT_FEE := 60.0           # and what he keeps of the money then
 const ORDER_FIRST := 285.0       # halfway between two draws of the lottery
 const ORDER_EVERY := 150.0
 const ORDER_STAYS := 75.0        # as long as a hungry man can wait
@@ -119,6 +128,7 @@ var traffic_at := TRAFFIC_FIRST
 var horned := false
 var lotto := {"at": LOTTO_FIRST, "lane": -1, "n": 0, "open": false, "by": -1, "progress": 0.0}   # lane and n are known once the crier calls
 var baskets := {"at": BASKET_FIRST, "pair": -1, "left": [false, false], "until": 0.0}     # one on each half; left: still hanging there
+var coat := {"at": COAT_FIRST, "spot": -1, "east": false, "until": 0.0, "item": "", "trick": false, "met": false}      # spot: -1 while he is not there; trick is not known to anybody
 var order := {"at": ORDER_FIRST, "spot": -1, "until": 0.0}     # spot is known while somebody waits for a pizza
 var taxis: Array = []             # {"line", "s": metres from the middle, "end": 0 middle, 1 lane, -1 under way, "to", "rider", "ready", "board", "caller"}
 var mad_until := [-1.0, -1.0]      # by team: quick hands and feet
@@ -170,6 +180,7 @@ func hurry() -> void:
 	lotto.at = 120.0
 	order.at = 172.0
 	baskets.at = 45.0
+	coat.at = 100.0
 
 func dispose() -> void:
 	for l: Array in [heroes, minions, structures, monsters]:
@@ -489,8 +500,10 @@ func can_shop(u: Unit) -> bool:
 	return not u.alive or in_fountain(u)
 
 func buy(u: Unit, id: String) -> bool:
-	var price := Items.price(id, u.items)
-	if not can_shop(u) or u.gold < price:
+	return can_shop(u) and _take(u, id, Items.price(id, u.items))
+
+func _take(u: Unit, id: String, price: float) -> bool:
+	if u.gold < price:
 		return false
 	var kept := u.items.duplicate()
 	for c: String in Items.uses(id, u.items):
@@ -649,6 +662,7 @@ func step() -> void:
 		_update_order()
 		_update_baskets()
 		_update_food()
+		_update_coat()
 	for team in 2:
 		if mountain_until[team] > 0.0 and t >= mountain_until[team]:      # the strength it lent goes away again
 			mountain_until[team] = -1.0
@@ -1689,6 +1703,94 @@ func _kill(killer: Unit, v: Unit) -> void:
 		Unit.Kind.CORE:
 			winner = 1 - v.team
 			emit({"t": "win", "team": winner})
+
+func coat_pos() -> Vector2:
+	var p: Vector2 = COAT_SPOTS[maxi(0, coat.spot)]
+	return GameMap.mirror(p) if coat.east else p
+
+func coat_price(u: Unit) -> int:
+	return ceili(Items.price(coat.item, u.items) * (1.0 - COAT_OFF))
+
+## Why this hero cannot buy from him now, or "" if they can.
+func coat_no(u: Unit) -> String:
+	if coat.spot < 0 or not u.alive or u.pos.distance_to(coat_pos()) > COAT_R + 0.4:
+		return "far"
+	if u.items.has(coat.item):
+		return "have"
+	if u.gold < coat_price(u):
+		return "gold"
+	if u.items.size() - Items.uses(coat.item, u.items).size() >= 6:
+		return "room"
+	return ""
+
+func coat_buy(u: Unit) -> bool:
+	if coat_no(u) != "":
+		return false
+	var id: String = coat.item
+	if coat.trick:
+		u.gold -= COAT_FEE
+		u.brick = true
+	else:
+		_take(u, id, coat_price(u))
+	emit({"t": "coat_sold", "u": u, "item": id, "trick": coat.trick, "pos": coat_pos()})
+	_coat_off()
+	return true
+
+func throw_brick(u: Unit, aim: Vector2) -> bool:
+	if not u.brick or not can_act(u):
+		return false
+	u.brick = false
+	u.recall_end = -1.0
+	_cancel_windup(u)
+	if aim.distance_to(u.pos) > 0.05:
+		u.facing = (aim - u.pos).normalized()
+	_fire(u, 6, aim, null)
+	emit({"t": "brick", "u": u})
+	return true
+
+func _coat_off() -> void:
+	coat.spot = -1
+	coat.east = not coat.east                 # the other half next time
+	coat.at += COAT_EVERY * (0.7 if quick else 1.0)
+
+func _update_coat() -> void:
+	if coat.spot >= 0:
+		if t >= coat.until:
+			emit({"t": "coat_gone", "pos": coat_pos()})
+			_coat_off()
+		return
+	if t < coat.at:
+		return
+	var id := _bargain()
+	if id == "":
+		coat.at = t + 15.0                    # nobody could pay for anything yet
+		return
+	if not coat.met:                          # which half he starts in
+		coat.met = true
+		coat.east = rng.randf() < 0.5
+	coat.spot = rng.randi_range(0, COAT_SPOTS.size() - 1)
+	coat.until = t + COAT_STAYS
+	coat.item = id
+	coat.trick = rng.randf() < COAT_TRICK
+	emit({"t": "coat", "item": id, "pos": coat_pos()})
+
+## Something worth walking for: wanted by heroes who can pay for it about now, best of all on both sides. One of the three most wanted.
+func _bargain() -> String:
+	var count := {}
+	for id: String in Items.DB:
+		if Items.DB[id].cost < 600 or id.begins_with("boots") or Items.DB[id].has("starter"):
+			continue
+		var n := [0, 0]
+		for h in heroes:
+			if h.team < 2 and Items.wants(h, id, Items.build_of(h)) and h.gold + 100.0 >= Items.price(id, h.items) * (1.0 - COAT_OFF):
+				n[h.team] += 1
+		if n[0] + n[1] > 0:
+			count[id] = n[0] + n[1] + 3 * mini(n[0], n[1]) + rng.randf()
+	if count.is_empty():
+		return ""
+	var ids: Array = count.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return count[a] > count[b])
+	return ids[rng.randi_range(0, mini(3, ids.size()) - 1)]
 
 ## Puts an ingredient into somebody's bag; false if it is full.
 func _pocket(u: Unit, kind: String, from: Vector2) -> bool:

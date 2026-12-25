@@ -491,6 +491,9 @@ func _dock() -> void:
 	if not shop_open:
 		_next_up(Rect2(whole.position + Vector2(640, -37), Vector2(200, 34)), u)
 		_basket(Rect2(whole.position + Vector2(640, -76), Vector2(200, 36)), u)
+		_deal(u)
+		if u.brick:
+			_brick(Rect2(whole.position + Vector2(732, -115), Vector2(108, 36)))
 
 func food_face(p: Vector2, r: float, kind: String) -> void:
 	round_face(p, r, portraits.get(kind), Color(0.10, 0.17, 0.33), Larder.HUE[kind])
@@ -527,6 +530,39 @@ func _basket(at: Rect2, u: Unit) -> void:
 		var has_ := "Nothing in your bag." if u.bag.is_empty() else "You carry: " + Larder.told(u.bag, World.TASTE) + "."
 		var team_ := ("The pizza gives everybody " + Larder.told(k.on) + ".") if eating else "%d of %d by the oven." % [k.in.size(), World.BAG]
 		tip = {"title": "Ingredients", "body": has_ + "\n" + team_ + "\n\nThe animals in the alleys have them. Three brought to your Great Oven make a pizza for the whole team. If you fall, you drop yours.", "pos": Vector2(at.get_center().x, at.position.y - 4)}
+
+## What the man with the coat has under it, for whoever stands in front of him.
+func _deal(u: Unit) -> void:
+	var w := game.world
+	if w.coat.spot < 0 or not u.alive or u.pos.distance_to(w.coat_pos()) > World.COAT_R + 0.4:
+		return
+	var id: String = w.coat.item
+	var no := w.coat_no(u)
+	var r := Rect2(size.x * 0.5 - 190, size.y - 306, 380, 78)
+	panels.append(r)
+	panel(r, Color(0.07, 0.07, 0.1, 0.97))
+	item_icon(Rect2(r.position + Vector2(15, 15), Vector2(48, 48)), id)
+	edge(Rect2(r.position + Vector2(15, 15), Vector2(48, 48)))
+	txt(r.position + Vector2(76, 34), Items.DB[id].name, 17, PAPER, 0, serif)
+	var full := str(Items.price(id, u.items))
+	txt(r.position + Vector2(76, 58), full, 14, DIM)
+	var wide := font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	draw_line(r.position + Vector2(74, 53), r.position + Vector2(78 + wide, 53), Color(1.0, 0.45, 0.35), 2.0)
+	txt(r.position + Vector2(86 + wide, 59), "%d gold" % w.coat_price(u), 17, GOLD)
+	button(Rect2(r.end - Vector2(126, 56), Vector2(110, 34)), {"": "Buy  (T)", "have": "You have one", "gold": "Too dear", "room": "No room"}.get(no, ""), game.deal, no == "", 14, no == "")
+	if Rect2(r.position, Vector2(240, 78)).has_point(mouse()):
+		tip = {"title": Items.DB[id].name, "body": Items.describe(id), "pos": Vector2(r.get_center().x, r.position.y - 4)}
+
+func _brick(at: Rect2) -> void:
+	panels.append(at)
+	slab(at, Color(0.05, 0.14, 0.32, 0.95), Color(0.95, 0.42, 0.22), 1.5, 6.0)
+	draw_rect(Rect2(at.position + Vector2(9, 11), Vector2(26, 14)), Color(0.72, 0.26, 0.15))
+	for i in 2:
+		draw_line(at.position + Vector2(9 + 13 * i, 11 + 7 * i), at.position + Vector2(9 + 13 * i, 18 + 7 * i), Color(0.86, 0.80, 0.70), 1.5)
+	draw_line(at.position + Vector2(9, 18), at.position + Vector2(35, 18), Color(0.86, 0.80, 0.70), 1.5)
+	txt(at.position + Vector2(44, 23), "T: throw", 13, PAPER)
+	if at.has_point(mouse()):
+		tip = {"title": "Brick", "body": "One throw. It hits the first enemy for %d damage and stuns for %.2f s." % [int(Heroes.BRICK.dmg[0]), Heroes.BRICK.stun], "pos": Vector2(at.get_center().x, at.position.y - 4)}
 
 func _rank(i: int) -> void:
 	if game.world.rank_up(game.me, i):
@@ -581,6 +617,9 @@ func _minimap() -> void:
 	for f in w.food:
 		if game._seen(f.pos):
 			food_face(map_rect.position + f.pos * k, 6.5, f.kind)
+	if w.coat.spot >= 0:
+		var p: Vector2 = map_rect.position + w.coat_pos() * k
+		round_face(p, 10.0 + sin(w.t * 5.0), portraits.get("coatman"), Color(0.30, 0.05, 0.08), CoatMan.WARM, Color.WHITE, 0.16)
 	for x: Dictionary in w.taxis:
 		var p: Vector2 = map_rect.position + w.taxi_at(x) * k
 		draw_rect(Rect2(p - Vector2(4.0, 2.6), Vector2(8.0, 5.2)), Color(0, 0, 0, 0.75))
@@ -1080,10 +1119,10 @@ func _menu() -> void:
 	panel(r, Color(0.07, 0.07, 0.1, 0.98))
 	awning(r)
 	txt(r.position + Vector2(330, 58), "Paused", 28, BRASS, 1, serif)
-	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "shortcut / espresso or slipper"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
+	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "shortcut / espresso or slipper"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["T", "buy from the coat / throw a brick"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
 	for i in keys.size():
-		txt(r.position + Vector2(40, 96 + i * 22), keys[i][0], 14, BRASS)
-		txt(r.position + Vector2(180, 96 + i * 22), keys[i][1], 14)
+		txt(r.position + Vector2(40, 94 + i * 21), keys[i][0], 14, BRASS)
+		txt(r.position + Vector2(180, 94 + i * 21), keys[i][1], 14)
 	var x := r.position.x + 400
 	var s := game.settings
 	button(Rect2(x, r.position.y + 86, 220, 34), "Resume", escape, true)

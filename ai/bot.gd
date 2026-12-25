@@ -120,6 +120,8 @@ func think() -> void:
 			_go(me.pos + _home_dir().rotated(rng.randf_range(-1.0, 1.0)) * 1.5, false)
 		return
 	_decide()
+	if me.brick and _throw_brick():
+		return
 	match mode:
 		"fight": _fight()
 		"retreat": _retreat()
@@ -130,6 +132,7 @@ func think() -> void:
 		"lotto": _do_lotto()
 		"basket": _go(larder)
 		"food": _go(crumbs)
+		"coat": _do_coat()
 		"order": _go(World.ORDER_SPOTS[world.order.spot])
 		_: _do_job()
 
@@ -274,6 +277,10 @@ func _decide() -> void:
 	var snack := _food_worth()
 	if snack > 0.0:
 		scores["food"] = snack
+	# --- a bargain in the alley
+	var deal := _coat_worth()
+	if deal > 0.0:
+		scores["coat"] = deal
 	# --- the lottery
 	var luck := _lotto_worth()
 	if luck > 0.0:
@@ -1387,6 +1394,39 @@ func _food_worth() -> float:
 			best = d
 			crumbs = f.pos
 	return 0.60 - 0.012 * best if best < 9.0 else 0.0
+
+## How much walking to the man with the coat is worth now; 0 for not at all. Whether it is a brick, nobody can tell.
+func _coat_worth() -> float:
+	if world.coat.spot < 0 or not foes.is_empty() or me.hp_frac() < 0.45 or _emergency() or job.type == "boss" or job.get("group", false):
+		return 0.0
+	var id: String = world.coat.item
+	if not Items.wants(me, id, _build()) or me.gold < world.coat_price(me) or me.items.size() - Items.uses(id, me.items).size() >= 6:
+		return 0.0
+	var p := world.coat_pos()
+	var d := me.pos.distance_to(p)
+	if d > (56.0 if role in ["support", "alleys"] else 46.0) or world.t + d * 1.15 / maxf(1.0, me.ms_now) > world.coat.until or brain.threat(p, 3.0) > friends.size() + 0.8:
+		return 0.0
+	return 0.63 - 0.002 * d
+
+func _do_coat() -> void:
+	if world.coat.spot < 0:
+		_do_job()
+	elif not world.coat_buy(me):
+		_go(world.coat_pos())
+
+## A brick is for the first rival hero who comes close enough to hit.
+func _throw_brick() -> bool:
+	var at: Unit = null
+	var near := 7.0
+	for f in foes:
+		var d := f.pos.distance_to(me.pos)
+		if d < near and not f.stunned(world.t):
+			near = d
+			at = f
+	if at == null or rng.randf() > 0.25:
+		return false
+	var off: Vector2 = Vector2.from_angle(rng.randf() * TAU) * skill.aim * rng.randf()
+	return world.throw_brick(me, at.pos + at.vel * (near / float(Heroes.BRICK.speed)) + off)
 
 ## How much going to the lottery table is worth now; 0 for not at all.
 func _lotto_worth() -> float:

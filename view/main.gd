@@ -158,7 +158,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _make_portraits() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	for key: String in Heroes.DB.keys() + Dens.KINDS + World.FOOD.values():
+	for key: String in Heroes.DB.keys() + Dens.KINDS + World.FOOD.values() + ["coatman"]:
 		var vp := SubViewport.new()
 		vp.size = Vector2i(360, 360)
 		vp.msaa_3d = Viewport.MSAA_4X
@@ -175,6 +175,12 @@ func _make_portraits() -> void:
 			vp.add_child(b)
 			at = Vector3(0.03, 0.02, 0.04)
 			c.fov = {"mozzarella": 16.5, "anchovies": 18.0, "clams": 21.0}[key]
+		elif key == "coatman":
+			var b := Creatures.spawn(key)
+			b.rotation_degrees.y = -75
+			vp.add_child(b)
+			at = Vector3(0, 0.70, 0)
+			c.fov = 6.6
 		elif key in Dens.KINDS:
 			var b := Creatures.spawn(key)
 			b.rotation_degrees.y = -62
@@ -364,6 +370,26 @@ func _seek(w: World, what: String) -> Vector2:
 			for h in w.heroes:
 				if h.alive and h.team == match_view.my_team and h.bag.size() >= 2:
 					return h.pos
+		elif what == "coat":         # until=coat: the man with the coat is here, and we stand in front of him with money
+			if w.coat.spot >= 0:
+				if opts.has("coat"):          # coat=0 to 7: in this place
+					w.coat.spot = int(opts.coat) % 4
+					w.coat.east = int(opts.coat) > 3
+				var mind: TeamBrain = w.brains[match_view.my_team]
+				mind.bots.assign(mind.bots.filter(func(b: Bot) -> bool: return b.me != match_view.me))      # so that nobody buys for us
+				w.cmd_stop(match_view.me)
+				match_view.me.gold = maxf(match_view.me.gold, w.coat_price(match_view.me) + 80.0)
+				match_view.me.pos = w.coat_pos() + Vector2(1.2, 1.4)
+				return w.coat_pos()
+		elif what == "brick":        # until=brick: we have just thrown one at somebody
+			for h in w.heroes:
+				if w.t > 200.0 and h.alive and h.team != match_view.my_team and h.pos.distance_to(w.cores[h.team].pos) > 30.0 and not w.minions.any(func(m: Unit) -> bool: return m.alive and m.pos.distance_to(h.pos) < 12.0):
+					var u := match_view.me
+					u.pos = w.map.clamp_walk(h.pos + Vector2(-7.5, 1.0))
+					u.brick = true
+					u.stun_until = 0.0
+					if w.throw_brick(u, h.pos):
+						return (h.pos + u.pos) * 0.5
 		elif what == "drop":         # until=drop: one of theirs falls here and now with two in the bag
 			for h in w.heroes:
 				if h.alive and h.team != match_view.my_team and h.bag.size() >= 2:

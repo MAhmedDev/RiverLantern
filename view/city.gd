@@ -639,6 +639,8 @@ func _street() -> void:
 				busy.append(Vector3(p.x, p.y, room))
 
 static func in_den(p: Vector2) -> bool:
+	if World.COAT_SPOTS.any(func(c: Vector2) -> bool: return minf(p.distance_to(c), p.distance_to(GameMap.mirror(c))) < 3.4):      # nor where the man with the coat turns up
+		return true
 	return GameMap.CAMPS_WEST.any(func(c: Vector2) -> bool: return minf(p.distance_to(c), p.distance_to(GameMap.mirror(c))) < 7.0)
 
 ## Children play where there is room for a pass, and not two games in one street.
