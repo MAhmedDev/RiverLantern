@@ -26,7 +26,7 @@ var cafe_views: Array = []
 var lottery: Lottery
 var delivery: Delivery
 var weather: Weather
-var tally := {"coffee": {}, "bonk": {}, "lotto": {}, "order": {}}      # hero id -> how often, for the prizes at the end
+var tally := {"coffee": {}, "paid": {}, "bonk": {}, "lotto": {}, "order": {}}      # hero id -> how often, for the prizes at the end
 var neighbours: Neighbours
 var ruins: Ruins
 var traffic: Traffic
@@ -700,6 +700,19 @@ func _consume_events() -> void:
 					fx.sparks(e.u.pos, Color(0.85, 0.55, 0.28), 8, 2.0, 1.6)
 					fx.ring(e.u.pos, 1.5, Color(0.95, 0.72, 0.42), 0.6)
 					sfx.at("cafe", e.pos, 0.6, 1.35)
+			"paid_drunk":
+				_count("paid", e.by)
+				say(e.u, "paid", 0.9)
+				if shown(e.u):
+					fx.ring(e.u.pos, 2.1, Color(1.0, 0.85, 0.35), 0.8)
+				if e.by == me:
+					hud.number({"gold": true, "pos": me.pos, "amount": int(World.PAID_THANKS)})
+					hud.announce("%s drank the coffee you paid for" % e.u.name, Color(1.0, 0.85, 0.45), 2.0)
+				elif e.u == me:
+					hud.announce("This one was paid for by %s" % e.by.name, Color(1.0, 0.85, 0.45), 2.0)
+			"paid_left":
+				if e.u == me:
+					hud.hints.tell("paid")
 			"say":
 				if e.team == my_team:
 					hud.chat(e.u, e.text)

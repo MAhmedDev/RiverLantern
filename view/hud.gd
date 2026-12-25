@@ -277,7 +277,7 @@ func _top() -> void:
 	txt(Vector2(c, 29), "%d:%02d" % [int(w.t) / 60, int(w.t) % 60], 19, PAPER, 1)
 	for team in 2:
 		var x := c - 162 if team == 0 else c + 162
-		txt(Vector2(x, 20), "%d ovens" % w.towers_down[1 - team], 11, DIM, 0 if team == 0 else 2)
+		txt(Vector2(x, 20), "%d oven%s" % [w.towers_down[1 - team], "" if w.towers_down[1 - team] == 1 else "s"], 11, DIM, 0 if team == 0 else 2)
 		var s := ""
 		if w.siren_stacks[team] > 0: s += "Song x%d " % w.siren_stacks[team]
 		txt(Vector2(x, 36), s, 11, Color(0.6, 1.0, 0.8), 0 if team == 0 else 2)
@@ -561,7 +561,7 @@ func _prizes() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var t := game.tally
 	var kinds := [["Lives by the dream book", "drew %d lottery numbers", "lotto", 2], ["Employee of the month", "delivered %d pizzas", "order", 2], ["Never looks both ways", "met %d scooters", "bonk", 2],
-		["Will not sleep tonight", "drank %d coffees", "coffee", 4], ["Helps everybody", "%d assists", "assists", 5], ["The talk of the street", "%d damage dealt", "dmg_heroes", 1],
+		["Will not sleep tonight", "drank %d coffees", "coffee", 4], ["A friend to strangers", "%d paid coffees drunk", "paid", 2], ["Helps everybody", "%d assists", "assists", 5], ["The talk of the street", "%d damage dealt", "dmg_heroes", 1],
 		["Always first at the table", "%d kitchen hands", "cs", 1], ["Best on the night", "%d kills", "kills", 1]]
 	for k: Array in kinds:
 		var best: Unit = null

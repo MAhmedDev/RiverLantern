@@ -150,19 +150,31 @@ func _draw_number(p: Vector2, l: Dictionary) -> void:
 	if l.progress > 0.0 and hud.game._seen(World.LOTTO_SPOTS[l.lane]):
 		draw_arc(p, 25.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(l.progress / World.LOTTO_TIME, 0.0, 1.0), 32, Game.TEAM_COLOR[l.by], 5.0, true)
 
+## A golden saucer: the next one is paid for.
+func _saucer(p: Vector2) -> void:
+	draw_circle(p, 9.6, Color(0, 0, 0, 0.6))
+	draw_arc(p, 8.0, 0.0, TAU, 20, Color(1.0, 0.82, 0.32), 2.4, true)
+
 ## Cups waiting at the bars on screen, and how soon the next is ready.
 func _cups() -> void:
 	for l in hud.game.world.cafes:
-		if l.team < 0 or not hud.game._seen(l.pos):
+		if l.team < 0 and l.paid < 0 or not hud.game._seen(l.pos):
 			continue
 		var p := hud.game.screen_of(l.pos, 4.0)
 		if not Rect2(Vector2(-20, -20), hud.size + Vector2(40, 40)).has_point(p):
+			continue
+		if l.team < 0:                                 # shut, but somebody has paid for a coffee here
+			_saucer(p)
+			draw_circle(p, 5.4, Color(0.97, 0.95, 0.90))
+			draw_circle(p, 3.7, Color(0.30, 0.15, 0.07))
 			continue
 		for i in World.CAFE_CUPS:
 			var c := p + Vector2((i - 1) * 15.0, 0)
 			var full: bool = i < l.cups
 			draw_circle(c, 6.6, Color(0, 0, 0, 0.6))
 			draw_circle(c, 5.4, Color(0.97, 0.95, 0.90) if full else Color(0.30, 0.28, 0.27, 0.8))
+			if i == 0 and l.paid >= 0:
+				_saucer(c)
 			if full:
 				draw_circle(c, 3.7, Color(0.30, 0.15, 0.07))
 			elif i == l.cups:

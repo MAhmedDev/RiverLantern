@@ -133,3 +133,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Balance, two batches with the same rules (seeds 801-872 and 901-972, 144 matches): every hero between 45 and 56%, sides 70 to 74. Mimì had 64% in the first batch and 44% in the second: one batch of 72 is not
   enough to judge a hero (about 7 points either way), so changes from now on only after two. No further changes.
 - Top bar: songs beside the ovens, everything that runs out (lava, quick hands, fear) under the panel from the middle outwards. `look_text.gd` now also shows a page with everything on.
+- Looked at 24 creature and prop models close up (carts, ovens, scooter, crab, things thrown): nothing to redo.
+- Paid coffee (caffè sospeso): whoever drinks leaves one behind for 15 gold; the next other person to drink there, friend or rival, gets a coffee 1.6 times as good and the payer gets 35 gold. It outlives the bar's
+  change of sides. In two matches about 27 were drunk in each, 4 in 10 by a rival. A golden saucer marks it, at shut bars too. Balance batch with it: seeds 1001-1072.

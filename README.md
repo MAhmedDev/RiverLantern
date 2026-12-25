@@ -37,7 +37,7 @@ Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High i
 ## What is different here
 
 - **Three lanes, three streets.** The Hundred Steps in the north, Spaccanapoli through the old town, the Seafront in the south. Alleys and piazzas in between, and a harbour channel down the middle.
-- **Coffee bars.** Stand at one for two seconds to open it for your side. It shows you the streets around it and brews up to three cups. Walk up hurt or tired and you drink one: some health and mana, and quick feet for three seconds. One each every 12 seconds. Rosaria makes them brew twice as fast.
+- **Coffee bars.** Stand at one for two seconds to open it for your side. It shows you the streets around it and brews up to three cups. Walk up hurt or tired and you drink one: some health and mana, and quick feet for three seconds. One each every 12 seconds. Whoever drinks leaves a paid one behind for 15 gold, as is the custom: the next other person to drink there, friend or rival, gets a better coffee, and the payer gets 35 gold in thanks. A golden ring marks it. Rosaria makes them brew twice as fast.
 - **Scooters.** Every 50 seconds a horn sounds and arrows run along the white dashed lines. Three seconds later scooters cross all three lanes there and leave by the end of the quay. They knock aside anyone in the way, both sides alike, but never finish anyone off. Jump over them with a dash. They give Nunzia a tow.
 - **The lottery.** Every two and a half minutes, from 3:30, a crier calls a number and one of the three bridges. Hold the ring by the table for 2.5
   seconds with no rival in it and your side wins what the number means in the dream book: 22 the madman (speed and quick hands), 46 the money

@@ -16,6 +16,9 @@ const CAFE_BURN := 110.0
 const CAFE_SIGHT := 11.0
 const CAFE_CUPS := 3            # what an open bar keeps ready
 const CAFE_BREW := 20.0         # seconds per cup
+const PAID_PRICE := 15.0        # a coffee left for a stranger: what it costs, what the thanks are worth, how much better it is
+const PAID_THANKS := 35.0
+const PAID_BETTER := 1.6
 const COFFEE_WAIT := 12.0       # nobody should drink them faster than this
 const TRAFFIC_FIRST := 90.0
 const TRAFFIC_EVERY := 50.0
@@ -98,7 +101,7 @@ func _init(seed_value: int = 1, shared_map: GameMap = null) -> void:
 	camps.append({"pos": GameMap.SIREN_PIT, "type": "siren", "at": SIREN_FIRST, "side": 2, "unit": null, "idx": 6})
 	camps.append({"pos": GameMap.MOUNTAIN_PIT, "type": "mountain", "at": MOUNTAIN_FIRST, "side": 2, "unit": null, "idx": 7})
 	for p: Vector2 in GameMap.CAFES:
-		cafes.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1, "cups": 0, "brewed": 0.0})
+		cafes.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1, "cups": 0, "brewed": 0.0, "paid": -1})
 
 ## A short match: money and experience come faster, heroes are back sooner, the ovens are weaker and everything turns up earlier.
 ## Call it before the first step.
@@ -1944,10 +1947,22 @@ func _brew(l: Dictionary, dt: float) -> void:
 		if d < 2.4 and l.cups > 0 and t >= h.coffee_at and (h.hp < h.max_hp * 0.75 or h.mana < h.max_mana * 0.4):
 			l.cups -= 1
 			h.coffee_at = t + COFFEE_WAIT
-			heal(h, h, 40.0 + h.max_hp * 0.08, false)
-			h.mana = minf(h.max_mana, h.mana + h.max_mana * 0.10)
+			var good := 1.0
+			if l.paid >= 0 and l.paid != h.id:             # somebody has paid for this one, no matter for which side
+				good = PAID_BETTER
+				for o in heroes:
+					if o.id == l.paid:
+						_gain_gold(o, PAID_THANKS)
+						emit({"t": "paid_drunk", "u": h, "by": o, "pos": l.pos})
+				l.paid = -1
+			heal(h, h, (40.0 + h.max_hp * 0.08) * good, false)
+			h.mana = minf(h.max_mana, h.mana + h.max_mana * 0.10 * good)
 			add_effect(h, Unit.Fx.HASTE, 3.0, 0.2, h)
 			emit({"t": "coffee", "u": h, "pos": l.pos})
+			if l.paid < 0 and h.gold >= PAID_PRICE:        # and leaves one for whoever comes next
+				h.gold -= PAID_PRICE
+				l.paid = h.id
+				emit({"t": "paid_left", "u": h, "pos": l.pos})
 	if l.cups < CAFE_CUPS:
 		l.brewed += dt * (2.0 if fast else 1.0)
 		if l.brewed >= CAFE_BREW:
