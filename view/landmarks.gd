@@ -13,7 +13,7 @@ const HOMES := [
 	["lighthouse", Vector2(70.5, 60.5), -60.0, 2.3], ["presepe", Vector2(90.5, 22), -95.0, 3.2], ["cornicello", Vector2(89.5, 60.5), -110.0, 2.5]]
 const COURT := [["lava0", Vector2(72.5, 21.5), 10.0], ["lava1", Vector2(87.6, 21.0), 80.0], ["lava2", Vector2(71.5, 37.0), 200.0], ["lava0", Vector2(88.2, 37.0), 130.0], ["lava1", Vector2(74.2, 39.8), 30.0], ["lava2", Vector2(86.0, 40.5), 20.0]]
 const GARDEN := [["quay0", Vector2(73.5, 62.5), -60.0], ["quay1", Vector2(87.0, 63.5), -120.0], ["quay1", Vector2(72.8, 77.0), -40.0], ["quay0", Vector2(87.8, 78.0), 200.0]]
-const MOORED := [["boat0", Vector2(24, 99.5), -78.0], ["boat1", Vector2(47, 101.5), -100.0], ["boat1", Vector2(66, 99.0), -64.0], ["boat0", Vector2(97, 100.5), -112.0], ["boat1", Vector2(120, 99.2), -84.0], ["boat0", Vector2(139, 102.0), -60.0]]
+const MOORED := [["boat0", Vector2(24, 99.5), -78.0], ["boat1", Vector2(47, 101.5), -100.0], ["boat1", Vector2(73, 100.5), -64.0], ["boat0", Vector2(86, 101.5), -112.0], ["boat1", Vector2(120, 99.2), -84.0], ["boat0", Vector2(139, 102.0), -60.0]]
 const BRIDGES := [12.0, 50.0, 88.0]
 const SOURCE := Vector2(80, 5.4)
 

@@ -90,38 +90,53 @@ func _multi(mesh: Mesh, mat: Material, n: int, box: AABB) -> MultiMesh:
 
 # ---------------------------------------------------------------- boats
 
-## A lamp-fishing boat. Vertex colour alpha marks the lit lamp.
+## A lamp-fishing boat with somebody in it. Vertex colour alpha marks the lit lamp; UV.x marks the hull, which the shader paints.
 static func boat_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tri := func(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
-		var n := (c - a).cross(b - a).normalized()
-		for p: Vector3 in [a, b, c]:
-			st.set_normal(n)
-			st.set_color(col)
-			st.add_vertex(p)
-	var hull := Color(1, 1, 1, 0.0)
-	var wood := Color(0.20, 0.12, 0.07, 0.0)
-	var rim := func(a: float, k: float) -> Vector3: return Vector3(cos(a) * 0.46 * k, 0.10 + 0.13 * pow(absf(cos(a)), 4.0), sin(a) * 0.19 * k)
-	var keel := func(a: float) -> Vector3: return Vector3(cos(a) * 0.32, -0.07, sin(a) * 0.09)
-	for i in 14:
-		var a0 := TAU * i / 14.0
-		var a1 := TAU * (i + 1) / 14.0
-		tri.call(rim.call(a0, 1.0), rim.call(a1, 1.0), keel.call(a1), hull)
-		tri.call(rim.call(a0, 1.0), keel.call(a1), keel.call(a0), hull)
-		tri.call(rim.call(a0, 1.0), rim.call(a0, 0.86), rim.call(a1, 0.86), wood)
-		tri.call(rim.call(a0, 1.0), rim.call(a1, 0.86), rim.call(a1, 1.0), wood)
-		tri.call(rim.call(a0, 0.86), Vector3(0, 0.02, 0), rim.call(a1, 0.86), wood)
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, paint := 0.0) -> void:
+		for t: Array in [[a, b, c], [a, c, d]]:
+			var n: Vector3 = (t[2] - t[0]).cross(t[1] - t[0])
+			if n.length_squared() < 1e-12:
+				continue
+			for p: Vector3 in t:
+				st.set_normal(n.normalized())
+				st.set_color(col)
+				st.set_uv(Vector2(paint, 0))
+				st.add_vertex(p)
+	var white := Color(1, 1, 1, 0)
+	var wood := Color(0.62, 0.40, 0.22, 0)
+	var rows := []                                       # at each step along the hull: rim, waist, keel, inner rim, floor
+	const STEPS := 8
+	for i in STEPS + 1:
+		var x := 2.0 * i / STEPS - 1.0
+		var w := 0.20 * (1.0 - pow(absf(x), 2.6)) + 0.004
+		var top := 0.11 + 0.11 * pow(absf(x), 3.0)
+		rows.append([Vector3(x * 0.50, top, w), Vector3(x * 0.485, top - 0.045, w * 0.98), Vector3(x * 0.40, -0.08, w * 0.35), Vector3(x * 0.45, top, w * 0.78), Vector3(x * 0.36, 0.015, w * 0.55)])
+	var other := Vector3(1, 1, -1)
+	for i in STEPS:
+		var a: Array = rows[i]
+		var b: Array = rows[i + 1]
+		for side: Vector3 in [Vector3.ONE, other]:
+			quad.call(a[0] * side, b[0] * side, b[1] * side, a[1] * side, white)
+			quad.call(a[1] * side, b[1] * side, b[2] * side, a[2] * side, white, 1.0)
+			quad.call(a[0] * side, b[0] * side, b[3] * side, a[3] * side, white)
+			quad.call(a[3] * side, b[3] * side, b[4] * side, a[4] * side, wood)
+		quad.call(a[4], b[4], b[4] * other, a[4] * other, wood.darkened(0.3))
+	for x: float in [-0.12, 0.17]:
+		quad.call(Vector3(x - 0.035, 0.085, -0.16), Vector3(x + 0.035, 0.085, -0.16), Vector3(x + 0.035, 0.085, 0.16), Vector3(x - 0.035, 0.085, 0.16), wood.lightened(0.25))
 	var ring := func(c: Vector3, r0: float, y1: float, r1: float, col: Color) -> void:
 		for i in 6:
-			var a0 := TAU * i / 6.0
-			var a1 := TAU * (i + 1) / 6.0
-			var p := [c + Vector3(cos(a0) * r0, 0, sin(a0) * r0), c + Vector3(cos(a1) * r0, 0, sin(a1) * r0), c + Vector3(cos(a1) * r1, y1, sin(a1) * r1), c + Vector3(cos(a0) * r1, y1, sin(a0) * r1)]
-			tri.call(p[0], p[2], p[1], col)
-			tri.call(p[0], p[3], p[2], col)
-	ring.call(Vector3(-0.30, 0.10, 0), 0.016, 0.34, 0.013, wood)
-	ring.call(Vector3(-0.30, 0.40, 0), 0.045, 0.11, 0.075, Color(1, 1, 1, 1))
-	ring.call(Vector3(-0.30, 0.51, 0), 0.095, 0.05, 0.01, wood)
+			var u := Vector3(cos(TAU * i / 6.0), 0, sin(TAU * i / 6.0))
+			var v := Vector3(cos(TAU * (i + 1) / 6.0), 0, sin(TAU * (i + 1) / 6.0))
+			quad.call(c + u * r0, c + v * r0, c + v * r1 + Vector3(0, y1, 0), c + u * r1 + Vector3(0, y1, 0), col)
+	ring.call(Vector3(-0.32, 0.05, 0), 0.016, 0.39, 0.013, wood.darkened(0.5))
+	ring.call(Vector3(-0.32, 0.40, 0), 0.045, 0.11, 0.075, Color(1, 1, 1, 1))
+	ring.call(Vector3(-0.32, 0.51, 0), 0.095, 0.05, 0.0, wood.darkened(0.5))
+	ring.call(Vector3(0.17, 0.085, 0), 0.075, 0.13, 0.050, white)                # the fisherman: shirt, face, straw hat
+	ring.call(Vector3(0.17, 0.215, 0), 0.040, 0.05, 0.045, Color(0.80, 0.52, 0.36, 0))
+	ring.call(Vector3(0.17, 0.255, 0), 0.100, 0.02, 0.050, Color(0.93, 0.74, 0.36, 0))
+	ring.call(Vector3(0.17, 0.275, 0), 0.050, 0.04, 0.0, Color(0.93, 0.74, 0.36, 0))
 	return st.commit()
 
 func _boats() -> void:

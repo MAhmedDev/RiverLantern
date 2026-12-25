@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of short-lived things in a real match: impacts with their debris, bubbles, a falling oven, the end.
-## -- out=/dir only=scraps|bubble|tower|end|birds|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
+## -- out=/dir only=scraps|bubble|tower|end|birds|ride|quay|boats|hint (hint needs hero=carmela instead of watch=1) [skip=60: match time, which the game jumps to at once] [seed=2]      (one picture a run, so that several can run at once)
 func _initialize() -> void:
 	var o := {"out": "", "skip": "0", "only": "scraps"}
 	for a in OS.get_cmdline_user_args():
@@ -53,11 +53,35 @@ func _initialize() -> void:
 			var f: Dictionary = flock.flocks[int(o.get("flock", "0"))]
 			g.focus = f.pos
 			await _shot(0.5, "%s/birds0.png" % o.out)
-			Engine.time_scale = 1.0
-			RenderingServer.render_loop_enabled = false
 			f.away = true
 			f.t = 0.0
-			await _shot(0.8, "%s/birds1.png" % o.out)
+			await _on(0.8, "%s/birds1.png" % o.out)
+		"ride":                                  # Nunzia's Wheelie, early and late in the dash
+			for u in w.heroes:
+				if u.key == "nunzia":
+					u.pos = Vector2(40, 50)
+					u.prev = u.pos
+					u.dash_slot = 2
+					u.dash_dir = Vector2(0.8, 0.6)
+					u.dash_left = 7.0
+					g.zoom = 13.0
+					g.focus = u.pos + u.dash_dir * 3.0
+			await _shot(0.12, "%s/ride0.png" % o.out)
+			await _on(0.18, "%s/ride1.png" % o.out)
+		"quay":                                  # the riders go off the end of it
+			var road := w.map.shortcuts[1]
+			for i in 3:
+				w.scooters.append({"id": 9000 + i, "side": 1, "s": road.get_baked_length() - 9.0 - 4.0 * i, "pos": road.sample_baked(road.get_baked_length() - 9.0 - 4.0 * i), "dir": Vector2.DOWN, "hit": []})
+			g.zoom = 18.0
+			g.focus = road.sample_baked(road.get_baked_length()) - Vector2(0, 5)
+			await _shot(0.55, "%s/quay0.png" % o.out)
+			await _on(0.35, "%s/quay1.png" % o.out)
+		"boats":                                 # the little boats in the channel, by day and as the lamps come on
+			g.zoom = 11.0
+			g.focus = Vector2(80, 60)
+			await _shot(0.3, "%s/boats0.png" % o.out)
+			g.focus = Vector2(80, 97)
+			await _on(0.3, "%s/boats1.png" % o.out)
 		"hint":
 			g.locked = true
 			g.hud.shop_open = false
@@ -73,6 +97,12 @@ func _initialize() -> void:
 func _wait(n: int) -> void:
 	for i in n:
 		await process_frame
+
+## A second picture, some time after the last one.
+func _on(secs: float, path: String) -> void:
+	Engine.time_scale = 1.0
+	RenderingServer.render_loop_enabled = false
+	await _shot(secs, path)
 
 ## Lets the match run for some seconds unseen, then holds the moment still while it is drawn.
 func _shot(secs: float, path: String) -> void:

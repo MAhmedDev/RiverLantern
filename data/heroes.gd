@@ -21,11 +21,11 @@ const DB := {
 		"name": "Gennaro", "title": "the Walking Oven", "role": "steps", "style": "tank",
 		"blurb": "Forty years a pizzaiolo. The day they told him his oven was too old to keep, he strapped it on his back and walked out with it.",
 		"color": Color(0.94, 0.45, 0.18), "accent": Color(0.93, 0.90, 0.84),
-		"hp": [660, 104], "mana": [300, 40], "ad": [63, 3.4], "armor": [36, 4.6], "mr": [32, 1.9], "aspd": [0.66, 0.022],
+		"hp": [660, 104], "mana": [300, 40], "ad": [66, 3.6], "armor": [36, 4.6], "mr": [32, 1.9], "aspd": [0.66, 0.022],
 		"ms": 3.4, "range": 1.7, "hreg": 1.7, "mreg": 1.6,
 		"passive": {"id": "laststand", "name": "Still Warm", "desc": "Dropping below 35% health bakes a fresh crust around him: a shield worth 18% of maximum health. 70s cooldown."},
 		"abilities": [
-			{"name": "Peel Slap", "kind": "cone", "desc": "Swing the long peel in a wide arc and slow everyone it slaps.", "range": 4.2, "angle": 80, "cast": 0.25, "cd": [7, -0.6], "mana": [35, 3], "dmg": [75, 42], "ad": 0.7, "type": "phys", "slow": [0.25, 1.5]},
+			{"name": "Peel Slap", "kind": "cone", "desc": "Swing the long peel in a wide arc and slow everyone it slaps.", "range": 4.2, "angle": 80, "cast": 0.25, "cd": [7, -0.6], "mana": [35, 3], "dmg": [75, 42], "ad": 0.8, "type": "phys", "slow": [0.25, 1.5]},
 			{"name": "Calzone", "kind": "buff", "desc": "Fold the crust shut: gain a shield and pick up speed.", "cast": 0.0, "cd": [14, -1.0], "mana": [50, 0], "shield": [80, 45], "shield_hp": 0.07, "haste": [0.18, 2.5], "dur": 3.5},
 			{"name": "Hot Tray, Coming Through", "kind": "dash", "desc": "Charge ahead shouting. The first enemy hero struck is stunned.", "range": 6.5, "speed": 15, "width": 1.0, "cd": [15, -1.0], "mana": [60, 0], "dmg": [60, 35], "ad": 0.5, "type": "phys", "stun": 1.0, "stop": true},
 			{"name": "Four Hundred Degrees", "kind": "zone", "desc": "Open the oven door. The ground around him burns and slows enemies.", "self": true, "follow": true, "range": 0, "radius": 5.0, "dur": 5.0, "cast": 0.25, "cd": [110, -15], "mana": [100, 0], "dps": [66, 40], "ap": 0.15, "ad": 0.25, "type": "magic", "slow": [0.35, 0.6]},
@@ -34,7 +34,7 @@ const DB := {
 		"name": "Nonna Concetta", "title": "the Big Cheese", "role": "steps", "style": "fighter",
 		"blurb": "She has raised five children, eleven grandchildren and one provolone the size of a cartwheel. She worries you are not eating.",
 		"color": Color(0.92, 0.76, 0.36), "accent": Color(0.45, 0.22, 0.34),
-		"hp": [630, 98], "mana": [290, 38], "ad": [67, 3.8], "armor": [33, 4.2], "mr": [32, 1.8], "aspd": [0.68, 0.028],
+		"hp": [630, 98], "mana": [290, 38], "ad": [65, 3.7], "armor": [33, 4.2], "mr": [32, 1.8], "aspd": [0.68, 0.028],
 		"ms": 3.4, "range": 1.8, "hreg": 1.6, "mreg": 1.6,
 		"passive": {"id": "third_hit", "name": "Have You Eaten?", "desc": "Every third attack is a second helping: bonus damage equal to 5% of the target's maximum health."},
 		"abilities": [
@@ -99,11 +99,11 @@ const DB := {
 		"name": "Carmela", "title": "the Long Shot", "role": "carry", "style": "marksman",
 		"blurb": "Learned to shoot between two parked cars. The cars have since moved.",
 		"color": Color(0.98, 0.82, 0.20), "accent": Color(0.12, 0.46, 0.32),
-		"hp": [580, 90], "mana": [300, 38], "ad": [60, 3.2], "armor": [25, 4.1], "mr": [29, 1.2], "aspd": [0.68, 0.032],
+		"hp": [570, 88], "mana": [300, 38], "ad": [60, 3.2], "armor": [25, 4.1], "mr": [29, 1.2], "aspd": [0.68, 0.032],
 		"ms": 3.35, "range": 5.9, "hreg": 1.2, "mreg": 1.6,
 		"passive": {"id": "longshot", "name": "From the Next Street", "desc": "Attacks deal up to 15% more damage the farther away the target is."},
 		"abilities": [
-			{"name": "Through the Legs", "kind": "line", "desc": "A low, hard shot that goes through everything in its path.", "range": 11.5, "width": 0.65, "speed": 23, "pierce": true, "cast": 0.3, "cd": [8.5, -0.6], "mana": [50, 5], "dmg": [55, 40], "ad": 1.1, "type": "phys"},
+			{"name": "Through the Legs", "kind": "line", "desc": "A low, hard shot that goes through everything in its path.", "range": 11.5, "width": 0.65, "speed": 23, "pierce": true, "cast": 0.3, "cd": [9, -0.6], "mana": [50, 5], "dmg": [55, 40], "ad": 1.1, "type": "phys"},
 			{"name": "Keepy-Uppies", "kind": "buff", "desc": "Find your rhythm for a burst of attack speed.", "cast": 0.0, "cd": [15, -1.0], "mana": [40, 0], "aspd": [0.35, 0.10], "dur": 5.0},
 			{"name": "Step-Over", "kind": "dash", "desc": "Skip a short distance out of a tackle.", "range": 4.2, "speed": 18, "width": 0.0, "cd": [17, -1.5], "mana": [50, 0]},
 			{"name": "Seven-a-Side", "kind": "line", "desc": "Volley seven balls at once in a fan.", "range": 11, "width": 0.6, "speed": 22, "pierce": true, "count": 7, "spread": 46, "cast": 0.4, "cd": [95, -13], "mana": [100, 0], "dmg": [170, 100], "ad": 1.1, "type": "phys", "slow": [0.3, 1.5]},
@@ -112,8 +112,8 @@ const DB := {
 		"name": "Gaetano", "title": "the Midnight Fisherman", "role": "carry", "style": "marksman",
 		"blurb": "On New Year's Eve the whole gulf lights up. In Gaetano's boat it is always New Year's Eve.",
 		"color": Color(0.98, 0.76, 0.16), "accent": Color(0.16, 0.36, 0.62),
-		"hp": [610, 95], "mana": [310, 38], "ad": [61, 3.3], "armor": [26, 4.1], "mr": [29, 1.2], "aspd": [0.66, 0.030],
-		"ms": 3.35, "range": 5.75, "hreg": 1.2, "mreg": 1.6,
+		"hp": [610, 95], "mana": [310, 38], "ad": [63, 3.4], "armor": [26, 4.1], "mr": [29, 1.2], "aspd": [0.66, 0.030],
+		"ms": 3.35, "range": 5.85, "hreg": 1.2, "mreg": 1.6,
 		"passive": {"id": "burn", "name": "Loud Fuse", "desc": "Attacks set heroes alight for 18 + 15% attack damage over 3s."},
 		"abilities": [
 			{"name": "Crate of Bangers", "kind": "blast", "desc": "Lob a crate of fireworks that goes off on landing.", "range": 8.5, "radius": 2.1, "delay": 0.55, "cast": 0.2, "cd": [8, -0.6], "mana": [50, 5], "dmg": [70, 40], "ad": 0.9, "type": "phys"},
@@ -125,13 +125,13 @@ const DB := {
 		"name": "Rosaria", "title": "the Barista", "role": "support", "style": "healer",
 		"blurb": "She knows how you take it. She knew before you did.",
 		"color": Color(0.72, 0.42, 0.24), "accent": Color(0.98, 0.92, 0.80),
-		"hp": [560, 86], "mana": [400, 48], "ad": [50, 2.6], "armor": [26, 4.1], "mr": [31, 1.4], "aspd": [0.64, 0.018],
+		"hp": [575, 89], "mana": [400, 48], "ad": [50, 2.6], "armor": [26, 4.1], "mr": [31, 1.4], "aspd": [0.64, 0.018],
 		"ms": 3.35, "range": 5.4, "hreg": 1.3, "mreg": 3.0,
 		"passive": {"id": "kindle", "name": "Caffeinated", "desc": "Allies you heal or shield move 15% faster for 2s. Coffee bars you stand near brew twice as fast."},
 		"abilities": [
 			{"name": "Hot Splash", "kind": "line", "desc": "Fling a scalding shot that slows the first enemy hit.", "range": 9.5, "width": 0.65, "speed": 18, "cast": 0.25, "cd": [8, -0.6], "mana": [45, 4], "dmg": [70, 38], "ap": 0.55, "type": "magic", "slow": [0.35, 1.75]},
-			{"name": "One Sugar, Stirred", "kind": "ally", "desc": "Heal an allied hero.", "range": 8, "cast": 0.15, "cd": [10, -0.6], "mana": [65, 6], "heal": [70, 34], "ap": 0.45},
-			{"name": "Extra Foam", "kind": "ally", "desc": "Shield an allied hero in a thick layer of foam.", "range": 8, "cast": 0.0, "cd": [11, -0.8], "mana": [55, 4], "shield": [70, 38], "ap": 0.45, "dur": 2.5},
+			{"name": "One Sugar, Stirred", "kind": "ally", "desc": "Heal an allied hero.", "range": 8, "cast": 0.15, "cd": [10, -0.6], "mana": [65, 6], "heal": [78, 37], "ap": 0.45},
+			{"name": "Extra Foam", "kind": "ally", "desc": "Shield an allied hero in a thick layer of foam.", "range": 8, "cast": 0.0, "cd": [11, -0.8], "mana": [55, 4], "shield": [76, 41], "ap": 0.45, "dur": 2.5},
 			{"name": "This Round's on the House", "kind": "nova", "desc": "Coffee for everyone: heal nearby allies, push enemies back and slow them.", "push": [2.4, 0.4], "radius": 7.0, "cast": 0.25, "cd": [120, -16], "mana": [100, 0], "dmg": [120, 70], "ap": 0.5, "type": "magic", "slow": [0.45, 2.0], "ally_heal": [160, 100]},
 		]},
 	"pulcinella": {
@@ -143,9 +143,9 @@ const DB := {
 		"passive": {"id": "aura", "name": "Good Company", "desc": "Nearby allied heroes gain 12 armor and 12 magic resist."},
 		"abilities": [
 			{"name": "Flying Ladle", "kind": "line", "desc": "Hurl the soup ladle, stunning the first enemy hit.", "range": 9, "width": 0.75, "speed": 17, "cast": 0.3, "cd": [15, -1.1], "mana": [60, 3], "dmg": [70, 38], "ap": 0.5, "type": "magic", "stun": 1.1},
-			{"name": "Laugh It Off", "kind": "ally", "desc": "Shield an allied hero with a very bad joke.", "range": 7.5, "cast": 0.0, "cd": [13, -0.9], "mana": [55, 3], "shield": [75, 40], "shield_hp": 0.04, "ap": 0.3, "dur": 3.0},
+			{"name": "Laugh It Off", "kind": "ally", "desc": "Shield an allied hero with a very bad joke.", "range": 7.5, "cast": 0.0, "cd": [13, -0.9], "mana": [55, 3], "shield": [70, 37], "shield_hp": 0.04, "ap": 0.3, "dur": 3.0},
 			{"name": "Tarantella", "kind": "nova", "desc": "Dance. Enemies around you cannot keep up and are slowed.", "radius": 4.0, "cast": 0.2, "cd": [10, -0.7], "mana": [45, 3], "dmg": [60, 34], "ap": 0.4, "type": "magic", "slow": [0.4, 1.5]},
-			{"name": "Curtain Call", "kind": "nova", "desc": "Beat the big drum once. Every enemy nearby is stunned.", "radius": 5.2, "delay": 0.45, "cast": 0.2, "cd": [120, -16], "mana": [100, 0], "dmg": [150, 100], "ap": 0.6, "type": "magic", "stun": 1.5},
+			{"name": "Curtain Call", "kind": "nova", "desc": "Beat the big drum once. Every enemy nearby is stunned.", "radius": 5.2, "delay": 0.45, "cast": 0.2, "cd": [120, -16], "mana": [100, 0], "dmg": [150, 100], "ap": 0.6, "type": "magic", "stun": 1.35},
 		]},
 }
 

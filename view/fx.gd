@@ -157,6 +157,7 @@ func sparks(p: Vector2, c: Color, n := 6, speed := 3.5, h := 0.9) -> void:
 
 # What flies up when a hero's ability lands: [shape, colours]
 const SCRAPS := {
+	"sea": ["drop", [Color(0.80, 0.94, 1.0), Color(0.52, 0.80, 0.96), Color(0.97, 1.0, 1.0)]],
 	"gennaro": ["leaf", [Color(0.30, 0.62, 0.20), Color(0.96, 0.94, 0.88), Color(0.96, 0.94, 0.88)]],
 	"concetta": ["wedge", [Color(1.0, 0.80, 0.32), Color(1.0, 0.88, 0.52), Color(0.94, 0.68, 0.22)]],
 	"nunzia": ["slice", [Color.WHITE]],
@@ -184,6 +185,8 @@ static func _scrap_mat(shape: String) -> StandardMaterial3D:
 			match shape:
 				"leaf":
 					if absf(y) < 0.52 * (1.0 - x * x): c = Color.WHITE.darkened(0.25 if absf(y) < 0.05 else 0.0)
+				"drop":
+					if Vector2(x + 0.3, y).length() < 0.42 or (x > -0.3 and absf(y) < 0.42 * (0.8 - x) / 1.1): c = Color.WHITE.darkened(0.0 if Vector2(x + 0.4, y - 0.12).length() < 0.16 else 0.14)
 				"wedge":
 					if absf(y) < 0.42 * (x + 0.9) and x < 0.72: c = Color.WHITE.darkened(0.22 if Vector2(x - 0.3, y + 0.2).length() < 0.15 or Vector2(x - 0.05, y - 0.1).length() < 0.11 else (0.30 if x > 0.56 else 0.0))
 				"slice":
