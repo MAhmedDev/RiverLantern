@@ -14,9 +14,10 @@ uniform vec4 ink : source_color = vec4(0.6, 0.1, 0.1, 1.0);
 varying vec3 rest; varying vec4 surf; varying float print_;
 void vertex() { rest = CUSTOM0.xyz; print_ = CUSTOM0.w; surf = vec4(UV, UV2); }
 vec3 tri_n(sampler2D t, vec3 p, vec3 w) { return (texture(t, p.zy).xyz * w.x + texture(t, p.xz).xyz * w.y + texture(t, p.xy).xyz * w.z) * 2.0 - 1.0; }
-// The tone curve fades whatever is bright towards white, so a red apron in the sun turned pink. Strong colours are made deeper to begin with; white, grey and skin stay as they are.
+// The tone curve fades whatever is bright towards white, so a red apron in the sun turned pink. Strong colours are made deeper to begin with; white, grey, yellow and skin stay as they are.
 vec3 deep(vec3 c) {
 	float hi = max(c.r, max(c.g, c.b)); float s = (hi - min(c.r, min(c.g, c.b))) / max(hi, 0.001); s = smoothstep(0.45, 0.95, s);
+	float mid = c.r + c.g + c.b - hi - min(c.r, min(c.g, c.b)); s *= 1.0 - smoothstep(0.28, 0.60, mid / max(hi, 0.001));      // yellow, straw and wood would turn to mustard
 	return max(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.0 + 0.30 * s), vec3(0.0)) * (1.0 - 0.58 * s * smoothstep(0.12, 0.65, hi));
 }
 void fragment() {

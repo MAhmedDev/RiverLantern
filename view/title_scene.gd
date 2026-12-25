@@ -190,7 +190,7 @@ func _town() -> void:
 	for p: Vector2 in [Vector2(2.6, -1.9), Vector2(-3.7, -2.5), Vector2(-1.7, -4.4)]:
 		c._pot(p, 0.0, 0.24)
 	c._table(Vector2(1.75, -3.7), 0.0)
-	c._table(Vector2(4.1, -4.9), 0.0)
+	c._table(Vector2(4.1, -4.9), 0.0, Color(0.76, 0.10, 0.06))
 	c._line(Vector2(2.6, -5.9), Vector2(8.6, -5.6), 0.0, 1.75, City.CLOTH)
 	var poles := [Vector3(-8.0, 3.5, -4.6), Vector3(-2.6, 3.9, -6.6), Vector3(3.0, 3.7, -6.6), Vector3(8.4, 3.4, -4.8)]
 	var bulbs := [Color(1.0, 0.74, 0.26), Color(1.0, 0.12, 0.06), Color(1.0, 0.92, 0.72), Color(0.08, 0.72, 0.20)] if City.natale() else [Color(1.0, 0.74, 0.40)]

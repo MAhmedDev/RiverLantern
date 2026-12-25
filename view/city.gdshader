@@ -20,6 +20,12 @@ void vertex() {
 	}
 	if (f.x == 9.0) { for (int i = 0; i < 10; i++) { near = max(near, smoothstep(3.2, 1.0, distance(wp.xz, walkers[i].xy)) * walkers[i].z); } }
 }
+// The tone curve fades whatever is bright towards white, so red awnings in the sun turned pink. Strong colours are made deeper to begin with; white, grey, yellow and skin stay as they are.
+vec3 deep(vec3 c) {
+	float hi = max(c.r, max(c.g, c.b)); float s = (hi - min(c.r, min(c.g, c.b))) / max(hi, 0.001); s = smoothstep(0.45, 0.95, s);
+	float mid = c.r + c.g + c.b - hi - min(c.r, min(c.g, c.b)); s *= 1.0 - smoothstep(0.28, 0.60, mid / max(hi, 0.001));      // yellow, straw and wood would turn to mustard
+	return max(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.0 + 0.30 * s), vec3(0.0)) * (1.0 - 0.58 * s * smoothstep(0.12, 0.65, hi));
+}
 void fragment() {
 	int kind = int(f.x + 0.5); vec3 paint = pow(COLOR.rgb, vec3(1.75)); vec3 c = paint; vec2 u = UV; float rough = 0.88; float metal = 0.0; vec3 e = vec3(0.0); float ao = 1.0; vec3 n = NORMAL; vec3 add = vec3(0.0);
 	vec3 nz = texture(noise_tex, vec2(wp.x + wp.z * 0.7, wp.y + wp.z * 0.3) / 7.0).rgb; vec3 fine = texture(noise_tex, vec2(wp.x + wp.z, wp.y - wp.z) / 1.9).rgb;
@@ -76,6 +82,7 @@ void fragment() {
 	} else if (kind == 7) { float k = fine.r * 0.6 + texture(noise_tex, wp.xz * 1.7 + wp.y).g * 0.4; c *= 0.45 + 1.15 * k; add = (vec3(fine.g, fine.b, nz.r) - 0.5) * 1.1; BACKLIGHT = c * 0.25;
 	} else if (kind == 8) { float x = fract(u.x / 0.085); float px = fwidth(u.x / 0.085); if (abs(x - 0.5) > 0.16 + px * 0.12 && u.y < 0.38 && u.y > 0.03) { discard; } rough = 0.5; metal = 0.6;
 	} else if (kind == 10) { rough = 0.35; metal = 0.75; c *= 0.8 + 0.3 * fine.g; }
+	if (kind == 3 || kind == 4 || kind == 9) { c = deep(c); }
 	vec2 uv = base / vec2(160.0, 100.0); float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0); float fog = use_fog ? mix(0.55, texture(fog_tex, uv).r, inside) : 1.0;
 	float open_ = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y; c *= 1.0 - 0.26 * rained * smoothstep(-0.2, 0.7, open_); rough = mix(rough, 0.28, rained * 0.7 * smoothstep(0.1, 0.8, open_));
 	ALBEDO = clamp(c, vec3(0.0), vec3(1.0)) * 0.86 * mix(vec3(0.34, 0.38, 0.50), vec3(1.0), fog) * mix(vec3(1.0), vec3(0.62, 0.65, 0.76), use_fog ? dusk : 0.0);

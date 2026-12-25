@@ -183,3 +183,6 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   they are lit; white, grey, skin and stone are left alone. The curve itself stays, because the whole city is balanced on it. Tall boots got a calf of their own (`Sculpt.boots`): the trousers used to come through at a deep knee bend.
 - Title screen: it now keeps the calendar like the city does (`City.natale()`, `City.capodanno()`). At Christmas a dressed tree, a piper, coloured bulbs and snow on the volcano; on New Year's Eve night falls over
   the terrace and rockets go up behind the rooftops. `natale=0/1` and `capodanno=0/1` work there too. `tools/test.sh` checks its two extra screen shapes side by side: 97 s -> 80 s with the same checks.
+- Trattoria tables: ladder-back chairs with straw seats, a checked cloth in the colour of the pizzeria whose half it stands in, pizza, flask and glass; crates are slatted and heaped with fruit. The city's paint, cloth and
+  washing go through `deep()` too, and yellow, straw and wood are left out of it in all three shaders (they turned to mustard). When a prop is rebuilt it must roll `rng` exactly as often as before, or everything after it moves:
+  compare `city.tables`, `city.corners` and `city.rng.state` with an older copy.

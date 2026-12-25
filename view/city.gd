@@ -485,7 +485,7 @@ func _street() -> void:
 			elif t < 0.11:
 				_crates(p, g)
 			elif t < 0.13:
-				_table(p, g)
+				_table(p, g, Color(0.10, 0.40, 0.16) if p.x < 80.0 else Color(0.76, 0.10, 0.06))      # each pizzeria lays its own cloth
 				tables.append(p)
 			elif t < 0.17 and d < 1.1:                  # a stone post
 				_turned(p, g, [[0.0, 0.15], [0.42, 0.12], [0.52, 0.09], [0.56, 0.0]], 8, Color(0.58, 0.54, 0.50))
@@ -546,17 +546,82 @@ func _stall(p: Vector2, g: float) -> void:
 func _crates(p: Vector2, g: float) -> void:
 	for k in rng.randi_range(1, 3):
 		var q := p + Vector2(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.25, 0.25)) if k < 2 else p
-		_box(q, Vector2(0.24, 0.18), g + (0.28 if k == 2 else 0.0), g + (0.54 if k == 2 else 0.26), Color(0.70, 0.52, 0.30).darkened(rng.randf() * 0.2), PLAIN, LEAF if rng.randf() < 0.6 else -1, _pick([Color(0.88, 0.14, 0.08), Color(0.98, 0.78, 0.12), Color(0.30, 0.54, 0.16)]), rng.randf() * 0.8)
+		var y := g + (0.28 if k == 2 else 0.0)
+		var wood := Color(0.70, 0.52, 0.30).darkened(rng.randf() * 0.2)
+		var full := rng.randf() < 0.6
+		var goods := _pick([Color(0.88, 0.14, 0.08), Color(0.98, 0.78, 0.12), Color(0.30, 0.54, 0.16)])
+		var turn := rng.randf() * TAU                # (every roll counts: one fewer and the rest of the city moves)
+		_box(q, Vector2(0.23, 0.17), y + 0.02, y + 0.20, wood.darkened(0.55), PLAIN)
+		for side in 2:                              # slats with gaps between them, on corner posts
+			var z := 0.18 if side == 0 else -0.18
+			for row in 3:
+				_box(q + Vector2(0, z), Vector2(0.25, 0.012), y + 0.015 + row * 0.085, y + 0.080 + row * 0.085, wood.lightened(0.06 * row), PLAIN)
+				_box(q + Vector2(z * 1.34, 0), Vector2(0.012, 0.18), y + 0.015 + row * 0.085, y + 0.080 + row * 0.085, wood, PLAIN)
+		if not full:
+			continue
+		for n in 11:                                # heaped up, no two alike, without a roll of the dice
+			var a := n * 2.4 + turn
+			var r := 0.035 * sqrt(float(n) * 1.4)
+			var at := q + Vector2(cos(a) * r * 1.45, sin(a) * r) * 1.15
+			_turned(at, y + 0.255 - r * 0.45 + 0.012 * sin(n * 5.0), [[-0.055, 0.02], [0.0, 0.060], [0.055, 0.012]], 6, goods.darkened(0.10 + 0.10 * sin(n * 3.0 + q.x * 9.0)))
 
-func _table(p: Vector2, g: float) -> void:
-	const K := 1.4
-	_bar(Vector3(p.x, g, p.y), Vector3(p.x, g + 0.44 * K, p.y), 0.04, Color(0.16, 0.16, 0.17), STEEL)
-	_turned(p, g + 0.43 * K, [[0.0, 0.30 * K], [0.035 * K, 0.30 * K], [0.036 * K, 0.0]], 12, Color(0.92, 0.90, 0.86))
+func _table(p: Vector2, g: float, check := Color(0.10, 0.40, 0.16)) -> void:
+	var white := Color(0.94, 0.92, 0.86)
+	var y := g + 0.63
+	for k in 4:
+		var c := Vector2(-1.0 if k % 2 == 0 else 1.0, -1.0 if k < 2 else 1.0) * 0.31
+		_bar(Vector3(p.x + c.x, g, p.y + c.y), Vector3(p.x + c.x, y - 0.02, p.y + c.y), 0.026, Color(0.40, 0.25, 0.14))
+	const N := 6                                    # the checked cloth: squares on top, one row and a hem hanging down
+	const HALF := 0.42
+	const SQ := HALF * 2.0 / N
+	for i in N:
+		var a := i * SQ - HALF
+		for k in N:
+			var b := k * SQ - HALF
+			_quad(Vector3(p.x + a, y, p.y + b + SQ), Vector3(p.x + a + SQ, y, p.y + b + SQ), Vector3(p.x + a + SQ, y, p.y + b), Vector3(p.x + a, y, p.y + b), check if (i + k) % 2 == 0 else white, PLAIN)
+		for side in 4:
+			var out := Vector2.from_angle(side * PI * 0.5)
+			var along := Vector2(-out.y, out.x)
+			var from := p + out * HALF - along * a
+			var to := p + out * HALF - along * (a + SQ)
+			for row in 2:
+				var flare := out * 0.025
+				var u0 := from + flare * row
+				var u1 := to + flare * row
+				var top := y - SQ * row
+				_quad(Vector3(u1.x + flare.x, top - SQ, u1.y + flare.y), Vector3(u0.x + flare.x, top - SQ, u0.y + flare.y), Vector3(u0.x, top, u0.y), Vector3(u1.x, top, u1.y), check if (i + row) % 2 == 0 else white, PLAIN)
 	for k in 2:
-		var q := p + Vector2(0.44 * K if k == 0 else -0.44 * K, rng.randf_range(-0.1, 0.1) * 0.3)
-		_box(q, Vector2(0.12, 0.12) * K, g + 0.20 * K, g + 0.24 * K, Color(0.74, 0.20, 0.14))
-		_box(q + Vector2(0.13 * K if k == 0 else -0.13 * K, 0), Vector2(0.015, 0.12) * K, g + 0.24 * K, g + 0.54 * K, Color(0.74, 0.20, 0.14))
-	_turned(p + Vector2(0.08, 0.05), g + 0.466 * K, [[0.0, 0.05], [0.06, 0.065], [0.06, 0.0]], 7, Color(0.98, 0.97, 0.94))
+		var sx := 1.0 if k == 0 else -1.0
+		_chair(p + Vector2(0.66 * sx, rng.randf_range(-0.1, 0.1) * 0.5), g, (0.0 if k == 0 else PI) + 0.22 * sin(p.x * 7.0 + p.y * 3.0 + k * 2.0))
+	_turned(p + Vector2(-0.10, 0.08), y, [[0.0, 0.13], [0.018, 0.20], [0.018, 0.0]], 12, white)          # the pizza, on a plate too small for it
+	_turned(p + Vector2(-0.10, 0.08), y + 0.016, [[0.0, 0.175], [0.030, 0.170], [0.030, 0.145], [0.016, 0.135], [0.016, 0.0]], 12, Color(0.80, 0.50, 0.20))
+	_turned(p + Vector2(-0.10, 0.08), y + 0.034, [[0.0, 0.142], [0.002, 0.0]], 12, Color(0.80, 0.13, 0.06))
+	for k in 5:
+		_turned(p + Vector2(-0.10, 0.08) + Vector2.from_angle(k * TAU / 5.0 + 0.4) * 0.078, y + 0.035, [[0.0, 0.030], [0.008, 0.022], [0.008, 0.0]], 6, white if k % 5 != 2 else Color(0.12, 0.42, 0.10))
+	_turned(p + Vector2(0.24, -0.20), y, [[0.0, 0.060], [0.07, 0.078], [0.14, 0.062]], 8, Color(0.82, 0.62, 0.30))         # a flask in its straw, and a glass
+	_turned(p + Vector2(0.24, -0.20), y + 0.13, [[0.0, 0.060], [0.06, 0.024], [0.16, 0.020], [0.16, 0.0]], 8, Color(0.07, 0.20, 0.09))
+	_turned(p + Vector2(0.22, 0.16), y, [[0.0, 0.026], [0.085, 0.036], [0.085, 0.0]], 7, Color(0.50, 0.04, 0.09))
+
+## A kitchen chair with a straw seat and a ladder back; it faces against `yaw`.
+func _chair(q: Vector2, g: float, yaw: float) -> void:
+	var u := Vector2.from_angle(yaw)
+	var w := Vector2(-u.y, u.x)
+	var wood := Color(0.52, 0.31, 0.15)
+	var at := func(a: float, b: float, h: float) -> Vector3:
+		var c := q + u * a + w * b
+		return Vector3(c.x, g + h, c.y)
+	for b: float in [-0.155, 0.155]:
+		_bar(at.call(-0.15, b, 0.0), at.call(-0.15, b, 0.35), 0.017, wood)
+		_bar(at.call(0.16, b, 0.0), at.call(0.15, b, 0.37), 0.017, wood)
+		_bar(at.call(0.15, b, 0.37), at.call(0.21, b, 0.84), 0.017, wood)
+		_bar(at.call(-0.15, b, 0.15), at.call(0.155, b, 0.15), 0.011, wood)
+	for h: float in [0.50, 0.63, 0.77]:
+		var lean := 0.15 + (h - 0.37) * 0.128
+		_quad(at.call(lean, 0.155, h - 0.035), at.call(lean, -0.155, h - 0.035), at.call(lean, -0.155, h + 0.035), at.call(lean, 0.155, h + 0.035), wood, PLAIN)
+		_quad(at.call(lean + 0.012, -0.155, h - 0.035), at.call(lean + 0.012, 0.155, h - 0.035), at.call(lean + 0.012, 0.155, h + 0.035), at.call(lean + 0.012, -0.155, h + 0.035), wood, PLAIN)
+	_box(q, Vector2(0.175, 0.175), g + 0.325, g + 0.365, Color(0.84, 0.64, 0.28), PLAIN, -1, Color.BLACK, yaw)
+	for k in 2:                                     # the straw is woven from the four corners to the middle
+		_bar(at.call(-0.16, 0.16 if k == 0 else -0.16, 0.366), at.call(0.16, -0.16 if k == 0 else 0.16, 0.366), 0.006, Color(0.58, 0.40, 0.15))
 
 ## The hiding places: rows of sheets hung out to dry across the way. They thin out round whoever stands among them.
 ## Strings of coloured bulbs across the lanes, clear of the ovens. The gaps between them follow the ovens' own places (World._build_structures).
