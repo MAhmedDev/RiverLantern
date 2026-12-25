@@ -17,7 +17,7 @@ func _init() -> void:
 func _play(map: GameMap, sim: GDScript, seed_value: int, levels: Array, max_t: float) -> Dictionary:
 	var w: World = sim.setup(map, seed_value, levels)
 	var c := {"hero_s": 0.0, "minion_s": 0.0, "hh_over": 0.0, "hm_over": 0.0, "mm_over": 0.0, "ht_over": 0.0, "mm_deep": 0.0, "hero_wall": 0.0, "minion_wall": 0.0,
-		"hero_stuck": 0, "minion_stuck": 0, "hero_pop": 0, "minion_pop": 0, "hero_nudged": 0.0, "minion_flip": 0, "hero_flip": 0, "idle_drift": 0.0}
+		"hero_stuck": 0, "minion_stuck": 0, "hero_pop": 0, "minion_pop": 0, "hero_nudged": 0.0, "minion_flip": 0, "hero_flip": 0, "idle_drift": 0.0, "fight_s": 0.0, "crowded": 0.0}
 	var last := {}      # id -> last displacement
 	var pos := {}       # id -> last position
 	var still := {}     # id -> seconds without progress
@@ -78,7 +78,7 @@ func _play(map: GameMap, sim: GDScript, seed_value: int, levels: Array, max_t: f
 	var hm: float = c.hero_s / 60.0
 	var mm: float = c.minion_s / 60.0
 	var r := {"seed": seed_value, "minutes": snappedf(w.t / 60.0, 0.1), "ms_step": snappedf(usec / 1000.0 / steps, 0.001),
-		"hero_overlap_%": 100.0 * c.hh_over / c.hero_s, "hero_in_minion_%": 100.0 * c.hm_over / c.hero_s, "hero_in_tower_%": 100.0 * c.ht_over / c.hero_s,
+		"hero_overlap_%": 100.0 * c.hh_over / c.hero_s, "allies_covering_each_other_in_fights_%": 100.0 * c.crowded / maxf(1.0, c.fight_s), "hero_in_minion_%": 100.0 * c.hm_over / c.hero_s, "hero_in_tower_%": 100.0 * c.ht_over / c.hero_s,
 		"minion_overlap_%": 100.0 * c.mm_over / c.minion_s, "minion_deep_%": 100.0 * c.mm_deep / c.minion_s,
 		"hero_wall_%": 100.0 * c.hero_wall / c.hero_s, "minion_wall_%": 100.0 * c.minion_wall / c.minion_s,
 		"hero_stuck": c.hero_stuck, "minion_stuck": c.minion_stuck, "hero_pops_min": c.hero_pop / hm, "minion_pops_min": c.minion_pop / mm,
@@ -99,6 +99,12 @@ func _overlaps(w: World, c: Dictionary, dt: float) -> void:
 			if b != a and a.pos.distance_to(b.pos) < 0.75 * (a.radius + b.radius):
 				hit = true
 		c.hh_over += dt if hit else 0.0
+		if w.t - a.last_hero_hit < 2.0:
+			c.fight_s += dt
+			for b: Unit in heroes:
+				if b != a and b.team == a.team and a.pos.distance_to(b.pos) < 1.3:
+					c.crowded += dt
+					break
 		hit = false
 		for m in w.minions:
 			if m.alive and absf(m.pos.x - a.pos.x) < 1.0 and a.pos.distance_to(m.pos) < 0.75 * (a.radius + m.radius):
