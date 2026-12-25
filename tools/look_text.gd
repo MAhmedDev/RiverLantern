@@ -93,6 +93,10 @@ func _initialize() -> void:
 			hud.show_result(won)
 			hud.curtain = 0.0
 			await _look(hud, "end, %s, %s" % [k, "won" if won else "lost"])
+		if k == "concetta":                               # every honour there is, with the longest name and a long evening behind it
+			for i in range(0, Hud.PRIZES.size(), 3):
+				hud.prizes.assign(Hud.PRIZES.slice(i, i + 3).map(func(q: Array) -> Dictionary: return {"u": u, "title": q[0], "why": u.name + ": " + q[1] % (88888 if q[2] == "dmg_heroes" else 288)}))
+				await _look(hud, "end, honours %d" % i)
 		main.leave()
 		for i in 3:
 			await process_frame

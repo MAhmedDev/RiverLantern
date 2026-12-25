@@ -306,7 +306,7 @@ func _top() -> void:
 	txt(Vector2(c, 29), "%d:%02d" % [int(w.t) / 60, int(w.t) % 60], 19, PAPER, 1)
 	for team in 2:
 		var x := c - 162 if team == 0 else c + 162
-		txt(Vector2(x, 20), "%d oven%s" % [w.towers_down[1 - team], "" if w.towers_down[1 - team] == 1 else "s"], 11, DIM, 0 if team == 0 else 2)
+		txt(Vector2(x, 20), "%d put out" % w.towers_down[1 - team], 11, DIM, 0 if team == 0 else 2)
 		var s := ""
 		if w.siren_stacks[team] > 0: s += "Song x%d " % w.siren_stacks[team]
 		txt(Vector2(x, 36), s, 11, Color(0.6, 1.0, 0.8), 0 if team == 0 else 2)
@@ -316,6 +316,7 @@ func _top() -> void:
 		if w.t < w.fear_until[team]: s += "Hands afraid %ds" % int(w.fear_until[team] - w.t)
 		txt(Vector2(c - 12 if team == 0 else c + 12, 62), s.strip_edges(), 12, Color(1.0, 0.86, 0.45), 2 if team == 0 else 0)
 	if game.me:
+		draw_rect(Rect2(6, 5, 132, 46), Color(0.05, 0.05, 0.08, 0.55))
 		txt(Vector2(12, 24), "%d / %d / %d" % [game.me.kills, game.me.deaths, game.me.assists], 18)
 		txt(Vector2(12, 44), "%d minions   %d fps" % [game.me.cs, Engine.get_frames_per_second()], 13, DIM)
 
@@ -579,11 +580,10 @@ func _board() -> void:
 			prizes = _prizes()
 		for i in prizes.size():
 			var q := r.position + Vector2(20 + i * 276.0, 414)
-			draw_rect(Rect2(q, Vector2(268, 60)), Color(0.16, 0.12, 0.10))
-			draw_rect(Rect2(q, Vector2(268, 60)), Color(BRASS, 0.6), false, 1.2)
+			card(Rect2(q, Vector2(268, 60)))
 			_face(Rect2(q + Vector2(6, 6), Vector2(48, 48)), prizes[i].u, false)
-			txt(q + Vector2(64, 25), prizes[i].title, 15, Color(1.0, 0.85, 0.45), 0, serif)
-			txt(q + Vector2(64, 46), prizes[i].why, 12, PAPER)
+			txt_fit(q + Vector2(64, 25), prizes[i].title, 196, 15, Color(1.0, 0.85, 0.45), serif)
+			txt_fit(q + Vector2(64, 46), prizes[i].why, 198, 12)
 		if painted:
 			txt(r.position + Vector2(20, 511), "New on the stall: %s, painted" % game.me.name, 15, Color(1.0, 0.85, 0.45), 0, serif)
 		button(Rect2(r.position + Vector2(330, 490), Vector2(200, 32)), "Back to menu", func() -> void: leave.emit(), true)
@@ -591,14 +591,16 @@ func _board() -> void:
 var prizes: Array[Dictionary] = []
 var painted := false          # first win with this hero: their figure on the stall gets its paint
 
+## title, reason, what is counted, how many it takes
+const PRIZES := [["Lives by the dream book", "drew %d numbers", "lotto", 2], ["Employee of the month", "delivered %d pizzas", "order", 2], ["Never looks both ways", "met %d scooters", "bonk", 2],
+	["Will not sleep tonight", "drank %d coffees", "coffee", 4], ["Everybody's grandchild", "emptied %d baskets", "basket", 3], ["A friend to strangers", "%d paid coffees drunk", "paid", 2], ["Helps everybody", "%d assists", "assists", 5], ["The talk of the street", "%d damage dealt", "dmg_heroes", 1],
+	["Always first at the table", "%d kitchen hands", "cs", 1], ["Best on the night", "%d kills", "kills", 1]]
+
 ## Three small honours for the end of the match, the rarest first, each to somebody else.
 func _prizes() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var t := game.tally
-	var kinds := [["Lives by the dream book", "drew %d lottery numbers", "lotto", 2], ["Employee of the month", "delivered %d pizzas", "order", 2], ["Never looks both ways", "met %d scooters", "bonk", 2],
-		["Will not sleep tonight", "drank %d coffees", "coffee", 4], ["Somebody's favourite grandchild", "emptied %d baskets", "basket", 3], ["A friend to strangers", "%d paid coffees drunk", "paid", 2], ["Helps everybody", "%d assists", "assists", 5], ["The talk of the street", "%d damage dealt", "dmg_heroes", 1],
-		["Always first at the table", "%d kitchen hands", "cs", 1], ["Best on the night", "%d kills", "kills", 1]]
-	for k: Array in kinds:
+	for k: Array in PRIZES:
 		var best: Unit = null
 		var most := 0
 		for h in game.world.heroes:

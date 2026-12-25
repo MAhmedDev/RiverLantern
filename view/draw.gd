@@ -48,6 +48,12 @@ func txt(p: Vector2, s: String, size_ := 14, c := PAPER, align := 0, f: Font = n
 		draw_string_outline(fo, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, outline, Color(0, 0, 0, c.a * 0.85))
 	draw_string(fo, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, c)
 
+## One line made small enough for its place, but never smaller than 10.
+func txt_fit(p: Vector2, s: String, width: float, size_ := 14, c := PAPER, f: Font = null) -> void:
+	while size_ > 10 and (f if f else font).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > width:
+		size_ -= 1
+	txt(p, s, size_, c, 0, f)
+
 func wrap_text(p: Vector2, s: String, width: float, size_ := 13, c := PAPER) -> float:
 	if spying and s != "":
 		var all := font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, width, size_)
@@ -75,6 +81,13 @@ func panel(r: Rect2, c := INK, border := BRASS, block := true) -> void:
 	if block:
 		panels.append(r)
 
+## A small box inside a panel.
+func card(r: Rect2) -> void:
+	if spying:
+		frames.append(r)
+	draw_rect(r, Color(0.16, 0.12, 0.10))
+	draw_rect(r, Color(BRASS, 0.6), false, 1.2)
+
 func bar(r: Rect2, f: float, c: Color, back := Color(0.05, 0.05, 0.08, 0.85)) -> void:
 	draw_rect(r, back)
 	draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(f, 0, 1), r.size.y)), c)
@@ -82,6 +95,8 @@ func bar(r: Rect2, f: float, c: Color, back := Color(0.05, 0.05, 0.08, 0.85)) ->
 
 func button(r: Rect2, label: String, cb: Callable, on := false, size_ := 15, enabled := true) -> void:
 	var hot := r.has_point(mouse()) and enabled
+	if spying:
+		frames.append(r)
 	draw_rect(r, Color(0.45, 0.32, 0.14, 0.95) if on else (Color(0.26, 0.21, 0.17, 0.95) if hot else Color(0.13, 0.12, 0.15, 0.95)))
 	draw_rect(r, BRASS if hot or on else Color(0.4, 0.34, 0.26), false, 1.5)
 	txt(r.get_center() + Vector2(0, size_ * 0.36), label, size_, PAPER if enabled else DIM, 1)

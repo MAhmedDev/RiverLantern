@@ -159,3 +159,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
   alone, but 52% and 46% over all five, so no hero was changed.
 - Hair: `Sculpt.lock` (strands lying round each other along a curve; many turns make a ringlet) and `Sculpt.plait` (three real strands) in `tools/sculpt_lib.py`. Carmela, Rosaria, Nunzia, Fiammetta, Zia Assunta, Mimi and
   Concetta use them instead of cones and strings of balls. Triangle counts did not change, they are fixed per hero.
+- Texts: the honours on the end page ran out of their cards (seven of the ten could). `Ui.txt_fit` shrinks a line to its place, `Ui.card` draws a small box the text check knows about, and `tools/look_text.gd` now also
+  measures buttons and tries every honour with the longest name. The top bar says "3 put out" instead of "3 ovens", and the score in the corner has a dark plate.
