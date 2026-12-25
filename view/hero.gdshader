@@ -14,6 +14,11 @@ uniform vec4 ink : source_color = vec4(0.6, 0.1, 0.1, 1.0);
 varying vec3 rest; varying vec4 surf; varying float print_;
 void vertex() { rest = CUSTOM0.xyz; print_ = CUSTOM0.w; surf = vec4(UV, UV2); }
 vec3 tri_n(sampler2D t, vec3 p, vec3 w) { return (texture(t, p.zy).xyz * w.x + texture(t, p.xz).xyz * w.y + texture(t, p.xy).xyz * w.z) * 2.0 - 1.0; }
+// The tone curve fades whatever is bright towards white, so a red apron in the sun turned pink. Strong colours are made deeper to begin with; white, grey and skin stay as they are.
+vec3 deep(vec3 c) {
+	float hi = max(c.r, max(c.g, c.b)); float s = (hi - min(c.r, min(c.g, c.b))) / max(hi, 0.001); s = smoothstep(0.45, 0.95, s);
+	return max(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.0 + 0.30 * s), vec3(0.0)) * (1.0 - 0.58 * s * smoothstep(0.12, 0.65, hi));
+}
 void fragment() {
 	float kind = floor(surf.z + 0.5); float glow = surf.w;
 	vec3 fc = cross(dFdx(rest), dFdy(rest)); vec3 w = pow(abs(fc / max(length(fc), 1e-9)) + 0.02, vec3(3.0)); w /= w.x + w.y + w.z;
@@ -61,6 +66,7 @@ void fragment() {
 	if (kind == 8.0) { float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2); EMISSION = c * (0.18 + f * 1.5) * glow; c *= 0.55; rough = 0.06; SPECULAR = 0.8; }
 	if (kind == 6.0) { float fl = 0.85 + 0.15 * sin(TIME * 7.0 + rest.y * 9.0) * sin(TIME * 4.3 + rest.x * 5.0); EMISSION = c * glow * fl; }
 	if (kind == 9.0) { CLEARCOAT = 1.0; CLEARCOAT_ROUGHNESS = 0.05; }
+	if (kind != 0.0) { c = deep(c); }
 	c *= 1.14; ALBEDO = min(c, 0.62 + (c - 0.62) * 0.35);       // white cloth keeps its shape in the sun
 	ROUGHNESS = rough; METALLIC = metal;
 	AO = COLOR.a; AO_LIGHT_AFFECT = 0.65;

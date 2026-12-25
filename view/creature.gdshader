@@ -62,6 +62,11 @@ void vertex() {
 	VERTEX = v; NORMAL = n; base = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz; up_n = n.y;
 }
 vec3 tri_n(sampler2D s, vec3 p, vec3 w) { return (texture(s, p.zy).xyz * w.x + texture(s, p.xz).xyz * w.y + texture(s, p.xy).xyz * w.z) * 2.0 - 1.0; }
+// The tone curve fades whatever is bright towards white, so a red apron in the sun turned pink. Strong colours are made deeper to begin with; white, grey and skin stay as they are.
+vec3 deep(vec3 c) {
+	float hi = max(c.r, max(c.g, c.b)); float s = (hi - min(c.r, min(c.g, c.b))) / max(hi, 0.001); s = smoothstep(0.45, 0.95, s);
+	return max(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.0 + 0.30 * s), vec3(0.0)) * (1.0 - 0.58 * s * smoothstep(0.12, 0.65, hi));
+}
 void fragment() {
 	float kind = floor(surf.z + 0.5); float glow = surf.w; vec3 p = rest * grain;
 	vec3 fc = cross(dFdx(rest), dFdy(rest)); vec3 w = pow(abs(fc / max(length(fc), 1e-9)) + 0.02, vec3(3.0)); w /= w.x + w.y + w.z;
@@ -98,6 +103,7 @@ void fragment() {
 		if (melts < 0.5) { e += vec3(1.0, 0.6, 0.2) * smoothstep(g + 0.08, g, q) * 3.0; }
 	}
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	if (kind != 0.0 && kind != 5.0) { c = deep(c); }
 	ALBEDO = min(c * mix(1.12, 1.0, building), vec3(1.0)); ROUGHNESS = rough; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.55;
 	EMISSION = e + vec3(0.75, 0.85, 1.0) * edge * 0.36 * (0.35 + 0.65 * ao) * (0.25 + c) * (1.0 - building) + vec3(1.0, 0.55, 0.42) * state.x * (0.18 + edge * 0.6);
 }
