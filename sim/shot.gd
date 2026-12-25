@@ -15,5 +15,7 @@ var pierce := false
 var damage := 0.0
 var crit := false
 var empowered := 0.0
+var word := ""           # what the combination that made it stronger is called
 var hit: Array[int] = []
+var split := false      # already fanned out by a crystal
 var dead := false

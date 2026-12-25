@@ -9,3 +9,12 @@ __pycache__/
 
 # 3D models, built by tools/build_models.sh
 *.bin
+build/
+*.log
+
+# Blender backups
+*.blend[0-9]*
+
+# Generated voices stay on this computer until their terms for sharing are clear
+audio/voice/
+audio/originals/

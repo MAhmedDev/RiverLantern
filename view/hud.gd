@@ -19,7 +19,6 @@ var map_rect := Rect2()
 var portraits: Dictionary = {}
 var clock := 0.0
 var over: Overlay
-var drawn_at_ms := -99
 var fog_shade: ImageTexture
 
 var hints := Hints.new()
@@ -45,13 +44,9 @@ func _ready() -> void:
 	over.show_behind_parent = true
 	add_child(over)
 
-## Called every frame. What is tied to moving heroes is drawn each time; the panels are drawn 30 times a second.
+## Called every frame, for what is tied to moving heroes. MatchView asks for the panels about 30 times a second.
 func refresh() -> void:
 	over.queue_redraw()
-	var now := Time.get_ticks_msec()
-	if now - drawn_at_ms >= 30:
-		drawn_at_ms = now
-		queue_redraw()
 
 ## The hidden part of the minimap, rebuilt whenever sight is worked out again.
 func shade(seen: PackedFloat32Array) -> void:
@@ -351,11 +346,11 @@ func _team() -> void:
 			var wait := h.cd[3] - w.t
 			var q := Vector2(56, y + 2)
 			if wait <= 0.0 and h.alive:
-				draw_circle(q, 9.0 + sin(clock * 5.0) * 1.0, Color(1.0, 0.75, 0.3, 0.30))
-				draw_circle(q, 6.0, Color(0.05, 0.05, 0.08, 0.95))
-				draw_circle(q, 4.5, Color(1.0, 0.82, 0.42))
+				dot(q, 9.0 + sin(clock * 5.0) * 1.0, Color(1.0, 0.75, 0.3, 0.30))
+				dot(q, 6.0, Color(0.05, 0.05, 0.08, 0.95))
+				dot(q, 4.5, Color(1.0, 0.82, 0.42))
 			elif wait > 0.0:
-				draw_circle(q, 9.0, Color(0.05, 0.05, 0.08, 0.9))
+				dot(q, 9.0, Color(0.05, 0.05, 0.08, 0.9))
 				txt(q + Vector2(0, 4), str(ceili(wait)), 10, DIM, 1, null, 0)
 		y += 70.0
 
@@ -399,7 +394,7 @@ func _dock() -> void:
 	var pr := Rect2(r.position + Vector2(10, 10), Vector2(86, 86))
 	_face(pr, u, not u.alive)
 	bar(Rect2(pr.position + Vector2(0, 90), Vector2(86, 6)), u.xp / w.xp_needed(u.level) if u.level < World.MAX_LEVEL else 1.0, Color(0.75, 0.55, 1.0))
-	draw_circle(pr.end - Vector2(8, 8), 14, INK)
+	dot(pr.end - Vector2(8, 8), 14, INK)
 	txt(pr.end - Vector2(8, 2), str(u.level), 15, PAPER, 1)
 	# stats
 	var st := [["Attack", roundi(u.ad)], ["Ability", roundi(u.ap)], ["Armor", roundi(u.armor)], ["Resist", roundi(u.mr)], ["Speed", roundi(u.ms_now * 100)], ["Rate", "%.2f" % u.aspd_now]]
@@ -425,7 +420,7 @@ func _dock() -> void:
 		if left > 0.0 and learned:
 			_sweep(br, left / u.cd_max[i])
 			txt(br.get_center() + Vector2(0, 7), ("%d" % ceili(left)) if left > 1.0 else "%.1f" % left, 19, Color.WHITE, 1)
-		draw_rect(br, BRASS if ok else Color(0.3, 0.3, 0.33), false, 2.0)
+		draw_rect(br, Color.WHITE if u.next_slot == i else (BRASS if ok else Color(0.3, 0.3, 0.33)), false, 2.0)   # white: pressed early, about to happen
 		txt(br.position + Vector2(4, 14), names[i], 12, PAPER)
 		if i < 4:
 			for k in (3 if i == 3 else 5):
@@ -456,7 +451,7 @@ func _dock() -> void:
 		@warning_ignore("integer_division")
 		var ir := Rect2(r.position + Vector2(616 + (i % 3) * 42, 10 + (i / 3) * 42), Vector2(38, 38))
 		if i < u.items.size():
-			item_icon(ir, u.items[i])
+			stamp(ir, "item_icon", [u.items[i]])
 			if ir.has_point(mouse()):
 				tip = {"title": Items.DB[u.items[i]].name, "body": Items.describe(u.items[i]), "pos": Vector2(ir.get_center().x, r.position.y)}
 		else:
@@ -466,7 +461,7 @@ func _dock() -> void:
 	button(Rect2(r.position + Vector2(616, 94), Vector2(122, 20)), "%d gold  (P)" % int(u.gold), toggle_shop, shop_open or (can and int(clock * 2) % 2 == 0 and u.gold > 900), 13)
 	var pd: Dictionary = Heroes.DB[u.key].passive
 	if pr.has_point(mouse()):
-		tip = {"title": pd.name + "  (passive)", "body": pd.desc, "pos": Vector2(pr.get_center().x, r.position.y)}
+		tip = {"title": pd.name + "  (passive)", "body": pd.desc + "\n\nPractice: " + Heroes.DB[u.key].trick, "pos": Vector2(pr.get_center().x, r.position.y)}
 	txt(r.position + Vector2(748, 30), "Recall", 11, DIM)
 	button(Rect2(r.position + Vector2(746, 36), Vector2(44, 30)), "B", func() -> void: w.cmd_recall(u), u.recall_end > 0.0)
 
@@ -498,8 +493,8 @@ func _minimap() -> void:
 			draw_circle(map_rect.position + sc.pos * k, 2.2, Color(1.0, 0.86, 0.3))
 	for l in w.cafes:
 		var p: Vector2 = map_rect.position + l.pos * k
-		draw_circle(p, 3.6, Color(0, 0, 0, 0.7))
-		draw_circle(p, 2.6, Game.TEAM_COLOR[l.team] if l.team >= 0 else Color(0.45, 0.45, 0.48))
+		dot(p, 3.6, Color(0, 0, 0, 0.7))
+		dot(p, 2.6, Game.TEAM_COLOR[l.team] if l.team >= 0 else Color(0.45, 0.45, 0.48))
 	for c in w.camps:
 		if w.t >= c.at and c.unit != null:
 			var p: Vector2 = map_rect.position + c.pos * k
@@ -598,7 +593,7 @@ func _board() -> void:
 			txt(Vector2(r.position.x + 490, y + 21), str(int(h.gold_earned)) if game.me == null or team == game.my_team or result >= 0 else "-", 14, PAPER, 1)
 			txt(Vector2(r.position.x + 570, y + 21), str(int(h.dmg_heroes)), 14, PAPER, 1)
 			for i in h.items.size():
-				item_icon(Rect2(r.position.x + 660 + i * 31, y + 2, 28, 28), h.items[i])
+				stamp(Rect2(r.position.x + 660 + i * 31, y + 2, 28, 28), "item_icon", [h.items[i]])
 			y += 33
 	if result >= 0:
 		if prizes.is_empty():
@@ -714,7 +709,7 @@ func _shop() -> void:
 	txt(Vector2(r.position.x + 20, r.end.y - 14), "Click to buy.  Right-click an item below to sell it for 70%.", 12, DIM)
 	for i in u.items.size():
 		var ir := Rect2(r.position.x + 366 + i * 43, r.end.y - 46, 38, 38)
-		item_icon(ir, u.items[i])
+		stamp(ir, "item_icon", [u.items[i]])
 		draw_rect(ir, BRASS, false, 1.0)
 		if ir.has_point(mouse()):
 			tip = {"title": Items.DB[u.items[i]].name, "body": Items.describe(u.items[i]), "pos": ir.position, "right": "sell %d" % int(Items.DB[u.items[i]].cost * 0.7)}
@@ -770,10 +765,10 @@ func _menu() -> void:
 	var r := Rect2(size.x * 0.5 - 330, size.y * 0.5 - 220, 660, 440)
 	panel(r, Color(0.07, 0.07, 0.1, 0.98))
 	txt(r.position + Vector2(330, 42), "Paused", 28, BRASS, 1, serif)
-	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "blink / mend"], ["A, then click", "attack-move"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
+	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "blink / mend"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
 	for i in keys.size():
-		txt(r.position + Vector2(40, 82 + i * 23), keys[i][0], 14, BRASS)
-		txt(r.position + Vector2(180, 82 + i * 23), keys[i][1], 14)
+		txt(r.position + Vector2(40, 78 + i * 20), keys[i][0], 14, BRASS)
+		txt(r.position + Vector2(180, 78 + i * 20), keys[i][1], 14)
 	var x := r.position.x + 400
 	var s := game.settings
 	button(Rect2(x, r.position.y + 70, 220, 34), "Resume", escape, true)
@@ -782,8 +777,9 @@ func _menu() -> void:
 	button(Rect2(x, r.position.y + 186, 220, 30), "Sound: %d%%" % roundi(s.get("sound", 0.8) * 100), _step.bind("sound"), false, 13)
 	button(Rect2(x, r.position.y + 222, 220, 30), "Music: %d%%" % roundi(s.get("music", 0.4) * 100), _step.bind("music"), false, 13)
 	button(Rect2(x, r.position.y + 258, 220, 30), "Graphics: %s" % Menu.GRAPHICS[int(s.get("quality", 1))], _graphics, false, 13)
-	button(Rect2(x, r.position.y + 294, 220, 30), "Hints: %s" % ("on" if s.get("hints", true) else "off"), _hints, false, 13)
-	button(Rect2(x, r.position.y + 340, 220, 34), "Leave match", func() -> void: leave.emit())
+	button(Rect2(x, r.position.y + 330, 220, 30), "Hints: %s" % ("on" if s.get("hints", true) else "off"), _hints, false, 13)
+	button(Rect2(x, r.position.y + 294, 220, 30), "Camera kick on hits: %s" % ("on" if s.get("camera_kick", true) else "off"), _flip.bind("camera_kick"), false, 13)
+	button(Rect2(x, r.position.y + 370, 220, 34), "Leave match", func() -> void: leave.emit())
 
 ## Off, or on and told from the beginning again.
 func _hints() -> void:
@@ -798,7 +794,7 @@ func _graphics() -> void:
 	game.sfx.play("click")
 
 func _flip(k: String) -> void:
-	game.settings[k] = not game.settings.get(k, k == "edge_pan")
+	game.settings[k] = not game.settings.get(k, k in ["edge_pan", "camera_kick"])
 	game.sfx.play("click")
 
 func _step(k: String) -> void:

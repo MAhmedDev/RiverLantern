@@ -15,6 +15,8 @@ var marks: Array[Dictionary] = []
 var pool: Array[MeshInstance3D] = []
 var ring: MeshInstance3D
 var pip: MeshInstance3D
+var own: MeshInstance3D                 # the player's ring, drawn over bodies when others crowd in
+var own_on := 0.0
 var ring_on := 0.0
 var pip_on := 0.0
 var blink: Dictionary = {}               # unit id -> seconds left of the "you clicked this" flash
@@ -24,6 +26,11 @@ static var _shader: Shader
 func _ready() -> void:
 	ring = _quad(1.0, FOE, 1)
 	pip = _quad(0.34, GO, 2)
+	own = _quad(1.10, GO, 3)
+	var over := Shader.new()
+	over.code = (load("res://view/marker.gdshader") as Shader).code.replace("render_mode unshaded,", "render_mode unshaded, depth_test_disabled,")
+	own.material_override.shader = over
+	own.material_override.render_priority = 9
 	if DisplayServer.get_name() != "headless":
 		_draw_arrows(clampf(get_window().size.y / 900.0, 1.0, 2.4))
 
@@ -124,6 +131,18 @@ func _marks(dt: float) -> void:
 			k.t = 2.0
 	marks = marks.filter(func(k: Dictionary) -> bool: return k.t < 1.0)
 	var me := game.me
+	if me and me.is_player:
+		var at := game.drawn_at(me)
+		var near := 0
+		for l: Array in [game.world.heroes, game.world.minions]:
+			for u: Unit in l:
+				if u != me and u.alive and absf(u.pos.x - at.x) < 1.7 and absf(u.pos.y - at.y) < 1.7 and game.shown(u):
+					near += 1
+		own_on = lerpf(own_on, clampf(near * 0.35, 0.0, 0.85) if me.alive else 0.0, 1.0 - exp(-dt * 8.0))
+		own.visible = own_on > 0.02
+		own.position = Vector3(at.x, 0.05, at.y)
+		own.rotation.y = game.views[me.id].yaw if game.views.has(me.id) else 0.0
+		own.set_instance_shader_parameter("age", own_on)
 	var foe: Unit = me.target if me and me.alive and me.order in [Unit.Order.ATTACK, Unit.Order.AMOVE] else null
 	if foe and foe.alive and game.shown(foe):
 		var at := game.drawn_at(foe)

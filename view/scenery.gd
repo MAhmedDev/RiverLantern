@@ -58,12 +58,14 @@ func build(map_: GameMap, quality_: int, mask: Texture2D) -> void:
 
 # ---------------------------------------------------------------- light and sky
 
+static var render_scale := 1.0        # the player's 3D resolution setting; main.gd sets it
+
 ## Edge smoothing and render scale for a preset.
 static func view_quality(vp: Viewport, q: int) -> void:
 	vp.msaa_3d = Viewport.MSAA_2X if q > 1 else Viewport.MSAA_DISABLED
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if q > 1 else (Viewport.SCREEN_SPACE_AA_SMAA if q == 1 else Viewport.SCREEN_SPACE_AA_FXAA)
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q == 0 else Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = 0.77 if q == 0 else 1.0
+	vp.scaling_3d_scale = (0.77 if q == 0 else 1.0) * render_scale
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if vp.scaling_3d_scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 
 ## The parts of the lighting that depend on the preset.
 static func _preset(env: Environment, sun: DirectionalLight3D, q: int) -> void:

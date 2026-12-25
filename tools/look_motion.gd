@@ -138,6 +138,7 @@ func _run() -> void:
 				views[i].party = {"cheer": 1, "sulk": -1}.get(o.act, 0)
 				views[i].sync(1.0, dt, true)
 			_measure(i, foot, dt)
+			if o.has("tip"): _tip(i, dt)
 			if i == 0:
 				trace.append(Vector3(views[0].position.x, views[0].position.z, views[0].yaw))
 		if draw and f >= int(o.from) and (f - int(o.from)) % every == 0 and col < cols:
@@ -153,6 +154,8 @@ func _run() -> void:
 		var m: Dictionary = foot.get(i, {})
 		if m.get("n", 0) > 0:
 			print("SLIDE %-8s %-7s contact speed %.2f u/s (body %.2f) = %3.0f%%   worst %.2f   airborne %2.0f%%   lowest point %.3f" % [units[i].key, o.act, m.slide / m.n, m.body / m.all, 100.0 * (m.slide / m.n) / maxf(0.01, m.body / m.all), m.worst, 100.0 * m.air / m.all, m.low])
+	_tip_report(dt)
+	tips.clear()
 	if o.has("trace"):
 		var last := Vector2.ZERO
 		for f in trace.size():
@@ -207,9 +210,35 @@ func _direct(t: float) -> void:
 			"die":
 				if _once(i, "go", t, 0.0): w.cmd_move(u, h + Vector2(7.5, 0))
 				if _once(i, "h", t, 0.5): w.damage(foes[i], u, 99999.0, "true", {})
+			"won", "lost":
+				if _once(i, "w", t, 0.1): w.winner = u.team if o.act == "won" else 1 - u.team
 			"look":
 				if _once(i, "l", t, 0.2): u.facing = Vector2(-0.2, 1).normalized()
 				if _once(i, "l2", t, 0.9): u.facing = Vector2(-0.6, -1).normalized()
+
+## Follows the weapon through one attack: how fast its tip moves as the blow lands, compared with its fastest moment.
+var tips := {}
+func _tip(i: int, dt: float) -> void:
+	var r: Rig = views[i].rig
+	if r == null or r.hold in ["aim", "beast"]:
+		return
+	var reach := Vector3(0, 0.9, 0) if r.hold == "staff" else Vector3(0.55, 0.1, 0)
+	var p := r.sk.get_bone_global_pose(r.id.prop) * reach
+	var m: Dictionary = tips.get(i, {"last": p, "v": [], "at": -1})
+	(m.v as Array).append(p.distance_to(m.last) / dt)
+	m.last = p
+	if m.at < 0 and r.swing_t >= r.swing_wind and r.swing_t < 1.0:
+		m.at = m.v.size() - 1
+		m.t = r.swing_t - r.swing_wind
+	tips[i] = m
+
+func _tip_report(dt: float) -> void:
+	for i: int in tips:
+		var m: Dictionary = tips[i]
+		if m.at < 0: continue
+		var v: Array = m.v.slice(0, m.at + int(0.35 / dt))
+		var top: float = v.max()
+		print("SWING %-8s at contact %3.0f%% of top speed (%.1f of %.1f u/s), fastest %+.0f ms from contact" % [units[i].key, 100.0 * v[m.at] / top, v[m.at], top, 1000.0 * (v.find(top) - m.at) * dt])
 
 func _once(i: int, k: String, t: float, at: float) -> bool:
 	if t < at or fire.has("%s%d" % [k, i]):

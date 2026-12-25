@@ -111,6 +111,8 @@ static func spawn(key: String, fine := false) -> Skeleton3D:
 		var p := Vector3(b.at[0], b.at[1], b.at[2])
 		at.append(p)
 		var par := int(b.parent)
+		if key == "ciuccio" and b.name == "prop":
+			par = sk.find_bone("head")      # his lower jaw. In the file it hangs on the right hand, like everybody's tool
 		if par >= 0:
 			sk.set_bone_parent(i, par)
 		sk.set_bone_rest(i, Transform3D(Basis(), p - (at[par] if par >= 0 else Vector3.ZERO)))

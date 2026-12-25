@@ -3,14 +3,17 @@ class_name MatchView extends Node3D
 
 signal finished(world: World)
 
+var main: Node      # view/main.gd: display settings for the pause menu (display_rows, display_step)
 var world: World
 var me: Unit
 var my_team := 0
 var settings: Dictionary
 var sfx: Sfx
 var fx: Fx
+var debris: Debris
 var scenery: Scenery
 var hud: Hud
+var aware: Awareness
 var pointer: Pointer
 var cam: Camera3D
 var focus := Vector2(20, 50)
@@ -36,6 +39,7 @@ var fog_goal := PackedFloat32Array()
 var fog_static: Dictionary = {}
 var fog_tex: ImageTexture
 var fog_at := 0.0
+var since := 0.0                # time since the panels and the fog were last refreshed
 var aim_slot := -1
 var attack_cursor := false
 var aim_ring: MeshInstance3D
@@ -62,6 +66,8 @@ func _ready() -> void:
 	_terrain()
 	fx = Fx.new()
 	add_child(fx)
+	debris = Debris.new(self)
+	add_child(debris)
 	cam = Camera3D.new()
 	cam.fov = 34
 	cam.far = 160
@@ -119,7 +125,10 @@ func _ready() -> void:
 	add_child(layer)
 	hud = Hud.new()
 	hud.game = self
+	aware = Awareness.new(self)
+	layer.add_child(aware)
 	layer.add_child(hud)
+	aware.bars = hud.over
 	if City.capodanno():
 		var botti := Botti.new()
 		botti.game = self
@@ -155,6 +164,7 @@ func _lap(k: String) -> void:
 func _process(dt: float) -> void:
 	Sculpts.cast_shades()              # the ovens stand from the first frame on
 	_t0 = Time.get_ticks_usec()
+	var tick := world.tick
 	if not paused and not over:
 		acc += minf(dt, 0.1) * speed
 		var guard := 0
@@ -181,9 +191,17 @@ func _process(dt: float) -> void:
 	_answer()
 	_sync_threads()
 	_lap("fx")
-	_sync_fog(dt)
+	# Work that does not need every frame waits for one without a match step, which evens out frame times.
+	since += dt
+	if since >= 0.031 and (world.tick == tick or since + dt >= 0.055):
+		_sync_fog(since)
+		hud.queue_redraw()
+		since = 0.0
+	else:
+		lap["hud"] = 0
 	_lap("fog")
 	_sync_aim()
+	aware.sync(dt)
 	scenery.follow(focus, world.heroes)
 	sfx.focus = focus
 	var sea := maxf(clampf(1.0 - (96.0 - focus.y) / 24.0, 0.0, 1.0), 0.45 * clampf(1.0 - (absf(focus.x - 80.0) - 7.0) / 9.0, 0.0, 1.0))
@@ -191,6 +209,8 @@ func _process(dt: float) -> void:
 	hud.refresh()
 
 var pan_speed := Vector2.ZERO
+var jolt := Vector2.ZERO       # the camera's kick from a heavy hit, in units of ground
+var jolt_v := Vector2.ZERO
 var intro := 0.0           # counts down while the camera settles at the start of a match
 
 func _camera(dt: float) -> void:
@@ -229,6 +249,11 @@ func _camera(dt: float) -> void:
 	var far := lerpf(zoom, 58.0, ease_in)
 	cam.position = Vector3(focus.x + 14.0 * ease_in, far * lerpf(0.84, 0.55, ease_in), focus.y + far * lerpf(0.58, 0.85, ease_in))
 	cam.look_at(Vector3(focus.x + 9.0 * ease_in, 0, focus.y - 0.2))
+	for i in 4:                       # a stiff spring: about a tenth of a second from start to rest
+		var h := minf(dt, 0.05) * 0.25
+		jolt_v += (-jolt * 1500.0 - jolt_v * 42.0) * h
+		jolt += jolt_v * h
+	cam.position += Vector3(jolt.x, 0, jolt.y)
 	scenery.frame(cam, far)
 
 ## The edge the mouse is pushing against. Near a corner it counts as both, so diagonals are easy to hit.
@@ -255,7 +280,7 @@ func drawn_at(u: Unit) -> Vector2:
 	return u.prev.lerp(u.pos, clampf(acc / World.DT, 0.0, 1.0))
 
 func ground_at(screen: Vector2) -> Vector2:
-	var o := cam.project_ray_origin(screen)
+	var o := cam.project_ray_origin(screen) - Vector3(jolt.x, 0, jolt.y)      # a kick never moves the aim
 	var d := cam.project_ray_normal(screen)
 	if d.y >= -0.01:
 		return focus
@@ -291,6 +316,7 @@ func unit_under(screen: Vector2, want_enemy := true) -> Unit:
 	return best
 
 func _sync_units(alpha: float, dt: float) -> void:
+	var reach := pow(maxf(zoom * 1.35, 62.0 * intro) + 12.0, 2.0)      # nothing beyond this is on screen or throws a shadow onto it
 	for l: Array in [world.heroes, world.monsters, world.minions, world.structures]:
 		for u: Unit in l:
 			if not u.alive:
@@ -304,7 +330,7 @@ func _sync_units(alpha: float, dt: float) -> void:
 				views[u.id] = v
 			v.stun = u.stunned(world.t) and not over
 			v.party = 0 if world.winner < 0 or not over or u.kind == Unit.Kind.MONSTER else (1 if u.team == world.winner else -1)
-			v.sync(alpha, dt, shown(u))
+			v.sync(alpha, dt, shown(u) and u.pos.distance_squared_to(focus) < reach)
 			if u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE and v.visible:
 				var step := scenery.foot_y(u.pos)
 				if u.vel != Vector2.ZERO:                      # a foot goes up before the step, not on it
@@ -348,7 +374,7 @@ func _sync_shots(alpha: float) -> void:
 		n.visible = me == null or s.team == my_team or fog_at_point(p) > 0.4
 	for id: int in shot_views.keys():
 		if not live.has(id):
-			shot_views[id].queue_free()
+			debris.let_go(shot_views[id])
 			shot_views.erase(id)
 
 ## What each hero's straight shots look like: a sculpted object inside a streaming glow.
@@ -375,6 +401,10 @@ func _make_shot(s: Shot) -> Node3D:
 		l.light_energy = 1.8
 		l.omni_range = 3.0 + w * 2.0
 		n.add_child(l)
+		# On the ground below: exactly the area the shot strikes, so that near misses can be judged.
+		var mark := Fx.disc_mesh(w, Color(0.45, 0.8, 1.0, 0.30) if s.team == my_team else Color(1.0, 0.35, 0.22, 0.45), 0.75, 0.02)
+		mark.position.y = -0.92
+		n.add_child(mark)
 	elif s.src.kind == Unit.Kind.TOWER:
 		n.add_child(Fx.bolt_mesh(3.6, 1.5, c, 2.2))
 		var l := OmniLight3D.new()
@@ -406,6 +436,8 @@ func _sync_zones() -> void:
 				c = Fx.vivid(c.lerp(Heroes.DB[z.src.key].color, 0.45))
 			n = Fx.disc_mesh(z.radius, c, 0.16 if z.burst else (0.10 if z.src.key == "munaciello" else 0.30), 0.03, 6.3, 1 if z.burst else 2)
 			n.position.y = 0.07
+			if z.burst and z.src.ability(z.slot).has("core"):      # standing inside this ring takes a direct hit
+				n.add_child(Fx.disc_mesh(z.radius * z.src.ability(z.slot).core[0], c, 0.10, 0.05))
 			add_child(n)
 			zone_views[z.id] = n
 			if Showpiece.fits(z):
@@ -457,13 +489,13 @@ func _sync_threads() -> void:
 		if me and me.alive and s.alive and s.team != my_team and s.kind == Unit.Kind.TOWER and s.pos.distance_to(me.pos) < World.TOWER_RANGE + 5.0:
 			near = s
 	if tower_ring == null:
-		tower_ring = Fx.disc_mesh(World.TOWER_RANGE + 0.5, Color(1.0, 0.30, 0.20, 0.55), 0.0, 0.012)
+		tower_ring = Fx.disc_mesh(World.TOWER_RANGE, Color(1.0, 0.30, 0.20, 0.55), 0.0, 0.012)
 		tower_ring.position.y = 0.09
 		add_child(tower_ring)
 	tower_ring.visible = near != null
 	if near:
 		tower_ring.position = Vector3(near.pos.x, 0.09, near.pos.y)
-		var inside := me.pos.distance_to(near.pos) < World.TOWER_RANGE + 0.5
+		var inside := me.pos.distance_to(near.pos) < World.TOWER_RANGE
 		tower_ring.material_override.set_shader_parameter("color", Color(1.0, 0.22, 0.14, 0.9) if near.target == me else Color(1.0, 0.45, 0.25, 0.55 if inside else 0.28))
 
 func _sync_cafes(dt: float) -> void:
@@ -564,8 +596,25 @@ func fog_at_point(p: Vector2) -> float:
 func _seen(p: Vector2) -> bool:
 	return me == null or fog_at_point(p) > 0.4
 
+## The weight of a blow: both fighters freeze for an instant, and the camera jolts if the player gave or took it.
+func _impact(e: Dictionary) -> void:
+	var h := UnitView.heft(e)
+	if h < 0.22 or e.u.kind != Unit.Kind.HERO:
+		return
+	var close: bool = e.u.pos.distance_to(e.v.pos) < 3.6
+	if close or e.slot >= 0:
+		var sec := lerpf(0.035, 0.085, minf(1.0, h))
+		if views.has(e.v.id):
+			views[e.v.id].hold_pose(sec)
+		if close and views.has(e.u.id):
+			views[e.u.id].hold_pose(sec)
+	if me and (e.u == me or e.v == me) and settings.get("camera_kick", true):
+		var dir: Vector2 = (e.v.pos - e.u.pos).normalized()
+		jolt_v = (jolt_v + dir * minf(h, 1.0) * (5.5 if e.v == me else 4.0)).limit_length(7.0)
+
 func _consume_events() -> void:
 	for e in world.events:
+		debris.on_event(e)
 		match e.t:
 			"attack":
 				if shown(e.u) and views.has(e.u.id):
@@ -593,6 +642,7 @@ func _consume_events() -> void:
 						views[e.v.id].hurt = maxf(views[e.v.id].hurt, clampf(e.amount / e.v.max_hp * 5.0, 0.25, 0.9))
 					if e.v.kind == Unit.Kind.HERO and views.has(e.v.id) and e.amount > e.v.max_hp * 0.012:
 						views[e.v.id].hurt_anim(e)
+					_impact(e)
 					if e.v.kind == Unit.Kind.HERO or (e.u and e.u.kind == Unit.Kind.HERO):
 						var c := Color(1.0, 0.75, 0.4) if e.type == "phys" else Color(0.65, 0.6, 1.0)
 						fx.sparks(e.v.pos, c, 5 if e.slot < 0 else 9)
@@ -633,6 +683,16 @@ func _consume_events() -> void:
 				if shown(e.u):
 					sfx.at("dash", e.u.pos, 0.8)
 					fx.ring(e.u.pos, 1.2, Heroes.DB[e.u.key].color, 0.3)
+			"trick":
+				if shown(e.v) and (me == null or e.u == me or e.v == me):
+					fx.ring(e.v.pos, 1.8, Color(1.0, 0.82, 0.35), 0.35)
+					hud.numbers.append({"pos": e.v.pos, "s": e.word, "c": Color(1.0, 0.86, 0.45), "t": -0.15, "z": 17, "dx": 0.0})
+			"step":
+				if e.u == me:
+					fx.ring(e.u.pos, 0.9, Color(1.0, 0.85, 0.5), 0.25)
+			"refract":
+				if _seen(e.pos):
+					fx.ring(e.pos, 2.2, Heroes.DB[e.u.key].accent, 0.4)
 			"blink":
 				if _seen(e.from) or _seen(e.to):
 					fx.pillar(e.from, Color(1.0, 0.95, 0.6), 2.6, 0.4)
@@ -865,12 +925,37 @@ func _mouse(e: InputEventMouseButton) -> void:
 
 func _attack_move(mp: Vector2) -> void:
 	var u := unit_under(mp)
+	var p := ground_at(mp)
+	if u == null:
+		u = _nearest_in_reach(p)
 	if u and world.can_target(me, u):
 		world.cmd_attack(me, u)
 		pointer.click(u.pos, Pointer.FOE, u)
 	else:
-		world.cmd_attack_move(me, ground_at(mp))
+		world.cmd_attack_move(me, p)
 		pointer.click(me.goal, Pointer.WILD)
+
+## An attack-move onto open ground goes for the enemy closest to the pointer that the weapon already reaches.
+func _nearest_in_reach(p: Vector2) -> Unit:
+	var best: Unit = null
+	var bd := 4.0
+	for l: Array in [world.heroes, world.monsters, world.minions]:
+		for u: Unit in l:
+			if u.alive and u.team != my_team and shown(u) and u.pos.distance_to(me.pos) <= world.attack_reach(me, u):
+				var d := u.pos.distance_to(p) - (1.0 if u.kind == Unit.Kind.HERO else 0.0)
+				if d < bd:
+					bd = d
+					best = u
+	return best
+
+## The ground the player means. Pointing at a body counts as pointing at its feet, but the distance to
+## the side is kept, so leading a moving target by a little stays possible.
+func aim_at(mp: Vector2) -> Vector2:
+	var u := unit_under(mp)
+	if u == null or u.kind == Unit.Kind.TOWER:
+		return ground_at(mp)
+	var foot := screen_of(u.pos)
+	return ground_at(mp - (Geometry2D.get_closest_point_to_segment(mp, foot, screen_of(u.pos, 1.9 if u.kind == Unit.Kind.HERO else 0.9)) - foot))
 
 const KEYS := {KEY_Q: 0, KEY_W: 1, KEY_E: 2, KEY_R: 3, KEY_D: 4, KEY_F: 5}
 
@@ -914,6 +999,7 @@ func _key(e: InputEventKey) -> void:
 		return
 	match e.keycode:
 		KEY_A: attack_cursor = true
+		KEY_X: _attack_move(get_viewport().get_mouse_position())
 		KEY_S, KEY_H: world.cmd_stop(me)
 		KEY_B: world.cmd_recall(me)
 		KEY_P: hud.toggle_shop()
@@ -936,29 +1022,19 @@ func rally(p: Vector2) -> void:
 
 func _cast(slot: int) -> void:
 	var mp := get_viewport().get_mouse_position()
-	var aim := ground_at(mp)
 	var tgt: Unit = null
 	if me.ability(slot).kind == "ally":
 		var u := unit_under(mp, false)
 		if u and u.team == me.team and u.kind == Unit.Kind.HERO:
 			tgt = u
-	else:
-		var u := unit_under(mp)
-		if u and u.kind != Unit.Kind.TOWER:
-			aim = u.pos
-	var before := me.order
-	var goal := me.goal
-	if world.cast(me, slot, aim, tgt):
-		# Keep walking afterwards if we were on the move.
-		if before == Unit.Order.MOVE and me.ability(slot).kind in ["buff", "ally", "nova", "zone", "mend"]:
-			world.cmd_move(me, goal)
-	elif me.alive:
-		if me.rank(slot) == 0:
-			hud.note("Not learned yet (Ctrl + key to learn)", Color(1, 0.8, 0.6), 1.0)
-		elif world.t < me.cd[slot]:
-			hud.note("Not ready", Color(1, 0.8, 0.6), 0.6)
-		elif me.mana < me.mana_cost(slot):
-			hud.note("Not enough mana", Color(0.6, 0.8, 1.0), 0.8)
+	if world.cmd_cast(me, slot, aim_at(mp), tgt) or not me.alive:
+		return
+	if me.rank(slot) == 0:
+		hud.note("Not learned yet (Ctrl + key to learn)", Color(1, 0.8, 0.6), 1.0)
+	elif world.t < me.cd[slot]:
+		hud.note("Not ready", Color(1, 0.8, 0.6), 0.6)
+	elif me.mana < me.mana_cost(slot):
+		hud.note("Not enough mana", Color(0.6, 0.8, 1.0), 0.8)
 
 func _sync_aim() -> void:
 	var slot := aim_slot if aim_slot >= 0 else hud.hover_slot
@@ -989,7 +1065,14 @@ func _sync_aim() -> void:
 		aim_mark.visible = true
 		aim_mark.scale = Vector3.ONE * float(a.radius)
 		aim_mark.position = Vector3(p.x, 0.08, p.y)
-	elif aim_slot >= 0 and a.kind in ["line", "dash", "cone"]:
+	elif aim_slot >= 0 and a.kind in ["dash", "blink"]:
+		# Marks the landing spot by the same rule the match uses, walls included.
+		var to := ground_at(get_viewport().get_mouse_position()) - me.pos
+		var p := world.map.landing(me.pos, to.normalized(), r if a.get("stop", false) else clampf(to.length(), 1.5 if a.kind == "dash" else 0.0, r))
+		aim_mark.visible = true
+		aim_mark.scale = Vector3.ONE * 0.6
+		aim_mark.position = Vector3(p.x, 0.08, p.y)
+	elif aim_slot >= 0 and a.kind in ["line", "cone"]:
 		var dir := (ground_at(get_viewport().get_mouse_position()) - here).normalized()
 		var p := here + dir * r
 		aim_mark.visible = true

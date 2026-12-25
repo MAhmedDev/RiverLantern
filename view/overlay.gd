@@ -48,7 +48,7 @@ func _lift_bars() -> void:
 				break
 		taken.append(r)
 		var id: int = e[1].id
-		lift[id] = lerpf(lift.get(id, 0.0), y0 - r.position.y, 0.18)
+		lift[id] = lerpf(lift.get(id, 0.0), y0 - r.position.y, 1.0 - exp(-get_process_delta_time() * 12.0))
 
 func _bars() -> void:
 	_lift_bars()

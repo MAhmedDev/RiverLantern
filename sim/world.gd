@@ -61,6 +61,14 @@ const MOUNTAIN_RESPAWN := 330.0
 const MOUNTAIN_BUFF := 150.0
 const CAMP_FIRST := 35.0
 const CAMP_RESPAWN := 95.0
+## Timing rules, the same for the player and the bots.
+const EARLY := 0.30            # a key pressed this much too early still counts
+const SWING_GRACE := 0.07      # an order this close to the end of a wind-up lets the blow land first
+const BROKEN_SWING := 0.25     # share of the attack interval lost by breaking off a wind-up
+const STEP_WINDOW := 0.20      # a move ordered this soon after a swing lands is a quickstep: a short burst of speed
+const STEP_SPEED := 0.35
+const STEP_TIME := 0.60
+const CATCH := 0.40            # a shield that soaks a hero's hit this soon after it appears was timed perfectly
 const TOWER_NAMES := ["corner oven", "piazza oven", "gate oven", "kitchen oven"]
 
 var map: GameMap
@@ -144,6 +152,7 @@ func dispose() -> void:
 		b.dispose()
 	brains.clear()
 	shots.clear()
+	_fresh.clear()
 	shoved.clear()
 	zones.clear()
 	camps.clear()
@@ -382,8 +391,11 @@ func cmd_move(u: Unit, p: Vector2, avoid := false) -> void:
 		return
 	u.recall_end = -1.0
 	u.order = Unit.Order.MOVE
+	u.order_at = t
 	u.target = null
-	_cancel_windup(u)
+	if not _swing_lands(u):
+		_cancel_windup(u)
+		_quickstep(u)
 	_path_to(u, p, avoid)
 
 func cmd_attack(u: Unit, v: Unit) -> void:
@@ -392,9 +404,10 @@ func cmd_attack(u: Unit, v: Unit) -> void:
 	if u.order == Unit.Order.ATTACK and u.target == v:
 		return
 	u.recall_end = -1.0
-	if u.windup_target != v:
+	if u.windup_target != v and not _swing_lands(u):
 		_cancel_windup(u)
 	u.order = Unit.Order.ATTACK
+	u.order_at = t
 	u.target = v
 	u.repath_at = 0.0
 
@@ -403,11 +416,13 @@ func cmd_attack_move(u: Unit, p: Vector2) -> void:
 		return
 	u.recall_end = -1.0
 	u.order = Unit.Order.AMOVE
+	u.order_at = t
 	u.target = null
 	_path_to(u, p, false)
 
 func cmd_stop(u: Unit) -> void:
 	u.recall_end = -1.0
+	u.next_slot = -1
 	u.order = Unit.Order.IDLE
 	u.target = null
 	u.path.clear()
@@ -454,18 +469,66 @@ func sell(u: Unit, index: int) -> bool:
 	recalc(u)
 	return true
 
+## Casts now if possible. If the key came slightly early (still casting, dashing, stunned, swinging
+## or on cooldown for a moment), remembers it and casts at the first chance.
+func cmd_cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
+	if cast(u, slot, aim, tgt):
+		u.next_slot = -1
+		return true
+	if not u.alive or u.rank(slot) == 0 or u.mana < u.mana_cost(slot):
+		return false
+	var busy := 0.0
+	if u.casting():
+		busy = u.cast_end - t
+	if u.dash_left > 0.0:
+		busy = maxf(busy, u.dash_left / float(u.ability(u.dash_slot).speed))
+	var wait := maxf(u.cd[slot], u.stun_until) - t
+	if u.ability(slot).kind in ["dash", "blink"]:
+		wait = maxf(wait, u.root_until - t)
+	if wait > EARLY + busy:
+		return false
+	u.next_slot = slot
+	u.next_aim = aim
+	u.next_target = tgt
+	u.next_until = t + EARLY + busy + DT
+	return true
+
+func _run_buffer(u: Unit) -> void:
+	if u.next_slot < 0:
+		return
+	if u.windup_target != null:
+		u.next_until = maxf(u.next_until, u.windup_end + DT * 2.0)   # the swing under way lands first
+	elif t > u.next_until or cast(u, u.next_slot, u.next_aim, u.next_target):
+		u.next_slot = -1
+
+## Most abilities need the hero to be free. A wind-up may start during a dash, so that it is over sooner
+## after landing. Abilities marked "anytime" work in the middle of another cast and carry it along.
+func _can_start(u: Unit, a: Dictionary) -> bool:
+	if can_act(u):
+		return true
+	if not u.alive or u.stunned(t):
+		return false
+	if a.get("anytime", false):
+		return u.dash_left <= 0.0
+	return u.dash_left > 0.0 and not u.casting() and a.kind != "dash"
+
 func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
-	if not can_act(u) or not u.ready(slot, t):
+	if not u.ready(slot, t):
 		return false
 	var a := u.ability(slot)
 	var kind: String = a.kind
+	var ct: float = a.get("cast", 0.0)
+	var breaks: bool = ct > 0.0 or a.has("reset") or not kind in ["buff", "ally", "mend"]   # instant blessings do not interrupt a swing
+	if not _can_start(u, a) or (breaks and _swing_lands(u)):
+		return false
 	if (kind == "dash" or kind == "blink") and u.rooted(t):
 		return false
 	if kind == "ally":
 		if tgt == null or not tgt.alive or tgt.team != u.team or tgt.pos.distance_to(u.pos) > a.range + 0.5:
 			tgt = _pick_ally(u, aim, a.range)
 	u.recall_end = -1.0
-	_cancel_windup(u)
+	if breaks:
+		_cancel_windup(u)
 	u.mana -= u.mana_cost(slot)
 	var cool: float = Heroes.val(a.cd, u.rank(slot))
 	if slot < 4:
@@ -476,14 +539,15 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 		u.facing = (aim - u.pos).normalized()
 	if slot < 4 and u.passive() == "spellblade":
 		u.spellblade = true
+		u.atk_ready = minf(u.atk_ready, t)
 	emit({"t": "cast", "u": u, "slot": slot, "aim": aim, "target": tgt})
 	for b: Object in brains:
 		if b.team != u.team and sees(b.team, u):
 			b.note_cast(u, slot)
-	var ct: float = a.get("cast", 0.0)
 	if ct <= 0.0:
 		_fire(u, slot, aim, tgt)
 	else:
+		u.cast_dash = u.dash_left > 0.0
 		u.cast_slot = slot
 		u.cast_end = t + ct
 		u.cast_aim = aim
@@ -617,7 +681,7 @@ func _update_hero(u: Unit) -> void:
 			if not u.alive:
 				return
 	if u.stunned(t):
-		_cancel_windup(u)
+		_cancel_windup(u, false)
 		u.recall_end = -1.0
 		if u.casting():
 			u.cast_slot = -1
@@ -635,6 +699,9 @@ func _update_hero(u: Unit) -> void:
 			_fire(u, s, u.cast_aim, u.cast_target)
 			u.cast_target = null
 		return
+	_run_buffer(u)
+	if u.casting() or u.dash_left > 0.0:
+		return
 	if u.recall_end > 0.0:
 		if t >= u.recall_end:
 			u.recall_end = -1.0
@@ -651,7 +718,7 @@ func _combat_step(u: Unit) -> void:
 		if t >= u.windup_end:
 			_release_attack(u)
 		elif not u.windup_target.alive:
-			_cancel_windup(u)
+			_cancel_windup(u, false)
 		return
 	match u.order:
 		Unit.Order.MOVE:
@@ -755,7 +822,9 @@ func _step_path(u: Unit) -> bool:
 			if map.room(u.pos) < 0.1:      # nudged off the path earlier, and now cutting a corner: slide round it
 				u.pos = u.pos.move_toward(map.settle(u.pos), step)
 			u.jam = 0.0
+			u.way = Vector2.ZERO
 		else:
+			u.way = way
 			var from := u.pos
 			u.pos = map.settle(u.pos + way * step)
 			# Sent wide around someone: go on to the next corner as soon as it is in sight.
@@ -774,21 +843,40 @@ func _step_path(u: Unit) -> bool:
 
 func _start_attack(u: Unit, v: Unit) -> void:
 	u.windup_target = v
-	u.windup_end = t + minf(0.32, 0.24 / u.aspd_now)
+	u.windup_end = t + u.windup()
 	u.atk_ready = t + 1.0 / u.aspd_now
 	u.facing = (v.pos - u.pos).normalized()
 	emit({"t": "attack", "u": u, "v": v})
 
-func _cancel_windup(u: Unit) -> void:
+## Breaking off your own swing costs the attack and a little time. A stun or a dead target only costs the attack.
+func _cancel_windup(u: Unit, own_choice := true) -> void:
 	if u.windup_target != null:
 		u.windup_target = null
-		u.atk_ready = t
+		u.atk_ready = t + (BROKEN_SWING / u.aspd_now if own_choice else 0.0)
+		if own_choice and u.kind == Unit.Kind.HERO:
+			emit({"t": "broke", "u": u})
+
+## Moving off right after a swing gives a short burst of speed. Whoever stands and swings never gets it, and
+## neither does whoever moves too early (the swing is lost) or too late.
+func _quickstep(u: Unit) -> void:
+	if t - u.swung_at <= STEP_WINDOW:
+		u.swung_at = -9.0
+		add_effect(u, Unit.Fx.HASTE, STEP_TIME, STEP_SPEED, u)
+		emit({"t": "step", "u": u})
+
+## True in the last instant of a wind-up, when a new order waits for the blow instead of cancelling it.
+func _swing_lands(u: Unit) -> bool:
+	return u.windup_target != null and u.windup_end - t <= minf(SWING_GRACE, 0.35 * u.windup())
 
 func _release_attack(u: Unit) -> void:
 	var v := u.windup_target
 	u.windup_target = null
 	if not v.alive:
 		return
+	if u.kind == Unit.Kind.HERO:
+		u.swung_at = t
+		if u.order == Unit.Order.MOVE:      # ordered in the last instant of the wind-up
+			_quickstep(u)
 	var crit := u.crit > 0.0 and v.kind != Unit.Kind.TOWER and v.kind != Unit.Kind.CORE and rng.randf() < u.crit
 	var dmg := u.ad * ((2.15 if u.has_unique("critdmg") else 1.75) if crit else 1.0)
 	var extra := 0.0
@@ -840,7 +928,7 @@ func _attack_hit(u: Unit, v: Unit, dmg: float, crit: bool, extra: float) -> void
 			"spellblade":
 				if u.spellblade:
 					u.spellblade = false
-					magic += 20.0 + 0.35 * u.ap
+					magic += Heroes.duly_noted(u.level, u.ap)
 		if u.has_unique("giant") and v.kind != Unit.Kind.TOWER and v.kind != Unit.Kind.CORE:
 			dmg += minf(v.hp * 0.04, 120.0)
 		if v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE:
@@ -881,6 +969,9 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 				s.slot = slot
 				s.pierce = a.get("pierce", false)
 				s.damage = _ability_power(u, slot, "dmg")
+				if a.has("from_dash") and u.cast_dash:
+					s.damage *= a.from_dash
+					s.word = "Running throw"
 				s.born = t
 				if i > 0:
 					s.hit = shots[shots.size() - 1].hit   # fans share a hit list: one hit per target
@@ -900,16 +991,29 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			emit({"t": "cone", "u": u, "slot": slot, "dir": dir})
 			for v in _hittable(u.team, u.pos, float(a.range)):
 				if absf(dir.angle_to(v.pos - u.pos)) <= half or v.pos.distance_to(u.pos) < 1.0:
-					_ability_hit(u, slot, v, _ability_power(u, slot, "dmg"))
+					var mult := 1.0
+					if a.has("tip") and v.pos.distance_to(u.pos) >= a.range * a.tip[0]:
+						mult = a.tip[1]
+						_trick(u, v, "Tip")
+					if a.has("from_dash") and u.cast_dash:
+						mult *= a.from_dash
+						_trick(u, v, "Running swing")
+					_ability_hit(u, slot, v, _ability_power(u, slot, "dmg") * mult)
 		"dash":
+			if u.rooted(t):
+				return       # caught during the wind-up
 			u.dash_dir = dir
 			u.dash_left = minf(a.range, maxf(1.5, aim.distance_to(u.pos)))
 			if a.get("stop", false):
 				u.dash_left = a.range
 			_begin_dash(u)
 			u.dash_slot = slot
+			u.dash_at = t
+			u.order_at = -1.0
 			u.dash_hit.clear()
 			u.path.clear()
+			if a.has("empower"):
+				add_effect(u, Unit.Fx.EMPOWER, a.dur, Heroes.val(a.empower, rk) + u.ad * float(a.empower_ad), u)
 			emit({"t": "dash", "u": u, "slot": slot})
 		"buff":
 			var dur: float = a.dur
@@ -930,6 +1034,8 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 				heal(u, ally, _ability_power(u, slot, "heal") * mult, false)
 			if a.has("shield"):
 				add_effect(ally, Unit.Fx.SHIELD, a.dur, (_ability_power(u, slot, "shield") + u.max_hp * a.get("shield_hp", 0.0)) * mult, u)
+				if a.get("catch", false):
+					ally.effects.back().catch_slot = slot
 			if u.passive() == "kindle":
 				add_effect(ally, Unit.Fx.HASTE, 2.0, 0.15, u)
 			elif u.passive() == "refresh":
@@ -945,7 +1051,9 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			u.pos = map.landing(u.pos, dir, minf(a.range, aim.distance_to(u.pos)))
 			u.prev = u.pos
 			u.path.clear()
-			u.order = Unit.Order.IDLE
+			u.repath_at = 0.0
+			if u.order != Unit.Order.ATTACK:
+				u.order = Unit.Order.IDLE
 			emit({"t": "blink", "u": u, "from": from, "to": u.pos})
 		"mend":
 			var low: Unit = null
@@ -957,6 +1065,13 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 					heal(u, h, 80.0 + 15.0 * u.level, false)
 					add_effect(h, Unit.Fx.HASTE, 1.5, 0.3, u)
 			emit({"t": "ally", "u": u, "v": u, "slot": 5})
+	if a.has("reset"):
+		u.atk_ready = t       # attack, ability, attack: the ability readies the weapon at once
+
+## Tells the view that a skilful detail came off, so that it can be shown.
+func _trick(u: Unit, v: Unit, word: String) -> void:
+	if v.kind == Unit.Kind.HERO:
+		emit({"t": "trick", "u": u, "v": v, "word": word})
 
 func _credit_help(u: Unit, ally: Unit) -> void:
 	# Helping someone who is fighting counts toward assists on whoever they are hitting.
@@ -994,10 +1109,22 @@ func _burst(u: Unit, slot: int, p: Vector2, r: float) -> void:
 	var a := u.ability(slot)
 	emit({"t": "burst", "u": u, "slot": slot, "pos": p, "r": r})
 	var dmg := _ability_power(u, slot, "dmg") if a.has("dmg") else 0.0
+	var landed := false
 	for v in _hittable(u.team, p, r):
-		_ability_hit(u, slot, v, dmg)
+		var mult := 1.0
+		if a.has("core") and v.pos.distance_to(p) <= r * a.core[0]:
+			mult = a.core[1]
+			_trick(u, v, "Direct hit")
+		if a.has("extend") and v.stunned(t):
+			v.stun_until += a.extend
+			mult = 1.4
+			_trick(u, v, "Ringing")
+		landed = landed or v.kind == Unit.Kind.HERO
+		_ability_hit(u, slot, v, dmg * mult)
 		if a.has("heal_per") and v.kind == Unit.Kind.HERO:
 			heal(u, u, Heroes.val(a.heal_per, u.rank(slot)), false)
+	if landed and a.has("grinds") and u.hit_count % 3 < 2:
+		u.hit_count += 1      # brings the every-third-attack bonus closer without wasting it
 	if a.has("ally_heal"):
 		var mult := 1.2 if u.has_unique("healpower") else 1.0
 		for h in allies_of(u.team, p, r):
@@ -1065,6 +1192,7 @@ func add_effect(v: Unit, kind: int, dur: float, amount: float, src: Unit) -> voi
 			e2.until = t + dur
 			e2.amount = amount
 			e2.src = src
+			e2.born = t
 			v.effects.append(e2)
 			if kind == Unit.Fx.SHIELD:
 				v.shield += amount
@@ -1097,7 +1225,7 @@ func shove(v: Unit, way: Vector2, dur := 0.3) -> void:
 	if v.dash_left > 0.0:
 		v.dash_left = 0.0
 		v.pos = map.settle(v.pos)
-	_cancel_windup(v)
+	_cancel_windup(v, false)
 	v.push = way
 	v.push_until = t + dur
 	v.root_until = maxf(v.root_until, v.push_until)
@@ -1156,10 +1284,52 @@ func _step_dash(u: Unit) -> void:
 	if u.dash_left <= 0.001:
 		u.dash_left = 0.0
 		u.pos = map.clamp_walk(u.pos)
+		_after_dash(u)
+
+## Orders given during a dash start when it ends; a walk from before it is forgotten.
+func _after_dash(u: Unit) -> void:
+	if u.order_at >= u.dash_at and u.order in [Unit.Order.MOVE, Unit.Order.AMOVE]:
+		_path_to(u, u.goal, false)
+	else:
 		u.goal = u.pos
+
+var _fresh: Array[Shot] = []      # shots created while the list is being walked; they join on the next step
+
+## A shot that passes through the heart of its owner's growing crystal fans out and flies on.
+func _refract(s: Shot, a: Vector2, b: Vector2) -> void:
+	var ab := s.src.ability(s.slot)
+	if s.split or not ab.has("prism"):
+		return
+	for z in zones:
+		if z.src == s.src and z.slot == ab.prism and z.burst and z.pos.distance_to(Geometry2D.get_closest_point_to_segment(z.pos, a, b)) < 1.4:
+			s.split = true
+			s.left += 3.0
+			s.damage *= 1.25
+			for turn: float in [-0.24, 0.24]:
+				var c := Shot.new()
+				c.id = next_id
+				next_id += 1
+				c.src = s.src
+				c.team = s.team
+				c.pos = b
+				c.dir = s.dir.rotated(turn)
+				c.speed = s.speed
+				c.width = s.width
+				c.left = s.left
+				c.slot = s.slot
+				c.damage = s.damage
+				c.born = t
+				c.split = true
+				c.hit = s.hit         # one hit per target, however many shards reach it
+				_fresh.append(c)
+			emit({"t": "refract", "u": s.src, "pos": z.pos, "slot": s.slot})
+			return
 
 func _update_shots() -> void:
 	var any_dead := false
+	if not _fresh.is_empty():
+		shots.append_array(_fresh)
+		_fresh.clear()
 	for s in shots:
 		var step := s.speed * DT
 		if s.homing != null:
@@ -1181,6 +1351,7 @@ func _update_shots() -> void:
 		var b := s.pos + s.dir * step
 		s.pos = b
 		s.left -= step
+		_refract(s, a, b)
 		var first: Unit = null         # a shot that stops does so at whoever it reaches first
 		var first_at := 2.0
 		for l: Array in [heroes, minions, monsters]:
@@ -1210,6 +1381,8 @@ func _update_shots() -> void:
 
 func _shot_hit(s: Shot, v: Unit) -> void:
 	s.hit.append(v.id)
+	if s.word != "":
+		_trick(s.src, v, s.word)
 	_ability_hit(s.src, s.slot, v, s.damage)
 	emit({"t": "impact", "pos": v.pos, "u": s.src, "slot": s.slot})
 
@@ -1241,7 +1414,7 @@ func _update_zones() -> void:
 				any_dead = true
 				_burst(z.src, z.slot, z.pos, z.radius)
 		else:
-			if t >= z.next_tick:
+			if t >= z.next_tick and t < z.at - DT * 0.5:      # not once more at the very end
 				z.next_tick += 0.5
 				var dps := _ability_power(z.src, z.slot, "dps")
 				for v in _hittable(z.team, z.pos, z.radius):
@@ -1295,7 +1468,7 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 			if dst.kind == Unit.Kind.MINION:
 				amount = dst.max_hp * {"melee": 0.45, "ranged": 0.7, "siege": 0.14}[dst.key]
 			elif dst.kind == Unit.Kind.HERO:
-				amount *= 1.0 + 0.4 * minf(src.heat, 3)
+				amount *= 1.0 + 0.4 * clampf(src.heat - 1, 0, 3)      # the shot landing now has already been counted
 	# Shields soak first
 	var left := amount
 	if dst.shield > 0.0:
@@ -1305,6 +1478,10 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 				e.amount -= soak
 				left -= soak
 				dst.shield -= soak
+				if e.catch_slot >= 0 and src != null and src.kind == Unit.Kind.HERO and not info.has("dot"):
+					if t - e.born <= CATCH:
+						_caught(e, src)
+					e.catch_slot = -1
 	dst.hp -= left
 	dst.last_hurt = t
 	dst.dmg_rate += left * 1.05
@@ -1335,6 +1512,13 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 	if dst.hp <= 0.0:
 		_kill(src, dst)
 	return amount
+
+## A perfectly timed shield dazzles the attacker and gives back half of the ability's remaining cooldown.
+func _caught(e: Unit.Effect, attacker: Unit) -> void:
+	var u := e.src
+	add_effect(attacker, Unit.Fx.SLOW, 1.25, 0.35, u)
+	u.cd[e.catch_slot] = t + maxf(0.0, u.cd[e.catch_slot] - t) * 0.5
+	_trick(u, attacker, "Caught")
 
 func _minions_near(team: int, p: Vector2, r: float) -> bool:
 	for m in minions:
@@ -1397,6 +1581,7 @@ func _kill(killer: Unit, v: Unit) -> void:
 	v.target = null
 	v.windup_target = null
 	v.cast_slot = -1
+	v.next_slot = -1
 	v.dash_left = 0.0
 	v.near.clear()
 	v.touch.clear()
@@ -1528,14 +1713,24 @@ func _spawn_wave() -> void:
 				types.insert(3, "siege")
 			var strong: bool = gate_open[1 - team][lane]
 			var king: bool = t < mountain_until[team]
+			var wave := Unit.Wave.new()
 			for i in types.size():
-				var s := 6.0 - i * 1.3
-				var length := map.lane_len[lane]
-				var p := map.lane_point(lane, maxf(0.0, s) if team == 0 else length - maxf(0.0, s))
-				var m := _new_unit(Unit.Kind.MINION, team, p + Vector2(rng.randf_range(-0.8, 0.8), rng.randf_range(-0.8, 0.8)))
 				var ty: String = types[i]
+				var file := (i % 3 - 1) * FILE if ty == "melee" else ((types.size() - 1 - i) % 3 - 1) * FILE * 0.9
+				var row: float = {"melee": 0.0, "siege": 1.7, "ranged": 2.0 if types.size() < 7 else 3.4}[ty]
+				if ty == "siege":
+					file = 0.0
+				var length := map.lane_len[lane]
+				var s := 6.6 - row
+				var p := map.lane_point(lane, s if team == 0 else length - s)
+				var ahead := (map.lane_point(lane, s + 1.0 if team == 0 else length - s - 1.0) - p).normalized()
+				var m := _new_unit(Unit.Kind.MINION, team, map.settle(p + ahead.orthogonal() * file + Vector2(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.12, 0.12))))
 				m.key = ty
 				m.lane = lane
+				m.wave = wave
+				m.file = file
+				m.row = row
+				m.facing = ahead
 				m.max_hp = {"melee": 460.0 + 24.0 * age, "ranged": 290.0 + 13.0 * age, "siege": 880.0 + 55.0 * age}[ty]
 				m.ad = {"melee": 12.0 + 0.9 * age, "ranged": 22.0 + 1.6 * age, "siege": 38.0 + 2.2 * age}[ty]
 				m.atk_range = {"melee": 1.3, "ranged": 5.2, "siege": 5.8}[ty]
@@ -1573,6 +1768,7 @@ func _update_minion(m: Unit) -> void:
 		if m.target == null or m.target.kind != Unit.Kind.MINION:
 			m.target = _minion_target(m)
 	if m.target != null:
+		m.wave.loose = true                # contact: from here on everyone fights for themselves
 		var d := m.target.pos - m.pos
 		var l := d.length()
 		if l <= attack_reach(m, m.target):
@@ -1588,27 +1784,29 @@ func _update_minion(m: Unit) -> void:
 		m.march_at = t + 0.25
 		var s := map.lane_s(m.lane, m.pos)
 		m.lane_pos = s
-		# Three abreast: each keeps to its own file, so a wave marches in ranks instead of one clump.
 		var ahead := map.lane_point(m.lane, s + (3.4 if m.team == 0 else -3.4))
-		m.goal = ahead + (ahead - map.lane_point(m.lane, s)).orthogonal() * (m.id % 3 - 1) * 0.27
+		m.goal = ahead + (ahead - map.lane_point(m.lane, s)).normalized().orthogonal() * m.file
+		m.pace = m.wave.dress((s if m.team == 0 else map.lane_len[m.lane] - s) + m.row - m.ms * t)
 	var dir := m.goal - m.pos
 	if dir.length_squared() > 1.0:         # shorter only in front of the enemy Great Oven
-		_minion_walk(m, dir.normalized())
+		_minion_walk(m, dir.normalized(), m.pace)
 
-func _minion_walk(m: Unit, dir: Vector2) -> void:
+const FILE := 1.15         # a wave marches three abreast, this far apart, melee in front and ranged behind
+
+func _minion_walk(m: Unit, dir: Vector2, pace := 1.0) -> void:
 	var way := dir
 	if t >= m.look_at and t >= m.squeeze_until:
 		way = _around(m, dir, 9.0)
 		if way == dir:
 			m.look_at = t + 0.08      # the way ahead is clear for now
 	var from := m.pos
-	var step := m.ms_now * DT
+	var step := m.ms_now * DT * pace
 	m.pos = map.settle(from + way * step)
 	m.facing = way
-	if (m.pos - from).dot(dir) < step * 0.3:
+	if m.pos.distance_squared_to(from) < step * step * 0.1:
 		m.jam += DT
 		var open := map.room(m.pos) > 0.6
-		if m.jam > (0.7 if open else 0.25):
+		if m.jam > 0.25:
 			m.jam = 0.0
 			if open:
 				m.squeeze_until = t + 1.0      # held up by a crowd: push through
@@ -1645,7 +1843,7 @@ func _minion_target(m: Unit) -> Unit:
 	return best
 
 const LOOK := 1.3          # how far ahead a walker notices someone in the way
-const NEAR_TICKS := 10     # how often the list of close neighbours is renewed
+const ROOM := 1.6          # allied heroes who stand and fight keep this much between them, so each can be made out
 
 ## Keeps short lists of who is close, so that the checks made every step stay cheap.
 func _notice(u: Unit) -> void:
@@ -1667,7 +1865,7 @@ func _notice(u: Unit) -> void:
 			var d := at.distance_to(p) - v.radius
 			if d < 2.4:
 				u.near.append(v)
-				if d < u.radius + 0.7 and not (hero and v.kind == Unit.Kind.MINION):
+				if d < u.radius + (0.3 if v.kind != Unit.Kind.HERO else 1.7) and not (hero and v.kind == Unit.Kind.MINION):
 					u.touch.append(v)      # minions make room for heroes, not the other way round
 
 ## Bends a walk around bodies in the way, along the edge of their circle, so nobody walks through anybody.
@@ -1694,12 +1892,12 @@ func _around(u: Unit, dir: Vector2, reach: float) -> Vector2:
 			if turn < -0.05:
 				turn += TAU
 			v = _in_way(u, way, reach)
-			if v == null or turn > 1.9:
+			if v == null or turn > 1.75:
 				break
-		if v != null or turn > 1.9 or map.room(u.pos + way * 0.7) < 0.1:
+		if v != null or turn > 1.75 or map.room(u.pos + way * 0.7) < 0.1:
 			continue
 		if side == u.side:
-			turn -= 0.5            # stay with the side already chosen
+			turn -= 1.0            # stay with the side already chosen
 		if turn < best_turn:
 			best_turn = turn
 			best = way
@@ -1708,6 +1906,8 @@ func _around(u: Unit, dir: Vector2, reach: float) -> Vector2:
 		u.jam += DT * 0.5
 		return dir * 0.55
 	u.side_until = t + 0.4
+	if u.kind == Unit.Kind.MINION and first.kind == Unit.Kind.HERO and u.pos.distance_to(first.pos) < u.radius + first.radius + 0.12:
+		return best * 0.65         # shouldering past a hero is slow, so one who keeps in front can hold a wave back
 	return best
 
 ## The closest body that a straight walk would bump into.
@@ -1742,19 +1942,48 @@ func _separate() -> void:
 	for h in heroes:
 		if not h.alive:
 			continue
-		if (tick + h.id) % NEAR_TICKS == 0:
+		if (tick + h.id) % 8 == 0:
 			_notice(h)
 		if h.dash_left > 0.0 or h.touch.is_empty():
 			continue
 		var firm := h.windup_target != null or h.casting() or h.recall_end > 0.0
 		_ease_apart(h, 0.0 if firm else 1.2)
-	for m in minions:
-		if not m.alive:
+		if not firm:
+			_make_room(h)
+	for m in minions:                  # minions take turns: half of them each step
+		var turn := tick + m.id
+		if turn % 2 == 0 and m.alive:
+			if turn % 12 == 0:
+				_notice(m)
+			if not m.touch.is_empty():
+				_ease_apart(m, 0.8 if m.windup_target != null else 3.4)
+
+## Allies who fight side by side drift apart until their rings no longer cover each other. Slow and only sideways, so it
+## costs nobody a step or a swing. Whoever just walks past is ignored, and the player's hero is never moved by it.
+func _make_room(u: Unit) -> void:
+	if u.is_player or t < u.squeeze_until:
+		return
+	var drift := Vector2.ZERO
+	for v in u.touch:
+		if v.kind != Unit.Kind.HERO or v.team != u.team or not v.alive or v.dash_left > 0.0 or v.vel.distance_squared_to(u.vel) > 6.0:
 			continue
-		if (tick + m.id) % NEAR_TICKS == 0:
-			_notice(m)
-		if not m.touch.is_empty():
-			_ease_apart(m, 0.5 if m.windup_target != null else 1.8)
+		var o := (u.pos - v.pos) * Vector2(1.0, 0.7)      # whoever stands behind is hidden from farther away than whoever stands beside
+		var d := o.length()
+		if d < ROOM:
+			drift += (o / d if d > 0.01 else Vector2.RIGHT.rotated(u.id * 2.4)) * (ROOM - d) * (2.0 if v.is_player else 1.0)
+	if drift == Vector2.ZERO:
+		return
+	var aim := _heading_to(u)
+	if aim != Vector2.ZERO:
+		drift = aim.orthogonal() * (drift.dot(aim.orthogonal()) if absf(drift.dot(aim.orthogonal())) > 0.05 else 0.3 * (1.0 if u.id % 2 == 0 else -1.0))
+	u.pos = map.settle(u.pos + drift.limit_length(1.0) * 1.6 * DT)
+
+## Where a hero with an order is walking or aiming, or zero.
+func _heading_to(u: Unit) -> Vector2:
+	if u.order == Unit.Order.IDLE:
+		return Vector2.ZERO
+	var on := u.path[u.path_i] - u.pos if u.path_i < u.path.size() else (u.target.pos - u.pos if u.target != null else Vector2.ZERO)
+	return on.normalized() if on.length_squared() > 0.01 else Vector2.ZERO
 
 func _ease_apart(u: Unit, pace: float) -> void:
 	var push := Vector2.ZERO
@@ -1774,11 +2003,10 @@ func _ease_apart(u: Unit, pace: float) -> void:
 		push += (o / d if d > 0.01 else Vector2.RIGHT.rotated(u.id * 2.4)) * (need - d)
 	if push == Vector2.ZERO:
 		return
-	if u.kind == Unit.Kind.HERO and u.order != Unit.Order.IDLE:
-		# Only ever sideways to where this hero is walking or aiming.
-		var on := u.path[u.path_i] - u.pos if u.path_i < u.path.size() else (u.target.pos - u.pos if u.target != null else Vector2.ZERO)
-		if on.length_squared() > 0.01:
-			push = push.slide(on.normalized())
+	if u.kind == Unit.Kind.HERO:
+		var aim := _heading_to(u)
+		if aim != Vector2.ZERO:
+			push = push.slide(aim)         # only ever sideways to where this hero is walking or aiming
 	u.pos = map.settle(u.pos + (push * 0.3).limit_length(pace * DT))
 
 func _update_camps() -> void:

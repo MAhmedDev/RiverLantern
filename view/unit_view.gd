@@ -29,7 +29,36 @@ var backwards := false           # hopping away while still facing the enemy
 var air: MultiMeshInstance3D      # the glow round an oven's fire
 var gaze_at := 0.0
 var gaze: Unit
-var trot := Vector2(5.0, 0.6)    # minions and monsters: strides per unit of ground
+var limb := Vector3.ZERO     # minions and monsters: leg length, how far legs swing, wheel radius
+
+static var _limbs: Dictionary = {}
+
+## Reads a creature's leg length, leg swing and wheel radius from its mesh, so that its steps cover the ground it really covers.
+static func limbs(key: String, m: MeshInstance3D) -> Vector3:
+	if not _limbs.has(key):
+		var arr := m.mesh.surface_get_arrays(0)
+		var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var pin: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM1]
+		var leg := 0.0
+		var wheel := 0.0
+		for i in pos.size():
+			var part := floori(pin[i * 4 + 3] + 0.005)
+			if part == 4 or part == 5:
+				leg = maxf(leg, pin[i * 4 + 1] - pos[i].y)
+			elif part == 10:
+				wheel = maxf(wheel, Vector2(pos[i].x - pin[i * 4], pos[i].y - pin[i * 4 + 1]).length())
+		var swing_: Variant = (m.material_override as ShaderMaterial).get_shader_parameter("leg_swing")
+		_limbs[key] = Vector3(leg, 0.6 if swing_ == null else float(swing_), wheel)
+	return _limbs[key]
+
+## Turns of the walk cycle for each unit of ground: a leg sweeps its whole arc while its foot is down, a wheel rolls.
+func _gait() -> float:
+	var k := body.scale.x
+	if limb.z > 0.0:
+		return 1.0 / (0.55 * limb.z * k)
+	if limb.x <= 0.0 or limb.y <= 0.0:
+		return 3.2
+	return minf(11.0 if unit and unit.kind == Unit.Kind.MINION else 6.5, PI / (2.0 * limb.x * k * sin(limb.y * maxf(stride, 0.35))))
 
 func setup(u: Unit, my_team: int) -> void:
 	unit = u
@@ -40,16 +69,15 @@ func setup(u: Unit, my_team: int) -> void:
 		Unit.Kind.MINION:
 			mob = Creatures.spawn(Creatures.hand(u.key, u.team, u.id))
 			mob.scale = Vector3.ONE * (1.28 if u.empowered else 1.06)
-			gait = 3.4 if u.key == "siege" else 5.2
 		Unit.Kind.MONSTER:
 			mob = Creatures.spawn(u.key)
-			gait = 3.2
 		Unit.Kind.TOWER:
 			mob = Creatures.spawn("tower%d" % u.team)
 			mob.scale = Vector3.ONE * (0.94 + u.tier * 0.06)
 		Unit.Kind.CORE: mob = Creatures.spawn("core%d" % u.team)
 	if mob:
 		body = mob
+		limb = limbs(u.key if u.kind != Unit.Kind.MINION else Creatures.hand(u.key, u.team, u.id), mob) if u.kind in [Unit.Kind.MINION, Unit.Kind.MONSTER] else Vector3.ZERO
 	add_child(body)
 	if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE:
 		Sculpts.shade(mob)
@@ -62,7 +90,18 @@ func setup(u: Unit, my_team: int) -> void:
 		var c := Color(0.45, 1.0, 0.55) if u.is_player else (Color(0.4, 0.7, 1.0) if u.team == my_team else Color(1.0, 0.35, 0.3))
 		if my_team < 0:
 			c = Game.TEAM_COLOR[u.team]
-		halo = Fx.disc_mesh(0.88, Color(c.r, c.g, c.b, 0.75), 0.05, 0.045)
+		halo = Fx.disc_mesh(0.88, Color(c.r, c.g, c.b, 0.75), 0.05, 0.045) if not u.is_player else Fx.disc_mesh(1.02, Color(c.r, c.g, c.b, 0.95), 0.03, 0.075)
+		halo.material_override.render_priority = 5 if u.is_player else 0
+		if u.is_player:                    # your own hero shows through anyone standing in front
+			var seen := ShaderMaterial.new()
+			seen.shader = load("res://view/seen.gdshader")
+			var through := ShaderMaterial.new()
+			through.shader = load("res://view/through.gdshader")
+			seen.render_priority = 10
+			through.render_priority = 11
+			seen.next_pass = through
+			for m in rig.skins:
+				m.material_overlay = seen
 		halo.position.y = 0.05
 		add_child(halo)
 	if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE:
@@ -110,7 +149,7 @@ func skins() -> Array[MeshInstance3D]:
 
 func attack_anim() -> void:
 	swing = 0.0
-	var wind := minf(0.32, 0.24 / maxf(0.1, unit.aspd_now))
+	var wind := unit.windup()
 	if world and unit.windup_end > world.t:
 		wind = unit.windup_end - world.t
 	strike_time = maxf(0.05, wind)
@@ -123,13 +162,28 @@ func cast_anim(slot := 0, length := 0.25) -> void:
 			length = unit.cast_end - world.t
 		rig.cast(slot, length, unit.ability(slot).get("kind", "line"))
 
-## A hero is hit: rock away from the blow, harder for a bigger one.
+## How heavy a blow is, 0 to 1 and a little over: its share of the victim's health, more for big weapons, critical hits and abilities.
+static func heft(e: Dictionary) -> float:
+	if e.get("u") == null or e.amount <= 0.0:
+		return 0.0
+	var big := 1.0
+	if e.u.kind == Unit.Kind.HERO:
+		big = 1.5 if Rig.style_of(e.u.key).hold == "heavy" else 1.15
+	var share: float = e.amount / e.v.max_hp
+	return minf(1.3, share * 6.0 * big * (1.5 if e.get("crit", false) else 1.0) * (1.2 if e.get("slot", -1) >= 0 else 1.0))
+
+## Freezes the pose for a moment on a heavy hit. Only the picture waits, never the rules, and a hero who is walking is not held.
+func hold_pose(sec: float) -> void:
+	if rig:
+		rig.stall = maxf(rig.stall, sec)
+
+## A hero is hit: rock away from the blow, harder for a heavier one.
 func hurt_anim(e: Dictionary) -> void:
 	if rig == null:
 		return
 	var from: Vector2 = unit.pos - e.u.pos if e.get("u") else -unit.facing
 	var push := from.normalized().rotated(yaw)
-	rig.hurt(push, clampf(0.12 + float(e.amount) / unit.max_hp * 6.0, 0.18, 1.3))
+	rig.hurt(push, clampf(0.15 + heft(e), 0.18, 1.3))
 
 ## How fast and which way the rules are carrying this unit at this moment.
 func _heading() -> Vector2:
@@ -146,6 +200,8 @@ func _heading() -> Vector2:
 			return to.normalized() * u.ms_now
 	if u.path_i >= u.path.size():
 		return Vector2.ZERO
+	if u.way != Vector2.ZERO:
+		return u.way * u.ms_now        # going around someone
 	return (u.path[u.path_i] - u.pos).normalized() * u.ms_now
 
 ## Where the unit will be `ahead` seconds from now if nothing interrupts it. Never more than one step ahead.
@@ -155,7 +211,7 @@ func _soon(ahead: float, v: Vector2) -> Vector2:
 	if u.dash_left > 0.0:
 		return u.pos + u.dash_dir * minf(left, u.dash_left)
 	var p := u.pos
-	if left <= 0.0 or u.path_i >= u.path.size():
+	if left <= 0.0 or u.path_i >= u.path.size() or u.way != Vector2.ZERO:
 		return p + v * ahead
 	if u.target != null and u.order != Unit.Order.MOVE:
 		left = minf(left, maxf(0.0, p.distance_to(u.target.pos) - world.attack_reach(u, u.target)))
@@ -212,6 +268,8 @@ func _glide(goal: Vector2, v: Vector2, dt: float, grip: float) -> void:
 func _sync_hero(alpha: float, dt: float) -> void:
 	var u := unit
 	var v := _heading() if world else (u.pos - u.prev) / World.DT
+	if world and world.winner >= 0:       # it is over: stand where you are, in triumph or defeat
+		v = Vector2.ZERO
 	var goal := _soon(alpha * World.DT, v) if world else u.prev.lerp(u.pos, alpha)
 	var shoved := (u.pos - u.prev) / World.DT
 	if v == Vector2.ZERO and shoved.length() > 5.0:       # thrown by someone else
@@ -246,7 +304,7 @@ func _sync_hero(alpha: float, dt: float) -> void:
 	var aim := -face.angle() + (PI if backwards else 0.0)
 	var old := yaw
 	var off := wrapf(aim - yaw, -PI, PI)
-	yaw = wrapf(yaw + clampf(off * (1.0 - exp(-dt * 19.0)), -dt * 17.0, dt * 17.0), -PI, PI)
+	yaw = wrapf(yaw + clampf(off * (1.0 - exp(-dt * 25.0)), -dt * 27.0, dt * 27.0), -PI, PI)
 	body.rotation.y = yaw + (TAU * 2.0 * pow(whirl / WHIRL, 1.6) if whirl > 0.0 else 0.0)
 	rig.turn = lerpf(rig.turn, wrapf(yaw - old, -PI, PI) / maxf(dt, 0.001), 1.0 - exp(-dt * 14.0))
 	rig.look = lerp_angle(rig.look, _gaze(aim, dt), 1.0 - exp(-dt * 12.0))
@@ -302,6 +360,7 @@ func _sync_mob(alpha: float, dt: float) -> void:
 	yaw = lerp_angle(yaw, -PI * 0.5 + 0.55 * sin(unit.id * 2.4) if idle else -unit.facing.angle(), 1.0 - exp(-dt * (2.5 if idle else 12.0)))
 	body.rotation.y = yaw
 	var speed := pace.length() if was == Vector2.INF or dt <= 0.0 else was.distance_to(spot) / dt
+	gait = _gait()
 	walk = fposmod(walk + speed * dt * gait, TAU * 100.0)
 	stride = lerpf(stride, clampf(speed / 2.4, 0.0, 1.0), 1.0 - exp(-dt * 10.0))
 	hurt = maxf(0.0, hurt - dt * 6.0)

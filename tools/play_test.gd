@@ -15,8 +15,16 @@ func check(label: String, ok: bool, extra := "") -> void:
 	if not ok:
 		fails += 1
 
+## Waits in match time while a match is running, so that a slow computer does not change the result.
 func wait(s: float) -> void:
-	await create_timer(s).timeout
+	var g: MatchView = main.match_view
+	if g == null or g.world == null or g.paused or g.over:
+		await create_timer(s).timeout
+		return
+	var stop := g.world.t + s
+	var limit := Time.get_ticks_msec() + int(s * 10000.0) + 1000
+	while is_instance_valid(g) and g.world and g.world.t < stop and not g.paused and not g.over and Time.get_ticks_msec() < limit:
+		await process_frame
 
 func mouse(p: Vector2, button := 0, alt := false) -> void:
 	var m := InputEventMouseMotion.new()
@@ -50,6 +58,157 @@ func key(k: Key, ctrl := false, hold := 0.0) -> void:
 		await process_frame
 		if down and hold > 0.0:
 			await wait(hold)
+
+## Waits until something is true, up to a limit in seconds of match time. Returns whether it came true.
+func until(what: Callable, limit := 1.5) -> bool:
+	var w: World = main.match_view.world
+	var stop := w.t + limit
+	var real := Time.get_ticks_msec() + int(limit * 10000.0) + 1000
+	while not what.call():
+		if w.t > stop or Time.get_ticks_msec() > real:
+			return false
+		await process_frame
+	return true
+
+## A right click with no travel time before it.
+func click_now(p: Vector2) -> void:
+	for down: bool in [true, false]:
+		var b := InputEventMouseButton.new()
+		b.button_index = MOUSE_BUTTON_RIGHT
+		b.pressed = down
+		b.position = p
+		b.global_position = p
+		Input.parse_input_event(b)
+
+func press(k: Key) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = k
+		e.physical_keycode = k
+		e.pressed = down
+		Input.parse_input_event(e)
+
+## Timing of keys and attacks: early presses, orders during casts and dashes, breaking off a swing.
+func _hands(g: MatchView, me: Unit, w: World) -> void:
+	var ranks := me.ranks.duplicate()
+	var fresh := func() -> void:
+		me.cd = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+		me.mana = me.max_mana
+		me.atk_ready = 0.0
+		w.cmd_stop(me)
+	me.ranks = [1, 1, 1, 0]
+	var spot := Vector2(70, 50)
+	me.pos = spot
+	me.prev = spot
+	await wait(0.4)
+	fresh.call()
+	await mouse(g.screen_of(me.pos + Vector2(4, 0)))
+	press(KEY_Q)
+	await until(me.casting)
+	await mouse(g.screen_of(me.pos + Vector2(-4, 0)), 2)
+	await wait(0.8)
+	check("move ordered during a cast starts after it", me.pos.x < spot.x - 1.0 and me.cd[0] > w.t, "%.1f units" % (spot.x - me.pos.x))
+	fresh.call()
+	press(KEY_Q)
+	await until(me.casting)
+	press(KEY_E)
+	await until(func() -> bool: return me.cd[2] > w.t)
+	check("key pressed during a cast goes off after it", me.cd[0] > w.t and me.cd[2] > w.t)
+	await wait(0.5)
+	fresh.call()
+	me.cd[0] = w.t + 0.15
+	press(KEY_Q)
+	await wait(0.5)
+	check("key pressed 150 ms early is kept", me.cd[0] > w.t + 1.0)
+	await wait(0.3)
+	fresh.call()
+	me.cd[0] = w.t + 0.9
+	press(KEY_Q)
+	await wait(1.3)
+	check("key pressed far too early is not kept", me.cd[0] < w.t)
+	fresh.call()
+	me.stun_until = w.t + 0.12
+	press(KEY_Q)
+	await wait(0.5)
+	check("key pressed 120 ms before a stun ends is kept", me.cd[0] > w.t + 1.0)
+	await wait(0.3)
+	fresh.call()
+	await mouse(g.screen_of(me.pos + Vector2(4, 0)))
+	var from := me.pos
+	press(KEY_Q)
+	await until(me.casting)
+	press(KEY_D)
+	await until(func() -> bool: return me.pos.distance_to(from) > 2.0, 0.2)
+	var kept := me.casting()
+	await until(func() -> bool: return not w.shots.is_empty(), 0.5)
+	check("Blink works during a cast and carries it along", kept and me.pos.distance_to(from) > 2.0 and not w.shots.is_empty() and w.shots[0].pos.distance_to(from) > 2.0, "%.1f units" % me.pos.distance_to(from))
+	await wait(0.4)
+	fresh.call()
+	await mouse(g.screen_of(me.pos + Vector2(4, 0)))
+	press(KEY_E)
+	await until(func() -> bool: return me.dash_left > 0.0)
+	press(KEY_Q)
+	var both: bool = await until(func() -> bool: return me.casting() and me.dash_left > 0.0, 0.3)
+	check("wind-up overlaps a dash", both)
+	await wait(0.6)
+	fresh.call()
+	from = me.pos
+	press(KEY_E)
+	await until(func() -> bool: return me.dash_left > 0.0)
+	await mouse(g.screen_of(me.pos + Vector2(0, 4)), 2)
+	await wait(0.9)
+	check("move ordered during a dash starts after it", me.pos.y > from.y + 1.0, "%.1f units" % (me.pos.y - from.y))
+	# A dummy to hit
+	var foe: Unit = null
+	for b: Bot in w.brains[1].bots.duplicate():
+		if foe == null:
+			foe = b.me
+			w.brains[1].bots.erase(b)
+	w.cmd_stop(foe)
+	me.pos = spot
+	me.prev = spot
+	foe.pos = spot + Vector2(4.5, 0)
+	foe.prev = foe.pos
+	foe.max_hp = 9000.0
+	foe.hp = 9000.0
+	await wait(0.4)
+	fresh.call()
+	click_now(g.screen_of(foe.pos, 0.9))
+	await until(func() -> bool: return me.windup_target == foe)
+	var began := w.t
+	click_now(g.screen_of(me.pos + Vector2(-3, 0)))
+	await until(func() -> bool: return me.windup_target == null)
+	var cost := me.atk_ready - w.t
+	await wait(0.4)
+	check("moving during a wind-up breaks off the attack", me.windup_target == null and me.swung_at < began and cost > 0.1 and cost < 0.6, "weapon back in %.2f s" % cost)
+	me.pos = spot
+	me.prev = spot
+	await wait(0.3)
+	fresh.call()
+	var back := g.screen_of(me.pos + Vector2(-3, 0))
+	await mouse(g.screen_of(foe.pos + Vector2(-1.5, 1.0)))
+	fresh.call()
+	press(KEY_X)      # the pointer is on open ground, but the dummy is in reach and closest to it
+	var swung: bool = await until(func() -> bool: return me.windup_target == foe, 0.6)
+	check("X attacks what is closest to the pointer", swung, "order %d, distance %.1f, pointer %.1f from it, seen %s" % [me.order, me.pos.distance_to(foe.pos), g.ground_at(root.get_mouse_position()).distance_to(foe.pos), w.sees(0, foe)])
+	await until(func() -> bool: return me.windup_target == null)
+	var landed := me.swung_at > w.t - 0.3
+	click_now(back)
+	await until(func() -> bool: return me.ms_now > me.ms * 1.2, 0.3)
+	var quick := me.ms_now > me.ms * 1.2
+	await wait(0.6)
+	check("moving right after the wind-up keeps the attack and quickens the step", landed and quick and me.pos.x < spot.x - 0.5, "landed %s, quick %s" % [landed, quick])
+	me.atk_ready = w.t + 5.0
+	press(KEY_E)
+	await until(func() -> bool: return me.cd[2] > w.t)
+	check("Backstep readies the weapon", me.atk_ready <= w.t)
+	await wait(0.5)
+	fresh.call()
+	me.ranks.assign(ranks)
+	foe.pos = GameMap.FOUNTAIN[1]
+	foe.prev = foe.pos
+	w.recalc(foe)
+	foe.hp = foe.max_hp
 
 func _run() -> void:
 	root.disable_3d = not "draw=1" in OS.get_cmdline_user_args()      # these check input and rules; draw=1 brings the picture back
@@ -91,6 +250,7 @@ func _run() -> void:
 	var aimed := g.ground_at(root.get_mouse_position())
 	await key(KEY_D)
 	check("D blinks", me.pos.distance_to(before) > 2.5, "%.1f units, from %s aimed at %s, now %s, cooldown %.0f, casting %s, order %d" % [me.pos.distance_to(before), before, aimed, me.pos, me.cd[4] - w.t, me.casting(), me.order])
+	await _hands(g, me, w)
 	# Drop next to the enemy wave and attack-move into it.
 	w.gate_open[0][0] = false
 	while w.t < 45.0:
@@ -101,12 +261,15 @@ func _run() -> void:
 	me.prev = me.pos
 	for i in 10:
 		await process_frame
-	foe = w.lane_minions[1][1][0]
+	for m: Unit in w.lane_minions[1][1]:
+		if m.alive and (not foe.alive or m.hp > foe.hp):
+			foe = m
 	var hp := foe.hp
-	await mouse(g.screen_of(foe.pos, 0.4), 2)
+	click_now(g.screen_of(foe.pos, 0.4))
+	await until(func() -> bool: return me.order == Unit.Order.ATTACK, 0.3)
 	check("right click targets a minion", me.order == Unit.Order.ATTACK and me.target != null, me.target.key if me.target else "none")
-	await wait(1.2)
-	check("attack deals damage", foe.hp < hp or not foe.alive)
+	await until(func() -> bool: return foe.hp < hp or not foe.alive, 3.0)
+	check("attack deals damage", foe.hp < hp or not foe.alive, "%s, order %d, distance %.1f" % [me.target.key if me.target else "no target", me.order, me.pos.distance_to(foe.pos)])
 	await key(KEY_A)
 	await mouse(g.screen_of(me.pos + Vector2(2, 0)), 1)
 	check("A + click attack-moves", me.order in [Unit.Order.AMOVE, Unit.Order.ATTACK])

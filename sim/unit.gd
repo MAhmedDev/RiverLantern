@@ -10,6 +10,20 @@ class Effect:
 	var until: float
 	var amount: float
 	var src: Unit
+	var born := 0.0
+	var catch_slot := -1       # ability slot of a shield that rewards perfect timing, -1 once used or not special
+
+## What the minions of one wave share: how far along the march they are on average.
+class Wave:
+	var loose := false             # touched the enemy; no more marching in step
+	var beat := INF                # distance covered beyond what the time explains; equal for all when in step
+
+	## Takes in one minion's own beat and answers how fast it should walk to keep its place.
+	func dress(own: float) -> float:
+		if loose:
+			return 1.0
+		beat = own if beat == INF else lerpf(beat, own, 0.15)
+		return clampf(1.0 + 0.6 * (beat - own), 0.75, 1.25)
 
 var id := 0
 var kind := Kind.MINION
@@ -68,6 +82,7 @@ var next_scan := 0.0
 # Finding a way past others
 var near: Array[Unit] = []     # who is close, renewed a few times a second
 var touch: Array[Unit] = []    # those of them within arm's reach
+var way := Vector2.ZERO        # direction of walking while going around someone, otherwise zero
 var side := 0.0                # which way round the last obstacle: -1 or 1
 var side_until := -1.0
 var look_at := 0.0             # when to look out for obstacles again
@@ -89,6 +104,16 @@ var dash_slot := -1
 var dash_hit: Array[int] = []
 var dash_over := false         # this dash clears walls; otherwise it slides along them
 var recall_end := -1.0
+var dash_at := -1.0            # when the current dash began
+var order_at := -1.0           # when the current order was given; a dash forgets older orders
+var swung_at := -9.0           # when the last swing landed, until a quickstep uses it up
+var cast_dash := false         # the ability being cast was started during a dash
+
+# A key pressed slightly early waits here until the hero is free
+var next_slot := -1
+var next_aim := Vector2.ZERO
+var next_target: Unit = null
+var next_until := -1.0
 
 # Hero progress
 var name := ""
@@ -130,6 +155,10 @@ var combo_until: Dictionary = {}
 var lane := -1
 var lane_pos := 0.0
 var march_at := 0.0            # when to look along the road again
+var wave: Wave = null
+var file := 0.0                # place in the ranks: to the side, and behind the front
+var row := 0.0
+var pace := 1.0
 var empowered := false
 var home := Vector2.ZERO
 var camp := -1
@@ -156,6 +185,10 @@ func casting() -> bool:
 
 func busy() -> bool:
 	return cast_slot >= 0 or dash_left > 0.0 or windup_target != null
+
+## How long a swing takes to land. Moving before that breaks it off; moving after it costs nothing.
+func windup() -> float:
+	return minf(0.28, 0.20 / maxf(0.1, aspd_now)) if kind == Kind.HERO else minf(0.32, 0.24 / maxf(0.1, aspd_now))
 
 func ability(slot: int) -> Dictionary:
 	return Heroes.ability(key, slot)
@@ -203,6 +236,7 @@ func clear_refs() -> void:
 	target = null
 	windup_target = null
 	cast_target = null
+	next_target = null
 	near.clear()
 	touch.clear()
 	effects.clear()
