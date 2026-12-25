@@ -150,3 +150,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Balance over 288 matches (seeds 801-972, 1001-1172; the later half with paid coffee and partly solid bars): every hero 44 to 56%, sides 145 to 143. Nothing changed. Baskets are not in these figures.
 - Hands: keys 1 to 4 (`MatchView.gesture`, `Lines.HANDS`, `art/hands.png` from `tools/make_icons.py`). Those standing near may answer, and bots use them after a kill, a scooter, a coffee. Only for show. The horns
   point down on purpose: that is against bad luck, up would be an insult.
+- Faces: `face(grin=0..1)` in `tools/sculpt_lib.py` gives a laughing mouth with teeth and raised cheeks; nine heroes use it, the lawyer, Concetta, Gaetano and Fiammetta keep theirs shut on purpose. `Sculpt.touch` finds a point on
+  the finished skin and `Sculpt.mask` lays a stiff film over it: Nunzia's freckles, Carmela's match-day stripes, Rosaria's beauty mark, and Pulcinella's half mask, which now fits the face and leaves both eyes and the mouth free.

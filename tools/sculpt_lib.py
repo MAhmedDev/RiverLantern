@@ -77,6 +77,20 @@ class Sculpt:
             for u in under: d = u["fn"](p); q = max(u["k"], 1e-4); h = np.clip(.5 + .5 * (f - d) / q, 0, 1); f = f + (d - f) * h - q * h * (1 - h)
             q = p - base; edge = np.maximum(np.abs(q[:, 2]) - np.interp(q[:, 1], y, w), np.maximum(y[0] - q[:, 1], q[:, 1] - y[-1])); return np.maximum(np.maximum(np.abs(f - off) - thick, edge), -q[:, 0] * z)
         s.add(fn, base + V(-.6 if back else 0, y[0], -w.max()), base + V(0 if back else .6, y[-1], w.max()), m, bone, k)
+    def skin(s, m, bone="head"):
+        """The surface of material m on one bone as sculpted so far, hollows left out, as a distance function."""
+        under = [p for p in s.parts if p["m"] == m and p["b"] == bone and not p["cut"]]
+        def fn(p):
+            f = np.full(len(p), 1.0)
+            for u in under: d = u["fn"](p); q = max(u["k"], 1e-4); h = np.clip(.5 + .5 * (f - d) / q, 0, 1); f = f + (d - f) * h - q * h * (1 - h)
+            return f
+        return fn
+    def touch(s, m, frm, d, bone="head"):
+        """Where a line from frm along d meets that surface."""
+        d = np.array(d, float) / np.linalg.norm(d); t = np.linspace(0, .16, 640) * s.fk; f = s.skin(m, bone)(np.array(frm)[None] + t[:, None] * d); i = int(np.argmax(f < 0)); assert f[i] < 0, "misses the face"; return np.array(frm) + t[i] * d
+    def mask(s, m, over, inside, lo, hi, off=.004, thick=.004, bone="head", k=.003):
+        """A stiff film over the face where inside(p) is negative; p is measured from the middle of the head."""
+        f = s.skin(over, bone); s.add(lambda p: np.maximum(np.abs(f(p) - off) - thick, inside((p - s.fc) / s.fk)), s.fc + V(*lo) * s.fk, s.fc + V(*hi) * s.fk, m, bone, k)
     # ---- skeleton and base body
     def body(s, height=1.9, shoulder=.215, hip=.10, arm=1.0, leg=1.0, legs=1.0, head=1.0, spread=40):
         k = height / 1.9; J = s.joints; lift = legs; a = np.radians(spread)
@@ -114,8 +128,19 @@ class Sculpt:
         J, k = s.joints, s.k; s.ball(J["chest"] + V(.005, .04, 0) * k, V(*chest) * k, m, "chest", .06); s.ball(J["spine"] + V(.0, .03, 0) * k, V(*waist) * k, m, "spine", .07); s.ball(J["hips"] + V(0, .01, 0) * k, V(*hips) * k, m, "hips", .06)
         s.limb(J["arm_r"] + V(0, .02, -.03) * k, J["arm_l"] + V(0, .02, .03) * k, .062 * k, .062 * k, m, "chest", .06)
         if belly: s.ball(J["spine"] + V(.05, .0, 0) * k, V(.13, .15, .16) * k * belly, m, "spine", .08)
-    def face(s, m, iris=(.25, .16, .08), nose=1.0, jaw=1.0, brow=1.0, lips=None, old=0.0, ears=True, eye=1.0, brows=None, lash=False, smile=.5, arch=.5):
-        """eye: size. brows: hair colour of thin eyebrows (leave out when the hero gets bushy ones). lash: painted lids. smile: -1 to 1. arch: how high the brows go."""
+    def grin(s, m, lp, c, k, g):
+        """A laughing mouth: the corners go out and up, the teeth show, and the cheeks have to make room."""
+        S = lambda *a: V(*a) * k; B = "head"; w, up, op = .030 + .009 * g, -.064 + .013 * g, .0050 + .0065 * g; dark, tooth = s.mat((.20, .05, .05), LEATHER, rough=.6), s.mat((.97, .95, .90), LEATHER, rough=.28)
+        def line(y, x, rad, mt, kk, cut=False, bow=.30):          # from the middle to the corner in three stretches; bow: how early it turns upwards
+            q = [S(x + .1000, y, 0), S(x + .0975, y + (up - y) * bow * .25, w * .34), S(x + .0905, y + (up - y) * bow * 1.5, w * .70), S(x + .0790, up, w)]
+            [s.limb(c + q[i] * V(1, 1, z), c + q[i + 1] * V(1, 1, z), rad[i] * k, rad[i + 1] * k, mt, B, kk, cut=cut) for i in range(3) for z in (1, -1)]
+        for z in (1, -1): s.ball(c + S(.076, -.036 + .006 * g, .050 * z), S(.027, .021, .023), m, B, .022); s.limb(c + S(.100, -.034, .030 * z), c + S(.085, up + .004, (w + .009) * z), .0036 * k, .0030 * k, m, B, .008, cut=True)
+        line(-.0715, .004, (op * 1.25, op * 1.2, op * .9, .0030), m, .004, True); line(-.0735, -.0065, (op * 1.05, op, op * .75, .0024), dark, .003)
+        line(-.0672, .0010, (op * .66, op * .64, op * .50, .0014), tooth, .0015, bow=.42)
+        line(-.0715 + op * 1.05, .0015, (.0044, .0048, .0040, .0022), lp, .004, bow=.42); line(-.0715 - op * 1.15, .0002, (.0064, .0060, .0048, .0022), lp, .005, bow=.24)
+
+    def face(s, m, iris=(.25, .16, .08), nose=1.0, jaw=1.0, brow=1.0, lips=None, old=0.0, ears=True, eye=1.0, brows=None, lash=False, smile=.5, arch=.5, grin=0.0):
+        """eye: size. brows: hair colour of thin eyebrows (leave out when the hero gets bushy ones). lash: painted lids. smile: -1 to 1, lips closed. grin: 0 to 1, teeth and all. arch: how high the brows go."""
         H = s.joints["head"]; k = s.k * s.hd; c = H + V(.012, .115, 0) * k; B = "head"; s.fc, s.fk = c, k; S = lambda *a: V(*a) * k
         s.limb(s.joints["neck"] - V(0, .03, 0) * s.k, H + S(-.004, .045, 0), .052 * s.k, .050 * k, m, "neck", .03)
         s.ball(c + S(-.018, .030, 0), S(.106, .108, .088), m, B, .04); s.ball(c + S(.026, -.030, 0), S(.074, .092, .070), m, B, .04)                      # skull, face
@@ -130,11 +155,14 @@ class Sculpt:
         if old:
             for z in (1, -1): s.limb(c + S(.100, -.030, .026 * z), c + S(.088, -.066, .040 * z), .004 * k, .003 * k, m, B, .01, cut=True)
         # mouth: an upper lip with two peaks, a fuller lower one, and the line between them, whose corners say how things are going
-        lp = s.mat(lips, SKIN, rough=.42) if lips is not None else m; up = .0052 * smile
-        for z in (1, -1):
-            s.limb(c + S(.1010, -.0605, .0015 * z), c + S(.1020, -.0580, .0075 * z), .0055 * k, .0062 * k, lp, B, .004); s.limb(c + S(.1020, -.0580, .0075 * z), c + S(.0860, -.0635 + up, .0290 * z), .0062 * k, .0022 * k, lp, B, .004)
-            s.limb(c + S(.1000, -.0735, 0), c + S(.0870, -.0660 + up, .0265 * z), .0092 * k, .0024 * k, lp, B, .005)
-        for z in (1, -1): s.limb(c + S(.1100, -.0665, 0), c + S(.0985, -.0665 + up * .5, .0175 * z), .0020 * k, .0020 * k, lp, B, .003, cut=True); s.limb(c + S(.0985, -.0665 + up * .5, .0175 * z), c + S(.0890, -.0650 + up * 1.2, .0315 * z), .0020 * k, .0016 * k, lp, B, .003, cut=True)
+        lp = s.mat(lips, SKIN, rough=.42) if lips is not None else m
+        if grin: s.grin(m, lp, c, k, grin)
+        else:
+            up, wd = .0085 * smile, 1 + .10 * max(smile, 0)
+            for z in (1, -1):
+                s.limb(c + S(.1010, -.0605, .0015 * z), c + S(.1020, -.0580, .0075 * z), .0055 * k, .0062 * k, lp, B, .004); s.limb(c + S(.1020, -.0580, .0075 * z), c + S(.0860, -.0635 + up, .0290 * z), .0062 * k, .0022 * k, lp, B, .004)
+                s.limb(c + S(.1000, -.0735, 0), c + S(.0870, -.0660 + up, .0265 * z), .0092 * k, .0024 * k, lp, B, .005)
+            for z in (1, -1): s.limb(c + S(.1100, -.0665, 0), c + S(.0985, -.0665 + up * .5, .0175 * z), .0020 * k, .0020 * k, lp, B, .003, cut=True); s.limb(c + S(.0985, -.0665 + up * .5, .0175 * z), c + S(.0890, -.0650 + up * 1.2, .0315 * z), .0020 * k, .0016 * k, lp, B, .003, cut=True)
         s.iris = np.array(iris, float); s.eyes = [c + S(.0690, .004, .0345), c + S(.0690, .004, -.0345)]; s.eye_r = E * k
         if brows is not None or lash: hr = s.mat(brows if brows is not None else (.06, .035, .03), HAIR)
         for e, z in zip(s.eyes, (1, -1)):
