@@ -157,3 +157,5 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - Quay: the blue puddle that was meant to be a fishing net is now a heap with a visible mesh and floats, next to a bucket whose octopus is leaving (`quay(0)` in `tools/make_landmarks.py`, two on the map, 13,000 triangles each).
 - Balance with baskets, 72 matches (seeds 1201-1272): sides 36 to 36, median 22.6 minutes. With the four batches before it, 360 matches: every hero 45 to 56%, sides 181 to 179. Rosaria 65% and Assunta 38% in this batch
   alone, but 52% and 46% over all five, so no hero was changed.
+- Hair: `Sculpt.lock` (strands lying round each other along a curve; many turns make a ringlet) and `Sculpt.plait` (three real strands) in `tools/sculpt_lib.py`. Carmela, Rosaria, Nunzia, Fiammetta, Zia Assunta, Mimi and
+  Concetta use them instead of cones and strings of balls. Triangle counts did not change, they are fixed per hero.

@@ -91,6 +91,24 @@ class Sculpt:
     def mask(s, m, over, inside, lo, hi, off=.004, thick=.004, bone="head", k=.003):
         """A stiff film over the face where inside(p) is negative; p is measured from the middle of the head."""
         f = s.skin(over, bone); s.add(lambda p: np.maximum(np.abs(f(p) - off) - thick, inside((p - s.fc) / s.fk)), s.fc + V(*lo) * s.fk, s.fc + V(*hi) * s.fk, m, bone, k)
+    # ---- hair
+    @staticmethod
+    def curve(P, n):
+        """n points along a smooth line through P, with two directions across it at each."""
+        P = np.array(P, float); Q = np.concatenate([[2 * P[0] - P[1]], P, [2 * P[-1] - P[-2]]]); t = np.linspace(0, len(P) - 1 - 1e-6, n); i = t.astype(int); u = (t - i)[:, None]; a, b, c, d = Q[i], Q[i + 1], Q[i + 2], Q[i + 3]
+        C = .5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u ** 2 + (3 * b - a - 3 * c + d) * u ** 3); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; side = np.cross(T, V(.31, .17, .93)); side /= np.linalg.norm(side, axis=1)[:, None]; return C, side, np.cross(T, side)
+    def lock(s, P, r, m, bone="hair", strands=3, turns=.6, tip=.25, k=.006, root=None):
+        """A lock of hair along P: a few strands lying round each other, thick at the root and thin at the tip. More turns make a ringlet. root: the bone of the first third."""
+        n = max(8, int(len(P) * 4 + turns * 9)); C, A, B = s.curve(P, n); f = np.linspace(0, 1, n); w = r * (1 - (1 - tip) * f ** 1.6)
+        for j in range(strands):
+            t = 6.283 * (j / strands + turns * f); L = C + (A * np.cos(t)[:, None] + B * np.sin(t)[:, None]) * (w * .52)[:, None]
+            for i in range(n - 1): s.limb(L[i], L[i + 1], w[i] * .62, w[i + 1] * .62, m, root if root and f[i] < .33 else bone, k)
+    def plait(s, P, r, m, bone="hair", knots=6, tip=.55, k=.004):
+        """Three strands over and under each other, as somebody's grandmother does it."""
+        n = knots * 9; C, A, B = s.curve(P, n); f = np.linspace(0, 1, n); w = r * (1 - (1 - tip) * f)
+        for j in range(3):
+            t = 6.283 * (j / 3 + knots * f / 2); L = C + (A * np.sin(t)[:, None] * .66 + B * np.sin(2 * t)[:, None] * .34) * w[:, None]
+            for i in range(n - 1): s.limb(L[i], L[i + 1], w[i] * .50, w[i + 1] * .50, m, bone, k)
     # ---- skeleton and base body
     def body(s, height=1.9, shoulder=.215, hip=.10, arm=1.0, leg=1.0, legs=1.0, head=1.0, spread=40):
         k = height / 1.9; J = s.joints; lift = legs; a = np.radians(spread)
