@@ -1,11 +1,12 @@
 extends SceneTree
-## A picture of the loading screen.   tools/screen.sh godot --path . --resolution 1600x900 --audio-driver Dummy -s tools/look_wall.gd -- out=<file> [star=rosaria] [at=6: seconds in] [prog=0.45]
+## A picture of the loading screen.   tools/screen.sh godot --path . --resolution 1600x900 --audio-driver Dummy -s tools/look_wall.gd -- out=<file> [star=rosaria] [at=6: seconds in] [prog=0.45] [town=iquitos]
 func _initialize() -> void:
-	var o := {"star": "carmela", "at": "6", "prog": "0.45"}
+	var o := {"star": "carmela", "at": "6", "prog": "0.45", "town": "naples"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		o[kv[0]] = kv[1]
 	root.disable_3d = true
+	LoadingScreen.show_town(o.town)
 	var wall := LoadingScreen.new()
 	wall.star = o.star
 	root.add_child(wall)

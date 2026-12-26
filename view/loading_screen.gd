@@ -19,6 +19,8 @@ const HOME := {
 	"gennaro": ["ovens", 0.30], "concetta": ["alley", 0.40], "nunzia": ["street", 0.80], "ciuccio": ["steps", 0.85], "fiammetta": ["wheel", 0.12], "pasquale": ["corner", 0.35],
 	"carmela": ["seafront", 0.45], "gaetano": ["moka", 0.30], "rosaria": ["moka", 0.58], "pulcinella": ["market", 0.75], "totonno": ["seafront", 0.10], "munaciello": ["alley", 0.75],
 	"assunta": ["street", 0.50], "mimi": ["corner", 0.80], "sasa": ["market", 0.30]}
+# The other cities have five streets each: everybody stands in one of them, at one end or the other.
+const STREETS := {"iquitos": ["iq_iron", "iq_malecon", "iq_hut", "iq_pier", "iq_island"], "kinshasa": ["ki_stage", "ki_tower", "ki_station", "ki_shoe", "ki_hippo"]}
 const ORDER := ["concetta", "ciuccio", "nunzia", "mimi", "carmela", "fiammetta", "pulcinella", "totonno", "rosaria", "sasa", "gaetano", "munaciello", "pasquale", "assunta", "gennaro"]
 const TURNS := [4, 1, 3, 5, 0, 6, 2]
 const CROSS := 20.0           # seconds from one end of the glide to the other
@@ -26,6 +28,7 @@ const TURN := 2.3             # seconds between one box changing its picture and
 
 static var pics := {}
 static var heads := {}
+static var place := "naples"  # whose streets
 static var fine := true       # the big frame gets prints of its own size (Low graphics does without)
 var star := "gennaro"         # the hero in the big frame
 var progress := 0.0
@@ -38,6 +41,21 @@ var next_turn := 4.0
 var gone := INF               # when the boxes started to slide away
 var turn_of := 0
 var next_look := 1.0
+
+## Whose streets are to hang there. In a browser those of the other cities arrive a little after the title: until then, Naples.
+static func show_town(t: String) -> void:
+	place = t if STREETS.has(t) and ResourceLoader.exists("res://art/loading/%s_near.webp" % STREETS[t][4]) else "naples"
+
+static func _home(who: String) -> Array:
+	if place == "naples":
+		return HOME[who]
+	var i := ORDER.find(who)
+	return [STREETS[place][i % 5], 0.30 if i % 10 < 5 else 0.70]
+
+## No two pictures on the wall may have the same: the street, and which end of it where there are only five.
+static func _spot(who: String) -> String:
+	var h := _home(who)
+	return h[0] if place == "naples" else "%s %s" % h
 
 ## What the wall needs first: the hero in the middle, the other boxes, and whoever comes next. One picture at a time, so that nothing stands
 ## still meanwhile. Safe to call again.
@@ -52,7 +70,7 @@ static func fetch(tree: SceneTree, middle: String) -> void:
 
 ## The large prints for the big frame. In a browser they come with the second pack, a little after the title: until then the small ones do.
 static func _sharpen(tree: SceneTree, middle: String) -> void:
-	for n: String in [HOME[middle][0] + "_far", HOME[middle][0] + "_near", middle]:
+	for n: String in [_home(middle)[0] + "_far", _home(middle)[0] + "_near", middle]:
 		if fine and pics.has(n) and not pics.has("big/" + n) and ResourceLoader.exists("res://art/loading/big/%s.webp" % n):
 			pics["big/" + n] = load("res://art/loading/big/%s.webp" % n)
 			await tree.process_frame
@@ -62,7 +80,7 @@ static func _print(n: String, box: Array) -> Texture2D:
 	return pics.get("big/" + n, pics[n]) if box == BIG else pics[n]
 
 static func want(tree: SceneTree, k: String) -> void:
-	await _bring(tree, [HOME[k][0] + "_far", HOME[k][0] + "_near", k])
+	await _bring(tree, [_home(k)[0] + "_far", _home(k)[0] + "_near", k])
 
 static func _bring(tree: SceneTree, names: Array) -> void:
 	for n: String in names:
@@ -72,16 +90,16 @@ static func _bring(tree: SceneTree, names: Array) -> void:
 
 ## Who hangs in the seven boxes round the hero in the middle: everybody in front of a street of their own.
 static func cast(middle: String) -> Array:
-	var used := [HOME[middle][0]]
+	var used := [_spot(middle)]
 	var out := []
 	for k: String in ORDER:
-		if out.size() < BOXES.size() and k != middle and not used.has(HOME[k][0]):
-			used.append(HOME[k][0])
+		if out.size() < BOXES.size() and k != middle and not used.has(_spot(k)):
+			used.append(_spot(k))
 			out.append(k)
 	return out
 
 static func has(k: String) -> bool:
-	return pics.has(k) and pics.has(HOME[k][0] + "_far") and pics.has(HOME[k][0] + "_near")
+	return pics.has(k) and pics.has(_home(k)[0] + "_far") and pics.has(_home(k)[0] + "_near")
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -96,13 +114,13 @@ func _ready() -> void:
 
 ## Whose turn it is next, in a street that hangs nowhere else at that moment.
 func _choose() -> void:
-	var used := [HOME[star][0]]
+	var used := [_spot(star)]
 	for i in cards.size():
 		if i != TURNS[turn_of % 7]:
-			used.append(HOME[cards[i].who][0])
+			used.append(_spot(cards[i].who))
 	coming = queue[0]
 	for k: String in queue:
-		if not used.has(HOME[k][0]):
+		if not used.has(_spot(k)):
 			coming = k
 			break
 	queue.erase(coming)
@@ -162,7 +180,7 @@ func _piece(pic: Texture2D, whole: Rect2, clip: Rect2, flip := false, tint := Co
 ## One picture in its frame. `age` counts from when it appeared: the hero glides one way
 ## (`way`, 1 or -1), the street the other way and less, all of it coming a little closer.
 func _scene(who: String, box: Array, r: Rect2, clip: Rect2, age: float, k: float, way: float) -> void:
-	var home: Array = HOME[who]
+	var home: Array = _home(who)
 	var g := glide(age)
 	for layer in 2:
 		var pic := _print(home[0] + ("_far" if layer == 0 else "_near"), box)

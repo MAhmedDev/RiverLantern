@@ -58,6 +58,7 @@ func _ready() -> void:
 		show_menu()
 		if OS.has_feature("web"):
 			LoadingScreen.fine = int(settings.quality) > 0
+			LoadingScreen.show_town(town())
 			LoadingScreen.fetch(get_tree(), settings.hero)
 		await get_tree().process_frame      # the title first, then the faces, one by one
 		await Warmup.run(self)
@@ -283,6 +284,7 @@ func _exit_tree() -> void:
 
 func show_menu() -> void:
 	lot = Towns.ORDER[randi() % Towns.ORDER.size()]
+	Creatures.town = "naples"
 	sfx.surround(0.6, 0.25)
 	sfx.corner("", 0.0)
 	menu = Menu.new()
@@ -298,6 +300,7 @@ func show_wall(hero: String) -> LoadingScreen:
 	layer.name = "WallLayer"
 	layer.layer = 100
 	add_child(layer)
+	LoadingScreen.show_town(town())
 	var wall := LoadingScreen.new()
 	wall.star = hero
 	layer.add_child(wall)
@@ -306,7 +309,12 @@ func show_wall(hero: String) -> LoadingScreen:
 
 func _only_loading() -> void:
 	var at := LoadingScreen.ORDER.find(settings.hero)
+	var tour := not opts.has("town")
+	var stop := 0
 	while true:
+		if tour:                         # another city every time
+			opts.town = Towns.ORDER[stop % 3]
+			stop += 1
 		var wall := show_wall(LoadingScreen.ORDER[at])
 		while wall.shown < 1.0:          # about as long as a first visit takes, and as unevenly
 			await get_tree().process_frame

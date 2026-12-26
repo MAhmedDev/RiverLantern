@@ -9,7 +9,7 @@ import array, fnmatch, json, os, re, shutil, struct, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.abspath(sys.argv[1])
 FOLDERS = ("ai", "art", "audio", "data", "sim", "view")
-LATER = ["audio/music_*.ogg", "audio/amb_*.ogg", "audio/rain.ogg", "audio/zampogna.*", "audio/organetto.*", "art/loading/big/*"]
+LATER = ["audio/music_*.ogg", "audio/amb_*.ogg", "audio/rain.ogg", "audio/zampogna.*", "audio/organetto.*", "art/loading/big/*", "art/loading/iq_*", "art/loading/ki_*"]
 FIRST = ["audio/music_menu.ogg", "audio/amb_waves.ogg", "audio/amb_sea.ogg"]          # these two and the piece play behind the title
 SMALL = ["art/*_normal.png", "art/*_orm.png"]
 LEFT_OUT = ["art/heroes/*_hi.bin", "art/rock_orm.png*", "art/cloth_albedo.png*", "art/cloth_orm.png*", "art/metal_albedo.png*", "audio/voice/*", "audio/originals/*"]

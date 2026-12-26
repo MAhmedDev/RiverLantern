@@ -154,7 +154,10 @@ if WHAT in ("all", "heroes"):
 INKS = {
     "wheel": ["2a1420", "8c2f2a", "e8743a", "ffd08a"], "ovens": ["24121a", "8a2a22", "ee8a34", "ffe09a"], "street": ["1d1838", "5a3a78", "d9708a", "ffd2b0"],
     "moka": ["0f2430", "1f6470", "6cb8b0", "f4ecc8"], "alley": ["2a1230", "8a2a5a", "ea6a78", "ffd6b4"], "steps": ["2a1a14", "a0561e", "f0ae3c", "fff0b8"],
-    "seafront": ["0e2038", "1e6a8a", "62c0c8", "fbeec4"], "corner": ["2c1610", "a8441e", "f49a3a", "ffe6a6"], "market": ["12241a", "2f6a3c", "a4bc58", "fbf0c0"]}
+    "seafront": ["0e2038", "1e6a8a", "62c0c8", "fbeec4"], "corner": ["2c1610", "a8441e", "f49a3a", "ffe6a6"], "market": ["12241a", "2f6a3c", "a4bc58", "fbf0c0"],
+    "iq_malecon": ["12283a", "1f6a7a", "6fc4c0", "eef6d2"], "iq_iron": ["2a1418", "a83226", "f0904a", "ffe4a8"], "iq_island": ["0e2a24", "1f7a5a", "9ccf6a", "fbf2b8"], "iq_pier": ["1d1838", "5a3a78", "d97a9a", "ffd8c0"],
+    "iq_hut": ["2a1c10", "8a5a1e", "e8b04a", "fff2c0"], "ki_tower": ["2a1040", "7a2a8a", "e070a8", "ffd0c8"], "ki_shoe": ["0f2a34", "1f6a74", "74c2b8", "f6eecc"], "ki_station": ["2a180e", "a04a1e", "f0a040", "fff0b8"],
+    "ki_stage": ["141a40", "2a50b0", "6aa8e8", "f4f0d8"], "ki_hippo": ["1a1438", "5a3a9a", "c484c8", "ffdcc8"]}
 
 def graded(paint, name, share):
     """The picture's own colours, mixed with the inks of its street by brightness."""
@@ -179,7 +182,8 @@ def place(name):
 
 if WHAT in ("all", "places"):
     os.makedirs(OUT, exist_ok=True)
-    for name in INKS: place(name)
+    for name in INKS:
+        if os.path.exists(f"{RAW}/{name}_far.png"): place(name)
 
 def poster(rgb, a, wide, drop=0):
     """Ink all round flat paint, with an ink shadow falling down to the right."""
