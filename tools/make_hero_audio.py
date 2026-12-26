@@ -79,7 +79,21 @@ def charmed(): return mix((0, pluck(880, .5) * .6), (.07, pluck(1108, .5) * .5),
 def five(): d = .62; x = t(d); w = (x / d) ** 1.5; return mix((0, noise(d, 90, 700)[:len(x)] * w * .8), (0, noise(d, 500, 5200)[:len(x)] * w ** 2 * .55), (0, click(9, 2400, .040) * .35), (.05, pluck(220, .5) * .4))
 def collected(): return mix((0, thump(48, .6, .15) * 1.4), (0, splash(1.1, .28)), (.05, noise(.8, 60, 380, .22) * .6), (.45, bubble(180, .16) * .6), (.62, bubble(240, .12) * .45), (.86, click(6, 2700, .036) * .28))
 
-ALL = {f"atk_bufeo_{i + 1}": petal(k) for i, k in enumerate((1.0, .93, 1.08))} | {f"hit_bufeo_{i + 1}": drip(k) for i, k in enumerate((1.0, .90, 1.11))} | {
+# ---------------------------------------------------------------- Monsieur Kapi: newsprint, rubber soles, hooves after all
+def paper(d=.18, k=1.0, n=7, seed=3): g = np.random.default_rng(seed); return mix((0, noise(d, 1800 * k, 7500 * k, d * .5) * .35), *[(float(g.uniform(0, d * .8)), noise(.016, 2200 * k, 9000, .004) * float(g.uniform(.4, .9))) for _ in range(n)])
+def swat(k): return lambda: mix((0, sweep(300 * k, 900 * k, .10, .05) * .12), (0, noise(.12, 500 * k, 2600 * k, .05) * .5), (.02, paper(.08, k, 3) * .4))
+def smack(k): return lambda: mix((0, noise(.05, 700 * k, 5200, .009)), (0, thump(170 * k, .09, .02) * .7), (.01, paper(.10, k, 4, 5) * .5))
+def hooves(): return mix((0, noise(.14, 250, 1500, .06) * .5), (.05, thump(210, .05, .012) * .5), (.11, thump(180, .05, .012) * .6), (.20, sweep(200, 700, .09, .05) * .3))
+def kicked(): return mix((0, thump(62, .34, .08) * 1.4), (0, thump(240, .06, .012) * .9), (0, noise(.09, 500, 3600, .016) * .8), (.05, paper(.14, .8, 5, 9) * .3))
+def lick(): return mix((0, sweep(240, 980, .20, .12) * .45), (0, noise(.22, 700, 3200, .10) * .4), (.03, bubble(380, .10) * .5), (.12, bubble(620, .08) * .4))
+def stuck(): return mix((0, splash(.14, .03) * .7), (0, thump(130, .12, .03) * .8), (.03, bubble(300, .10) * .7), (.12, sweep(900, 260, .22, .12) * .35))
+def unfold(): return mix((0, paper(.34, .9, 16, 7)), (.10, noise(.05, 900, 5200, .012) * .7), (.24, noise(.05, 1100, 6000, .010) * .8))
+def rumour(): return mix((0, paper(.12, 1.1, 4, 2) * .7))
+def coat_off(): d = .40; x = t(d); return mix((0, noise(d, 220, 2400)[:len(x)] * np.sin(np.pi * x / d) ** 2 * .9), (.02, click(4, 1500, .05) * .6), (.10, sweep(260, 90, .3, .16) * .3))
+def dizzy(): d = .9; x = t(d); w = np.sin(2 * np.pi * (330 + 60 * np.sin(2 * np.pi * 5.5 * x)) * x) * np.exp(-x / .34) * .32; return mix((0, thump(70, .4, .10) * 1.2), (0, noise(.3, 300, 2600, .08) * .7), (.02, w), (.09, w * .6), (.10, pluck(392, .6) * .35), (.22, pluck(370, .6) * .3))
+
+ALL = {f"atk_kapi_{i + 1}": swat(k) for i, k in enumerate((1.0, .92, 1.09))} | {f"hit_kapi_{i + 1}": smack(k) for i, k in enumerate((1.0, .90, 1.10))} | {
+    "kapi_q": hooves, "kapi_q_hit": kicked, "kapi_w": lick, "kapi_w_hit": stuck, "kapi_e": unfold, "kapi_e_hit": rumour, "kapi_r": coat_off, "kapi_r_hit": dizzy} | {f"atk_bufeo_{i + 1}": petal(k) for i, k in enumerate((1.0, .93, 1.08))} | {f"hit_bufeo_{i + 1}": drip(k) for i, k in enumerate((1.0, .90, 1.11))} | {
     "bufeo_q": rose, "bufeo_q_hit": thorn, "bufeo_w": hat, "bufeo_w_hit": fountain, "bufeo_e": invite, "bufeo_e_hit": charmed, "bufeo_r": five, "bufeo_r_hit": collected} | {f"atk_pelejo_{i + 1}": lob(k) for i, k in enumerate((1.0, .93, 1.08))} | {f"hit_pelejo_{i + 1}": parcel(k) for i, k in enumerate((1.0, .91, 1.10))} | {
     "pelejo_q": reach, "pelejo_q_hit": signed, "pelejo_w": moss, "pelejo_e": fragile, "pelejo_e_hit": opened, "pelejo_r": climb, "pelejo_r_hit": landed} | {f"atk_ngubu_{i + 1}": poke(k) for i, k in enumerate((1.0, .93, 1.08))} | {f"hit_ngubu_{i + 1}": bonk(k) for i, k in enumerate((1.0, .92, 1.09))} | {
     "ngubu_q": yawn, "ngubu_w": swallow, "ngubu_w_hit": spit, "ngubu_e": charge, "ngubu_e_hit": bounce, "ngubu_r": flood, "ngubu_r_hit": crash} | {f"atk_signal_{i + 1}": shot(k) for i, k in enumerate((1.0, .94, 1.07))} | {f"hit_signal_{i + 1}": struck(k) for i, k in enumerate((1.0, .92, 1.08))} | {

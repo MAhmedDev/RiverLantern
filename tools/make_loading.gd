@@ -6,7 +6,7 @@ const DRAWN := ["rosaria"]          # the new way of drawing, liked by the user 
 const POSE := {        # what they are doing ("" is their own way of standing, RigStyle.IDLE), how many seconds in, how far they turn to us, and which ability it is
 	"gennaro": ["", 0.0, -56], "concetta": ["", 0.0, -54], "nunzia": ["line", 0.30, -58, 0], "ciuccio": ["", 0.0, -52], "fiammetta": ["line", 0.56, -60, 0],
 	"pasquale": ["blast", 0.52, -58, 1], "carmela": ["", 0.0, -56], "gaetano": ["attack", 0.33, -48], "rosaria": ["", 0.0, -60], "pulcinella": ["", 0.0, -60],
-	"totonno": ["", 0.0, -52], "munaciello": ["zone", 0.36, -60, 0], "assunta": ["", 0.0, -56], "mimi": ["", 0.0, -60], "sasa": ["", 0.0, -56], "signal": ["", 0.0, -58], "ngubu": ["", 0.0, -60], "pelejo": ["", 0.0, -58], "bufeo": ["", 0.0, -40]}
+	"totonno": ["", 0.0, -52], "munaciello": ["zone", 0.36, -60, 0], "assunta": ["", 0.0, -56], "mimi": ["", 0.0, -60], "sasa": ["", 0.0, -56], "signal": ["", 0.0, -58], "ngubu": ["", 0.0, -60], "pelejo": ["", 0.0, -58], "bufeo": ["", 0.0, -40], "kapi": ["", 0.0, -56]}
 const SHAPE := "ALBEDO = pow(vec3(NORMAL.xy * 0.5 + 0.5, clamp((-VERTEX.z - 5.0) / 4.0, 0.0, 1.0)), vec3(2.2));"
 const WHOLE := "shader_type spatial; render_mode unshaded, cull_disabled; void fragment() { ALBEDO = pow(vec3(NORMAL.xy * 0.5 + 0.5, clamp((-VERTEX.z - 5.0) / 4.0, 0.0, 1.0)), vec3(2.2)); }"
 const STUFF := "ALBEDO = pow(vec3(floor(surf.z + 0.5) / 10.0, COLOR.a, surf.y), vec3(2.2));"          # kind as in view/hero.gdshader, contact shade, metal

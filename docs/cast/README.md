@@ -1,6 +1,6 @@
-# Eleven heroes to come
+# Ten heroes to come
 
-Drawings and abilities only, no models yet. Four of the fifteen can be played already: Signal, the traffic robot ([drawing](signal.jpg), `tools/make_robot.py`), Ngubu, the hippo ([drawing](ngubu.jpg), `tools/blender/ngubu.py`), Pelejo, the sloth ([drawing](pelejo.jpg), `tools/blender/pelejo.py`), and Señor Bufeo, who is certainly not a dolphin ([drawing](bufeo.jpg), `tools/blender/bufeo.py`). Together with the nineteen there are now, every place in a team would have six.
+Drawings and abilities only, no models yet. Five of the fifteen can be played already: Signal, the traffic robot ([drawing](signal.jpg), `tools/make_robot.py`), Ngubu, the hippo ([drawing](ngubu.jpg), `tools/blender/ngubu.py`), Pelejo, the sloth ([drawing](pelejo.jpg), `tools/blender/pelejo.py`), Señor Bufeo, who is certainly not a dolphin ([drawing](bufeo.jpg), `tools/blender/bufeo.py`), and Monsieur Kapi, who does not exist ([drawing](kapi.jpg), `tools/blender/kapi.py`). Together with the twenty there are now, every place in a team would have six.
 Names, stories and numbers live in `data/cast.json`, in the same words as `data/heroes.gd`, so that a hero can be moved over as it is. **New** marks what the rules cannot do yet.
 The numbers are first guesses taken from heroes of the same kind; nothing has been played. The drawings come from `tools/make_cast.sh`.
 
@@ -135,24 +135,6 @@ On weekdays she sells cloth. On Sundays the ring is set up in the street, the ba
 - **R, Sunday Special**: She climbs up, she spreads the cape, and then she comes down. *damage 200/320/440, ready after 105/91/77 s.* **New:** carries her to the spot.
 
 Worth knowing: Throw them towards your own oven. The crowd likes that best, and so does the oven.
-
-<br clear="right">
-
-### Monsieur Kapi, Only a Rumour
-
-<img src="kapi.jpg" width="260" align="right" alt="Monsieur Kapi">
-
-*Alleys, fighter*
-
-For a hundred years scholars wrote that he does not exist. He has read every one of those papers, from behind.
-
-- **Does Not Exist** (always): Standing still for 2s in the alleys or behind washing, he cannot be seen. His first hit from there deals 20% more. **New.**
-- **Q, Hind Legs**: Turn round and kick. The coat stays on. *damage 70/112/154/196/238, ready after 8/7.4/6.8/6.2/5.6 s.*
-- **W, Forty Centimetres**: The tongue. It reaches, it sticks, it pulls. *damage 60/96/132/168/204, ready after 13/12/11/10/9 s.*
-- **E, Behind Today's Paper**: Unfold the paper: a shield, and nobody can pick him out until he attacks or 1.5s have passed. *shield 60/95/130/165/200, ready after 16/14.8/13.6/12.4/11.2 s.* **New:** cannot be aimed at for a moment.
-- **R, Now You Have Seen Me**: Coat off. The stripes make everybody dizzy. *damage 150/245/340, ready after 100/86/72 s.*
-
-Worth knowing: Kick, lick, kick. The tongue brings them back to where the hooves are.
 
 <br clear="right">
 

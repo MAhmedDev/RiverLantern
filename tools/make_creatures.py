@@ -824,12 +824,34 @@ def p_reach(_=0):
     s = Creature({}, floor=-9); fur, dk = s.mat((.56, .42, .29), CLOTH, rough=.9), s.mat((.46, .34, .23), CLOTH, rough=.9); X = np.linspace(-.02, 1.0, 12); [s.limb(V(a, 0, 0), V(b, 0, 0), .098 + .010 * np.sin(a * 21), .098 + .010 * np.sin(b * 21), fur, "root", .03) for a, b in zip(X[:-1], X[1:])]
     g = np.random.default_rng(3); [s.ball(V(x, .075 * np.cos(t), .075 * np.sin(t)), V(.045, .034, .034), dk if i % 3 == 0 else fur, "root", .02) for i, (x, t) in enumerate(zip(g.uniform(.05, .95, 34), g.uniform(0, 6.28, 34)))]; return s, dict(voxel=.013, faces=1800)
 
+def p_lick(_=0):
+    """The end of an okapi's tongue: blue, broad, turned up at the tip. The root at the origin."""
+    s = Creature({}, floor=-9); b, d = s.mat((.30, .34, .80), SKIN, rough=.16, glow=.10), s.mat((.17, .18, .52), SKIN, rough=.2, glow=.05); P = [V(-.10, 0, 0), V(.08, -.01, 0), V(.24, .01, 0), V(.36, .07, 0), V(.42, .15, 0)]
+    [s.limb(P[i], P[i + 1], (.075, .10, .115, .10)[i], (.10, .115, .10, .055)[i], b, "root", .05, flat=(1, .45, 1)) for i in range(4)]; [s.limb(V(x, .045 + dy, 0), V(x + .13, .045 + dz, 0), .012, .010, d, "root", .006) for x, dy, dz in ((-.06, .002, -.006), (.08, -.006, .012))]; return s, dict(voxel=.011, faces=1500)
+def p_tongue(_=0):
+    """One metre of it, to be drawn out as long as it takes."""
+    s = Creature({}, floor=-9); b, d = s.mat((.30, .34, .80), SKIN, rough=.16, glow=.10), s.mat((.17, .18, .52), SKIN, rough=.2, glow=.05); X = np.linspace(-.02, 1.0, 12); [s.limb(V(a, 0, 0), V(c, 0, 0), .078 + .006 * np.sin(a * 19), .078 + .006 * np.sin(c * 19), b, "root", .03, flat=(1, .55, 1)) for a, c in zip(X[:-1], X[1:])]
+    s.limb(V(0, .042, 0), V(.99, .042, 0), .012, .012, d, "root", .006); return s, dict(voxel=.012, faces=1200)
+def p_news(_=0):
+    """Today's paper, unfolded, with two holes in it for the news from the other side. It looks along +X; its middle at the origin."""
+    s = Creature({}, floor=-9); p, i, g = s.mat((.93, .90, .80), CLOTH, rough=.8, glow=.12), s.mat((.10, .09, .14), CLOTH, rough=.8), s.mat((.50, .48, .52), CLOTH, rough=.8)
+    for z in (1, -1):
+        R = rot(Y, 13 * z); at = lambda x, y, w: R @ V(x, y, w * z); slab = lambda x, y0, y1, a, b, m, t=.010: s.slab(at(x, (y0 + y1) / 2, (a + b) / 2), V(t, (y1 - y0) / 2, (b - a) / 2), m, "root", R=R, bevel=.004)
+        [slab(0, *q, p) for q in ((.155, .36, .0, .54), (-.36, .015, .0, .54), (.01, .16, .0, .185), (.01, .16, .325, .54))]; s.ring(at(.004, .085, .255), .082, .016, i, "root", R=R @ rot(Z, 90)); slab(.014, .235, .315, .04, .50, i, .006); [slab(.014, y, y + .022, .04, .50 - .10 * (k == 2), g, .005) for k, y in enumerate((-.07, -.13, -.19, -.25, -.31))]
+    return s, dict(voxel=.0095, faces=4200)
+def p_coat(_=0):
+    """A trench coat with nobody in it, sleeves out. Its middle at the origin."""
+    s = Creature({}, floor=-9); c, l, b, g = s.mat((.62, .43, .22), CLOTH, rough=.85), s.mat((.72, .52, .28), CLOTH, rough=.85), s.mat((.32, .17, .08), LEATHER, rough=.5), s.mat((.95, .68, .22), METAL, rough=.25)
+    s.limb(V(0, .34, 0), V(0, -.10, 0), .25, .29, c, "root", .06, flat=(.42, 1, 1)); s.limb(V(0, -.10, 0), V(.03, -.50, 0), .29, .39, c, "root", .08, flat=(.36, 1, 1))
+    for z in (1, -1): s.limb(V(0, .34, .20 * z), V(.03, .24, .52 * z), .12, .115, c, "root", .05); s.limb(V(.03, .24, .52 * z), V(.12, .02, .74 * z), .115, .12, c, "root", .04); s.limb(V(.115, .03, .735 * z), V(.135, -.03, .755 * z), .135, .135, l, "root", .01); s.limb(V(.07, .56, .17 * z), V(.13, .22, .03 * z), .07, .05, l, "root", .02, flat=(.5, 1, 1.4)); [s.ball(V(.135, y, .09 * z), V(.018, .028, .028), b, "root", 0) for y in (.08, -.28)]
+    s.ring(V(0, -.09, 0), .30, .040, b, "root", squash=(.44, 1.0)); s.slab(V(.15, -.09, 0), V(.02, .055, .06), g, "root", bevel=.01); return s, dict(voxel=.017, faces=3000)
+
 ALL = {f"{f.__name__}{t}": (f, t) for f in (melee, ranged, siege, tower, core, baker) for t in (0, 1)}
 ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, signora, panaro, player, musician, zampognaro, supporter, strillone, taxi, tourist, chandelier, drum, hoof, scooter, riders_couple, riders_boxes, riders_family, riders_nonna, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ, p_keys, p_card, p_note, p_lemon, p_mozzarella, p_anchovies, p_clams, coatman, brick, p_box, customer, piano, horn, haunt, pot)})
 ALL.update({f"{f.__name__}{t}{x}": (lambda t, f=f, who=who: f(t, who), t) for f, x, who in ((melee, "b", "zia"), (melee, "c", "nonno"), (ranged, "b", "ninnella"), (ranged, "c", "spilungone")) for t in (0, 1)})
 PAINTS = {"": (.05, .62, .58), "_r": (.80, .06, .05), "_y": (.97, .70, .16)}
 def parked(paint): s, o = scooter(paint=paint, lit=False); return s, dict(voxel=.0135, faces=1500)       # the same one, seen from further away and never close
-ALL.update({f.__name__: (f, None) for f in (lights, zebra, glove, p_whistle, p_wave, p_parcel, p_paw, p_reach, p_rose, p_heart, p_spout)}); ALL.update({"lamp_" + c: (lambda i=i: lamp(i), None) for i, c in enumerate("rag")})
+ALL.update({f.__name__: (f, None) for f in (lights, zebra, glove, p_whistle, p_wave, p_parcel, p_paw, p_reach, p_rose, p_heart, p_spout, p_lick, p_tongue, p_news, p_coat)}); ALL.update({"lamp_" + c: (lambda i=i: lamp(i), None) for i, c in enumerate("rag")})
 ALL.update({"kid_" + w: (lambda w=w: kid(w), None) for w in "ab"})
 ALL.update({"parked" + k: (lambda p=p: parked(p), None) for k, p in PAINTS.items()})
 ALL.update(scooter_r=(lambda: scooter(paint=PAINTS["_r"]), None), scooter_y=(lambda: scooter(paint=PAINTS["_y"]), None))

@@ -138,6 +138,11 @@ var party := 0:                # after the last oven goes out: 1 celebrates, -1 
 		ending = "won" if v > 0 else ("lost" if v < 0 else ending)
 var ending := ""              # "won" or "lost" once the match is over
 var end_w := 0.0
+var reading := false            # Kapi behind his newspaper
+var bare := false               # and without his coat
+var stripped := 0.0
+var read_w := 0.0
+var news: MeshInstance3D
 var reaching := false           # the left arm is somewhere else, and very long (view/long_arm.gd)
 var full := false               # somebody is in there
 var cheeks := 0.0
@@ -282,7 +287,7 @@ func _make_arms() -> void:
 func _make_chains() -> void:
 	var known := (["hair"] if key == "bufeo" else []) + ["root", "hips", "spine", "spine2", "chest", "neck", "neck2", "head", "jaw", "prop", "prop_l", "grip", "float", "skirt_f", "skirt_b", "skirt_r", "skirt_l"]
 	var limb := RegEx.create_from_string("^(clav|arm|armtwist|fore|foretwist|hand|leg|legtwist|shin|foot|toe|eye|lid|brow|thumb\\d|index\\d|middle\\d|ring\\d|pinky\\d)_[rl]$")
-	var loose := func(n: String) -> bool: return not known.has(n) and limb.search(n) == null and not n.begins_with("shard") and not n.begins_with("page")
+	var loose := func(n: String) -> bool: return not known.has(n) and not n.begins_with("wear") and limb.search(n) == null and not n.begins_with("shard") and not n.begins_with("page")
 	for n: String in id:
 		if not loose.call(n) or (over[n] != "" and loose.call(over[n])):
 			continue
@@ -711,7 +716,7 @@ func _feet(dt: float) -> void:
 		if step_in > 0.03 and moving < 0.5 and f.side == lead and hold != "beast":
 			home.x += step_in
 		f.since += dt
-		var kick_at := _kick_foot() if hold == "kick" and f.side > 0.0 and not leaping else Vector3.ZERO
+		var kick_at := _kick_foot() if hold == "kick" and f.side > 0.0 and not leaping else _mule_foot() if key == "kapi" and f.side > 0.0 and not leaping else Vector3.ZERO
 		if kick_at != Vector3.ZERO:                          # the striking leg: drawn back, through the ball, and up
 			var h := _to_local(f.at)
 			var k := 1.0 - exp(-dt * 60.0)
@@ -834,6 +839,18 @@ func _kick_foot() -> Vector3:
 	var x := lerpf(lerpf(-0.12, -0.52, draw), 0.36, hit) + 0.26 * on - 0.40 * out
 	var y := lerpf(lerpf(0.02, 0.34, draw), 0.05, hit) + 0.58 * on - 0.46 * out
 	return Vector3(x, y, lerpf(lerpf(0.0, -70.0, draw), -34.0, hit) + 60.0 * on)
+
+## Kapi's hoof behind him, while he has turned his back (see spin): knee up, then straight out. x is negative: that is where they stand.
+func _mule_foot() -> Vector3:
+	if cast_slot != 0 or cst_w <= 0.0 or cast_t > cast_len + 0.24:
+		return Vector3.ZERO
+	var draw := _ease(0.0, cast_len * 0.7, cast_t)
+	var out := pow(clampf((cast_t / cast_len - 0.70) / 0.30, 0.0, 1.0), 1.6) * (1.0 - _ease(cast_len + 0.10, cast_len + 0.24, cast_t))
+	return Vector3(lerpf(0.10 * draw, -0.62, out), lerpf(0.26 * draw, 0.62, out), lerpf(-20.0 * draw, -84.0, out))
+
+## Where a tongue comes from.
+func mouth() -> Vector3:
+	return sk.global_transform * (sk.get_bone_global_pose(id.head) * (sk.get_bone_global_rest(id.head).basis.orthonormalized().inverse() * Vector3(0.62, -0.06, 0.0)))
 
 ## Carmela's ball: rolls ahead of her at a run, goes when she strikes it, and is flicked back up a moment later.
 func _ball(dt: float) -> void:
@@ -1024,6 +1041,8 @@ func _person(dt: float) -> void:
 		_add("head", sin(clock * 2.6 - 1.1) * 14.0, cos(clock * 2.6) * 12.0, -20.0)
 	if key == "concetta" and cast_kind == "nova" and cst_w > 0.0 or (like == "nunzia" and cast_kind == "nova" and cst_w > 0.0):
 		spin = 360.0 * _ease(cast_len * 0.45, cast_len + 0.22, cast_t)
+	elif key == "kapi" and cast_slot == 0 and cst_w > 0.0:
+		spin = 180.0 * _ease(0.0, cast_len * 0.62, cast_t) * (1.0 - _ease(cast_len + 0.16, cast_len + 0.34, cast_t))
 	else:
 		spin = 0.0
 	if dead_t >= 0.0:
@@ -1263,6 +1282,11 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 		re = lerpf(re, cst[RE], cst_w)
 		l = l.lerp(Vector3(cst[LX], 0, cst[LZ]), cst_w)
 		le = lerpf(le, cst[LE], cst_w)
+	if read_w > 0.01:               # both hands on the paper, elbows in
+		r = r.lerp(Vector3(13.0, 0, 82.0), read_w)
+		l = l.lerp(Vector3(13.0, 0, 82.0), read_w)
+		re = lerpf(re, 10.0, read_w)
+		le = lerpf(le, 10.0, read_w)
 	if channeling:
 		r = Vector3(8.0, 0, 62.0)
 		re = 72.0 + sin(clock * 2.0) * 4.0
@@ -1544,6 +1568,22 @@ func _face_and_eyes(dt: float) -> void:
 		face[n] = lerpf(face[n], goal[n], k)
 	if key == "pelejo":
 		sk.set_bone_pose_scale(id.fore_l, Vector3.ONE * (0.02 if reaching else 1.0))
+	if key == "kapi":
+		stripped = move_toward(stripped, 1.0 if bare and dead_t < 0.0 else 0.0, dt * (12.0 if bare else 5.0))
+		for n: String in ["wear_chest", "wear_spine", "wear_hips", "wear_arm_r", "wear_fore_r", "wear_arm_l", "wear_fore_l"]:
+			sk.set_bone_pose_scale(id[n], Vector3.ONE * maxf(0.01, 1.0 - stripped))
+		read_w = move_toward(read_w, 1.0 if reading and dead_t < 0.0 else 0.0, dt * 9.0)
+		if read_w > 0.0 and news == null:
+			news = Creatures.spawn("p_news", true)
+			add_child(news)
+		if news:
+			news.visible = read_w > 0.02
+			news.position = Vector3(0.76, 1.26 + 0.015 * sin(clock * 5.0), 0.0) * Vector3(1.0, lerpf(0.75, 1.0, read_w), 1.0)
+			news.rotation.z = deg_to_rad(8.0 + 3.0 * sin(clock * 3.1))
+			news.scale = Vector3(1.0, lerpf(0.5, 1.15, read_w), 1.15 * maxf(0.05, read_w))
+		sk.set_bone_pose_scale(id.prop, Vector3.ONE * maxf(0.01, 1.0 - read_w))
+		var leg := maxf(0.0, -_mule_foot().x) / 0.62       # for the blink of the kick the leg is as long as the ability reaches
+		sk.set_bone_pose_scale(id.leg_r, Vector3(1.0 + 0.55 * leg, 1.0 + 1.5 * leg, 1.0 + 0.55 * leg))
 	if key == "bufeo":               # the hat goes up a finger wide, and once, very briefly, a hand wide
 		var tip := cst_w * _ease(0.0, cast_len * 0.8, cast_t) * (1.0 - _ease(cast_len + 0.05, cast_len + 0.26, cast_t)) * (1.0 if cast_slot == 1 else 0.0)
 		var h: int = id.hair

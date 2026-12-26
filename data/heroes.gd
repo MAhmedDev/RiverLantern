@@ -294,6 +294,20 @@ const DB := {
 			{"name": "May I Have This Dance?", "kind": "line", "desc": "A bow, a hand. The first hero who takes it is charmed and comes closer.", "range": 8.5, "width": 0.7, "speed": 12, "cast": 0.3, "cd": [15, -1.2], "mana": [70, 0], "dmg": [50, 32], "ap": 0.4, "type": "magic", "push": [-1.8, 1.0], "stun": 1.0},
 			{"name": "Five in the Morning", "kind": "nova", "desc": "The river comes to collect him: a great wave all round, and for a second he is gone and nothing can reach him.", "radius": 5.5, "cast": 0.35, "cd": [105, -14], "mana": [100, 0], "dmg": [210, 125], "ap": 0.85, "type": "magic", "push": [2.2, 0.4], "gone": 1.0},
 		]},
+	"kapi": {
+		"name": "Monsieur Kapi", "city": "kinshasa", "title": "Only a Rumour", "role": "alleys", "style": "fighter",
+		"blurb": "For a hundred years scholars wrote that he does not exist. He has read every one of those papers, from behind.",
+		"color": Color(0.72, 0.85, 0.47), "accent": Color(0.97, 0.94, 0.89),
+		"hp": [640, 103], "mana": [290, 36], "ad": [66, 3.8], "armor": [32, 4.2], "mr": [33, 1.9], "aspd": [0.70, 0.028],
+		"ms": 3.5, "range": 2.0, "hreg": 1.6, "mreg": 1.5,
+		"trick": "Kick, lick, kick. The tongue brings them back to where the hooves are.",
+		"passive": {"id": "rumour", "name": "Does Not Exist", "desc": "After standing still for 2s in the alleys or behind washing, he cannot be seen from further than 2m. The first hero he then hits takes 20% more."},
+		"abilities": [
+			{"name": "Hind Legs", "kind": "cone", "desc": "Turn round and kick. The coat stays on.", "range": 3.6, "angle": 60, "cast": 0.25, "cd": [8, -0.6], "mana": [35, 3], "dmg": [75, 44], "ad": 0.9, "type": "phys", "push": [1.4, 0.25]},
+			{"name": "Forty Centimetres", "kind": "line", "desc": "The tongue. It reaches, it sticks, it pulls.", "range": 6.5, "width": 0.6, "speed": 20, "cast": 0.2, "cd": [13, -1.0], "mana": [50, 0], "dmg": [60, 36], "ad": 0.5, "type": "phys", "push": [-2.8, 0.3]},
+			{"name": "Behind Today's Paper", "kind": "buff", "desc": "Unfold the paper: a shield, and nobody can pick him out until he strikes or 1.5s have passed. What hits a whole place still hits him.", "cast": 0.0, "cd": [16, -1.2], "mana": [50, 0], "shield": [70, 40], "dur": 1.5, "haste": [0.2, 1.5], "veil": true},
+			{"name": "Now You Have Seen Me", "kind": "nova", "desc": "Coat off. The stripes make everybody dizzy, and without it he strikes faster for 5s.", "radius": 5.0, "cast": 0.35, "cd": [100, -14], "mana": [100, 0], "dmg": [150, 95], "ad": 0.9, "type": "phys", "stun": 1.1, "aspd": [0.3, 0.1], "bare": 5.0},
+		]},
 }
 
 const BLINK := {"name": "Shortcut", "kind": "blink", "desc": "There is a door here if you know the family. Instantly appear a short distance away, even in the middle of a cast.", "anytime": true, "range": 4.2, "cd": [240, 0], "mana": [0, 0]}

@@ -264,8 +264,8 @@ func _make_portraits() -> void:
 				m.animate(0.03)
 			m.rotation_degrees.y = -58
 			m.force_update_transform()
-			at = m.transform * (m.sk.get_bone_global_pose(m.id.head).origin + {"ngubu": Vector3(0.18, 0.30, 0), "pelejo": Vector3(0.05, 0.16, 0), "bufeo": Vector3(0.24, 0.21, 0)}.get(key, Vector3(0.03, 0.05, 0)))      # his face sits high above the neck, behind a very large nose
-			c.fov = {"ciuccio": 21.0, "gennaro": 16.0, "pulcinella": 14.0, "munaciello": 15.0, "ngubu": 20.5, "pelejo": 16.5, "bufeo": 19.0}.get(key, 12.5)
+			at = m.transform * (m.sk.get_bone_global_pose(m.id.head).origin + {"ngubu": Vector3(0.18, 0.30, 0), "pelejo": Vector3(0.05, 0.16, 0), "bufeo": Vector3(0.24, 0.21, 0), "kapi": Vector3(0.16, 0.20, 0)}.get(key, Vector3(0.03, 0.05, 0)))      # his face sits high above the neck, behind a very large nose
+			c.fov = {"ciuccio": 21.0, "gennaro": 16.0, "pulcinella": 14.0, "munaciello": 15.0, "ngubu": 20.5, "pelejo": 16.5, "bufeo": 19.0, "kapi": 20.0}.get(key, 12.5)
 		c.position = at + Vector3(0, 0.35, 3.4)
 		c.look_at(at)
 		for t: Array in [[Vector3(-32, 38, 0), 1.9, Color(1.0, 0.90, 0.78)], [Vector3(-12, -140, 0), 2.2, Color(0.50, 0.72, 1.0)], [Vector3(-20, 150, 0), 1.0, Color(1.0, 0.62, 0.36)]]:

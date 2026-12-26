@@ -2,22 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dufroo3d6vc5e"
-path="res://.godot/imported/kapi.webp-d0b25d1f592d332b9ae863b645583e3f.ctex"
+uid="uid://3fjtinj222mx"
+path.bptc="res://.godot/imported/kapi.webp-99e91f1094864d1ad022e66ecf748400.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://art/cast/kapi.webp"
-dest_files=["res://.godot/imported/kapi.webp-d0b25d1f592d332b9ae863b645583e3f.ctex"]
+source_file="res://art/loading/big/kapi.webp"
+dest_files=["res://.godot/imported/kapi.webp-99e91f1094864d1ad022e66ecf748400.bptc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=true
-compress/lossy_quality=0.95
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

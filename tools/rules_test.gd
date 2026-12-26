@@ -26,8 +26,10 @@ func _init() -> void:
 	_ferry()
 	_branch()
 	_puddle()
+	_rumour()
 	_steps()
 	_taxi()
+	_vanish_aboard()
 	_knocked()
 	_wade()
 	_hunt()
@@ -404,6 +406,31 @@ func _knocked() -> void:
 	ok("knocked aside, a hero still arrives", lost.is_empty(), "%d of 60 did not, at %s" % [lost.size(), lost])
 
 ## Get in, steer with the usual order to move, get out by going ashore.
+## Pelejo and Bufeo vanish out of a boat: the boat is free again, and they come down on their feet where the ability says.
+func _vanish_aboard() -> void:
+	for who: String in ["pelejo", "bufeo"]:
+		var w := World.new(7)
+		var me := w.add_hero(who, 0)
+		w.add_hero("gennaro", 1)
+		w.next_wave = INF
+		w.t = World.TAXI_FIRST + 1.0
+		var x: Dictionary = w.taxis[0]
+		w._enter_taxi(x, me)
+		w._steer(x, w.map.taxi_ways[0].sample_baked(14.0))
+		for i in 15:
+			w.step()
+		me.ranks[3] = 1
+		me.mana = me.max_mana
+		var from := me.pos
+		w._fire(me, 3, from + Vector2(6, 0), null)
+		var free: bool = me.inside == me and me.boat < 0 and x.rider == null
+		var to := me.drop_to
+		var stop := w.t + 5.0
+		while me.inside != null and w.t < stop:
+			w.step()
+		ok("%s vanishes out of a boat and lands on his feet" % who, free and me.inside == null and me.boat < 0 and w.map.walkable(me.pos) and me.pos.distance_to(to) < 0.5, "%s, meant %s" % [me.pos, to])
+		w.dispose()
+
 func _taxi() -> void:
 	for line in 2:
 		var side: String = ["north", "south"][line]
@@ -778,4 +805,76 @@ func _dash(n: int) -> void:
 							stuck += 1
 						break
 	ok("a stun during a dash over a wall does not leave the hero in the wall", stuck == 0, "%d of %d" % [stuck, tried])
+	w.dispose()
+
+## Kapi: not to be seen when he stands still off the street, nobody can pick him out behind the paper, and the coat comes off.
+func _rumour() -> void:
+	var w := World.new(7)
+	var me := w.add_hero("kapi", 0)
+	var foe := w.add_hero("gennaro", 1)
+	w.next_wave = INF
+	w.t = 100.0
+	var spot := Vector2.ZERO
+	for i in 40000:
+		var q := Vector2(i % 200, i / 200) * 0.8
+		if q.x < w.map.W - 8 and q.y < w.map.H - 4 and w.map.room(q) > 0.8 and w._off_the_street(q) and w.map.reed_at(q) == 0 and w.map.reed_at(q + Vector2(4, 0)) == 0 and w.map.room(q + Vector2(4, 0)) > 0.8 and w.map.clear_line(q, q + Vector2(4, 0)):
+			spot = q
+			break
+	me.pos = spot
+	foe.pos = spot + Vector2(4, 0)
+	for i in 4:
+		me.ranks[i] = 1
+	me.mana = me.max_mana
+	var look := func(secs: float) -> bool:
+		for i in int(secs / World.DT):
+			w.t += World.DT
+			w._status(me)
+		w._update_vision(1)
+		return w.sees(1, me)
+	var first: bool = look.call(1.0)
+	var later: bool = look.call(1.5)
+	foe.pos = spot + Vector2(1.5, 0)
+	var close: bool = look.call(0.1)
+	foe.pos = spot + Vector2(4, 0)
+	var street := w.map.lane_point(1, 30.0)
+	me.pos = street
+	foe.pos = w.map.settle(street + Vector2(4, 0))
+	var open: bool = look.call(3.0)
+	ok("stands still in the alleys: gone after 2s, unless somebody comes within 2m; never in the street", spot != Vector2.ZERO and first and not later and close and open, str([spot, first, later, close, open]))
+	me.pos = spot
+	foe.pos = spot + Vector2(4, 0)
+	look.call(2.5)
+	var a := w.damage(me, foe, 100.0, "true", {})
+	var b := w.damage(me, foe, 100.0, "true", {})
+	ok("the first hit out of nowhere is worth 20% more, the second is not", is_equal_approx(a / b, 1.2), str([a, b]))
+	w._update_vision(1)
+	look.call(0.1)
+	var before := w.can_target(foe, me)
+	w.cast(me, 2, foe.pos)
+	var during := w.can_target(foe, me)
+	var hp := me.hp + me.shield
+	w.damage(foe, me, 50.0, "true", {})
+	var hurt := me.hp + me.shield < hp
+	w.t += 1.6
+	var after := w.can_target(foe, me)
+	me.paper = w.t + 1.0
+	w._start_attack(me, foe)
+	ok("behind the paper nobody can pick him out, until 1.5s are over or he strikes", before and not during and hurt and after and w.can_target(foe, me), str([before, during, hurt, after]))
+	me.windup_target = null
+	w._status(me)
+	var slow := me.aspd_now
+	w._fire(me, 3, foe.pos, null)
+	w._status(me)
+	var fast := me.aspd_now
+	foe.stun_until = -1.0
+	w._fire(me, 3, foe.pos, null)
+	ok("coat off: everybody near is dizzy, and he strikes 30% faster for 5s", foe.stunned(w.t) and fast > slow * 1.2 and absf(me.bare - w.t - 5.0) < 0.01, "%.2f to %.2f" % [slow, fast])
+	foe.pos = spot + Vector2(4, 0)
+	foe.push = Vector2.ZERO
+	w._fire(me, 1, foe.pos, null)
+	for i in 40:
+		w._update_shots()
+		w._step_shoves()
+		w.t += World.DT
+	ok("the tongue brings them back to the hooves", foe.pos.distance_to(spot) < 2.6, "%.2f m" % foe.pos.distance_to(spot))
 	w.dispose()

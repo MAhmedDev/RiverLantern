@@ -369,7 +369,7 @@ func hostile(a: Unit, b: Unit) -> bool:
 	return a.team != b.team
 
 func can_target(u: Unit, v: Unit) -> bool:
-	return v != null and v.alive and v.team != u.team and (u.team == 2 or sees(u.team, v)) and not protected(v)
+	return v != null and v.alive and v.team != u.team and (u.team == 2 or sees(u.team, v)) and t >= v.paper and not protected(v)
 
 ## Towers fall outside-in: an inner structure is immune until the one before it is gone.
 func protected(s: Unit) -> bool:
@@ -658,6 +658,7 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 	u.recall_end = -1.0
 	if breaks:
 		_cancel_windup(u)
+		u.paper = -1.0
 	u.mana -= u.mana_cost(slot)
 	if slot < 4 and u.passive() == "wet":
 		u.soaked[slot] = u.wet
@@ -917,6 +918,8 @@ func _status(u: Unit) -> void:
 			haste += UNSEEN
 	if u.kind == Unit.Kind.HERO and u.passive() == "wet":
 		u.wet = _is_wet(u)
+	if u.kind == Unit.Kind.HERO and u.passive() == "rumour":
+		_rumour(u)
 	u.ms_now = u.ms * (1.0 + haste) * (1.0 - slow)
 	if u.kind == Unit.Kind.HERO and map.wading(u.pos) and (not calm or _ferried(u)):
 		u.ms_now *= 1.15 if _ferried(u) else GameMap.WADE
@@ -970,6 +973,25 @@ func _is_wet(u: Unit) -> bool:
 		if d.u == u and t < d.until and d.pos.distance_to(u.pos) < PUDDLE_R:
 			return true
 	return false
+
+## Monsieur Kapi stands still, and people stop believing in him. In the street there are too many witnesses.
+const RUMOUR := 2.0
+const RUMOUR_NEAR := 2.0           # whoever comes this close cannot deny him any longer
+const HEARSAY := 1.20
+const AMBUSH := 1.5                # how long after leaving his place he still surprises somebody
+
+func _rumour(u: Unit) -> void:
+	if u.pos.distance_to(u.still_at) > 0.12 or u.windup_target != null or u.casting() or u.dash_left > 0.0 or u.last_combat > u.still_since:
+		u.still_at = u.pos
+		u.still_since = t
+	u.unseen = t - u.still_since >= RUMOUR and _off_the_street(u.pos)
+	if u.unseen:
+		u.ambush = t + AMBUSH
+
+func _off_the_street(p: Vector2) -> bool:
+	if map.reed_at(p) != 0:
+		return true
+	return not map.wading(p) and map.lane_dist(0, p) > 6.0 and map.lane_dist(1, p) > 6.0 and map.lane_dist(2, p) > 6.0
 
 ## Mana a second, as things stand.
 func mana_back(u: Unit) -> float:
@@ -1205,6 +1227,7 @@ func _step_path(u: Unit) -> bool:
 
 func _start_attack(u: Unit, v: Unit) -> void:
 	u.windup_target = v
+	u.paper = -1.0
 	u.windup_end = t + u.windup()
 	u.atk_ready = t + 1.0 / u.aspd_now
 	u.facing = (v.pos - u.pos).normalized()
@@ -1367,6 +1390,9 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 				_add_zone(u, slot, u.pos, a.radius, t + float(a.delay), true, true)
 			else:
 				_burst(u, slot, u.pos, a.radius)
+			if a.has("bare"):                     # the coat is off, and he moves like it
+				u.bare = t + float(a.bare)
+				add_effect(u, Unit.Fx.ASPD, a.bare, Heroes.val(a.aspd, rk), u)
 			if a.has("gone"):                     # the river has collected him; it brings him back
 				_climb(u, u.pos, float(a.gone))
 			if u.toppings[slot].has("seconds"):
@@ -1404,6 +1430,8 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			var dur: float = a.dur
 			if a.has("shield"):
 				add_effect(u, Unit.Fx.SHIELD, dur, Heroes.val(a.shield, rk) + u.max_hp * a.get("shield_hp", 0.0), u)
+			if a.has("veil"):
+				u.paper = t + dur
 			if a.has("haste"):
 				add_effect(u, Unit.Fx.HASTE, a.haste[1], a.haste[0], u)
 			if a.has("aspd"):
@@ -1865,6 +1893,11 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 		if src.kind == Unit.Kind.HERO:
 			if t < src.jinx_until:
 				amount *= 0.88
+			if dst.kind == Unit.Kind.HERO and t < src.ambush:
+				src.ambush = -1.0
+				src.still_since = t
+				amount *= HEARSAY
+				_trick(src, dst, "Who was that?")
 			if src.passive() == "execute" and dst.hp_frac() < 0.45:
 				amount *= 1.14
 			if dst.kind == Unit.Kind.MONSTER and src.role == "alleys" and not info.has("smite"):
@@ -2355,7 +2388,7 @@ func _update_minion(m: Unit) -> void:
 		if t >= m.windup_end:
 			_release_attack(m)
 		return
-	if m.target != null and (not m.target.alive or not sees(m.team, m.target) or m.pos.distance_to(m.target.pos) > 8.5):
+	if m.target != null and (not m.target.alive or not sees(m.team, m.target) or t < m.target.paper or m.pos.distance_to(m.target.pos) > 8.5):
 		m.target = null
 	if t >= m.next_scan:
 		m.next_scan = t + 0.3
@@ -2429,7 +2462,7 @@ func _minion_target(m: Unit) -> Unit:
 			return s
 	bd = 5.5
 	for h in heroes:
-		if h.alive and h.team != m.team and sees(m.team, h):
+		if h.alive and h.team != m.team and sees(m.team, h) and t >= h.paper:
 			var d := m.pos.distance_to(h.pos)
 			if d < bd:
 				bd = d
@@ -2721,7 +2754,7 @@ func _update_structure(s: Unit) -> void:
 			else:
 				_release_attack(s)
 		return
-	if s.target != null and (not s.target.alive or s.target.pos.distance_to(s.pos) > TOWER_RANGE + s.target.radius or not sees(s.team, s.target)):
+	if s.target != null and (not s.target.alive or s.target.pos.distance_to(s.pos) > TOWER_RANGE + s.target.radius or not sees(s.team, s.target) or t < s.target.paper):
 		s.target = null
 		s.heat = 0
 	if s.target == null and t >= s.next_scan:
@@ -2735,7 +2768,7 @@ func _update_structure(s: Unit) -> void:
 					s.target = m
 		if s.target == null:
 			for h in heroes:
-				if h.alive and h.team != s.team and h.inside == null:
+				if h.alive and h.team != s.team and h.inside == null and t >= h.paper:
 					var d := h.pos.distance_to(s.pos)
 					if d < bd:
 						bd = d
@@ -3179,7 +3212,9 @@ func _update_vision(team: int) -> void:
 			if not v.alive or v.team == team:
 				continue
 			var seen := t < v.reveal_until and _near_any(eyes, v.pos, 14.0)
-			if not seen:
+			if not seen and v.unseen:
+				seen = _near_any(eyes, v.pos, RUMOUR_NEAR)
+			elif not seen:
 				seen = point_visible(team, v.pos, eyes)
 			if seen:
 				v.vis_mask |= bit
