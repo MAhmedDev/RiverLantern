@@ -263,7 +263,7 @@ func _tonight() -> void:
 	var c := Vector2(size.x * 0.5, 128)
 	var wide := 940.0
 	skin("panel", Rect2(c.x - wide * 0.5, c.y, wide, 570), Color(1, 1, 1, a))
-	txt(c + Vector2(0, 46), "Tonight", 34, Color(1.0, 0.82, 0.48, a), 1, serif, 7)
+	txt(c + Vector2(0, 46), "Tonight", 34, Color(1.0, 0.78, 0.40, a), 1, serif, 7)
 	for t in 2:
 		txt(c + Vector2(-250 if t == 0 else 250, 46), Game.TEAM[t], 26, Color(Game.TEAM_COLOR[t].lightened(0.15), a), 1, serif, 6)
 	for i in 5:
@@ -303,10 +303,10 @@ func _top() -> void:
 	var c := size.x * 0.5
 	panels.append(Rect2(c - 210, 0, 420, 78))
 	skin("top", Rect2(c - 210, -12, 420, 78))
-	txt(Vector2(c - 74, 24), str(w.team_kills[0]), 25, PAPER, 1, serif)
-	txt(Vector2(c + 74, 24), str(w.team_kills[1]), 25, PAPER, 1, serif)
+	txt(Vector2(c - 72, 25), str(w.team_kills[0]), 29, Color.WHITE, 1, serif, 5)
+	txt(Vector2(c + 72, 25), str(w.team_kills[1]), 29, Color.WHITE, 1, serif, 5)
 	@warning_ignore("integer_division")
-	txt(Vector2(c, 28), "%d:%02d" % [int(w.t) / 60, int(w.t) % 60], 17, Color(0.10, 0.12, 0.24), 1, null, 0)
+	txt(Vector2(c, 28), "%d:%02d" % [int(w.t) / 60, int(w.t) % 60], 19, PAPER, 1, serif, 0)
 	for team in 2:
 		var x := c - 192 if team == 0 else c + 192
 		txt(Vector2(x, 14), "%d ovens out" % w.towers_down[1 - team], 11, PAPER, 0 if team == 0 else 2)
@@ -321,7 +321,7 @@ func _top() -> void:
 		txt(Vector2(c - 48 if team == 0 else c + 48, 54), s.strip_edges(), 12, Color(1.0, 0.86, 0.45), 2 if team == 0 else 0)
 	if game.me:
 		skin("tip", Rect2(8, 6, 150, 44))
-		txt(Vector2(20, 25), "%d / %d / %d" % [game.me.kills, game.me.deaths, game.me.assists], 17)
+		txt(Vector2(20, 25), "%d / %d / %d" % [game.me.kills, game.me.deaths, game.me.assists], 18, PAPER, 0, serif)
 		txt(Vector2(20, 42), "%d minions" % game.me.cs, 12, DIM)
 	if game.settings.get("fps", true):
 		var n := Engine.get_frames_per_second()
@@ -339,10 +339,10 @@ func _team() -> void:
 		panels.append(Rect2(7, y - 3, 60, 66))
 		_face(r, h, not h.alive)
 		if not h.alive:
-			txt(r.get_center() + Vector2(0, 8), str(ceili(h.respawn_at - w.t)), 22, Color(1.0, 0.75, 0.65), 1)
-		dot(r.end - Vector2(5, 7), 9.5, Color(1.0, 0.85, 0.5))
-		dot(r.end - Vector2(5, 7), 8.2, Color(0.05, 0.10, 0.24))
-		txt(r.end - Vector2(5, 3), str(h.level), 12, PAPER, 1, null, 0)
+			txt(r.get_center() + Vector2(0, 8), str(ceili(h.respawn_at - w.t)), 23, Color(1.0, 0.80, 0.70), 1, serif, 5)
+		dot(r.end - Vector2(5, 7), 10.0, Color(0.03, 0.05, 0.11))
+		dot(r.end - Vector2(5, 7), 8.6, Color(0.20, 0.27, 0.48))
+		txt(r.end - Vector2(5, 3), str(h.level), 12, PAPER, 1, serif, 0)
 		slab(Rect2(10, y + 49, 50, 14), Color(0.03, 0.06, 0.14, 0.9), Color.TRANSPARENT, 0.0, 4.0)
 		bar(Rect2(12, y + 51, 46, 6), h.hp_frac() if h.alive else 0.0, Color(0.30, 0.78, 0.35) if h.hp_frac() > 0.35 else Color(0.95, 0.45, 0.25))
 		bar(Rect2(12, y + 58, 46, 3), h.mana / maxf(1.0, h.max_mana) if h.alive else 0.0, Color(0.28, 0.48, 0.95))
@@ -366,12 +366,12 @@ func _feed() -> void:
 	for f in feed:
 		var a := clampf(7.0 - f.t, 0, 1)
 		var x := size.x - 190.0
-		slab(Rect2(x, y, 180, 32), Color(0.03, 0.07, 0.17, snappedf(0.75 * a, 0.05)), Color(BRASS, snappedf(0.5 * a, 0.05)), 1.0, 16.0)
+		slab(Rect2(x, y, 180, 32), Color(0.05, 0.08, 0.17, snappedf(0.88 * a, 0.05)), Color(Color(0.42, 0.52, 0.80), snappedf(0.6 * a, 0.05)), 1.0, 10.0)
 		if f.u:
 			_face(Rect2(x + 4, y + 2, 28, 28), f.u)
 		else:
 			txt(Vector2(x + 6, y + 21), "Oven" if f.by and f.by.kind == Unit.Kind.TOWER else "The city", 13)
-		txt(Vector2(x + 90, y + 21), "felled" + ("  +%d" % f.n if f.n > 0 else ""), 13, Color(1, 0.85, 0.6, a), 1)
+		txt(Vector2(x + 90, y + 21), "felled" + ("  +%d" % f.n if f.n > 0 else ""), 14, Color(BRASS, a), 1, serif)
 		_face(Rect2(x + 148, y + 2, 28, 28), f.v, true)
 		y += 36.0
 
@@ -402,10 +402,10 @@ func _dock() -> void:
 	round_face(pc, 47, portraits.get(u.key), hc.darkened(0.25), Color.TRANSPARENT, Color.WHITE if u.alive else Color(0.4, 0.4, 0.45))
 	skin("medal", Rect2(pc - Vector2(66, 66), Vector2(132, 132)))
 	var grown := u.xp / w.xp_needed(u.level) if u.level < World.MAX_LEVEL else 1.0
-	draw_arc(pc, 45.5, PI * 0.5, PI * 0.5 + TAU * grown, 40, Color(0.80, 0.62, 1.0), 3.0, true)
-	dot(pc + Vector2(44, 44), 17, Color(1.0, 0.83, 0.45))
-	dot(pc + Vector2(44, 44), 14.5, Color(0.04, 0.12, 0.32))
-	txt(pc + Vector2(44, 50), str(u.level), 16, PAPER, 1)
+	draw_arc(pc, 45.5, PI * 0.5, PI * 0.5 + TAU * grown, 40, AQUA, 4.0, true)
+	dot(pc + Vector2(44, 44), 18.5, Color(0.03, 0.05, 0.11))
+	dot(pc + Vector2(44, 44), 16.5, Color(0.93, 0.26, 0.17))
+	txt(pc + Vector2(44, 50.5), str(u.level), 18, Color.WHITE, 1, serif)
 	# stats
 	var st := [["ad", "%d" % roundi(u.ad)], ["armor", "%d" % roundi(u.armor)], ["aspd", "%.2f" % u.aspd_now], ["ap", "%d" % roundi(u.ap)], ["mr", "%d" % roundi(u.mr)], ["ms", "%d" % roundi(u.ms_now * 100)], ["crit", "%d%%" % roundi(u.crit * 100)], ["haste", "%d" % roundi(u.haste)], ["ls", "%d%%" % roundi(u.lifesteal * 100)]]
 	for i in 9:
@@ -413,7 +413,7 @@ func _dock() -> void:
 		var q := r.position + Vector2(108 + (i / 3) * 49, 32 + (i % 3) * 27)
 		var ok_: bool = i < 6 or not str(st[i][1]).begins_with("0")
 		sign_(Rect2(q + Vector2(0, -12), Vector2(14, 14)), st[i][0], Color.TRANSPARENT if ok_ else Color(0.4, 0.46, 0.6))
-		txt(q + Vector2(17, 0), st[i][1], 12, PAPER if ok_ else Color(0.5, 0.55, 0.66), 0, null, 0)
+		txt(q + Vector2(18, 0), st[i][1], 13, PAPER if ok_ else Color(0.45, 0.51, 0.66), 0, serif, 0)
 	var over_stats := Rect2(r.position + Vector2(102, 14), Vector2(146, 90))
 	if over_stats.has_point(mouse()):
 		var many := ""
@@ -437,12 +437,12 @@ func _dock() -> void:
 			draw_rect(br, Color(0.1, 0.2, 0.6, 0.45))
 		if left > 0.0 and learned:
 			_sweep(br, left / u.cd_max[i])
-			txt(br.get_center() + Vector2(0, 7), ("%d" % ceili(left)) if left > 1.0 else "%.1f" % left, 19, Color.WHITE, 1)
+			txt(br.get_center() + Vector2(0, 7), ("%d" % ceili(left)) if left > 1.0 else "%.1f" % left, 23 if i < 4 else 17, Color.WHITE, 1, serif, 6)
 		edge(br, Color(1.7, 1.7, 1.7) if u.next_slot == i else (Color.WHITE if ok else Color(0.5, 0.55, 0.7)))   # white: pressed early, about to happen
-		txt(br.position + Vector2(6, 15), names[i], 12, PAPER)
+		_cap(br.position + Vector2(-3, -4), names[i])
 		if i < 4:
 			for k in (3 if i == 3 else 5):
-				dot(br.position + Vector2(s * 0.5 + (k - (1.0 if i == 3 else 2.0)) * 10.0, s + 7), 3.0, Color(1.0, 0.82, 0.4) if k < u.ranks[i] else Color(0.16, 0.24, 0.42))
+				draw_rect(Rect2(br.position + Vector2(s * 0.5 + (k - (1.5 if i == 3 else 2.5)) * 11.0 + 1.0, s + 5), Vector2(9, 4)), BRASS if k < u.ranks[i] else Color(0.17, 0.23, 0.42))
 			if u.can_rank(i):
 				var up := Rect2(br.position + Vector2(s * 0.5 - 14, -54 - absf(sin(clock * 4.0)) * 3.0), Vector2(28, 26))
 				panels.append(up)
@@ -461,13 +461,13 @@ func _dock() -> void:
 		if nx < hb.end.x - 2.0:
 			draw_line(Vector2(nx, hb.position.y), Vector2(nx, hb.position.y + hb.size.y * 0.45), Color(0, 0, 0, 0.45), 1.0)
 	skin("tube", hb.grow(2))
-	txt(hb.get_center() + Vector2(0, 5), "%d / %d" % [u.hp, u.max_hp], 12, Color.WHITE, 1)
+	txt(hb.get_center() + Vector2(0, 5), "%d / %d" % [u.hp, u.max_hp], 13, Color.WHITE, 1, serif, 4)
 	if u.hp < u.max_hp and u.alive:
 		txt(Vector2(hb.end.x - 5, hb.end.y - 3), "+%.1f" % u.hreg, 11, Color(0.80, 1.0, 0.80, 0.9), 2)
 	var mb := Rect2(hb.position + Vector2(0, 19), Vector2(338, 11))
 	bar(mb, u.mana / u.max_mana, Color(0.28, 0.48, 0.95))
 	skin("tube", mb.grow(2))
-	txt(mb.get_center() + Vector2(0, 4), "%d / %d" % [u.mana, u.max_mana], 10, Color.WHITE, 1)
+	txt(mb.get_center() + Vector2(0, 4), "%d / %d" % [u.mana, u.max_mana], 11, Color.WHITE, 1, serif, 3)
 	if u.mana < u.max_mana and u.alive:
 		txt(Vector2(mb.end.x - 5, mb.end.y - 2), "+%.1f" % u.mreg, 10, Color(0.80, 0.90, 1.0, 0.9), 2)
 	# items and gold

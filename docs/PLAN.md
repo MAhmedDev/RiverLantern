@@ -1,10 +1,10 @@
 # Plan and progress
 
-Autonomous work on branch `squeeze-limit`. This file is the source of truth between sessions.
+Autonomous work, now on branch `three-rivers` (before: `squeeze-limit`, `web`). This file is the source of truth between sessions.
 
 ## Rules
 
-- Commit to the local `squeeze-limit` branch after each tested piece of work. No pushing (see below).
+- Commit to the local `three-rivers` branch after each tested piece of work. No pushing (see below).
 - Before a commit: `tools/test.sh` says ALL GOOD (about a minute).
 - Unclear choice: pick the sensible option, write it under Decisions, move on.
 - Stuck after about three attempts: write it under Parked, take the next task.
@@ -21,6 +21,30 @@ Autonomous work on branch `squeeze-limit`. This file is the source of truth betw
 - [x] 2. Naples: map, characters, items, monsters, gameplay, sound, interface
 - [x] 3. Major bugs and performance again
 - [ ] 4. Own ideas; better and better models
+
+## Three rivers (from 26 December 2026, branch `three-rivers`)
+
+The user's list, worked through on its own in a loop. They let me decide looks, names, stories and jokes; every choice is logged here, they veto afterwards. Local commits only, no push. Pause at 90% of the session limit.
+
+- [x] 1. A much better logo, the same on the title and the loading screen
+- [x] 2. HUD: more modern, better (first round; icons follow with 4)
+- [ ] 3. Every hero unique in face, hands and pose, no needless open arms. **Ciuccio and Munaciello stay exactly as they are** (look, poses, movements)
+- [ ] 3b. Fifteen more heroes, **designs only** (drawing and abilities, `docs/cast/`), no models: the user decides later how they are built. Hero selection modern, easy to move through, ready for 30
+- [ ] 4. Skills, items, progression reworked; ability icons modern and better
+- [ ] 5. Movement that feels like steering a character: quick to answer, crisp, with weight
+- [ ] 6. Iquitos (Peru), a map with its own lanes, river and shortcuts
+- [ ] 7. Kinshasa (DRC, on the Congo River), the same
+- [ ] 8. Heroes belong to a city, everybody can play everywhere; the map is chosen before the match
+- [ ] 9. Own ideas
+
+Choices made on the way:
+
+- The third city is Kinshasa: a river city like Naples' bay and Iquitos, which suits the title.
+- **Logo** (`tools/make_logo.sh`): RIVER stands in water, RIVALS glows like an oven, a river winds between them, a green and a red steamer head for each other. The letters are drawn by us, no font. One file for title and loading screen, and an R for the window icon. The old sentence under the title is gone.
+- **Our own typeface** (`tools/make_font.sh`, `art/rivals.ttf`) for names, headings and numbers, in the logo's manner; running text stays in the plain font. The newspaper keeps its old-fashioned letters (`Ui.press`).
+- **Interface** (`tools/make_skins.sh`): dark blue, ink edges and a raised lip as in the logo, instead of enamel, brass and painted tiles. The Blender tools for the old parts are gone (in the history before this).
+- **Choice of heroes**: one column for each place in the team with room for six, so 30 fit. Arrows, mouse wheel and arrow keys walk through them, Enter plays. How the match is played is one row of keys below. Places have names that fit any city (`Heroes.TRADES`): Top, Alleys, Middle, Carry, Support.
+- `tools/look_menu.gd keep=<folder>` shows the title in 4 s, `tools/look_wall.gd` the loading screen. Before and after pictures of this branch: `review/three/`.
 
 ## Decisions
 

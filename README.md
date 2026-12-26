@@ -109,7 +109,7 @@ To look at any model without the engine:
 
     uv run --no-project --with numpy --with pillow python tools/preview.py out.png full|face key [key ...]
 
-Textures and sound: `tools/make_textures.py`, `tools/build_icons.sh` (items and abilities, modelled and rendered in Blender), `tools/build_ui.sh` (the frames, plates and tiles of the interface, also Blender), `tools/make_icons.py` (the drawings the icons start from, hand signs and stat signs), `tools/make_chalk.py` (drawings and covers on the streets), `tools/make_audio.py`.
+Textures and sound: `tools/make_textures.py`, `tools/build_icons.sh` (items and abilities, modelled and rendered in Blender), `tools/make_skins.sh` (panels, buttons and frames of the interface), `tools/make_font.sh` (our own letters), `tools/make_logo.sh` (logo and window icon), `tools/make_icons.py` (the drawings the icons start from, hand signs and stat signs), `tools/make_chalk.py` (drawings and covers on the streets), `tools/make_audio.py`.
 
 Music, hero sounds and city ambience were generated with OpenAI's Sound tool from our own written descriptions, then cleaned, balanced and cut into takes by `tools/pack_clips.py`. A few small sounds (steps, cloth, cups, the corner musicians) are synthesised. `tools/sound_test.gd` reports what is heard in a stretch of a match.
 

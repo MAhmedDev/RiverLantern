@@ -207,7 +207,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 # ---------------------------------------------------------------- portraits
 
 func _make_portraits() -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or opts.has("bare"):
+		faces = 1.0
 		return
 	var all: Array = Heroes.DB.keys() + Dens.KINDS + World.FOOD.values() + ["coatman"]
 	for key: String in all:

@@ -1,19 +1,22 @@
 class_name Ui extends Control
 ## Small immediate-mode drawing kit shared by the menu and the in-match HUD.
-const INK := Color(0.07, 0.07, 0.11, 0.92)
-const PAPER := Color(0.93, 0.88, 0.77)
-const BRASS := Color(0.80, 0.60, 0.30)
-const DIM := Color(0.62, 0.60, 0.58)
+const INK := Color(0.06, 0.09, 0.18, 0.95)
+const PAPER := Color(0.97, 0.94, 0.86)
+const BRASS := Color(1.0, 0.70, 0.30)        # the ember of the logo: headings and whatever counts
+const DIM := Color(0.60, 0.65, 0.78)
+const AQUA := Color(0.35, 0.86, 0.84)         # and its water
+static var HEAD: FontFile = load("res://art/rivals.ttf")      # our own letters, tools/make_font.sh
 const ABILITIES := preload("res://art/abilities.png")
 const ITEMS := preload("res://art/items.png")
-## Wood, tiles and brass, modelled by tools/build_ui.sh. name -> [picture, empty rim around it, width of its border], in pixels of the screen; the pictures are twice as fine.
+## Drawn by tools/make_skins.sh. name -> [picture, empty rim around it, width of its border], in pixels of the screen; the pictures are twice as fine.
 const SKINS := {
 	"panel": [preload("res://art/ui/panel.png"), 10, 30], "tip": [preload("res://art/ui/tip.png"), 10, 14], "off": [preload("res://art/ui/button_off.png"), 4, 13], "hot": [preload("res://art/ui/button_hot.png"), 4, 13],
 	"on": [preload("res://art/ui/button_on.png"), 4, 13], "tube": [preload("res://art/ui/tube.png"), 2, 8], "slot": [preload("res://art/ui/slot.png"), 4, 0], "empty": [preload("res://art/ui/empty.png"), 4, 0], "medal": [preload("res://art/ui/medal.png"), 10, 0],
-	"ring": [preload("res://art/ui/ring.png"), 4, 0], "dock": [preload("res://art/ui/dock.png"), 10, 0], "top": [preload("res://art/ui/top.png"), 10, 0], "map": [preload("res://art/ui/map.png"), 10, 0], "arch": [preload("res://art/ui/arch.png"), 10, 0], "arch_on": [preload("res://art/ui/arch_on.png"), 10, 0]}
+	"ring": [preload("res://art/ui/ring.png"), 4, 0], "dock": [preload("res://art/ui/dock.png"), 10, 0], "top": [preload("res://art/ui/top.png"), 10, 0], "map": [preload("res://art/ui/map.png"), 10, 0], "card": [preload("res://art/ui/card.png"), 6, 0]}
 const AWNING := preload("res://art/ui/awning.png")
 var font: Font
-var serif: SystemFont
+var serif: Font               # headings, names, numbers
+var press: SystemFont         # the newspaper
 var buttons: Array[Dictionary] = []
 var panels: Array[Rect2] = []
 var tip: Dictionary = {}
@@ -24,9 +27,12 @@ static var noted: Array[Array] = []   # [who draws, rectangle, text, panel it st
 
 func _init() -> void:
 	font = ThemeDB.fallback_font
-	serif = SystemFont.new()
-	serif.font_names = PackedStringArray(["Noto Serif", "DejaVu Serif", "Liberation Serif", "serif"])
-	serif.font_weight = 700
+	if HEAD.fallbacks.is_empty():
+		HEAD.fallbacks = [font]          # signs our letters lack
+	serif = HEAD
+	press = SystemFont.new()
+	press.font_names = PackedStringArray(["Noto Serif", "DejaVu Serif", "Liberation Serif", "serif"])
+	press.font_weight = 700
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -169,7 +175,7 @@ func panel(r: Rect2, c := INK, _border := BRASS, block := true) -> void:
 func card(r: Rect2) -> void:
 	if spying:
 		frames.append(r)
-	slab(r, Color(0.16, 0.12, 0.10), Color(BRASS, 0.6), 1.0)
+	slab(r, Color(0.05, 0.08, 0.17), Color(0.30, 0.38, 0.62), 1.0)
 
 static var _hoop: ImageTexture
 static var _round: Dictionary = {}
@@ -217,17 +223,23 @@ func bar(r: Rect2, f: float, c: Color, back := Color(0.05, 0.05, 0.08, 0.85)) ->
 	var w := r.size.x * clampf(f, 0, 1)
 	draw_rect(r, back)
 	draw_rect(Rect2(r.position, Vector2(w, r.size.y)), c)
-	draw_rect(Rect2(r.position, Vector2(w, r.size.y * 0.45)), Color(1, 1, 1, 0.20))
-	draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.78), Vector2(w, r.size.y * 0.22)), Color(0, 0, 0, 0.16))
+	draw_rect(Rect2(r.position, Vector2(w, r.size.y * 0.38)), Color(1, 1, 1, 0.24))
+	draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.72), Vector2(w, r.size.y * 0.28)), Color(0, 0, 0, 0.20))
 
 func button(r: Rect2, label: String, cb: Callable, on := false, size_ := 15, enabled := true) -> void:
 	var under := r.has_point(mouse()) and enabled
 	if spying:
 		frames.append(r)
 	skin("on" if on else ("hot" if under else "off"), r, Color(1.18, 1.12, 1.05) if on and under else (Color.WHITE if enabled else Color(0.7, 0.7, 0.72)), clampf(r.size.y / 34.0, 0.6, 1.5))
-	txt(r.get_center() + Vector2(0, size_ * 0.36), label, size_, PAPER if enabled else DIM, 1)
+	txt(r.get_center() + Vector2(0, size_ * 0.36 - r.size.y * 0.035), label, size_, PAPER if enabled else DIM, 1, serif if size_ >= 13 else null)
 	if enabled:
 		buttons.append({"rect": r, "cb": cb})
+
+## The cap of a key, as a small label on a corner.
+func _cap(p: Vector2, s: String) -> void:
+	var w := maxf(18.0, serif.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 9.0)
+	slab(Rect2(p, Vector2(w, 18)), Color(0.93, 0.95, 1.0), Color(0.03, 0.05, 0.12), 1.5, 5.0)
+	txt(p + Vector2(w * 0.5, 14), s, 13, Color(0.06, 0.09, 0.20), 1, serif, 0)
 
 func hot(r: Rect2, cb: Callable, right := Callable()) -> void:
 	buttons.append({"rect": r, "cb": cb, "right": right})

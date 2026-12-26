@@ -184,7 +184,7 @@ func draw(ui: Ui, p: Vector2, number: int, late: String) -> void:
 	for i in 3:                           # where it was folded
 		ui.draw_rect(Rect2(p + Vector2(0, 398 + i), Vector2(800, 1)), Color(0.3, 0.2, 0.1, [0.05, 0.13, 0.04][i]))
 	ui.draw_polygon(PackedVector2Array([p, p + Vector2(800, 0), p + Vector2(800, 399), p + Vector2(0, 399)]), PackedColorArray([Color(1, 1, 1, 0.10), Color(1, 1, 1, 0.04), Color(0.4, 0.25, 0.1, 0.10), Color(0.4, 0.25, 0.1, 0.05)]))
-	ui.txt(p + Vector2(400, 61), NAME, 46, INK, 1, ui.serif, 0)
+	ui.txt(p + Vector2(400, 61), NAME, 46, INK, 1, ui.press, 0)
 	ui.txt(p + Vector2(24, 34), "One coffee", 12, FAINT, 0, null, 0)
 	ui.txt(p + Vector2(24, 50), "Two if you read it here", 11, FAINT, 0, null, 0)
 	ui.txt(p + Vector2(776, 34), "Late edition", 12, FAINT, 2, null, 0)
@@ -193,7 +193,7 @@ func draw(ui: Ui, p: Vector2, number: int, late: String) -> void:
 	var d := Time.get_date_dict_from_system()
 	ui.txt(p + Vector2(400, 92), "Naples, %s %d %s" % [["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.weekday], d.day, ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d.month - 1]], 12, FAINT, 1, null, 0)
 	_rule(ui, p, 99, 1.5)
-	ui.txt(p + Vector2(400, 150), page.head, _fit(ui, page.head, 752, 48, ui.serif), INK, 1, ui.serif, 0)
+	ui.txt(p + Vector2(400, 150), page.head, _fit(ui, page.head, 752, 48, ui.press), INK, 1, ui.press, 0)
 	ui.txt(p + Vector2(400, 178), page.sub, _fit(ui, page.sub, 752, 16, ui.font), FAINT, 1, null, 0)
 	var pic := Rect2(p + Vector2(24, 194), Vector2(470, 290))
 	ui.draw_rect(pic, Color(0.55, 0.50, 0.43))
@@ -209,7 +209,7 @@ func draw(ui: Ui, p: Vector2, number: int, late: String) -> void:
 		var q := p + Vector2(24 + i * 256, 538)
 		if i > 0:
 			ui.draw_rect(Rect2(q + Vector2(-9, -14), Vector2(1.5, 104)), Color(INK, 0.4))
-		ui.txt(q, page.stories[i][0], _fit(ui, page.stories[i][0], 236, 18, ui.serif), INK, 0, ui.serif, 0)
+		ui.txt(q, page.stories[i][0], _fit(ui, page.stories[i][0], 236, 18, ui.press), INK, 0, ui.press, 0)
 		ui.wrap_text(q + Vector2(0, 21), page.stories[i][1], 236, 13, INK)
 	_rule(ui, p, 640, 1.5)
 	_evening(ui, Rect2(p + Vector2(24, 668), Vector2(752, 76)))
@@ -227,7 +227,7 @@ func _fit(_ui: Ui, s: String, width: float, big: int, f: Font) -> int:
 
 ## Whose purses were fuller, minute by minute, and when each oven went out.
 func _evening(ui: Ui, r: Rect2) -> void:
-	ui.txt(r.position + Vector2(0, -10), "How the evening went", 13, INK, 0, ui.serif, 0)
+	ui.txt(r.position + Vector2(0, -10), "How the evening went", 13, INK, 0, ui.press, 0)
 	var most := 0.0
 	for d in purse:
 		most = maxf(most, absf(d))

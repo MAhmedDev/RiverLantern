@@ -44,7 +44,8 @@ var next_look := 1.0
 static func fetch(tree: SceneTree, middle: String) -> void:
 	if heads.is_empty():
 		heads = JSON.parse_string(FileAccess.get_file_as_string("res://art/loading/heads.json"))
-	await _bring(tree, ["title", "slice"])
+	pics.title = Menu.LOGO
+	await _bring(tree, ["slice"])
 	for k: String in [middle] + cast(middle):
 		await want(tree, k)
 	await _sharpen(tree, middle)
@@ -224,10 +225,10 @@ func _draw() -> void:
 	if pics.has("title"):
 		var pic: Texture2D = pics.title
 		var f := _ease((t - 0.75) / 0.5)
-		var w := 660.0 * k * (1.0 + 0.35 * (1.0 - f))
+		var w := 500.0 * k * (1.0 + 0.35 * (1.0 - f))
 		var s := Vector2(w, w * pic.get_height() / pic.get_width())
 		if f > 0.0:
-			draw_texture_rect(pic, Rect2(Vector2(716.0 * sx, 806.0 * sy) - s * 0.5, s), false, Color(1, 1, 1, minf(1.0, f * 1.5) * (1.0 - smoothstep(0.0, 0.25, t - gone))))
+			draw_texture_rect(pic, Rect2(Vector2(716.0 * sx, 776.0 * sy) - s * 0.5, s), false, Color(1, 1, 1, minf(1.0, f * 1.5) * (1.0 - smoothstep(0.0, 0.25, t - gone))))
 
 ## How far it is: a Margherita that comes together slice by slice.
 func _counter(r: Rect2, k: float) -> void:
@@ -245,4 +246,4 @@ func _counter(r: Rect2, k: float) -> void:
 			draw_set_transform(at, (i + 0.5) * TAU / 8.0, Vector2.ONE * z * (1.0 + 0.5 * (1.0 - f)))
 			draw_texture(pic, Vector2(-pic.get_width() * 0.5, -pic.get_height() * 0.945), Color(1, 1, 1, f))
 	draw_set_transform(Vector2.ZERO)
-	txt(Vector2(at.x, at.y + 106.0 * k), "%d %%" % roundi(shown * 100.0), int(24 * k), Color(1.0, 0.93, 0.78), 1, font, 0)
+	txt(Vector2(at.x, at.y + 106.0 * k), "%d%%" % roundi(shown * 100.0), int(30 * k), Color(1.0, 0.93, 0.78), 1, serif, 0)

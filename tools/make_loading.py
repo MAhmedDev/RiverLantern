@@ -187,16 +187,6 @@ def poster(rgb, a, wide, drop=0):
     for i in range(0, drop, 2): out = np.maximum(out, cv2.warpAffine(r, np.float32([[1, 0, i * 0.7], [0, 1, i]]), a.shape[::-1]))
     return np.dstack([rgb * a[..., None] + INK * (1 - a[..., None]), out * 255])
 
-def lettering(text, font):
-    from PIL import Image, ImageDraw, ImageFont
-    f = ImageFont.truetype(font, 520); w = int(f.getlength(text)); m = Image.new("L", (w + 700, 900)); d = ImageDraw.Draw(m); x = 260
-    for i, ch in enumerate(text):          # the two capitals stand taller, everything a little tighter
-        g = ImageFont.truetype(font, 640 if ch.isupper() else 520); d.text((x, 690), ch, 255, font=g, anchor="ls", stroke_width=9, stroke_fill=255); x += g.getlength(ch) * 0.95
-    a = np.asarray(m).astype(np.float32) / 255; h, w = a.shape; a = cv2.warpAffine(a, np.float32([[1, -0.10, 80], [-0.045, 1, 40]]), (w, h))
-    y = np.linspace(0, 1, h)[:, None]; t = smooth(y + 0.03 * np.sin(np.arange(w) / 90.0)[None], 0.545, 0.55)[..., None]          # cream above, tomato below, as if dipped
-    im = poster(np.array([196, 236, 252], np.float32) * (1 - t) + np.array([52, 84, 236], np.float32) * t, a, 22, 46)
-    ys, xs = np.where(im[..., 3] > 8); return im[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-
 def slice_():
     """An eighth of a Margherita, its tip in the middle of the lower edge, pointing down."""
     n = 1200; yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); x = xx - n / 2; y = n - 70 - yy; r = np.hypot(x, y); th = np.arctan2(x, y); rng = np.random.default_rng(5)
@@ -212,4 +202,4 @@ def slice_():
     return poster(im, a.astype(np.float32), 16)
 
 if WHAT in ("all", "extras"):
-    save(f"{OUT}/title.webp", small(lettering("RiverRivals", "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"), 1.7)); save(f"{OUT}/slice.webp", small(slice_(), 3))
+    save(f"{OUT}/slice.webp", small(slice_(), 3))

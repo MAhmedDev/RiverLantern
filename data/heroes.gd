@@ -25,6 +25,7 @@ class_name Heroes extends RefCounted
 
 const ROLES := ["steps", "alleys", "mid", "carry", "support"]
 const ROLE_NAMES := {"steps": "The Hundred Steps", "alleys": "The Alleys", "mid": "Spaccanapoli", "carry": "The Seafront - Carry", "support": "The Seafront - Support"}
+const TRADES := {"steps": "Top", "alleys": "Alleys", "mid": "Middle", "carry": "Carry", "support": "Support"}      # the same places in any city
 const ROLE_LANE := {"steps": 0, "mid": 1, "carry": 2, "support": 2, "alleys": -1}
 
 const DB := {
