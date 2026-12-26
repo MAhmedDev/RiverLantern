@@ -280,7 +280,7 @@ func _make_arms() -> void:
 
 ## Joints that no pose moves are cloth, hair, straps and tails: found by following the bones, so new ones need no code.
 func _make_chains() -> void:
-	var known := ["root", "hips", "spine", "spine2", "chest", "neck", "neck2", "head", "jaw", "prop", "prop_l", "grip", "float", "skirt_f", "skirt_b", "skirt_r", "skirt_l"]
+	var known := (["hair"] if key == "bufeo" else []) + ["root", "hips", "spine", "spine2", "chest", "neck", "neck2", "head", "jaw", "prop", "prop_l", "grip", "float", "skirt_f", "skirt_b", "skirt_r", "skirt_l"]
 	var limb := RegEx.create_from_string("^(clav|arm|armtwist|fore|foretwist|hand|leg|legtwist|shin|foot|toe|eye|lid|brow|thumb\\d|index\\d|middle\\d|ring\\d|pinky\\d)_[rl]$")
 	var loose := func(n: String) -> bool: return not known.has(n) and limb.search(n) == null and not n.begins_with("shard") and not n.begins_with("page")
 	for n: String in id:
@@ -1544,6 +1544,10 @@ func _face_and_eyes(dt: float) -> void:
 		face[n] = lerpf(face[n], goal[n], k)
 	if key == "pelejo":
 		sk.set_bone_pose_scale(id.fore_l, Vector3.ONE * (0.02 if reaching else 1.0))
+	if key == "bufeo":               # the hat goes up a finger wide, and once, very briefly, a hand wide
+		var tip := cst_w * _ease(0.0, cast_len * 0.8, cast_t) * (1.0 - _ease(cast_len + 0.05, cast_len + 0.26, cast_t)) * (1.0 if cast_slot == 1 else 0.0)
+		var h: int = id.hair
+		sk.set_bone_pose_position(h, sk.get_bone_rest(h).origin + sk.get_bone_global_rest(sk.get_bone_parent(h)).basis.orthonormalized().inverse() * Vector3(-0.05, 0.24, 0.0) * tip)
 	if key == "ngubu":               # a yawn as wide as a car door, and a mouth that is sometimes full
 		gulp += dt
 		var yawn := cst_w * _ease(0.0, cast_len * 0.7, cast_t) * (1.0 - _ease(cast_len, cast_len + 0.09, cast_t)) if cast_slot == 0 else 0.0
@@ -1623,5 +1627,5 @@ func _beast(dt: float) -> void:
 	if channeling:
 		_add("neck", 0, 0, 18.0)
 	_add("prop", 0, 0, -10.0 * cl - 12.0 * load_)
-	_add("hair", 0, 0, _spring("moss", -speed * 5.0 + sin(clock * 2.0) * 4.0, dt, 50.0, 4.0))
+	_add("hair", 0, 0, _spring("moss", -speed * 5.0 + sin(clock * 2.0) * 4.0, dt, 50.0, 4.0) * (0.12 if key == "bufeo" else 1.0))
 	_add("skirt_b", sin(clock * 2.3) * 12.0 + bank, 0, _spring("tail", -speed * 5.0 - 30.0 * load_, dt, 60.0, 5.0))

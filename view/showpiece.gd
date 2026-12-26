@@ -2,7 +2,7 @@ class_name Showpiece extends Node3D
 ## The prop of a great moment: a chandelier or a rocket that comes down where the blow will land, a hoof, a drum that is struck once.
 ## It starts with the warning circle and strikes exactly when the circle is full, so it also tells you how long you have.
 const OF := {"fiammetta": "chandelier", "gaetano": "p_rocket", "ciuccio": "hoof", "pulcinella": "drum",
-	"totonno": "piano", "assunta": "horn", "sasa": "p_lemon", "munaciello": "haunt", "pelejo": "p_parcel"}
+	"totonno": "piano", "assunta": "horn", "sasa": "p_lemon", "munaciello": "haunt", "pelejo": "p_parcel", "bufeo": "p_spout"}
 const CROSSING := ["", "lights", "glove", "lights"]      # what Signal puts up, by ability
 var game: MatchView
 var zone: Zone
@@ -13,7 +13,7 @@ var struck := -1.0
 var lamps: Array[MeshInstance3D] = []
 
 static func fits(z: Zone) -> bool:
-	return z.src.key == "signal" and z.slot > 0 or z.slot == 3 and OF.has(z.src.key) and z.src.key != "pelejo" or z.src.key == "pelejo" and z.slot == 2 or z.src.key == "mimi" and z.slot == 1
+	return z.src.key == "signal" and z.slot > 0 or z.slot == 3 and OF.has(z.src.key) and not z.src.key in ["pelejo", "bufeo"] or z.src.key == "pelejo" and z.slot == 2 or z.src.key == "bufeo" and z.slot == 1 or z.src.key == "mimi" and z.slot == 1
 
 func _ready() -> void:
 	key = zone.src.key
@@ -76,6 +76,13 @@ func _process(_dt: float) -> void:
 			var shake := smoothstep(0.2, 1.0, u) * absf(sin(u * u * 26.0))
 			prop.rotation = Vector3(0.16 * shake * sin(now * 47.0), 0.5 + 5.0 * (1.0 - f), 0.16 * shake * sin(now * 53.0))
 			prop.visible = after < 0.0
+		"bufeo":                            # it bubbles, and then there is a fountain where there was none
+			var jet := maxf(0.0, sin(clampf(after / 0.55, 0.0, 1.0) * PI)) if after >= 0.0 else 0.0
+			var foot := 0.55 + 0.75 * pow(jet, 0.5) if after >= 0.0 else 0.35 + 0.35 * u
+			prop.scale = Vector3(foot, 0.04 + 0.07 * u * absf(sin(now * 17.0)) + 1.35 * pow(jet, 0.6), foot)
+			prop.position.y = 0.02
+			prop.rotation.y = now * 3.0
+			prop.visible = after < 0.55
 		"mimi":
 			prop.scale = Vector3.ONE * 1.5
 			prop.position.y = lerpf(8.0, 0.0, u * u)
@@ -144,6 +151,8 @@ func _strike() -> void:
 		"pelejo":
 			game.fx.scraps(zone.pos, "cardboard", 26, 6.5, 0.8)
 			game.fx.dust(zone.pos, zone.radius * 0.8)
+		"bufeo":
+			game.fx.scraps(zone.pos, "ngubu", 30, 7.5, 0.8)
 		"mimi":
 			game.fx.scraps(zone.pos, "clay", 18, 5.5, 0.6)
 			game.sfx.at("shatter", zone.pos, 0.35, 1.4)

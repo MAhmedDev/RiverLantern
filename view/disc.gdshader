@@ -8,7 +8,7 @@ uniform float fill = 0.0;
 uniform float wedge = 6.3;
 uniform float edge = 0.05;
 uniform float body = 0.18;
-uniform float style = 0.0;     // 0 plain ring, 1 warning with marks, 2 living field, 3 sweeping cut, 4 shock ring, 5 burning oven floor, 6 soft light under a shot, 7 what a hero has up: fill = shield left, body = the next blow is heavier
+uniform float style = 0.0;     // 0 plain ring, 1 warning with marks, 2 living field, 3 sweeping cut, 4 shock ring, 5 burning oven floor, 6 soft light under a shot, 8 a puddle, 7 what a hero has up: fill = shield left, body = the next blow is heavier
 uniform float life = 1.0;
 uniform float radius = 1.0;    // in metres
 uniform bool drape = true;     // lie on the ground, up banks and over stones, instead of cutting through them
@@ -39,6 +39,12 @@ void fragment() {
 	} else if (style < 2.5) {
 		float v = smoothstep(0.42, 0.74, n * 0.6 + n2 * 0.55); al = clamp((body * 0.9 + v * 0.55) * smoothstep(1.0, 0.75, r + (n - 0.5) * 0.25), 0.0, 0.9) * 0.48; c *= 0.75 + v * 1.7;
 		vec2 m = p * radius; float d = r * radius; float line = stroke(d - radius + 0.08 + max(stray(m), 0.0), 0.11, fwidth(d)) * mix(0.25, 1.0, grain(m)); al = max(al, line * 0.85); c = mix(c, IN(color.rgb) * 0.95, line);      // its edge in chalk
+	} else if (style > 7.5) {       // a puddle: ragged, dark where it lies thick, a strip of sky running over it. `body` makes each one another shape
+		vec2 on = vec2(cos(a), sin(a)); float ragged = 0.80 + 0.07 * sin(a * 2.0 + body * 5.0) + 0.05 * sin(a * 3.0 - body * 9.0) + 0.035 * sin(a * 5.0 + body * 3.0); float size = ragged * fill;
+		float in_ = smoothstep(size, size - 0.035, r); float lip = in_ * smoothstep(size - 0.13, size - 0.03, r);
+		vec2 m = p * radius; float w1 = texture(noise_tex, m * 0.16 + vec2(TIME * 0.035, TIME * 0.02)).r; float w2 = texture(noise_tex, m * 0.34 - vec2(TIME * 0.05, 0.0)).g;
+		float sky = smoothstep(0.52, 0.60, w1 * 0.6 + w2 * 0.45 + 0.05 * p.y); float ring = 0.5 + 0.5 * sin(r * radius * 9.0 - TIME * 5.0); ring = pow(ring, 6.0) * (1.0 - smoothstep(0.1, 0.8, r)) * 0.5;
+		c = mix(c * vec3(0.10, 0.11, 0.14), c * 0.80 + 0.05, clamp(sky * 0.40 + ring * 0.5 + lip * 0.28, 0.0, 1.0)); al = in_ * (0.60 + 0.12 * lip + 0.12 * sky);
 	} else if (style > 6.5) {
 		float d = r * radius; float g = mix(0.45, 1.0, grain(p * radius)); float px = fwidth(d);                     // three arcs that get shorter as the shield is used up
 		float third = fract((a + TIME * 0.35) / 6.28318 * 3.0 + 0.5); float arcs = stroke(d - radius + 0.36, 0.11, px) * (1.0 - smoothstep(fill * 0.44, fill * 0.44 + 0.012, abs(third - 0.5)));

@@ -18,10 +18,10 @@ const COUNT := Rect2(1360, 672, 270, 258)
 const HOME := {
 	"gennaro": ["ovens", 0.30], "concetta": ["alley", 0.40], "nunzia": ["street", 0.80], "ciuccio": ["steps", 0.85], "fiammetta": ["wheel", 0.12], "pasquale": ["corner", 0.35],
 	"carmela": ["seafront", 0.45], "gaetano": ["moka", 0.30], "rosaria": ["moka", 0.58], "pulcinella": ["market", 0.75], "totonno": ["seafront", 0.10], "munaciello": ["alley", 0.75],
-	"assunta": ["street", 0.50], "mimi": ["corner", 0.80], "sasa": ["market", 0.30], "signal": ["wheel", 0.80], "ngubu": ["steps", 0.30], "pelejo": ["street", 0.20]}
+	"assunta": ["street", 0.50], "mimi": ["corner", 0.80], "sasa": ["market", 0.30], "signal": ["wheel", 0.80], "ngubu": ["steps", 0.30], "pelejo": ["street", 0.20], "bufeo": ["steps", 0.72]}
 # The other cities have five streets each: everybody stands in one of them, at one end or the other.
 const STREETS := {"iquitos": ["iq_iron", "iq_malecon", "iq_hut", "iq_pier", "iq_island"], "kinshasa": ["ki_stage", "ki_tower", "ki_station", "ki_shoe", "ki_hippo"]}
-const ORDER := ["concetta", "ciuccio", "nunzia", "mimi", "carmela", "fiammetta", "pulcinella", "totonno", "rosaria", "sasa", "gaetano", "munaciello", "pasquale", "assunta", "gennaro", "signal", "ngubu", "pelejo"]
+const ORDER := ["concetta", "ciuccio", "nunzia", "mimi", "carmela", "fiammetta", "pulcinella", "totonno", "rosaria", "sasa", "gaetano", "munaciello", "pasquale", "assunta", "gennaro", "signal", "ngubu", "pelejo", "bufeo"]
 const TURNS := [4, 1, 3, 5, 0, 6, 2]
 const CROSS := 20.0           # seconds from one end of the glide to the other
 const TURN := 2.3             # seconds between one box changing its picture and the next

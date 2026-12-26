@@ -64,7 +64,23 @@ def opened(): return mix((0, card(120, .26) * 1.3), (0, thump(74, .3, .08)), (.0
 def climb(): return mix((.0, twine(.5, 95) * .30), (.10, voice(.40, 84, 118, [.1, .6, .3]) * .34), (.42, leaves(.62, .25, 26) * 1.2), (.50, sweep(150, 520, .30, .16) * .32))
 def landed(): return mix((0, thump(46, .55, .15) * 1.5), (0, belly(60, .4) * .8), (.01, card(100, .3) * .7), (.05, leaves(.8, .3, 30)), (.10, tick(1100) * .3))
 
-ALL = {f"atk_pelejo_{i + 1}": lob(k) for i, k in enumerate((1.0, .93, 1.08))} | {f"hit_pelejo_{i + 1}": parcel(k) for i, k in enumerate((1.0, .91, 1.10))} | {
+# ---------------------------------------------------------------- Señor Bufeo: silk, three steps on a wet floor, a click that is not from the shoes
+def silk(d=.16, k=1.0): x = t(d); return noise(d, 1400 * k, 5200 * k)[:len(x)] * np.sin(np.pi * x / d) ** 2 * .5
+def click(n=5, f=2600, gap=.030): return mix((0, np.zeros(8)), *[(i * gap * (1 - .06 * i), noise(.010, f * .8, f * 2.6, .0025) * (.9 - .1 * i)) for i in range(n)])
+def pluck(f, d=.5): x = t(d); return (np.sin(2 * np.pi * f * x) + .45 * np.sin(4 * np.pi * f * x) * np.exp(-x / .10) + .2 * np.sin(6 * np.pi * f * x) * np.exp(-x / .05)) * np.exp(-x / (.38 * d)) * np.minimum(1, x / .003) * .5
+def petal(k): return lambda: mix((0, silk(.15, k) * .9), (.03, sweep(900 * k, 1500 * k, .09, .04) * .16))
+def drip(k): return lambda: mix((0, splash(.22, .05) * .55), (0, thump(120 * k, .12, .03) * .7), (.012, bubble(560 * k, .07) * .55))
+def rose(): return mix((0, silk(.24, .9)), (.02, pluck(587, .34) * .5), (.09, pluck(880, .40) * .42))
+def thorn(): return mix((0, noise(.05, 1500, 6500, .010) * .7), (0, thump(140, .12, .03) * .7), (.02, bubble(700, .06) * .4))
+def hat(): return mix((0, silk(.20, .8) * .8), (.10, bubble(260, .12) * .7), (.20, bubble(340, .10) * .6), (.28, bubble(470, .08) * .6), (.05, click(4) * .22))
+def fountain(): return mix((0, sweep(180, 760, .20, .12) * .5), (0, splash(.8, .20)), (.0, thump(80, .24, .06)), (.03, noise(.45, 1800, 8000, .16) * .35))
+def invite(): return mix((0, pluck(440, .5) * .7), (.13, pluck(554, .5) * .7), (.26, pluck(659, .7) * .75), (.02, silk(.3, .7) * .5))
+def charmed(): return mix((0, pluck(880, .5) * .6), (.07, pluck(1108, .5) * .5), (.14, pluck(1318, .6) * .5), (.02, click(6, 2900, .034) * .3))
+def five(): d = .62; x = t(d); w = (x / d) ** 1.5; return mix((0, noise(d, 90, 700)[:len(x)] * w * .8), (0, noise(d, 500, 5200)[:len(x)] * w ** 2 * .55), (0, click(9, 2400, .040) * .35), (.05, pluck(220, .5) * .4))
+def collected(): return mix((0, thump(48, .6, .15) * 1.4), (0, splash(1.1, .28)), (.05, noise(.8, 60, 380, .22) * .6), (.45, bubble(180, .16) * .6), (.62, bubble(240, .12) * .45), (.86, click(6, 2700, .036) * .28))
+
+ALL = {f"atk_bufeo_{i + 1}": petal(k) for i, k in enumerate((1.0, .93, 1.08))} | {f"hit_bufeo_{i + 1}": drip(k) for i, k in enumerate((1.0, .90, 1.11))} | {
+    "bufeo_q": rose, "bufeo_q_hit": thorn, "bufeo_w": hat, "bufeo_w_hit": fountain, "bufeo_e": invite, "bufeo_e_hit": charmed, "bufeo_r": five, "bufeo_r_hit": collected} | {f"atk_pelejo_{i + 1}": lob(k) for i, k in enumerate((1.0, .93, 1.08))} | {f"hit_pelejo_{i + 1}": parcel(k) for i, k in enumerate((1.0, .91, 1.10))} | {
     "pelejo_q": reach, "pelejo_q_hit": signed, "pelejo_w": moss, "pelejo_e": fragile, "pelejo_e_hit": opened, "pelejo_r": climb, "pelejo_r_hit": landed} | {f"atk_ngubu_{i + 1}": poke(k) for i, k in enumerate((1.0, .93, 1.08))} | {f"hit_ngubu_{i + 1}": bonk(k) for i, k in enumerate((1.0, .92, 1.09))} | {
     "ngubu_q": yawn, "ngubu_w": swallow, "ngubu_w_hit": spit, "ngubu_e": charge, "ngubu_e_hit": bounce, "ngubu_r": flood, "ngubu_r_hit": crash} | {f"atk_signal_{i + 1}": shot(k) for i, k in enumerate((1.0, .94, 1.07))} | {f"hit_signal_{i + 1}": struck(k) for i, k in enumerate((1.0, .92, 1.08))} | {
     "signal_q": whistle, "signal_w": crossing, "signal_e_hit": pulled_over, "signal_r": all_red, "signal_r_hit": stop}

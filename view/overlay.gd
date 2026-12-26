@@ -164,7 +164,7 @@ func _bars() -> void:
 			txt(lv.get_center() + Vector2(0, 5), str(u.level), 12, PAPER, 1, null, 0)
 			txt(r2.position + Vector2(w2 * 0.5, -5), u.name, 12, Color(1, 1, 1, 0.9), 1)
 			var note := ""
-			if u.stunned(hud.game.world.t): note = "STUNNED"
+			if u.stunned(hud.game.world.t): note = "CHARMED" if u.charmed > hud.game.world.t else "STUNNED"
 			elif u.rooted(hud.game.world.t): note = "ROOTED"
 			elif u.recall_end > 0.0: note = "returning"
 			if note != "":

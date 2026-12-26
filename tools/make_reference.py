@@ -5,7 +5,7 @@ import os, sys
 import cast_lib, icon_lib as L
 from cast_lib import *
 W, H, TALL = (1200, 1500, 1.25) if "DRAFT" not in os.environ else (400, 500, 1.25)            # the same frame for every view: 100 units wide, 125 high, soles at y = 118
-VIEWS, GROUND = {}, dict(ngubu="58b46e", pelejo="6aa8e8")
+VIEWS, GROUND = {}, dict(ngubu="58b46e", pelejo="6aa8e8", bufeo="4aa872")
 def view(hero, name):
     def deco(f): VIEWS.setdefault(hero, {})[name] = f; return f
     return deco
@@ -112,6 +112,43 @@ def _(s):
     s.put(box(25, 40, 75, 84, 4), BOX_, fat=5, low="a01c24"); s.put(box(26.4, 36.8, 73.6, 43, 1.6), "fffaf0", fat=2, ink=1); s.put(oval(50, 63, 12), "fffaf0", fat=2, ink=1.2); s.flat([tape("M 50 63 L 50 54.6", 1.8), tape("M 50 63 L 55.6 65.6", 1.8)], "2a2030"); [s.flat(oval(50 + 9.6 * np.cos(a), 63 + 9.6 * np.sin(a), .8), "2a2030") for a in np.arange(0, 6.2, np.pi / 2)]
 @view("pelejo", "parcel")
 def _(s): s.put(box(14, 34, 86, 90, 3), "e0a860", fat=5, low="a8703a"); s.put(box(42, 34, 58, 90, 0), "fff0c8", fat=1, ink=.8); s.put(box(14, 54, 86, 64, 0), "f03a2a", fat=1, ink=.8); s.put(box(20, 70, 38, 84, 1), "fffaf0", fat=1, ink=.8); [s.flat(tape(pts((22.6, y), (x, y)), .8), "2a2030") for y, x in ((74, 35), (77.4, 32), (80.6, 34))]
+
+# ---------------------------------------------------------------- Señor Bufeo, who is certainly not a dolphin: a linen suit, a hat that never comes off, and what sticks out of the jacket behind
+DOL, DEEP, LINEN, LSH, HAT_, BAND, SHOE, CHIEF = "ff9ab0", "e0607e", "fffaf0", "c8bcd4", "ffeec4", "4a1838", "8a4a2a", "e8323a"
+def shoe(s, x, k, side=False):
+    q = ((x - 8, 108), (x + 7, 107), (x + 18, 112), (x + 19, 118), (x - 8, 118)) if side else ((x - 6.4 + k, 106), (x + 6.4 + k, 106), (x + 8 + 2 * k, 113), (x + 7 + 2 * k, 118), (x - 7 + 2 * k, 118), (x - 8 + 2 * k, 113)); s.put(smooth(*q), SHOE, fat=5, low="5a2a1a"); s.put(box(x - 8, 116.4, x + (18 if side else 7.6) + (0 if side else 2 * k), 118.4, .8), "fff4e0", fat=1, ink=.8)
+def trouser(s, x, k=0): s.put(smooth((x - 8.4, 84), (x + 8.4, 84), (x + 8 + k, 104), (x + 7.4 + k, 110), (x - 7.4 + k, 110), (x - 8 + k, 104)), LINEN, fat=7, low=LSH)
+def sleeve(s, k):
+    X = lambda x: 50 + k * (x - 50); s.put(limb((X(66), 56), (X(77), 70), (X(84), 84), w=(14, 12.5, 11)), LINEN, fat=6, low=LSH); s.put(limb((X(83), 82.6), (X(85), 86.6), w=(12, 12)), "fffdf8", fat=2, ink=1.1)
+    s.put(smooth((X(81), 87), (X(88), 85), (X(92), 91), (X(91), 98), (X(85), 100), (X(81), 95)), DOL, fat=4, low=DEEP, ink=1.3); [s.flat(tape(pts((X(84.4 + 2.5 * i), 94 - .5 * i), (X(85 + 2.4 * i), 99 - .7 * i)), .7), "a83a5e", .8) for i in range(3)]; s.put(limb((X(82), 88), (X(79.4), 92), (X(80.4), 95.6), w=(4, 3.8, 3)), DOL, fat=2, ink=1)
+def fluke(s, x, w): s.put(smooth((x, 80), (x - w * .5, 75), (x - w, 76), (x - w * .9, 82), (x - w * .4, 87), (x, 87.6), (x + w * .4, 87), (x + w * .9, 82), (x + w, 76), (x + w * .5, 75)), DOL, fat=6, low=DEEP)
+def hat(s, x, w, brim, side=False):
+    s.put(smooth((x - w, 22), (x - w * .92, 9), (x - w * .4, 5), (x, 7.4), (x + w * .4, 5), (x + w * .92, 9), (x + w, 22)), HAT_, fat=8, low="d8b880"); s.put(smooth((x - w * 1.02, 16.4), (x, 18), (x + w * 1.02, 16.4), (x + w * 1.04, 22), (x, 23.6), (x - w * 1.04, 22)), BAND, fat=2.6, ink=1)
+    s.put(smooth((x - brim, 20.6), (x - brim * .6, 21.6), (x, 23), (x + brim * .6, 21.6), (x + brim, 20.6), (x + brim * .94, 24), (x + brim * .5, 26.6), (x, 27.4), (x - brim * .5, 26.6), (x - brim * .94, 24)), HAT_, fat=3, low="d8b880")
+@view("bufeo", "front")
+def _(s):
+    fluke(s, 50, 38); [(trouser(s, 50 + 10 * k, k), shoe(s, 50 + 10 * k, k)) for k in (-1, 1)]; [sleeve(s, k) for k in (-1, 1)]
+    s.put(smooth((34, 50), (50, 46), (66, 50), (72, 66), (73, 84), (68, 95), (50, 93), (32, 95), (27, 84), (28, 66)), LINEN, fat=16, low=LSH); shirt = s.put(smooth((42, 48), (58, 48), (56, 66), (50, 84), (44, 66)), "ff6a9a", fat=5, low="c42a6a", ink=1.1); [s.flat(oval(x, y, 1.5), "ffd0e0", .9, shirt) for x, y in ((47, 60), (53, 66), (49, 72), (54, 58), (50, 78))]
+    [s.put(smooth((50 + k * 8.4, 47), (50 + k * 6, 60), (50 + k * .6, 84), (50 + k * 5, 87), (50 + k * 15, 66), (50 + k * 14, 51)), LINEN, fat=4, ink=1.1, low=LSH) for k in (-1, 1)]; [s.put(oval(53, y, 1.5), SHOE, fat=1.2, ink=.8) for y in (86.4, 91)]; s.put(smooth((57, 63), (65, 61.6), (65.6, 64.2), (57.6, 65.8)), "fffdf8", fat=1.6, ink=1)
+    s.put(smooth((32, 40), (33, 27), (41, 20), (50, 18), (59, 20), (67, 27), (68, 40), (61, 50), (50, 53), (39, 50)), DOL, fat=15, low="f07a98"); s.put(smooth((39, 44), (42, 37), (50, 35), (58, 37), (61, 44), (57, 51), (50, 53), (43, 51)), DOL, fat=8, low="f58aa4"); s.flat(tape("M 40.4 45.4 C 44 50 56 50 59.6 45.4", .9, 1.5, .9), INK)
+    [lids(s, eye(s, x, 33, 3.7, (0, .2), iris="3a78c8"), x, 33, 3.7, "f58aa4", .30, 0, t) for x, t in ((36.6, 8), (63.4, -8))]; s.put([smooth((40.6, 40.6), (45, 38), (50, 39.6), (55, 38), (59.4, 40.6), (54, 42.4), (50, 41.6), (46, 42.4))], BAND, fat=2, ink=.8)
+    s.put(smooth((36, 50), (50, 54.6), (64, 50), (65, 54), (50, 59.4), (35, 54)), CHIEF, fat=3, ink=1.3); s.put([smooth((49, 57), (42, 60), (42, 67), (48, 64)), smooth((51, 57), (58, 60), (58, 67), (52, 64))], CHIEF, fat=2.4, ink=1.2); s.put(oval(50, 57.4, 2.8), "b81c22", fat=2, ink=1.1); hat(s, 50, 16, 29)
+@view("bufeo", "side")
+def _(s):
+    s.put(limb((38, 86), (24, 95), (12, 90), w=(15, 10, 6)), DOL, fat=7, low=DEEP); s.put(smooth((15, 92), (10, 84), (3, 77), (2, 82), (5, 89), (3, 96), (9, 97), (17, 95)), DOL, fat=5, low=DEEP); trouser(s, 49); shoe(s, 49, 0, True)
+    s.put(smooth((37, 51), (49, 46), (59, 51), (67, 66), (68, 84), (64, 94), (48, 93), (32, 96), (30, 84), (32, 66)), LINEN, fat=16, low=LSH); s.put(smooth((57, 50), (62, 56), (67, 68), (67.6, 82), (64, 74), (59, 62)), "ff6a9a", fat=3, low="c42a6a", ink=1)
+    s.put(smooth((34, 40), (35, 27), (43, 20), (53, 18.6), (62, 22), (66, 32), (67, 44), (60, 51), (48, 53), (38, 50)), DOL, fat=15, low="f07a98"); s.put(smooth((58, 34), (66, 34), (78, 36), (92, 36.6), (96, 40), (94, 43.6), (80, 45), (62, 46), (56, 41)), DOL, fat=7, low="f58aa4"); s.put(smooth((58, 45), (72, 45), (92, 43.6), (92, 47), (78, 50.6), (62, 51.6), (56, 49)), "ffb8c4", fat=4, low=DEEP, ink=1.2)
+    s.flat(tape("M 95 43.4 C 82 45.6 68 46 60 42.6", 1.1, 1.4, .9), INK); [s.flat(pts((x - 1, 44.6), (x + 1, 44.6), (x, 46.8)), "ffffff") for x in (70, 74.6, 79.2, 83.8, 88.4)]; lids(s, eye(s, 57.6, 33, 3.6, (.5, .2), iris="3a78c8"), 57.6, 33, 3.6, "f58aa4", .30, 0, 6); s.put([smooth((88, 38.4), (82, 36), (76, 38.6), (69, 36), (66, 38.6), (72, 41), (80, 41.6))], BAND, fat=2, ink=.8)
+    s.put(smooth((36, 49), (48, 53.6), (61, 51), (62, 55), (48, 58), (35.4, 53)), CHIEF, fat=3, ink=1.3); hat(s, 50, 16, 28, True)
+    s.put(limb((48, 57), (47.4, 71), (49, 85), w=(14, 12.5, 11)), LINEN, fat=6, low=LSH); s.put(limb((48.8, 83.4), (49.2, 87.4), w=(12, 12)), "fffdf8", fat=2, ink=1.1); s.put(smooth((44, 88), (54, 87.6), (56, 94), (53, 100), (46, 100), (43.6, 95)), DOL, fat=4, low=DEEP, ink=1.3); [s.flat(tape(pts((46.6 + 2.6 * i, 95), (46.8 + 2.6 * i, 99.6)), .7), "a83a5e", .8) for i in range(3)]; s.put(limb((53, 89), (57, 92.6), (56.4, 96.4), w=(4, 3.8, 3)), DOL, fat=2, ink=1)
+@view("bufeo", "back")
+def _(s):
+    [(trouser(s, 50 + 10 * k, k), shoe(s, 50 + 10 * k, k)) for k in (-1, 1)]; [sleeve(s, k) for k in (-1, 1)]; s.put(smooth((34, 50), (50, 46), (66, 50), (72, 66), (73, 84), (68, 95), (50, 93), (32, 95), (27, 84), (28, 66)), LINEN, fat=16, low=LSH); s.flat(tape("M 50 54 L 50 80", .7), "a890b0", .9)
+    s.put(limb((50, 82), (50, 90), (50, 86), w=(15, 12, 9)), DOL, fat=6, low=DEEP); fluke(s, 50, 38); s.put(smooth((32, 40), (33, 27), (41, 20), (50, 18), (59, 20), (67, 27), (68, 40), (61, 50), (50, 53), (39, 50)), DOL, fat=15, low="f07a98"); s.put(smooth((36, 49), (50, 53), (64, 49), (65, 53.6), (50, 58), (35, 53.6)), CHIEF, fat=3, ink=1.3); hat(s, 50, 16, 29)
+@view("bufeo", "rose")
+def _(s):
+    s.put(limb((50, 112), (48, 80), (50, 46), w=(2.6, 2.4, 2.2)), "2f9a48", fat=1.2, ink=1.2); [s.put(smooth(*q), "3fb85a", fat=3, ink=1.2, low="1c6a34") for q in (((48, 86), (34, 78), (27, 84), (38, 92)), ((49, 72), (62, 62), (70, 68), (60, 78)))]
+    for r, c in ((20, "d81e3c"), (15, "f0405a"), (9.6, "ff6a7e"), (4.4, "ffa0a8")): s.put(smooth(*[(50 + r * (1 + .09 * np.sin(5 * a + r)) * np.cos(a), 34 + r * .92 * (1 + .09 * np.sin(5 * a + r)) * np.sin(a)) for a in np.linspace(0, 6.0, 16)]), c, fat=6, ink=1.4 if r > 18 else .7)
 
 def one(hero, out):
     canvas(W, TALL, 2); L.EDGE = 1.5; L.FIT = (.92, 4.0, 9.4); [m.__dict__.update({v: getattr(L, v) for v in ("N", "SS", "S", "T", "U", "yy", "xx", "EDGE", "FIT")}) for m in (cast_lib, sys.modules[__name__])]

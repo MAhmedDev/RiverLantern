@@ -630,6 +630,9 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 	if breaks:
 		_cancel_windup(u)
 	u.mana -= u.mana_cost(slot)
+	if slot < 4 and u.passive() == "wet":
+		u.soaked[slot] = u.wet
+		_drip(u)
 	var cool: float = Heroes.val(a.cd, u.rank(slot))
 	if slot < 4:
 		cool *= 100.0 / (100.0 + u.haste)
@@ -819,6 +822,8 @@ func step() -> void:
 	_update_mouths()
 	if not shoved.is_empty():
 		_step_shoves()
+	if not puddles.is_empty() and t >= puddles[0].until:
+		puddles = puddles.filter(func(d: Dictionary) -> bool: return t < d.until)
 	_separate()
 	if tick % 15 == 0:
 		_sweep()
@@ -866,6 +871,8 @@ func _status(u: Unit) -> void:
 		slow = 0.0                            # he had not noticed
 		if (u.vis_mask >> (1 - u.team)) & 1 == 0:
 			haste += UNSEEN
+	if u.kind == Unit.Kind.HERO and u.passive() == "wet":
+		u.wet = _is_wet(u)
 	u.ms_now = u.ms * (1.0 + haste) * (1.0 - slow)
 	if u.kind == Unit.Kind.HERO and map.wading(u.pos) and (not calm or _ferried(u)):
 		u.ms_now *= 1.15 if _ferried(u) else GameMap.WADE
@@ -895,6 +902,28 @@ const FERRY := 6.0
 func _ferried(u: Unit) -> bool:
 	for h in heroes:
 		if h.team == u.team and h.alive and h.passive() == "ferry" and h.pos.distance_to(u.pos) < FERRY:
+			return true
+	return false
+
+## Señor Bufeo drips. Whoever watches where he stood knows where he will stand again.
+const PUDDLE_R := 1.5
+const PUDDLE_DRY := 4.0
+const SOAKED := 1.12
+var puddles: Array[Dictionary] = []
+
+func _drip(u: Unit) -> void:
+	for d in puddles:
+		if d.u == u and d.pos.distance_to(u.pos) < PUDDLE_R * 0.5:
+			d.until = t + PUDDLE_DRY
+			return
+	puddles.append({"u": u, "pos": u.pos, "born": t, "until": t + PUDDLE_DRY, "id": next_id})
+	next_id += 1
+
+func _is_wet(u: Unit) -> bool:
+	if map.wading(u.pos):
+		return true
+	for d in puddles:
+		if d.u == u and t < d.until and d.pos.distance_to(u.pos) < PUDDLE_R:
 			return true
 	return false
 
@@ -1237,7 +1266,7 @@ func _attack_hit(u: Unit, v: Unit, dmg: float, crit: bool, extra: float) -> void
 
 func _ability_power(u: Unit, slot: int, field: String) -> float:
 	var a := u.ability(slot)
-	return Heroes.val(a[field], u.rank(slot)) + u.ad * a.get("ad", 0.0) + u.ap * a.get("ap", 0.0) + (u.max_hp * a.get("hp", 0.0) if field == "dmg" or field == "dps" else 0.0)
+	return (Heroes.val(a[field], u.rank(slot)) + u.ad * a.get("ad", 0.0) + u.ap * a.get("ap", 0.0) + (u.max_hp * a.get("hp", 0.0) if field == "dmg" or field == "dps" else 0.0)) * (SOAKED if slot < 4 and u.soaked[slot] else 1.0)
 
 func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 	var a := u.ability(slot)
@@ -1283,6 +1312,8 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 				_add_zone(u, slot, u.pos, a.radius, t + float(a.delay), true, true)
 			else:
 				_burst(u, slot, u.pos, a.radius)
+			if a.has("gone"):                     # the river has collected him; it brings him back
+				_climb(u, u.pos, float(a.gone))
 			if u.toppings[slot].has("seconds"):
 				_add_zone(u, slot, u.pos, a.radius, t + a.get("delay", 0.0) + 0.7, true, true).share = 0.4
 		"cone":
@@ -1477,6 +1508,8 @@ func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float, light := false) -> vo
 		add_effect(v, Unit.Fx.ROOT, a.root, 1.0, u)
 	if a.has("push"):
 		_throw(u, a, v)
+		if u.passive() == "wet" and slot == 2:
+			v.charmed = v.stun_until
 	if u.has_unique("chill") and v.kind == Unit.Kind.HERO:
 		add_effect(v, Unit.Fx.SLOW, 1.0, 0.2, u)
 

@@ -225,6 +225,7 @@ const SCRAPS := {
 	"sasa": ["lemon", [Color(1.0, 0.88, 0.20), Color(1.0, 0.95, 0.50), Color(0.80, 0.94, 1.0)]],
 	"ngubu": ["drop", [Color(0.62, 0.90, 0.90), Color(0.92, 0.98, 1.0), Color(0.42, 0.74, 0.80)]],
 	"pelejo": ["leaf", [Color(0.36, 0.62, 0.22), Color(0.66, 0.82, 0.34), Color(0.24, 0.46, 0.20)]],
+	"bufeo": ["leaf", [Color(0.90, 0.10, 0.24), Color(0.98, 0.42, 0.52), Color(0.66, 0.04, 0.16)]],
 	"cardboard": ["paper", [Color(0.82, 0.62, 0.38), Color(0.70, 0.50, 0.28), Color(0.94, 0.90, 0.80)]],
 	"signal": ["paper", [Color(1.0, 0.92, 0.55), Color(1.0, 0.66, 0.23), Color(0.97, 0.96, 0.92)]],
 	"pulcinella": ["tube", [Color(1.0, 0.84, 0.46), Color(0.98, 0.76, 0.36)]]}

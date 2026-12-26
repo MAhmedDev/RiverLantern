@@ -2,22 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://du65cu4lfu2xo"
-path="res://.godot/imported/bufeo.webp-deca80867c527a5a64a42cde6bce13b9.ctex"
+uid="uid://hp4lenhh6n2j"
+path.bptc="res://.godot/imported/bufeo.webp-f3da2674860cd3d1e61592e78e7ad3e7.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://art/cast/bufeo.webp"
-dest_files=["res://.godot/imported/bufeo.webp-deca80867c527a5a64a42cde6bce13b9.ctex"]
+source_file="res://art/loading/big/bufeo.webp"
+dest_files=["res://.godot/imported/bufeo.webp-f3da2674860cd3d1e61592e78e7ad3e7.bptc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=true
-compress/lossy_quality=0.95
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

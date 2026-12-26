@@ -25,6 +25,7 @@ func _init() -> void:
 	_crossing()
 	_ferry()
 	_branch()
+	_puddle()
 	_steps()
 	_taxi()
 	_wade()
@@ -387,6 +388,64 @@ func _area() -> void:
 			var want: float = w._ability_power(u, slot, "dps") * a.dur
 			ok("%s's area deals its damage per second for its whole time" % key, absf(sum / want - 1.0) < 0.05, "%.0f of %.0f" % [sum, want])
 			w.dispose()
+
+## Bufeo: a puddle under his feet makes the next ability free and stronger, whoever is charmed comes closer, and the wave takes him away for a second.
+func _puddle() -> void:
+	var w := World.new(7)
+	var me := w.add_hero("bufeo", 0)
+	var foe := w.add_hero("gennaro", 1)
+	w.next_wave = INF
+	w.t = 100.0
+	var p := w.map.landing(Vector2(80, 50), Vector2.RIGHT, 0.5)
+	me.pos = p
+	foe.pos = p + Vector2(6, 0)
+	for i in 4:
+		me.ranks[i] = 1
+	me.mana = me.max_mana
+	w._status(me)
+	var dry := w._ability_power(me, 1, "dmg")
+	var full := me.mana_cost(1)
+	w.cast(me, 0, foe.pos)
+	w._status(me)
+	var paid := me.max_mana - me.mana
+	me.cast_slot = -1
+	var free := me.mana_cost(1)
+	w.cast(me, 1, foe.pos)
+	ok("wet shoes: the next ability is free and hits 12% harder", absf(paid - 45.0) < 3.0 and full == 60.0 and free == 0.0 and absf(me.max_mana - me.mana - paid) < 3.0 and is_equal_approx(w._ability_power(me, 1, "dmg") / dry, 1.12), str([paid, full, free]))
+	me.cast_slot = -1
+	me.pos = p + Vector2(-3, 0)
+	w._status(me)
+	var left := me.wet
+	me.pos = p
+	w._status(me)
+	var back := me.wet
+	w.t += 4.1
+	w._status(me)
+	ok("only in the puddle, and only until it is dry", not left and back and not me.wet, str([left, back, me.wet]))
+	for i in 40000:
+		me.pos = Vector2(i % 200, i / 200) * 0.8
+		if w.map.wading(me.pos) and w.map.walkable(me.pos):
+			break
+	w._status(me)
+	ok("the river counts as a puddle", w.map.wading(me.pos) and me.wet, str(me.pos))
+	me.pos = p
+	w._fire(me, 2, foe.pos, null)
+	for i in 50:
+		w._update_shots()
+		w._step_shoves()
+		w.t += World.DT
+	ok("asked to dance: comes closer, of his own accord as it were", foe.pos.x < p.x + 5.0 and foe.pos.x > p.x + 3.5, "%.2f m" % (foe.pos.x - p.x))
+	foe.hp = foe.max_hp
+	foe.pos = p + Vector2(3, 0)
+	w._fire(me, 3, foe.pos, null)
+	var hp := me.hp
+	w.damage(foe, me, 300.0, "true", {})
+	var since := w.t
+	while me.inside != null and w.t < since + 5.0:
+		w._update_mouths()
+		w.t += World.DT
+	ok("collected by the river: hits all round, untouchable for a second, back in the same place", foe.hp < foe.max_hp and me.hp == hp and absf(w.t - since - 1.0) < 0.1 and me.pos.distance_to(p) < 0.6, "%.2f s, %.2f m" % [w.t - since, me.pos.distance_to(p)])
+	w.dispose()
 
 ## Pelejo: slows and the river do nothing to him, he is faster unseen, and between two branches nothing reaches him.
 func _branch() -> void:

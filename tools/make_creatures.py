@@ -792,6 +792,27 @@ def p_parcel(_=0):
     s = Creature({}, floor=-9); cd, tp, rd, wh, st = s.mat((.80, .58, .32), CLOTH, rough=.85), s.mat((.95, .90, .74), CLOTH, rough=.5), s.mat((.88, .20, .14), CLOTH, rough=.5), s.mat((.97, .96, .92), CLOTH, rough=.7), s.mat((.62, .48, .28), CLOTH)
     s.slab(V(0, .15, 0), V(.21, .145, .17), cd, "root", bevel=.018); s.slab(V(0, .15, 0), V(.213, .149, .034), tp, "root", bevel=.006); s.slab(V(0, .15, 0), V(.034, .150, .173), rd, "root", bevel=.006); s.slab(V(.13, .20, .171), V(.055, .038, .004), wh, "root", bevel=.003)
     A = np.linspace(0, np.pi, 9); [s.limb(V(.045 * np.cos(a), .295 + .075 * np.sin(a), 0), V(.045 * np.cos(b), .295 + .075 * np.sin(b), 0), .009, .009, st, "root") for a, b in zip(A[:-1], A[1:])]; return s, dict(voxel=.0085, faces=2200)
+def p_rose(_=0):
+    """Thrown stem last: the flower leads."""
+    s = Creature({}, floor=-9); g, d = s.mat((.16, .48, .20), LEATHER, rough=.5), s.mat((.10, .34, .14), LEATHER, rough=.5); R_ = [s.mat(c, CLOTH, rough=.5, glow=.22) for c in ((.72, .03, .10), (.84, .06, .15), (.94, .12, .22))]; s.limb(V(-.52, 0, 0), V(.12, 0, 0), .020, .026, g, "root", 0); [s.ball(V(x, 0, .10 * z), V(.12, .014, .055), d, "root", .001, rot(Y, 40 * z)) for x, z in ((-.18, 1), (-.32, -1))]
+    s.lathe(V(.08, 0, 0), [(0, .03), (.05, .10), (.10, .13)], g, "root", R=rot(Z, -90)); s.ball(V(.24, 0, 0), V(.12, .10, .10), R_[0], "root", 0)
+    for j, (r, n, x, tilt) in enumerate(((.10, 3, .30, 14), (.16, 4, .26, 34), (.22, 5, .20, 56))):
+        for i in range(n): a = i * 2 * np.pi / n + j * .7; o = V(x, r * np.cos(a), r * np.sin(a)); s.ball(o, V(.13, .024, .12 + .02 * j), R_[j], "root", .004, rot(X, np.degrees(a)) @ rot(Z, tilt))
+    return s, dict(voxel=.010, faces=3000)
+def p_heart(_=0):
+    """An invitation, tied with a ribbon. It flies point last."""
+    s = Creature({}, floor=-9); p, l, r = s.mat((.96, .26, .44), LEATHER, rough=.16, glow=.35), s.mat((1.0, .62, .72), LEATHER, rough=.2, glow=.4), s.mat((.99, .95, .88), CLOTH, rough=.6, glow=.15)
+    for z in (1, -1): s.ball(V(.13, 0, .135 * z), V(.17, .115, .165), p, "root", .05); s.limb(V(.10, 0, .16 * z), V(-.30, 0, .01 * z), .125, .035, p, "root", .06, flat=(1, .85, 1)); s.ball(V(.19, .085, .15 * z), V(.05, .022, .045), l, "root", .01)
+    s.ring(V(-.06, 0, 0), .185, .022, r, "root", R=rot(Z, 90), squash=(.72, 1.0)); return s, dict(voxel=.011, faces=2200)
+def p_spout(_=0):
+    """What was under the hat: a jet that opens at the top. Stands on 0, 2.6 high."""
+    s = Creature({}, floor=-9); deep, mid, foam = s.mat((.12, .46, .60), LEATHER, rough=.08, glow=.12), s.mat((.34, .74, .82), LEATHER, rough=.08, glow=.25), s.mat((.95, .99, 1.0), CLOTH, rough=.7, glow=.35)
+    s.limb(V(0, 0, 0), V(0, .55, 0), .40, .20, deep, "root", .08); s.limb(V(0, .5, 0), V(.03, 1.5, .02), .20, .17, mid, "root", .06); s.limb(V(.03, 1.5, .02), V(0, 2.35, 0), .17, .22, mid, "root", .08); r = np.random.default_rng(5)
+    for i in range(6): a = i * 1.047 + .3 * r.uniform(-1, 1); s.ball(V(.15 * np.cos(a), 2.45 + .10 * r.uniform(-1, 1), .15 * np.sin(a)), V(.13, .15, .13) * r.uniform(.8, 1.2), foam, "root", .06)
+    for i in range(16):      # what falls back is drops, not arms
+        a = i * 2.4; q = .30 + .62 * (i / 15); h = 2.55 - 1.55 * (i / 15) ** 1.6 + .12 * r.uniform(-1, 1); k = r.uniform(.055, .10); s.ball(V(q * np.cos(a), h, q * np.sin(a)), V(k * .85, k * (1.2 + i / 15), k * .85), (mid, foam)[i % 3 == 0], "root", 0)
+    for i in range(12): a = i * .5236; k = r.uniform(.7, 1.25); q = r.uniform(.42, .60); s.ball(V(q * np.cos(a), .05, q * np.sin(a)), V(.13, .07, .13) * k, (foam, mid)[i % 2], "root", .04)
+    return s, dict(voxel=.022, faces=3400)
 def p_paw(_=0):
     """A sloth's hand that has come a long way: the wrist at the origin, three claws forward."""
     s = Creature({}, floor=-9); fur, dk, cl = s.mat((.56, .42, .29), CLOTH, rough=.9), s.mat((.40, .29, .20), CLOTH, rough=.9), s.mat((.96, .90, .76), LEATHER, rough=.3); s.ball(V(.02, 0, 0), V(.17, .125, .15), fur, "root", .05); s.limb(V(-.14, 0, 0), V(.02, 0, 0), .115, .125, fur, "root", .05)
@@ -808,7 +829,7 @@ ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mo
 ALL.update({f"{f.__name__}{t}{x}": (lambda t, f=f, who=who: f(t, who), t) for f, x, who in ((melee, "b", "zia"), (melee, "c", "nonno"), (ranged, "b", "ninnella"), (ranged, "c", "spilungone")) for t in (0, 1)})
 PAINTS = {"": (.05, .62, .58), "_r": (.80, .06, .05), "_y": (.97, .70, .16)}
 def parked(paint): s, o = scooter(paint=paint, lit=False); return s, dict(voxel=.0135, faces=1500)       # the same one, seen from further away and never close
-ALL.update({f.__name__: (f, None) for f in (lights, zebra, glove, p_whistle, p_wave, p_parcel, p_paw, p_reach)}); ALL.update({"lamp_" + c: (lambda i=i: lamp(i), None) for i, c in enumerate("rag")})
+ALL.update({f.__name__: (f, None) for f in (lights, zebra, glove, p_whistle, p_wave, p_parcel, p_paw, p_reach, p_rose, p_heart, p_spout)}); ALL.update({"lamp_" + c: (lambda i=i: lamp(i), None) for i, c in enumerate("rag")})
 ALL.update({"kid_" + w: (lambda w=w: kid(w), None) for w in "ab"})
 ALL.update({"parked" + k: (lambda p=p: parked(p), None) for k, p in PAINTS.items()})
 ALL.update(scooter_r=(lambda: scooter(paint=PAINTS["_r"]), None), scooter_y=(lambda: scooter(paint=PAINTS["_y"]), None))

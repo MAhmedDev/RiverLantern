@@ -221,6 +221,7 @@ func _process(dt: float) -> void:
 	_lap("pointer")
 	_sync_shots(alpha)
 	_sync_zones()
+	_sync_puddles()
 	_sync_cafes(dt)
 	_arrive()
 	_answer()
@@ -380,9 +381,9 @@ func _sync_units(alpha: float, dt: float) -> void:
 			v.stun = u.stunned(world.t) and not over
 			v.party = 0 if world.winner < 0 or not over or u.kind == Unit.Kind.MONSTER else (1 if u.team == world.winner else -1)
 			var high := _aloft(u)
-			if u.inside == u and high > 0.0 and world.t > u.inside_until - 0.4 and v.rig:
+			if u.inside == u and high > GONE and world.t > u.inside_until - 0.4 and v.rig:
 				v.rig.landed = 0.8
-			v.sync(alpha, dt, touring or (shown(u) and u.inside == null or high >= 0.0) and u.pos.distance_squared_to(focus) < reach)
+			v.sync(alpha, dt, touring or (shown(u) and u.inside == null or high > GONE) and u.pos.distance_squared_to(focus) < reach)
 			if u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE and v.visible:
 				var step := scenery.foot_y(u.pos)
 				if u.vel != Vector2.ZERO:                      # a foot goes up before the step, not on it
@@ -390,7 +391,7 @@ func _sync_units(alpha: float, dt: float) -> void:
 				v.position.y -= v.lift
 				if u.boat >= 0:                                # on the boards of the water taxi
 					step = taxi.boats[u.boat].position.y + 0.12
-				v.lift = maxf(high, 0.0)
+				v.lift = high if high > GONE else 0.0
 				v.position.y = lerpf(v.position.y, step, minf(1.0, dt * 14.0)) + v.lift
 	for id: int in views.keys():
 		var v: UnitView = views[id]
@@ -408,17 +409,21 @@ func _sync_units(alpha: float, dt: float) -> void:
 				v.queue_free()
 				views.erase(id)
 
-## How high above the street Pelejo is while he goes up into the branches and drops out of them again; -1 when there is nothing to see of him.
+## How high above the street Pelejo is while he goes up into the branches and drops out of them again, or how deep under it Bufeo while the
+## river has him; GONE when there is nothing to see.
+const GONE := -99.0
 func _aloft(u: Unit) -> float:
 	if u.inside != u:
-		return -1.0
+		return GONE
 	var up := (world.t + acc - u.drop_since) / 0.26
 	var down := (u.inside_until - world.t - acc) / 0.30
 	if me != null and u.team != my_team and (fog_at_point(u.pos) < 0.4 or (up < 1.0 and (u.vis_mask >> my_team) & 1 == 0)):
-		return -1.0
+		return GONE
+	if u.key == "bufeo":                       # down like a diver, up like a cork
+		return -2.3 * up * up if up < 1.0 else (-2.3 * (1.0 - sin(minf(1.0, 1.0 - down) * PI * 0.5) * 1.0) if down < 1.0 else GONE)
 	if up < 1.0:
 		return 9.0 * up * up
-	return 9.0 * (1.0 - pow(1.0 - maxf(down, 0.0), 2.0)) if down < 1.0 else -1.0
+	return 9.0 * (1.0 - pow(1.0 - maxf(down, 0.0), 2.0)) if down < 1.0 else GONE
 
 func _sync_shots(alpha: float) -> void:
 	var live := {}
@@ -447,7 +452,7 @@ func _sync_shots(alpha: float) -> void:
 
 ## What each hero's straight shots look like: a sculpted object inside a streaming glow.
 const SHOT_LOOK := {"concetta": "p_cheese", "nunzia": "p_cutter", "carmela": "p_ball", "gaetano": "p_rocket", "fiammetta": "p_shard", "pasquale": "p_writ",
-	"munaciello": "p_keys", "assunta": "p_card", "mimi": "p_note", "sasa": "p_lemon", "signal": "p_whistle", "ngubu": "p_wave"}
+	"munaciello": "p_keys", "assunta": "p_card", "mimi": "p_note", "sasa": "p_lemon", "signal": "p_whistle", "ngubu": "p_wave", "bufeo": "p_rose"}
 
 func _make_shot(s: Shot) -> Node3D:
 	var n := Node3D.new()
@@ -465,6 +470,8 @@ func _make_shot(s: Shot) -> Node3D:
 		var look: String = SHOT_LOOK.get(s.src.key, "")
 		if s.slot == 6:
 			look = "brick"
+		elif s.src.key == "bufeo" and s.slot == 2:
+			look = "p_heart"
 			c = Color(0.95, 0.42, 0.22)
 		if look != "":
 			var m := Creatures.spawn(look, true)
@@ -538,6 +545,26 @@ func _sync_zones() -> void:
 		if not live.has(id):
 			zone_views[id].queue_free()
 			zone_views.erase(id)
+
+var puddle_views: Dictionary = {}
+
+## Where Señor Bufeo has been standing. It dries from the edge inwards.
+func _sync_puddles() -> void:
+	var live := {}
+	for d in world.puddles:
+		live[d.id] = true
+		var n: MeshInstance3D = puddle_views.get(d.id)
+		if n == null:
+			n = Fx.disc_mesh(World.PUDDLE_R * 1.12, Color(0.30, 0.62, 0.86), float(d.id % 17) * 0.37, 0.05, 6.3, 8)
+			n.position = Vector3(d.pos.x, 0.05, d.pos.y)
+			add_child(n)
+			puddle_views[d.id] = n
+		n.visible = d.u.team == my_team or me == null or fog_at_point(d.pos) > 0.3
+		n.material_override.set_shader_parameter("fill", smoothstep(0.0, 0.25, world.t + acc - d.born) * smoothstep(0.0, 1.1, d.until - world.t - acc))
+	for id: int in puddle_views.keys():
+		if not live.has(id):
+			puddle_views[id].queue_free()
+			puddle_views.erase(id)
 
 var threads: Dictionary = {}
 var tower_ring: MeshInstance3D
@@ -749,6 +776,12 @@ func _consume_events() -> void:
 					fx.scraps(e.pos, e.u.key, int(6 + e.r * 3.0), 4.5 + e.r * 0.6, e.r * 0.5)
 					if e.slot == 3 and e.u.key == "nunzia" and views.has(e.u.id):
 						views[e.u.id].whirl = UnitView.WHIRL
+					if e.slot == 3 and e.u.key == "bufeo":
+						var sea := HighWater.new()
+						sea.game = self
+						sea.at = e.pos
+						sea.reach = e.r
+						add_child(sea)
 					if e.slot == 3 and e.u.key == "rosaria":
 						fx.scraps(e.pos, "coffee", 34, 7.5, 2.2)
 					if e.slot == 3 and e.u.key == "gaetano":

@@ -280,6 +280,20 @@ const DB := {
 			{"name": "Fragile", "kind": "blast", "desc": "Set down a parcel. It ticks, it opens, everybody near it is slowed.", "range": 7, "radius": 2.4, "delay": 0.9, "cast": 0.25, "cd": [8, -0.6], "mana": [42, 3], "dmg": [85, 45], "hp": 0.03, "ad": 0.6, "type": "magic", "slow": [0.4, 2.0]},
 			{"name": "Straight From the Branch", "kind": "blast", "desc": "Up into the trees, where nobody can reach him, and down somewhere else, on top of whoever is there.", "range": 16, "radius": 3.2, "delay": 1.0, "cast": 0.4, "cd": [120, -15], "mana": [100, 0], "dmg": [180, 105], "hp": 0.05, "ad": 0.5, "type": "magic", "stun": 1.25, "drop": true},
 		]},
+	"bufeo": {
+		"name": "Señor Bufeo", "city": "iquitos", "title": "Certainly Not a Dolphin", "role": "mid", "style": "mage",
+		"blurb": "He dances beautifully, he never sits down, he never takes off his hat, and at five in the morning there is only a puddle on the dance floor. Ask anybody's aunt.",
+		"color": Color(1.0, 0.60, 0.72), "accent": Color(0.40, 0.80, 0.98),
+		"hp": [550, 90], "mana": [400, 48], "ad": [52, 3.0], "armor": [24, 3.8], "mr": [30, 1.4], "aspd": [0.62, 0.018],
+		"ms": 3.35, "range": 5.2, "hreg": 1.2, "mreg": 2.2,
+		"trick": "Ask for This Dance first, then tip the hat. Whoever is dancing cannot step aside.",
+		"passive": {"id": "wet", "name": "Always a Little Wet", "desc": "Every ability leaves a puddle under his shoes for 4s. While he stands in one, or in the river, his abilities cost nothing and hit 12% harder."},
+		"abilities": [
+			{"name": "A Rose for You", "kind": "line", "desc": "Throw a rose. It goes through everybody: he has always been generous.", "range": 9.5, "width": 0.6, "speed": 16, "pierce": true, "cast": 0.2, "cd": [6, -0.5], "mana": [45, 5], "dmg": [75, 45], "ap": 0.65, "type": "magic"},
+			{"name": "Tip of the Hat", "kind": "blast", "desc": "Lift the hat a finger wide. What comes out was never explained.", "range": 9, "radius": 2.0, "delay": 0.6, "cast": 0.2, "cd": [10, -0.8], "mana": [60, 5], "dmg": [80, 46], "ap": 0.7, "type": "magic", "push": [1.0, 0.3], "slow": [0.3, 1.5]},
+			{"name": "May I Have This Dance?", "kind": "line", "desc": "A bow, a hand. The first hero who takes it is charmed and comes closer.", "range": 8.5, "width": 0.7, "speed": 12, "cast": 0.3, "cd": [15, -1.2], "mana": [70, 0], "dmg": [50, 32], "ap": 0.4, "type": "magic", "push": [-1.8, 1.0], "stun": 1.0},
+			{"name": "Five in the Morning", "kind": "nova", "desc": "The river comes to collect him: a great wave all round, and for a second he is gone and nothing can reach him.", "radius": 5.5, "cast": 0.35, "cd": [105, -14], "mana": [100, 0], "dmg": [210, 125], "ap": 0.85, "type": "magic", "push": [2.2, 0.4], "gone": 1.0},
+		]},
 }
 
 const BLINK := {"name": "Shortcut", "kind": "blink", "desc": "There is a door here if you know the family. Instantly appear a short distance away, even in the middle of a cast.", "anytime": true, "range": 4.2, "cd": [240, 0], "mana": [0, 0]}

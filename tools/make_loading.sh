@@ -9,7 +9,7 @@ what=${1:-all}; raw=${RAW:-$(mktemp -d)}; [ -n "${RAW:-}" ] || trap 'rm -rf "$ra
 shot() { tools/screen.sh godot --path . --resolution 64x64 --audio-driver Dummy -s "$@" 2>&1 | grep -E 'SCRIPT ERROR|posed|seen'; }
 mkdir -p "$raw/p"
 if [ "$what" = all ] || [ "$what" = heroes ]; then
-	n=0; for l in ${2:-carmela,fiammetta,gennaro,pulcinella,concetta assunta,totonno,nunzia,mimi,sasa munaciello,gaetano,rosaria,pasquale,ciuccio signal,ngubu,pelejo}; do n=$((n + 1)); mkdir "$raw/$n"; shot tools/make_loading.gd -- out="$raw/$n" only=$l & done; wait
+	n=0; for l in ${2:-carmela,fiammetta,gennaro,pulcinella,concetta assunta,totonno,nunzia,mimi,sasa munaciello,gaetano,rosaria,pasquale,ciuccio signal,ngubu,pelejo,bufeo}; do n=$((n + 1)); mkdir "$raw/$n"; shot tools/make_loading.gd -- out="$raw/$n" only=$l & done; wait
 	python3 -I -c "import glob, json, sys; d = {}; [d.update(json.load(open(f))) for f in glob.glob(sys.argv[1] + '/?/heads.json')]; json.dump(d, open(sys.argv[1] + '/p/heads.json', 'w'))" "$raw"
 	mv "$raw"/?/*.png "$raw/p/"
 fi
