@@ -479,7 +479,7 @@ func _yard(y: Yard) -> void:
 const SOFT_ := Color(0.76, 0.82, 0.95)
 
 func _face(r: Rect2, u: Unit, gray := false) -> void:
-	round_face(r.get_center(), r.size.x * 0.5, portraits.get(u.key), Heroes.DB[u.key].color.darkened(0.45), _hue(u), Color(0.4, 0.4, 0.45) if gray else Color.WHITE)
+	round_face(r.get_center(), r.size.x * 0.5, portraits.get(u.key), Heroes.DB[u.key].color.darkened(0.45), _hue(u), Color(0.66, 0.66, 0.72) if gray else Color.WHITE)
 
 func _feed() -> void:
 	var y := 58.0 if not shop_open else 122.0          # the news moves over beside the shop, to where this list begins

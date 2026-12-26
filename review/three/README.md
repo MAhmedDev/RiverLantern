@@ -76,6 +76,10 @@ Pause menu, "You, friend, foe": colours that colour-blind players can tell apart
 
 ![Friend and foe](apart.jpg)
 
+Who felled whom, left before, right after:
+
+![Who felled whom](feed.png)
+
 Lamps and parasols thin out over heroes (left before, right after):
 
 ![In the way](in_the_way.jpg)
