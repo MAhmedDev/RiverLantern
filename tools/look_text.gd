@@ -119,6 +119,11 @@ func _initialize() -> void:
 			if k == "carmela":
 				for q: Dictionary in hud.buttons.duplicate():
 					await _look(hud, "shop %d, pointing" % t, q.rect.get_center())
+		var rival: Unit = v.world.heroes.filter(func(x: Unit) -> bool: return x.team != u.team)[0]
+		for n in 3:                                      # who felled whom, beside the open shop and the news
+			hud.feed.append({"u": u, "by": u, "v": rival, "n": 4, "t": 0.0})
+		await _look(hud, "shop, news, " + k)
+		hud.feed.clear()
 		hud.shop_open = false
 		u.alive = false                                  # the card for somebody who has fallen: the longest names, and everything that can hurt
 		u.respawn_at = v.world.t + 58.0

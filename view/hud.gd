@@ -482,7 +482,7 @@ func _face(r: Rect2, u: Unit, gray := false) -> void:
 	round_face(r.get_center(), r.size.x * 0.5, portraits.get(u.key), Heroes.DB[u.key].color.darkened(0.45), _hue(u), Color(0.4, 0.4, 0.45) if gray else Color.WHITE)
 
 func _feed() -> void:
-	var y := 58.0
+	var y := 58.0 if not shop_open else 122.0          # the news moves over beside the shop, to where this list begins
 	for f in feed:
 		var a := clampf(7.0 - f.t, 0, 1)
 		var x := size.x - 190.0
@@ -493,6 +493,8 @@ func _feed() -> void:
 			txt(Vector2(x + 6, y + 21), "Oven" if f.by and f.by.kind == Unit.Kind.TOWER else "The city", 13)
 		txt(Vector2(x + 90, y + 21), "felled" + ("  +%d" % f.n if f.n > 0 else ""), 14, Color(BRASS, a), 1, serif)
 		_face(Rect2(x + 148, y + 2, 28, 28), f.v, true)
+		if spying:                                       # tools/look_text.gd: no text may lie on a face either
+			_note(Rect2(x + 148, y + 2, 28, 28), "[face of %s]" % f.v.name)
 		y += 36.0
 
 func _chat() -> void:
