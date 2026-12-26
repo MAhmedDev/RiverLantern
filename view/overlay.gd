@@ -26,7 +26,7 @@ func _draw() -> void:
 		elif n.get("v") and n.v.kind == Unit.Kind.HERO:              # stays below the bar: that is where one looks to see who is nearly down
 			p += Vector2(n.dx, 16.0 - 32.0 * n.t)
 		else:
-			p += Vector2(n.dx, -46.0 * n.t - 8.0)
+			p += Vector2(n.dx, -46.0 * n.t - 8.0 + (18.0 if n.get("gold", false) else 0.0))      # what it paid, under the blow that earned it
 		txt(p, n.s, n.z, Color(n.c.r, n.c.g, n.c.b, clampf(2.2 - n.t * 2.3, 0, 1)), 0 if n.has("word") else 1)
 	hud.game.lap["bars"] = Time.get_ticks_usec() - t0
 	hud.game.cost["bars"] = lerpf(hud.game.cost.get("bars", 0.0), Time.get_ticks_usec() - t0, 0.05)

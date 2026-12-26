@@ -64,6 +64,10 @@ Names and health bars stay free in a crowd (left before, right after):
 
 ![Bars](plates.jpg)
 
+Team timers on small cards, gold no longer on top of the damage (left before, right after):
+
+![Timers](timers.jpg)
+
 Lamps and parasols thin out over heroes (left before, right after):
 
 ![In the way](in_the_way.jpg)

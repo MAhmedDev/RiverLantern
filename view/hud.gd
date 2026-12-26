@@ -77,7 +77,7 @@ func escape() -> void:
 func number(e: Dictionary) -> void:
 	var me := game.me
 	if e.has("gold"):
-		numbers.append({"pos": e.pos, "s": "+%d" % e.amount, "c": Color(1.0, 0.85, 0.35), "t": 0.0, "z": 16, "dx": 0.0})
+		numbers.append({"gold": true, "pos": e.pos, "s": "+%d" % e.amount, "c": Color(1.0, 0.90, 0.30), "t": 0.0, "z": 16, "dx": 0.0})
 		return
 	if e.has("heal"):
 		if e.v == me or e.u == me:
@@ -315,12 +315,21 @@ func _top() -> void:
 		var s := ""
 		if w.siren_stacks[team] > 0: s += "%s x%d " % [TownWords.say(game.world.map.town, "song"), w.siren_stacks[team]]
 		txt(Vector2(x, 28), s, 11, Color(0.75, 1.0, 0.86), 0 if team == 0 else 2)
-		s = ""                                             # what runs out: under the panel, from the middle outwards
-		if w.t < w.mountain_until[team]: s = "%s %ds  " % [TownWords.say(game.world.map.town, "lava"), int(w.mountain_until[team] - w.t)]
-		if w.t < w.kitchens[team].until: s += "Pizza %ds  " % int(w.kitchens[team].until - w.t)
-		if w.t < w.mad_until[team]: s += "Quick hands %ds  " % int(w.mad_until[team] - w.t)
-		if w.t < w.fear_until[team]: s += "Hands afraid %ds" % int(w.fear_until[team] - w.t)
-		txt(Vector2(c - 48 if team == 0 else c + 48, 54), s.strip_edges(), 12, Color(1.0, 0.86, 0.45), 2 if team == 0 else 0)
+		var runs := []                                     # what runs out: small cards under the panel, from the middle outwards
+		if w.t < w.mountain_until[team]: runs.append([TownWords.say(game.world.map.town, "lava"), w.mountain_until[team] - w.t])
+		if w.t < w.kitchens[team].until: runs.append(["Pizza", w.kitchens[team].until - w.t])
+		if w.t < w.mad_until[team]: runs.append(["Quick hands", w.mad_until[team] - w.t])
+		if w.t < w.fear_until[team]: runs.append(["Hands afraid", w.fear_until[team] - w.t])
+		var out := 52.0
+		for one: Array in runs:
+			var left := "%d" % int(one[1])
+			var wide := font.get_string_size(one[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 44.0          # as wide for 9 seconds as for 99
+			var r := Rect2(c - out - wide if team == 0 else c + out, 37, wide, 20)
+			var blink: bool = one[1] < 5.0 and fmod(clock, 0.6) < 0.3
+			slab(r, Color(0.05, 0.08, 0.17, 0.90), Game.TEAM_COLOR[team].lerp(PAPER, 0.7 if blink else 0.0), 1.5, 6.0)
+			txt(Vector2(r.position.x + 8, 51), one[0], 12, PAPER, 0, null, 0)
+			txt(Vector2(r.end.x - 7, 51), left, 13, Color(1.0, 0.86, 0.45), 2, null, 0)
+			out += wide + 4.0
 	if game.me:
 		skin("tip", Rect2(8, 6, 150, 44))
 		txt(Vector2(20, 25), "%d / %d / %d" % [game.me.kills, game.me.deaths, game.me.assists], 18, PAPER, 0, serif)
