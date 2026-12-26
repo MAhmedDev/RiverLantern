@@ -80,8 +80,9 @@ Choices made on the way:
 - **Balance over all three cities, 222 matches** (seeds 101-129, 201-218, 301-336, 401-449): every hero 43 to 56%, sides 112 to 110, 15 to 27 minutes, 20 on average. Halfway Iquitos looked unfair (18 to 36), 49 more matches there came out 29 to 20 the other way: chance. Nothing changed.
 - **Grandfather Island has a bed.** The bare floor he slept on is dried mud in plates now, with his own damp print in it: belly, snout, feet and a dragged tail, seen whole once he is gone (`review/three/island.jpg`, `view/terrain.gdshader`).
   Palm roofs in Iquitos are weathered instead of bright yellow. "Hit by 4 minibuses" instead of "met 4 of the minibuses"; traffic, not scooters, spares Nunzia.
+- **Kinshasa's rapids** were one regular washboard of white stripes. Now short crests, heaped up as if behind rocks, with dark water between (`review/three/rapids.jpg`, `view/water.gdshader`).
 - **Stutter and flicker in the new cities.** Riding through a match costs per frame about what it does in Naples (worst single frames 20 ms Iquitos, 26 Kinshasa, 23 Naples, on a machine without a graphics card).
-  Flicker by day at five places each: 0.27% of the picture in Iquitos, 0.23% in Kinshasa. By night, and at the other 40 places, not measured: too slow here.
+  Flicker by day at five places each: 0.27% of the picture in Iquitos, 0.23% in Kinshasa (two places in Naples: 0.34%). By night, and at the other 40 places, not measured: too slow here.
 - **Nobody gets stuck beside a tower any more.** A walk to some 440 places in each city (`tools/stroll.sh <folder> [town]`, new for the other two) found heroes standing still for good in the narrow gap between a tower and a house: 5 places in Kinshasa, 2 in Iquitos.
   Routes go round the open side now (`World._open_side`). 2,620 walks, none fails; the walk is part of `tools/test.sh`.
 - **Browser version checked in Chrome** with menu, city choice, loading screen and a match in Kinshasa: works, looks like the desktop. The new pictures had been unpacked to 4 MB each; that is mended, and what only the other two cities need comes with the second pack:

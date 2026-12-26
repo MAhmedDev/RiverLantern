@@ -97,8 +97,10 @@ void fragment() {
 	float foam = smoothstep(0.13, 0.01, gap) * smoothstep(0.38, 0.72, ns + 0.12 * sin(TIME * 1.3 + q.y * 1.7)) * (1.0 - court * 0.7);
 #ifdef TOWN_KINSHASA
 	// Rapids: standing waves that stay where the rocks are while the water runs through them
-	vec2 bendy = vec2(q.x, q.y + 0.9 * sin(q.x * 0.55 + q.y * 0.35) + 0.4 * sin(q.x * 1.35 - TIME * 0.5)); float r1 = texture(noise_tex, vec2(bendy.x / 11.0 - TIME * 0.055, bendy.y / 3.2)).g; float r2 = texture(noise_tex, vec2(bendy.x / 6.0 - TIME * 0.13, bendy.y / 1.3 + 0.4)).r; float r3 = texture(noise_tex, vec2(bendy.x / 2.6 - TIME * 0.30, bendy.y / 0.8)).b;
-	float churn = r1 * 0.46 + r2 * 0.34 + r3 * 0.20; foam = max(foam, wild * (smoothstep(0.52, 0.66, churn) * 1.25 + smoothstep(0.40, 0.56, churn) * 0.30));
+	// Bent only a little and by long slow waves: one strong wave looks like a washboard, noise like marbled paper.
+	float heap = smoothstep(0.42, 0.62, texture(noise_tex, q / vec2(17.0, 9.0) + 0.31).r * 0.7 + texture(noise_tex, q / vec2(6.0, 3.6)).g * 0.3);      // foam heaps up behind the same rocks and leaves dark water between
+	float by_ = q.y + 0.35 * sin(q.x * 0.31 + q.y * 0.23) + 0.16 * sin(q.x * 0.83 - q.y * 0.57 - TIME * 0.4); float r1 = texture(noise_tex, vec2(q.x / 10.0 - TIME * 0.050, by_ / 2.6)).g; float r2 = texture(noise_tex, vec2(q.x / 4.6 - TIME * 0.12, by_ / 1.3 + 0.4)).r; float r3 = texture(noise_tex, vec2(q.x / 1.9 - TIME * 0.30, by_ / 1.0)).b;
+	float churn = r1 * 0.38 + r2 * 0.34 + r3 * 0.28; foam = max(foam, wild * (smoothstep(0.62 - 0.12 * heap, 0.74 - 0.12 * heap, churn) * (0.25 + 1.05 * heap) + smoothstep(0.40, 0.58, churn) * 0.30 * heap)); body *= 1.0 - wild * 0.35 * (1.0 - heap);
 #endif
 	float n1 = textureLod(noise_tex, q / 6.5 + vec2(TIME * 0.018, TIME * 0.03) + rip * 0.06, 3.2).r; float n2 = textureLod(noise_tex, q / 5.3 + vec2(-TIME * 0.022, TIME * 0.021) - rip * 0.05, 3.2).g;
 	float net = pow(clamp(1.0 - abs(n1 - n2) * 7.0, 0.0, 1.0), 5.0) * (1.0 - smoothstep(0.25, 0.9, gap2)) * mix(1.0, 0.25, dusk);
