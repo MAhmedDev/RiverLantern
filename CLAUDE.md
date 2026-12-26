@@ -10,6 +10,7 @@ rules that do not change from task to task. **When the user corrects something, 
 - Browser version: look at the title and a match at 1100 x 700 or larger. At 800 x 450 the dark bands on the title hero went unnoticed.
 - Browser version: compare title and match with the desktop picture, same moment, by day, dusk and night. One sunny spot hid a brown haze and colours darkened twice.
 - A new shader includes `view/screen.gdshaderinc`: `IN()` around every colour it reads, `OUT_...` at its end. Without it the browser shows it dark and garish.
+- Loading screen: the parallax is a slow, steady glide (one way across in 20 s). Nothing in it follows the mouse.
 - Report what is still wrong. No praise, no score from whoever built it.
 - Several sessions may be open. If someone else is working in this folder, use your own branch and worktree.
 
