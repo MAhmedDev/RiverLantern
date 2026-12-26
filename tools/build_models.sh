@@ -16,7 +16,7 @@ sculpted() {
   local b; b=${BLENDER:-$(command -v blender || echo build/blender/blender)}
   command -v "$b" > /dev/null || { echo "FAILED: sculpted. Blender is missing: tools/get_blender.sh fetches it"; return 1; }
   mkdir -p art/heroes; local n
-  [ $# -gt 0 ] || set -- ngubu pelejo bufeo
+  [ $# -gt 0 ] || set -- ngubu pelejo bufeo kapi
   for n in "$@"; do "$b" -b --factory-startup --python-exit-code 1 --python "tools/blender/$n.py" -- art/heroes 2>&1 | grep -A9 "^built\|Error\|Traceback" | grep -v "^Blender\|^$"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "FAILED: $n"; return 1; }; done
 }
 make() { local kind=$1; shift; "${PY[@]}" "tools/make_$kind.py" "$@" || { echo "FAILED: $kind"; return 1; }; }

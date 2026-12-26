@@ -457,12 +457,13 @@ const SHOT_LOOK := {"concetta": "p_cheese", "nunzia": "p_cutter", "carmela": "p_
 func _make_shot(s: Shot) -> Node3D:
 	var n := Node3D.new()
 	var c: Color = Game.TEAM_COLOR[s.team] if s.team < 2 else Game.NEUTRAL
-	var reach := s.src.key == "pelejo" and s.slot == 0
+	var reach := s.src.key == "pelejo" and s.slot == 0 or s.src.key == "kapi" and s.slot == 1
 	if reach and views.has(s.src.id):
 		var arm := LongArm.new()
 		arm.game = self
 		arm.view = views[s.src.id]
 		arm.shot = s
+		arm.tongue = s.src.key == "kapi"
 		add_child(arm)
 	if s.slot >= 0:
 		var w := s.width
@@ -776,6 +777,12 @@ func _consume_events() -> void:
 					fx.scraps(e.pos, e.u.key, int(6 + e.r * 3.0), 4.5 + e.r * 0.6, e.r * 0.5)
 					if e.slot == 3 and e.u.key == "nunzia" and views.has(e.u.id):
 						views[e.u.id].whirl = UnitView.WHIRL
+					if e.slot == 3 and e.u.key == "kapi":
+						var off := Alibi.new()
+						off.game = self
+						off.at = e.pos
+						off.reach = e.r
+						add_child(off)
 					if e.slot == 3 and e.u.key == "bufeo":
 						var sea := HighWater.new()
 						sea.game = self

@@ -90,11 +90,12 @@ def clay(shapes, voxel=.011, soft=8, shape=None):
 class Figure:
     def __init__(s, joints, extra=None):
         s.parent = dict(PARENT, **(extra or {})); s.bones = list(s.parent); s.joints = joints; s.parts = []
-    def add(s, shape, color, kind, bone, rough=.6, metal=0.0, glow=0.0, share=1.0, fixed=False, shade=1.0, moves=False):
+    def add(s, shape, color, kind, bone, rough=.6, metal=0.0, glow=0.0, share=1.0, fixed=False, shade=1.0, moves=False, worn=False, under=False):
         """color: three numbers, or a function of (points, normals). bone: a name, or a function of points giving {bone: weight}. share: detail compared with the
         rest. fixed: keep every triangle. shade: how strongly the contact shadow shows.
         moves: an arm or a thing in the hand; it leaves no shadow on the others, because it will be somewhere else."""
-        s.parts.append(dict(P=shape[0], T=shape[1], color=color, kind=kind, bone=bone, rough=rough, metal=metal, glow=glow, share=share, fixed=fixed, shade=shade, moves=moves))
+        if not np.isfinite(shape[0]).all(): raise SystemExit("part %d has a point that is not a number" % len(s.parts))          # one of them would spoil the triangles of every part
+        s.parts.append(dict(P=shape[0], T=shape[1], color=color, kind=kind, bone=bone, rough=rough, metal=metal, glow=glow, share=share, fixed=fixed, shade=shade, moves=moves, worn=worn, under=under))
     def eye(s, c, r, look, iris, bone="head", wide=1.0):
         """An eyeball whose rings lie round the line of sight, so that iris and pupil have clean edges."""
         ang = np.radians([4, 14, 21, 22, 32, 43, 44, 48, 50, 64, 84, 110, 140, 170]) ; ang[:8] *= wide; tint = [(.01,) * 3] * 3 + [np.array(iris) * .8, np.array(iris) * 1.35, iris, np.array(iris) * .3, np.array(iris) * .3, (.90, .87, .83)] + [(.93, .91, .88)] * 5
@@ -114,7 +115,7 @@ class Figure:
             out[k] = 1 - lost / rays
         return out
     def build(s, path, budgets=(26000, 90000)):
-        tree = lambda Q: BVHTree.FromPolygons(*(a.tolist() for a in join([(p["P"], p["T"]) for p in Q]))); whole, still = tree(s.parts), tree([p for p in s.parts if not p["moves"]])
+        tree = lambda Q: BVHTree.FromPolygons(*(a.tolist() for a in join([(p["P"], p["T"]) for p in Q]))); whole, still = tree(s.parts), tree([p for p in s.parts if not p["moves"]]); bare = tree([p for p in s.parts if not p["worn"]])          # worn: can come off in the game; under: seen only then, so what is worn throws no shade on it
         fixed = sum(len(p["T"]) for p in s.parts if p["fixed"]); size = lambda p: np.linalg.norm(np.cross(p["P"][p["T"][:, 1]] - p["P"][p["T"][:, 0]], p["P"][p["T"][:, 2]] - p["P"][p["T"][:, 0]]), axis=1).sum() ** .75 * p["share"]; total = sum(size(p) for p in s.parts if not p["fixed"]); done = []
         for name, budget in zip(("", "_hi"), budgets):
             G = [[] for _ in range(9)]; base = 0
@@ -122,7 +123,7 @@ class Figure:
                 want = (budget - fixed) * size(p) / total / len(p["T"]); P, N, T = _worked(p["P"], p["T"], *([] if p["fixed"] or want >= 1 else [("DECIMATE", dict(ratio=want))]))
                 if len(P) != len(p["P"]) and p["fixed"]: raise SystemExit("a fixed part lost points")
                 flat = np.linalg.norm(N, axis=1) < .5; N[flat] = (0, 1, 0); n = len(P); c = p["color"](P, N) if callable(p["color"]) else np.tile(np.array(p["color"], float), (n, 1))
-                ao = 1 - p["shade"] * (1 - s._shadow(P, N, whole if p["moves"] else still)); W = np.zeros((n, len(s.bones)))
+                ao = 1 - p["shade"] * (1 - s._shadow(P, N, bare if p["under"] else whole if p["moves"] else still)); W = np.zeros((n, len(s.bones)))
                 for b, w in (p["bone"](P) if callable(p["bone"]) else {p["bone"]: np.ones(n)}).items(): W[:, s.bones.index(b)] += w
                 tone = 1 + .05 * noise(P, 7, 3) + .03 * noise(P, 23, 5) if p["kind"] != EYE else np.ones(n); G[0].append(P); G[8].append((np.abs(N[:, 0]) / (np.abs(N[:, 0]) + np.abs(N[:, 2]) + 1e-6) if p["kind"] == COAT else np.zeros(n))[:, None]); G[1].append(N); G[2].append(np.concatenate([np.clip(c * tone[:, None], 0, 1) ** 2.2, np.clip(ao, .12, 1)[:, None]], 1))
                 G[3].append(np.tile([p["rough"], p["metal"]], (n, 1))); G[4].append(np.tile([float(p["kind"]), p["glow"]], (n, 1))); top = np.argsort(-W, 1)[:, :4]; tw = np.take_along_axis(W, top, 1); G[5].append(top); G[6].append(tw / tw.sum(1, keepdims=True)); G[7].append(T[:, ::-1] + base); base += n

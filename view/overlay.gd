@@ -167,6 +167,7 @@ func _bars() -> void:
 			if u.stunned(hud.game.world.t): note = "CHARMED" if u.charmed > hud.game.world.t else "STUNNED"
 			elif u.rooted(hud.game.world.t): note = "ROOTED"
 			elif u.recall_end > 0.0: note = "returning"
+			elif u.unseen: note = "UNSEEN"
 			if note != "":
 				txt(r2.position + Vector2(w2 * 0.5, -19), note, 12, Color(1, 0.9, 0.4), 1)
 			for i in u.bag.size():                             # what they carry: worth fighting for

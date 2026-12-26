@@ -8,7 +8,7 @@ uniform float fill = 0.0;
 uniform float wedge = 6.3;
 uniform float edge = 0.05;
 uniform float body = 0.18;
-uniform float style = 0.0;     // 0 plain ring, 1 warning with marks, 2 living field, 3 sweeping cut, 4 shock ring, 5 burning oven floor, 6 soft light under a shot, 8 a puddle, 7 what a hero has up: fill = shield left, body = the next blow is heavier
+uniform float style = 0.0;     // 0 plain ring, 1 warning with marks, 2 living field, 3 sweeping cut, 4 shock ring, 5 burning oven floor, 6 soft light under a shot, 8 a puddle, 9 dizzy stripes, 7 what a hero has up: fill = shield left, body = the next blow is heavier
 uniform float life = 1.0;
 uniform float radius = 1.0;    // in metres
 uniform bool drape = true;     // lie on the ground, up banks and over stones, instead of cutting through them
@@ -39,6 +39,9 @@ void fragment() {
 	} else if (style < 2.5) {
 		float v = smoothstep(0.42, 0.74, n * 0.6 + n2 * 0.55); al = clamp((body * 0.9 + v * 0.55) * smoothstep(1.0, 0.75, r + (n - 0.5) * 0.25), 0.0, 0.9) * 0.48; c *= 0.75 + v * 1.7;
 		vec2 m = p * radius; float d = r * radius; float line = stroke(d - radius + 0.08 + max(stray(m), 0.0), 0.11, fwidth(d)) * mix(0.25, 1.0, grain(m)); al = max(al, line * 0.85); c = mix(c, IN(color.rgb) * 0.95, line);      // its edge in chalk
+	} else if (style > 8.5) {       // an okapi without his coat: stripes that run round and inwards, wider towards the edge
+		float way = a * 9.0 + r * 11.0 - TIME * 6.0; float g = grain(p * radius); float band = smoothstep(0.02, 0.34, sin(way) + 0.20 * sin(a * 3.0 + r * 21.0) + 0.35 * (n - 0.5));
+		float in_ = 1.0 - smoothstep(fill - 0.03, fill, r); c = mix(vec3(0.115, 0.022, 0.012), c * 0.92, band); al = in_ * smoothstep(0.05, 0.30, r) * mix(0.34, 0.66 * mix(0.55, 1.0, g), band) * (1.0 - 0.45 * smoothstep(0.55, 1.0, r));
 	} else if (style > 7.5) {       // a puddle: ragged, dark where it lies thick, a strip of sky running over it. `body` makes each one another shape
 		vec2 on = vec2(cos(a), sin(a)); float ragged = 0.80 + 0.07 * sin(a * 2.0 + body * 5.0) + 0.05 * sin(a * 3.0 - body * 9.0) + 0.035 * sin(a * 5.0 + body * 3.0); float size = ragged * fill;
 		float in_ = smoothstep(size, size - 0.035, r); float lip = in_ * smoothstep(size - 0.13, size - 0.03, r);
