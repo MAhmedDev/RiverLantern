@@ -4,6 +4,7 @@ class_name Sfx extends Node
 ##
 ## A sound is a file in audio/, .ogg or .wav. Several takes are numbered (hit_mimi_1, hit_mimi_2 ...) and picked at random, never the same twice running.
 ## Names: atk_<hero>, hit_<hero>, and per ability <hero>_<q|w|e|r> (cast), _fly (on its way or charging), _hit (lands).
+## A city can have its own version of any of them: music_calm_iquitos, scooter_kinshasa (tools/make_city_audio.py).
 ## New clips go through tools/pack_clips.py, which gives them the right loudness.
 
 const PARENT := {"Sound": "Master", "Music": "Master", "Effects": "Sound", "Crowd": "Effects", "Far": "Crowd", "Ambience": "Sound"}
@@ -45,6 +46,7 @@ var volume := {"sound": 0.8, "effects": 1.0, "ambience": 0.8, "music": 0.4}
 var clock := 0.0
 var missed: Dictionary = {}       # asked for, but there is no such file
 var count: Dictionary = {}        # how often each has been heard
+var town := "naples"
 var view: MatchView
 var in_match := false
 var focus := Vector2.ZERO
@@ -123,6 +125,10 @@ func _load(path: String) -> AudioStream:
 	if not streams.has(path):
 		streams[path] = load(path)
 	return streams[path]
+
+## The city's own version of a sound, or the one for everywhere
+func _own(n: String) -> String:
+	return n + "_" + town if bank.has(n + "_" + town) else n
 
 func _take(n: String) -> String:
 	var all: Array = bank[n]
@@ -213,7 +219,7 @@ func _start(n: String, pos: Vector2, gain := 1.0, pitch := 1.0, rank := -1, foll
 	h.follow = follow
 	h.born = clock
 	last_at[n] = clock
-	var s := _load(_take(n))
+	var s := _load(_take(_own(n)))
 	p.stream = s
 	p.pitch_scale = pitch * (randf_range(0.96, 1.04) if rank <= 3 else 1.0)
 	p.bus = "Ambience" if n.begins_with("amb_") else ("Effects" if rank >= 3 else ("Crowd" if pos == Vector2.INF or pos.distance_to(focus) < half * 1.25 else "Far"))
@@ -318,11 +324,14 @@ func begin(v: MatchView) -> void:
 	_leave()
 	view = v
 	in_match = true
+	in_town(view.world.map.town)
 	mark = view.world.next_id
 	heat_at = view.world.t
 	wave_was = view.world.wave_no
 	last_at.clear()
 	for n: String in bank:            # load now, not in the middle of a fight
+		if TownWords.OF.has(n.get_slice("_", n.get_slice_count("_") - 1)) and not n.ends_with("_" + town):
+			continue
 		for f: String in bank[n]:
 			_load(f)
 	play("match_start", 0.8)
@@ -330,6 +339,9 @@ func begin(v: MatchView) -> void:
 func _leave() -> void:
 	view = null
 	in_match = false
+	town = "naples"                   # where the title scene is
+	for n: String in beds:
+		_swap(beds[n][0], BEDS[n])
 	for h in active:
 		_end(h, 0.4)
 	for d: Dictionary in [shield_was, steps, strong, last_seen, met]:
@@ -678,6 +690,21 @@ func _make_music() -> void:
 		p.bus = "Music"
 		add_child(p)
 
+## Music and background of the city the match is in. A piece starts again from its beginning only when it is another piece.
+func in_town(t: String) -> void:
+	town = t
+	for m: String in tracks:
+		if bank.has("music_" + m):
+			_swap(tracks[m], _own("music_" + m))
+	for n: String in beds:
+		_swap(beds[n][0], _own(BEDS[n]))
+
+func _swap(p: AudioStreamPlayer, n: String) -> void:
+	var s := _loop(_load(bank[n][0]))
+	if p.stream != s:
+		p.stop()
+		p.stream = s
+
 ## In a browser most of the music and the city's sounds arrive after the title: they are taken up here.
 func arrived() -> void:
 	bank = _scan("res://audio/")
@@ -685,6 +712,7 @@ func arrived() -> void:
 		if tracks[m].stream == null and bank.has("music_" + m):
 			tracks[m].stream = _loop(_load(bank["music_" + m][0]))
 	_make_ambience()
+	in_town(town)
 
 func _loop(s: AudioStream) -> AudioStream:
 	if s is AudioStreamOggVorbis:
@@ -760,7 +788,7 @@ func _bed(n: String, k: float) -> void:
 ## How much of the sea and of the street can be heard here, 0 to 1.
 func surround(sea: float, street: float) -> void:
 	_bed("sea", sea * 0.6)
-	_bed("waves", sea)
+	_bed("waves", sea if town == "naples" or not in_match else 0.0)      # no surf on a river
 	_bed("street", street)
 
 ## Somebody is playing near here: the bagpipes or the squeezebox, k is how near, 0 to 1.

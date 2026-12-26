@@ -111,7 +111,7 @@ To look at any model without the engine:
 
 Textures and sound: `tools/make_textures.py`, `tools/make_icons.sh` (abilities, items and toppings), `tools/make_skins.sh` (panels, buttons and frames of the interface), `tools/make_font.sh` (our own letters), `tools/make_logo.sh` (logo and window icon), `tools/make_signs.py` (hand signs and stat signs), `tools/make_chalk.py` (drawings and covers on the streets), `tools/make_audio.py`.
 
-Music, hero sounds and city ambience were generated with OpenAI's Sound tool from our own written descriptions, then cleaned, balanced and cut into takes by `tools/pack_clips.py`. A few small sounds (steps, cloth, cups, the corner musicians) are synthesised. `tools/sound_test.gd` reports what is heard in a stretch of a match.
+Music, hero sounds and city ambience were generated with OpenAI's Sound tool from our own written descriptions, then cleaned, balanced and cut into takes by `tools/pack_clips.py`. A few small sounds (steps, cloth, cups, the corner musicians) are synthesised. Iquitos and Kinshasa have music, background and street musicians of their own, composed for the game and synthesised by `tools/make_city_audio.py` (a file called `<name>_<town>` takes the place of `<name>` there). `tools/sound_test.gd` reports what is heard in a stretch of a match.
 
 ## Checking a change
 

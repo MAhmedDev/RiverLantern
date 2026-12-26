@@ -9,7 +9,7 @@ import array, fnmatch, json, os, re, shutil, struct, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.abspath(sys.argv[1])
 FOLDERS = ("ai", "art", "audio", "data", "sim", "view")
-LATER = ["audio/music_*.ogg", "audio/amb_*.ogg", "audio/rain.ogg", "audio/zampogna.*", "audio/organetto.*", "art/loading/big/*", "art/loading/iq_*", "art/loading/ki_*"]
+LATER = ["audio/music_*.ogg", "audio/amb_*.ogg", "audio/rain.ogg", "audio/zampogna.*", "audio/organetto.*", "audio/*_iquitos.ogg", "audio/*_kinshasa.ogg", "art/loading/big/*", "art/loading/iq_*", "art/loading/ki_*"]
 # models only Iquitos and Kinshasa need: a match there waits for the second pack (Main.arrived)
 LATER += ["art/creatures/%s.bin" % n for n in "*-iquitos *-kinshasa tigrillo lobo motelo yacumama isla aboard_* mototaxi* motopark* goat shoebill pangolin mokele engine minibus* buspark* busload_*".split()]
 LATER += ["art/landmarks/%s.bin" % n for n in "boa? lilies? hyac? rocks? signal? tower robot shoe station bandstand hippo watertower barge ironhouse lupuna lancha maloca juane paiche lookout".split()]

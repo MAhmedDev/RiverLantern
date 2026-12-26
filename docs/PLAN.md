@@ -72,6 +72,11 @@ Choices made on the way:
   stay in Naples at Christmas. The Evening Crust has the city in its date line and ten small ads for each. Nobody chalks a volcano outside Naples. In a foreign city three of our team say what they think of it when the match starts (`Lines.AWAY`).
 - **Loading screen:** hangs streets of the city that was picked, five each for Iquitos and Kinshasa, printed in their own colours. `/loading` alone tours all three. In a browser these pictures come with the second pack; until they are there, Naples hangs.
 - A boss on an island has only one way in: computer players waited for each other on the wrong bank and never took it. Now each map works out where a side gathers (`GameMap.gather`). Eight matches: one boss each, 17 to 22 minutes, wins 4 to 4.
+- **Sound of each city** (`tools/make_city_audio.py`, no samples, no paid generator): Iquitos has a river cumbia in E minor (wet electric guitar, scraper, hand drums), a slow evening piece for cane flute, birds and insects by day, frogs by night, small waves instead
+  of surf, parrots instead of gulls. Kinshasa has a rumba in G whose fast part begins halfway, thumb pianos in 12/8 for the evening, somebody's radio in the street, a dance some streets away at night. The squeezebox on the corner plays the city's tune. Boss, last stand,
+  victory and defeat sound the same everywhere. Checked by measuring only (in tune within 2 cents, loops without a seam, as loud as the pieces for Naples): **nobody has listened yet**. To go back, delete `audio/*_iquitos.ogg` and `audio/*_kinshasa.ogg`.
+- **Browser version checked in Chrome** with menu, city choice, loading screen and a match in Kinshasa: works, looks like the desktop. The new pictures had been unpacked to 4 MB each; that is mended, and what only the other two cities need comes with the second pack:
+  47.7 MB before the title, 45 MB while it is up. If that second pack never comes, every match is in Naples.
 - `tools/look_menu.gd keep=<folder>` shows the title in 4 s, `tools/look_wall.gd` the loading screen. Before and after pictures of this branch: `review/three/`.
 
 ## Decisions
