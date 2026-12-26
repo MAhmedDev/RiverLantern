@@ -1277,27 +1277,27 @@ func _sell(i: int) -> void:
 
 func _menu() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5))
-	var r := Rect2(size.x * 0.5 - 330, size.y * 0.5 - 260, 660, 520)
+	var r := Rect2(size.x * 0.5 - 360, size.y * 0.5 - 260, 720, 520)
 	panel(r, Color(0.07, 0.07, 0.1, 0.98))
 	awning(r)
-	txt(r.position + Vector2(330, 58), "Paused", 28, BRASS, 1, serif)
+	txt(r.position + Vector2(360, 58), "Paused", 28, BRASS, 1, serif)
 	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], [TabGuard.learn + " + Q W E R", "learn an ability"], ["D / F", "shortcut / espresso or slipper"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["T", "buy from the coat / throw a brick"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
 	for i in keys.size():
 		txt(r.position + Vector2(40, 94 + i * 21), keys[i][0], 14, BRASS)
 		txt(r.position + Vector2(180, 94 + i * 21), keys[i][1], 14)
-	var x := r.position.x + 400
+	var x := r.position.x + 434
 	var s := game.settings
-	button(Rect2(x, r.position.y + 86, 220, 34), "Resume", escape, true)
-	button(Rect2(x, r.position.y + 130, 220, 30), "Cast on: %s" % ("key release" if s.get("cast_on_release", false) else "key press"), _flip.bind("cast_on_release"), false, 13)
-	button(Rect2(x, r.position.y + 166, 220, 30), "Edge scrolling: %s" % ("on" if s.get("edge_pan", true) else "off"), _flip.bind("edge_pan"), false, 13)
-	button(Rect2(x, r.position.y + 202, 220, 30), "Sound: %d%%" % roundi(s.get("sound", 0.8) * 100), _step.bind("sound"), false, 13)
-	button(Rect2(x, r.position.y + 238, 220, 30), "Music: %d%%" % roundi(s.get("music", 0.4) * 100), _step.bind("music"), false, 13)
-	button(Rect2(x, r.position.y + 274, 220, 30), "Graphics: %s" % Menu.GRAPHICS[int(s.get("quality", 1))], _graphics, false, 13)
-	button(Rect2(x, r.position.y + 346, 220, 30), "Hints: %s" % ("on" if s.get("hints", true) else "off"), _hints, false, 13)
-	button(Rect2(x, r.position.y + 310, 220, 30), "Camera kick on hits: %s" % ("on" if s.get("camera_kick", true) else "off"), _flip.bind("camera_kick"), false, 13)
-	button(Rect2(x, r.position.y + 382, 220, 30), "Frame counter: %s" % ("on" if s.get("fps", true) else "off"), _flip.bind("fps"), false, 13)
-	button(Rect2(x, r.position.y + 418, 220, 30), "Friend and foe: %s" % ("yellow, blue, dark red" if Game.apart else "green, blue, red"), _apart, false, 13)
-	button(Rect2(x, r.position.y + 458, 220, 34), "Leave match", func() -> void: leave.emit())
+	button(Rect2(x, r.position.y + 86, 246, 34), "Resume", escape, true)
+	button(Rect2(x, r.position.y + 130, 246, 30), "Cast on: %s" % ("key release" if s.get("cast_on_release", false) else "key press"), _flip.bind("cast_on_release"), false, 13)
+	button(Rect2(x, r.position.y + 166, 246, 30), "Edge scrolling: %s" % ("on" if s.get("edge_pan", true) else "off"), _flip.bind("edge_pan"), false, 13)
+	button(Rect2(x, r.position.y + 202, 246, 30), "Sound: %d%%" % roundi(s.get("sound", 0.8) * 100), _step.bind("sound"), false, 13)
+	button(Rect2(x, r.position.y + 238, 246, 30), "Music: %d%%" % roundi(s.get("music", 0.4) * 100), _step.bind("music"), false, 13)
+	button(Rect2(x, r.position.y + 274, 246, 30), "Graphics: %s" % Menu.GRAPHICS[int(s.get("quality", 1))], _graphics, false, 13)
+	button(Rect2(x, r.position.y + 346, 246, 30), "Hints: %s" % ("on" if s.get("hints", true) else "off"), _hints, false, 13)
+	button(Rect2(x, r.position.y + 310, 246, 30), "Camera kick on hits: %s" % ("on" if s.get("camera_kick", true) else "off"), _flip.bind("camera_kick"), false, 13)
+	button(Rect2(x, r.position.y + 382, 246, 30), "Frame counter: %s" % ("on" if s.get("fps", true) else "off"), _flip.bind("fps"), false, 13)
+	button(Rect2(x, r.position.y + 418, 246, 30), "You, friend, foe: %s" % ("yellow, blue, red" if Game.apart else "green, blue, red"), _apart, false, 13)
+	button(Rect2(x, r.position.y + 458, 246, 34), "Leave match", func() -> void: leave.emit())
 
 ## Off, or on and told from the beginning again.
 func _hints() -> void:

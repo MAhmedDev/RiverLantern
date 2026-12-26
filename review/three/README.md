@@ -72,7 +72,7 @@ Whoever falls sees who and what it was (above before, below after):
 
 ![Fallen](fallen.jpg)
 
-Pause menu, "Friend and foe": colours that colour-blind players can tell apart (right), each picture with how such a player sees it:
+Pause menu, "You, friend, foe": colours that colour-blind players can tell apart (right), each picture with how such a player sees it:
 
 ![Friend and foe](apart.jpg)
 
