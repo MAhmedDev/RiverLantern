@@ -791,7 +791,19 @@ func _status(u: Unit) -> void:
 		if u.hp < u.max_hp and u.hreg > 0.0:
 			u.hp = minf(u.max_hp, u.hp + u.hreg * 0.5)
 		if u.mana < u.max_mana:
-			u.mana = minf(u.max_mana, u.mana + u.mreg * 0.5)
+			u.mana = minf(u.max_mana, u.mana + u.mreg * 0.5 * (_sunshine(u) if u.passive() == "solar" else 1.0))
+
+## The sun is down from here on (view/scenery.gd dims the light round the same time; on the last night of the year main.gd sets it to 0).
+var sunset := 700.0
+const LAMPLIGHT := 7.0             # how near a coffee bar has to be to charge somebody who runs on light
+
+func _sunshine(u: Unit) -> float:
+	if t < sunset:
+		return 2.0
+	for l in cafes:
+		if l.team == u.team and u.pos.distance_to(l.pos) < LAMPLIGHT:
+			return 3.0
+	return 1.0
 
 func _update_hero(u: Unit) -> void:
 	if t > 30.0:
@@ -1344,7 +1356,7 @@ func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float, light := false) -> vo
 		add_effect(v, Unit.Fx.SLOW, a.slow[1], a.slow[0], u)
 	if a.has("stun"):
 		add_effect(v, Unit.Fx.STUN, a.stun, 1.0, u)
-	if a.has("root"):
+	if a.has("root") and a.kind != "zone":      # a field stops everybody once: see _update_zones
 		add_effect(v, Unit.Fx.ROOT, a.root, 1.0, u)
 	if a.has("push"):
 		_throw(u, a, v)
@@ -1607,6 +1619,17 @@ func _update_zones() -> void:
 				var dps := _ability_power(z.src, z.slot, "dps")
 				for v in _hittable(z.team, z.pos, z.radius):
 					_ability_hit(z.src, z.slot, v, dps * 0.5)
+					var stop: float = z.src.ability(z.slot).get("root", 0.0)
+					if stop > 0.0 and v.alive and not z.caught.has(v.id):
+						z.caught[v.id] = true
+						add_effect(v, Unit.Fx.ROOT, stop, 1.0, z.src)
+				var go: float = z.src.ability(z.slot).get("ally_haste", 0.0)
+				if go > 0.0:
+					for h in allies_of(z.team, z.pos, z.radius):
+						add_effect(h, Unit.Fx.HASTE, 0.7, go, z.src)
+						if h != z.src and not z.caught.has(h.id):
+							z.caught[h.id] = true
+							_credit_help(z.src, h)
 			if t >= z.at:
 				z.dead = true
 				any_dead = true

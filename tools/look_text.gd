@@ -32,6 +32,10 @@ func _initialize() -> void:
 			menu._tell(i)
 			await _look(menu, "menu, %s to come, %d" % [k, i])
 	menu._meet("")
+	for t: String in Towns.ORDER:
+		menu._open(t)
+		await _look(menu, "menu, heroes from " + t)
+	menu._meet("")
 	for t: String in Towns.ORDER + ["any"]:
 		main.settings.town = t
 		await _look(menu, "menu, in " + t)

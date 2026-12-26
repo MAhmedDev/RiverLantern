@@ -1,4 +1,4 @@
-"""The pictures of the abilities of the fifteen heroes to come, in the order of data/cast.json, four each: art/cast/abilities.webp.   Drawn by tools/make_icons.sh"""
+"""The pictures of the abilities of the heroes to come, in the order of data/cast.json, four each: art/cast/abilities.webp. Those of Signal, who can be played, go to art/abilities.png.   Drawn by tools/make_icons.sh"""
 from icon_lib import *
 from make_icons import ball, leaf, cup, note, fire, horn, sparks, heart, WOOD, PALE, IRON, STEEL, GOLD, RED, CREAM, GREEN, LEMON, BLUE, BROWN, CRUST
 CAST = {}

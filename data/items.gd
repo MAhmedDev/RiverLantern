@@ -86,6 +86,7 @@ const OWN := {
 	"munaciello": ["slingshot", "boots", "red_horn", "boots_haste", "pizza_wheel", "swordfish", "long_peel", "laundry_cape"],
 	"fiammetta": ["thermos", "boots", "limoncello", "boots_haste", "opening_night", "chilli_oil", "granita", "dream_book"],
 	"pasquale": ["thermos", "boots", "chilli_oil", "boots_haste", "limoncello", "opening_night", "dream_book", "granita"],
+	"signal": ["thermos", "boots", "opening_night", "boots_haste", "limoncello", "chilli_oil", "dream_book", "granita"],
 	"assunta": ["thermos", "boots", "dream_book", "boots_haste", "opening_night", "chilli_oil", "limoncello", "granita"],
 	"carmela": ["slingshot", "boots", "long_peel", "boots_war", "red_horn", "mandolin", "pizza_wheel", "grater"],
 	"gaetano": ["slingshot", "boots", "long_peel", "boots_haste", "pizza_wheel", "red_horn", "swordfish", "mandolin"],

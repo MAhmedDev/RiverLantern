@@ -1,6 +1,8 @@
 extends SceneTree
 ## Runs bot-vs-bot matches without graphics.
-## godot --headless --path . -s tools/sim_match.gd -- [seed=1] [n=1] [dawn=hard] [dusk=hard] [max=45] [verbose=1] [town=iquitos]
+## godot --headless --path . -s tools/sim_match.gd -- [seed=1] [n=1] [dawn=hard] [dusk=hard] [max=45] [verbose=1] [town=iquitos] [with=signal: this hero plays in every match]
+
+static var wanted := ""
 
 func _init() -> void:
 	var o := {"seed": "1", "n": "1", "dawn": "hard", "dusk": "hard", "max": "45", "verbose": "0", "w0": "", "w1": "", "quick": "0", "food": "1", "town": "naples"}
@@ -8,6 +10,7 @@ func _init() -> void:
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			o[kv[0]] = kv[1]
+	wanted = o.get("with", "")
 	var map := GameMap.new(o.town)
 	for i in int(o.n):
 		var r := play(map, int(o.seed) + i, [o.dawn, o.dusk], float(o.max) * 60.0, int(o.verbose), [_w(o.w0), _w(o.w1)], o.quick == "1", o.food == "1")
@@ -22,7 +25,7 @@ static func setup(map: GameMap, seed_value: int, levels: Array, weights := [{}, 
 	for team in 2:
 		world.brains.append(TeamBrain.new(world, team, weights[team]))
 	for role: String in Heroes.ROLES:
-		var two := Heroes.pair(role, world.rng)
+		var two := Heroes.pair(role, world.rng, [wanted])
 		for team in 2:
 			var u := world.add_hero(two[team], team)
 			world.brains[team].add_bot(u, levels[team])

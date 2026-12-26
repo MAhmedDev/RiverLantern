@@ -13,6 +13,7 @@ var drawings := {}            # the drawings of those
 var due := ""                 # the city that is being built, or was last
 
 func _ready() -> void:
+	home = Heroes.home(main.settings.hero)
 	_set_scene()
 
 func _set_scene() -> void:
@@ -179,11 +180,22 @@ func _tabs(r: Rect2) -> void:
 		txt(b.get_center() + Vector2(0, 5), "From " + Towns.DB[t].name, 15, PAPER if home == t or over else SOFT, 1, serif, 0)
 		hot(b, _open.bind(t))
 		if over:
-			tip = {"title": "From " + Towns.DB[t].name, "body": "Everybody here plays in every city." if t == "naples" else "Drawn, but not built yet: who they are and what they will be able to do.", "pos": Vector2(b.get_center().x, b.end.y + 96)}
+			tip = {"title": "From " + Towns.DB[t].name, "body": _who_plays(t), "pos": Vector2(b.get_center().x, b.end.y + 96)}
+
+static func _ready_from(t: String) -> Array:
+	return Heroes.DB.keys().filter(func(k: String) -> bool: return Heroes.home(k) == t)
+
+static func _who_plays(t: String) -> String:
+	var can := _ready_from(t).map(func(k: String) -> String: return Heroes.DB[k].name)
+	if t == "naples":
+		return "Everybody here plays in every city."
+	if can.is_empty():
+		return "Drawn, but not built yet: who they are and what they will be able to do."
+	return "%s can play, in every city. The others are drawn, but not built yet." % " and ".join(can)
 
 func _open(t: String) -> void:
 	home = t
-	soon = "" if t == "naples" else _all()[0]
+	soon = "" if not _ready_from(t).is_empty() else _all()[0]      # whoever is chosen stays so until a card is clicked
 	telling = 0
 	main.sfx.play("click")
 
@@ -238,7 +250,7 @@ func _art(key: String) -> Texture2D:
 
 func _meet(key: String) -> void:
 	soon = key
-	home = "naples" if key == "" else str(Heroes.about(key).city)
+	home = Heroes.home(key if key != "" else main.settings.hero)
 	telling = 0
 	main.sfx.play("click")
 
@@ -499,6 +511,6 @@ func _choose(k: String, v: Variant) -> void:
 func _pick(k: String) -> void:
 	main.settings.hero = k
 	soon = ""
-	home = "naples"
+	home = Heroes.home(k)
 	telling = 0
 	main.sfx.play("click")

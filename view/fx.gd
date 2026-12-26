@@ -223,6 +223,7 @@ const SCRAPS := {
 	"assunta": ["paper", [Color(0.96, 0.93, 0.84), Color(0.88, 0.14, 0.12), Color(0.62, 0.22, 0.56)]],
 	"mimi": ["note", [Color(0.16, 0.14, 0.24), Color(0.86, 0.12, 0.16), Color(1.0, 0.92, 0.70)]],
 	"sasa": ["lemon", [Color(1.0, 0.88, 0.20), Color(1.0, 0.95, 0.50), Color(0.80, 0.94, 1.0)]],
+	"signal": ["paper", [Color(1.0, 0.92, 0.55), Color(1.0, 0.66, 0.23), Color(0.97, 0.96, 0.92)]],
 	"pulcinella": ["tube", [Color(1.0, 0.84, 0.46), Color(0.98, 0.76, 0.36)]]}
 static var _scrap_mats: Dictionary = {}
 

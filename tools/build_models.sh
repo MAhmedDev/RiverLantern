@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the 3D models in art/ from the Python scripts, then checks them. They are not kept in git, so run this once after cloning.
 # usage: tools/build_models.sh                         everything
-#        tools/build_models.sh heroes carmela pulcinella       only these (heroes, creatures or landmarks, then names)
+#        tools/build_models.sh heroes carmela pulcinella       only these (heroes, robot, creatures or landmarks, then names)
 cd "$(dirname "$0")/.." || exit 1
 command -v uv > /dev/null || { echo "uv is needed: https://docs.astral.sh/uv/"; exit 1; }
 # exact versions with their hashes, in an environment of their own, so everyone builds with the same code and nothing else gets in.
@@ -13,9 +13,9 @@ PY=("$VENV/venv/bin/python" -E)                       # -E: no PYTHONPATH from o
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1      # the generators already use several processes
 make() { local kind=$1; shift; "${PY[@]}" "tools/make_$kind.py" "$@" || { echo "FAILED: $kind"; return 1; }; }
 if [ $# -gt 0 ]; then
-  case $1 in heroes|creatures|landmarks) make "$@" || exit 1 ;; *) echo "unknown group '$1': use heroes, creatures or landmarks"; exit 1 ;; esac
+  case $1 in heroes|robot|creatures|landmarks) make "$@" || exit 1 ;; *) echo "unknown group '$1': use heroes, robot, creatures or landmarks"; exit 1 ;; esac
 else
-  make heroes & H=$!                                 # 2 processes, next to 5 and then 6
+  (make heroes && make robot) & H=$!                                 # 2 processes, next to 5 and then 6
   make creatures && make landmarks; REST=$?
   wait $H && [ $REST = 0 ] || exit 1
 fi

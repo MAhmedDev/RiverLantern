@@ -359,6 +359,8 @@ func start(watch := false, practice := false) -> void:
 	var world := World.new(int(opts.get("seed", str(randi()))), GameMap.new(town()))
 	if not practice and (settings.short or opts.has("short")):
 		world.hurry()
+	if City.capodanno():
+		world.sunset = 0.0      # dark long before midnight
 	var side: int = settings.side
 	var levels := [settings.ally, settings.enemy] if side == 0 else [settings.enemy, settings.ally]
 	for team in 2:

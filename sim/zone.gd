@@ -12,4 +12,5 @@ var burst := true
 var follow := false
 var next_tick := 0.0
 var dead := false
+var caught := {}        # who has been stopped by it already: a field stops everybody once
 var share := 1.0      # below 1: a second helping, weaker and without its other effects

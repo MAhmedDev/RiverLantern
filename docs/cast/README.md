@@ -1,6 +1,6 @@
-# Fifteen heroes to come
+# Fourteen heroes to come
 
-Drawings and abilities only, no models yet: how they are built is the user's choice. Together with the fifteen there are now, every place in a team would have six.
+Drawings and abilities only, no models yet. Signal, the traffic robot, was the fifteenth: he can be played ([drawing](signal.jpg), `tools/make_robot.py`). Together with the sixteen there are now, every place in a team would have six.
 Names, stories and numbers live in `data/cast.json`, in the same words as `data/heroes.gd`, so that a hero can be moved over as it is. **New** marks what the rules cannot do yet.
 The numbers are first guesses taken from heroes of the same kind; nothing has been played. The drawings come from `tools/make_cast.sh`.
 
@@ -189,24 +189,6 @@ For a hundred years scholars wrote that he does not exist. He has read every one
 - **R, Now You Have Seen Me**: Coat off. The stripes make everybody dizzy. *damage 150/245/340, ready after 100/86/72 s.*
 
 Worth knowing: Kick, lick, kick. The tongue brings them back to where the hooves are.
-
-<br clear="right">
-
-### Signal, Right Hand Has Priority
-
-<img src="signal.jpg" width="260" align="right" alt="Signal">
-
-*Middle, mage*
-
-Built from two water tanks, a door and a solar panel, and put on the busiest crossing in town. Drivers who ignore everybody stop for Signal, because Signal waves back.
-
-- **Runs on Sunshine** (always): Mana comes back twice as fast by day, and the coffee bars charge it at night. **New.**
-- **Q, Whistle**: A short, sharp, entirely official sound. *damage 78/123/168/213/258, ready after 6.5/6/5.5/5/4.5 s.*
-- **W, Red, Amber, Green**: Set up a crossing. Enemies who step in stop for a moment, allies speed up. *damage per second 25/39/53/67/81, ready after 14/12.9/11.8/10.7/9.6 s.* **New:** speeds up allies in a zone.
-- **E, You There**: Point. The one pointed at has to pull over. *damage 70/112/154/196/238, ready after 12/11/10/9/8 s.*
-- **R, Everybody Stop**: Both hands up, all lights red. The whole crossing stands still. *damage 180/285/390, ready after 120/105/90 s.*
-
-Worth knowing: Green for your friends, then red for whoever chases them. It is the same key.
 
 <br clear="right">
 

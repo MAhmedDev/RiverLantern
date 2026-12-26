@@ -22,6 +22,7 @@ func _init() -> void:
 	_tower()
 	_mountain()
 	_area()
+	_crossing()
 	_steps()
 	_taxi()
 	_wade()
@@ -384,6 +385,41 @@ func _area() -> void:
 			var want: float = w._ability_power(u, slot, "dps") * a.dur
 			ok("%s's area deals its damage per second for its whole time" % key, absf(sum / want - 1.0) < 0.05, "%.0f of %.0f" % [sum, want])
 			w.dispose()
+
+## Signal: mana by day, by night and by the lamp of a coffee bar; and a crossing that stops everybody once and hurries friends along.
+func _crossing() -> void:
+	var w := World.new(7)
+	var me := w.add_hero("signal", 0)
+	var friend := w.add_hero("carmela", 0)
+	var foe := w.add_hero("gennaro", 1)
+	w.next_wave = INF
+	var spot: Vector2 = w.cafes[0].pos
+	var gain := func(at: float, team: int, away: float) -> float:
+		w.t = at
+		w.cafes[0].team = team
+		me.pos = spot + Vector2(away, 0)
+		return w._sunshine(me)
+	ok("Signal's mana: twice by day, once by night, three times by the lamp", [gain.call(100.0, -1, 0.0), gain.call(900.0, -1, 2.0), gain.call(900.0, 1, 2.0), gain.call(900.0, 0, 2.0), gain.call(900.0, 0, 30.0)] == [2.0, 1.0, 1.0, 3.0, 1.0], "")
+	w.t = 100.0
+	var p := w.map.landing(Vector2(80, 50), Vector2.RIGHT, 0.5)
+	for h: Unit in [me, friend, foe]:
+		h.pos = p
+		h.prev = p
+		h.ranks[1] = 1
+	foe.hp = foe.max_hp
+	var a := me.ability(1)
+	w._add_zone(me, 1, p, a.radius, w.t + float(a.dur), false, false).next_tick = w.t
+	var held := 0.0
+	var fast := 0.0
+	for i in roundi((float(a.dur) + 0.5) / World.DT):
+		w._update_zones()
+		held += World.DT if foe.rooted(w.t) else 0.0
+		fast += World.DT if friend.effects.any(func(x: Unit.Effect) -> bool: return x.kind == Unit.Fx.HASTE and x.until > w.t) else 0.0
+		w.t += World.DT
+	ok("the crossing stops a foe once", absf(held - float(a.root)) < 0.1, "held %.2f s" % held)
+	ok("the crossing hurries a friend as long as it is there", fast > float(a.dur) - 0.2, "for %.2f s" % fast)
+	ok("the crossing does not stop friends", not friend.rooted(w.t - 2.5), "")
+	w.dispose()
 
 func _dash(n: int) -> void:
 	# A hero stunned halfway through a dash across a wall must not be left standing inside it.

@@ -99,6 +99,7 @@ If it hangs or stutters: http://localhost:8060/diag.html?cold=1 is the same game
 
     tools/build_models.sh                          # every model, then the check
     tools/build_models.sh heroes [key ...]         # fifteen heroes: match model and close-up model
+    tools/build_models.sh robot                    # the sixteenth: Signal
     tools/build_models.sh creatures [key ...]      # kitchen hands, animals, bosses, ovens, coffee bar, lottery table, scooter, things thrown
     tools/build_models.sh landmarks [key ...]      # eleven corners of the city, gates, walls, bridges, boss scenery
     python3 tools/check_models.py                  # only the check: nothing missing, sizes and numbers make sense
@@ -111,7 +112,7 @@ To look at any model without the engine:
 
 Textures and sound: `tools/make_textures.py`, `tools/make_icons.sh` (abilities, items and toppings), `tools/make_skins.sh` (panels, buttons and frames of the interface), `tools/make_font.sh` (our own letters), `tools/make_logo.sh` (logo and window icon), `tools/make_signs.py` (hand signs and stat signs), `tools/make_chalk.py` (drawings and covers on the streets), `tools/make_audio.py`.
 
-Music, hero sounds and city ambience were generated with OpenAI's Sound tool from our own written descriptions, then cleaned, balanced and cut into takes by `tools/pack_clips.py`. A few small sounds (steps, cloth, cups, the corner musicians) are synthesised. Iquitos and Kinshasa have music, background and street musicians of their own, composed for the game and synthesised by `tools/make_city_audio.py` (a file called `<name>_<town>` takes the place of `<name>` there). `tools/sound_test.gd` reports what is heard in a stretch of a match.
+Music, hero sounds and city ambience were generated with OpenAI's Sound tool from our own written descriptions, then cleaned, balanced and cut into takes by `tools/pack_clips.py`. A few small sounds (steps, cloth, cups, the corner musicians) are synthesised. Iquitos and Kinshasa have music, background and street musicians of their own, composed for the game and synthesised by `tools/make_city_audio.py` (a file called `<name>_<town>` takes the place of `<name>` there). `tools/sound_test.gd` reports what is heard in a stretch of a match. Signal's sounds are synthesised by `tools/make_hero_audio.py`, without samples.
 
 ## Checking a change
 

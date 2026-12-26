@@ -20,6 +20,7 @@ const STYLE := {
 	"munaciello": {"hold": "knives", "carry": "swept", "stride": 2.70, "duty": 0.36, "bounce": 0.060, "sway": 0.030, "lean": 26.0, "twist": 16.0, "lift": 0.34, "wide": 1.35, "toe": 24.0, "front": 0.12, "back": -0.12, "crouch": 0.05, "fall": "sink", "dash": "pounce"},
 	"assunta": {"hold": "staff", "carry": "cane", "stride": 1.60, "duty": 0.52, "bounce": 0.022, "sway": 0.045, "lean": 8.0, "twist": 12.0, "lift": 0.09, "wide": 1.05, "toe": 12.0, "front": 0.05, "back": -0.08, "crouch": 0.02, "fall": "kneel", "dash": "glide"},
 	"mimi": {"hold": "aim", "carry": "strum", "stride": 2.55, "duty": 0.42, "bounce": 0.050, "sway": 0.022, "lean": 12.0, "twist": 14.0, "lift": 0.30, "wide": 1.15, "toe": 20.0, "front": 0.14, "back": -0.12, "crouch": 0.02, "fall": "back", "dash": "hop"},
+	"signal": {"hold": "staff", "carry": "cane", "stride": 1.95, "duty": 0.50, "bounce": 0.030, "sway": 0.050, "lean": 4.0, "twist": 7.0, "lift": 0.22, "wide": 1.05, "toe": 8.0, "front": 0.07, "back": -0.07, "crouch": 0.0, "fall": "plank", "dash": "glide"},
 	"sasa": {"hold": "staff", "carry": "lamp", "stride": 2.15, "duty": 0.46, "bounce": 0.048, "sway": 0.040, "lean": 9.0, "twist": 10.0, "lift": 0.24, "wide": 1.10, "toe": 18.0, "front": 0.10, "back": -0.10, "crouch": 0.03, "fall": "sit", "dash": "glide"},
 }
 
@@ -38,6 +39,7 @@ const IDLE := {
 	"gaetano": {"tw": -10.0, "fold": -9.0, "side": 2.0, "nod": 5.0, "tilt": -6.0, "hip": -0.03},
 	"rosaria": {"l": ["hips", Vector3(0.05, 0.13, -0.18), Vector3(-0.5, 0.0, -1.0), Vector3(0, 0, 35)], "tw": 8.0, "fold": -3.0, "side": -5.0, "nod": 0.0, "tilt": 11.0, "hip": -0.055},
 	"pulcinella": {"l": ["chest", Vector3(0.36, -0.03, -0.20), Vector3(-0.1, -1.0, -0.7), Vector3(0, 0, 45)], "wag": Vector3(0.03, 0.055, 0.0), "beat": 11.0, "rest": 0.4, "tw": -4.0, "fold": 12.0, "nod": -14.0, "tilt": -8.0, "hip": 0.0},
+	"signal": {"l": ["chest", Vector3(0.30, 0.16, -0.36), Vector3(-0.2, -1.0, -0.6), Vector3(0, 0, 0)], "r": ["hips", Vector3(0.24, 0.20, 0.34), Vector3(-0.5, -0.2, 1.0), Vector3(0, 0, 0)], "tw": 0.0, "fold": 0.0, "nod": 0.0, "tilt": 0.0, "hip": 0.0},
 	"mimi": {"tw": 12.0, "fold": -9.0, "side": 4.0, "nod": 2.0, "tilt": -9.0, "hip": 0.05},
 	"sasa": {"l": ["head", Vector3(0.17, -0.01, -0.155), Vector3(-0.1, -0.7, -1.0), Vector3(0, 0, 0)], "wag": Vector3(0.012, 0.0, 0.0), "beat": 6.0, "rest": 0.5, "tw": -18.0, "fold": 5.0, "side": -4.0, "nod": -12.0, "tilt": -5.0, "hip": 0.03},
 }
@@ -47,9 +49,12 @@ const IDLE := {
 ## px: weight forward. drop: knees. step: how far the leading foot steps in.
 enum {RX, RZ, RE, LX, LZ, LE, PZ, PY, TW, FOLD, SIDE, PX, DROP, STEP, N}
 ## Heroes who carry their things and strike the way another one does.
-const LIKE := {"totonno": "concetta", "munaciello": "nunzia", "assunta": "pasquale", "mimi": "gaetano", "sasa": "rosaria"}      # those with STRIKES of their own only share how things are held
+const LIKE := {"totonno": "concetta", "munaciello": "nunzia", "assunta": "pasquale", "mimi": "gaetano", "sasa": "rosaria", "signal": "pasquale"}      # those with STRIKES of their own only share how things are held
 ## Each strike is three poses: drawn back, the moment it lands, and where it swings on to. A hero alternates between its strikes.
 const STRIKES := {
+	"signal": [        # points: you. And you.
+		[[34, 40, 118, 10, 62, 112, 0, 0, 24, -4, 0, -0.05, 0.0, 0], [6, 92, 2, 10, 58, 112, 0, 0, -20, 7, 0, 0.12, 0.05, 0.16], [-4, 88, 6, 10, 60, 112, 0, 0, -24, 6, 0, 0.10, 0.04, 0.16]],
+		[[-34, 120, 96, 10, 62, 112, 0, 0, -20, -6, 0, -0.05, 0.0, 0], [10, 82, 2, 10, 58, 112, 0, 0, 18, 9, 0, 0.12, 0.06, 0.16], [22, 74, 6, 10, 60, 112, 0, 0, 24, 8, 0, 0.10, 0.05, 0.16]]],
 	"gennaro": [
 		[[-24, 140, 96, 6, 96, 76, 150, 0, -30, -16, 0, -0.10, 0.03, 0.0], [14, 70, 8, 10, 60, 30, -30, 8, 22, 26, 0, 0.17, 0.10, 0.26], [18, 44, 12, 10, 40, 30, -64, 10, 28, 36, 0, 0.15, 0.13, 0.26]],
 		[[-44, 58, 64, 20, 60, 90, 8, -128, -58, 6, -6, -0.10, 0.06, 0.0], [6, 80, 10, 20, 60, 50, -6, -6, 24, 14, 4, 0.15, 0.08, 0.22], [44, 74, 30, 10, 10, 40, -8, 78, 58, 12, 8, 0.12, 0.06, 0.22]]],
@@ -95,6 +100,12 @@ const STRIKES := {
 ## What a hero does for one ability, by its place on the keys (0 to 3). Those who have nothing here do what CASTS says for that kind of ability.
 ## Gaetano and Mimi keep their hands on the instrument: only the body counts.
 const MOVES := {
+	"signal": {
+		0: [[16, 62, 142, -20, 30, 40, 0, 0, 0, -14, 0, -0.06, 0.0, 0], [18, 66, 138, -46, 40, 20, 0, 0, 0, 16, 0, 0.08, 0.04, 0.08], [18, 66, 138, -40, 34, 24, 0, 0, 0, 12, 0, 0.07, 0.03, 0.08]],       # hand at the whistle
+		1: [[40, 80, 80, 40, 80, 80, 0, 0, 0, 6, 0, -0.03, 0.05, 0], [-84, 88, 4, 6, 92, 4, 0, 0, 14, -4, 0, 0.06, 0.0, 0.08], [-80, 84, 8, 8, 88, 8, 0, 0, 10, -2, 0, 0.05, 0.0, 0.08]],            # one side stops, the other goes
+		2: [[-24, 160, 60, 10, 62, 112, 0, 0, -26, -12, 0, -0.08, 0.0, 0], [4, 88, 0, -30, -20, 20, 0, 0, 26, 16, 0, 0.18, 0.10, 0.26], [4, 80, 2, -30, -24, 20, 0, 0, 28, 15, 0, 0.17, 0.09, 0.26]],
+		3: [[20, 40, 120, 20, 40, 120, 0, 0, 0, 14, 0, -0.03, 0.14, 0], [-20, 158, 4, -20, 158, 4, 0, 0, 0, -10, 0, 0.0, -0.04, 0], [-24, 154, 8, -24, 154, 8, 0, 0, 0, -8, 0, 0.0, -0.03, 0]],
+	},
 	"gennaro": {
 		0: [[-50, 50, 64, 20, 60, 90, 10, -140, -72, 8, -8, -0.14, 0.1, 0], [6, 82, 8, 20, 60, 50, -8, -4, 30, 18, 5, 0.2, 0.12, 0.3], [48, 74, 30, 10, 10, 40, -8, 92, 74, 14, 10, 0.16, 0.1, 0.3]],
 		1: [[-30, 50, 40, -30, 50, 40, 70, 0, 0, -10, 0, 0, -0.02, 0], [46, 52, 128, 46, 52, 128, 88, 0, 0, 18, 0, 0, 0.08, 0], [40, 48, 120, 40, 48, 120, 84, 0, 0, 10, 0, 0, 0.04, 0]],

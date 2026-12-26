@@ -430,7 +430,7 @@ func _sync_shots(alpha: float) -> void:
 
 ## What each hero's straight shots look like: a sculpted object inside a streaming glow.
 const SHOT_LOOK := {"concetta": "p_cheese", "nunzia": "p_cutter", "carmela": "p_ball", "gaetano": "p_rocket", "fiammetta": "p_shard", "pasquale": "p_writ",
-	"munaciello": "p_keys", "assunta": "p_card", "mimi": "p_note", "sasa": "p_lemon"}
+	"munaciello": "p_keys", "assunta": "p_card", "mimi": "p_note", "sasa": "p_lemon", "signal": "p_whistle"}
 
 func _make_shot(s: Shot) -> Node3D:
 	var n := Node3D.new()
@@ -488,7 +488,7 @@ func _sync_zones() -> void:
 			var c: Color = Game.TEAM_COLOR[z.team] if me == null else (Game.friend(Color(0.45, 0.8, 1.0)) if friendly else Game.foe(Color(1.0, 0.35, 0.22)))
 			if not z.burst:
 				c = Fx.vivid(c.lerp(Heroes.DB[z.src.key].color, 0.45))
-			n = Fx.disc_mesh(z.radius, c, 0.16 if z.burst else (0.10 if z.src.key == "munaciello" else 0.30), 0.03, 6.3, 1 if z.burst else 2)
+			n = Fx.disc_mesh(z.radius, c, 0.16 if z.burst else (0.10 if z.src.key in ["munaciello", "signal"] else 0.30), 0.03, 6.3, 1 if z.burst else 2)
 			n.position.y = 0.07
 			if z.burst and z.src.ability(z.slot).has("core"):      # standing inside this ring takes a direct hit
 				n.add_child(Fx.disc_mesh(z.radius * z.src.ability(z.slot).core[0], c, 0.10, 0.05))

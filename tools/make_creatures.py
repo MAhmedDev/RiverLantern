@@ -757,11 +757,35 @@ def pot(_=0):
     s = Creature(dict(hips=(0, 9, 0), hair=(0, 9, 0)), floor=-.02); t, e, l, l2 = s.mat((.80, .38, .20), CLOTH, rough=.8), s.mat((.20, .13, .09), CLOTH), s.mat((.20, .55, .16), CLOTH), s.mat((.34, .68, .22), CLOTH); s.lathe(V(0, 0, 0), [(0, .24), (.38, .33)], t, "root"); s.lathe(V(0, .36, 0), [(0, .37), (.10, .38)], t, "root", thick=.025); s.lathe(V(0, .34, 0), [(0, .33), (.08, .33)], e, "root")
     r = np.random.default_rng(3); [s.ball(V(.26 * np.cos(a) * q, .55 + .22 * (1 - q) + .06 * np.sin(5 * a), .26 * np.sin(a) * q), V(.13, .05, .10), (l, l2)[i % 2], "root", .01, rot(Y, np.degrees(-a)) @ rot(Z, 24 * r.uniform(-1, 1.4))) for i, (a, q) in enumerate((x, q) for q, n in ((1.05, 9), (.55, 6), (.1, 2)) for x in np.linspace(0, 6.28, n + 1)[:-1])]; return s, dict(voxel=.013, faces=2200)
 
+# ---------------------------------------------------------------- what Signal brings along: pointing along +X, the lamps are lit by view/showpiece.gd
+LAMPS = [((1.0, .07, .03), 1.62), ((1.0, .62, .04), 1.30), ((.10, .95, .32), .98)]
+def lights(_=0):
+    """A traffic light on a painted drum, the kind that is put up in five minutes and stays for ten years."""
+    s = Creature(dict(hips=(0, 9, 0), hair=(0, 9, 0)), floor=-.02); b, st, rd, wh = s.mat((.13, .15, .22), LEATHER, rough=.45), s.mat((.62, .67, .75), METAL, rough=.35), s.mat((.86, .08, .05), LEATHER, rough=.45), s.mat(CREAM, LEATHER, rough=.45)
+    s.lathe(V(0, 0, 0), [(0, .30), (.10, .29), (.30, .24)], rd, "root", .01); s.lathe(V(0, .10, 0), [(0, .292), (.09, .272)], wh, "root", .004); s.limb(V(0, .30, 0), V(0, .85, 0), .055, .050, st, "root")
+    s.slab(V(0, 1.30, 0), V(.13, .52, .20), b, "root", .01, bevel=.05)
+    for c, y in LAMPS: s.ball(V(.120, y, 0), V(.05, .115, .115), s.mat(tuple(.32 * k for k in c), LEATHER, rough=.2), "root", .004); s.lathe(V(.10, y, 0), [(0, .135), (.15, .145)], b, "root", R=rot(Z, -90), thick=.014, open_front=2.2)
+    return s, dict(voxel=.0095, faces=3600)
+def lamp(i): c, y = LAMPS[i]; s = Creature(dict(hips=(0, 9, 0), hair=(0, 9, 0)), floor=-9); s.ball(V(.128, y, 0), V(.056, .122, .122), s.mat(c, GLOW, glow=1.7), "root"); return s, dict(voxel=.010, faces=500)
+def zebra(_=0):
+    """A crossing, painted in a hurry inside a circle of 2.4."""
+    s = Creature(dict(hips=(0, 9, 0), hair=(0, 9, 0)), floor=-.02); w = s.mat((.97, .95, .88), CLOTH, rough=.8, glow=.10); [s.slab(V(0, .02, z), V(np.sqrt(2.2 ** 2 - (abs(z) + .21) ** 2), .020, .21), w, "root", bevel=.012) for z in (-1.70, -.85, 0, .85, 1.70)]; return s, dict(voxel=.017, faces=700)
+def glove(_=0):
+    """A white glove as big as a car door. The finger ends at the origin."""
+    s = Creature(dict(hips=(0, 9, 0), hair=(0, 9, 0), hand_r=(0, .205, 0), fore_r=(0, .50, 0)), size=6.5, floor=-.02); w, o, d = s.mat((.97, .96, .93), LEATHER, rough=.5, glow=.08), s.mat((1.0, .60, .05), LEATHER, rough=.42), s.mat((.60, .66, .74), METAL, rough=.4)
+    s.hand("r", w, "point", big=1.15, slim=1.25); s.lathe(V(0, .225, 0), [(0, .036), (.045, .056), (.060, .058)], w, "hand_r", .006); s.lathe(V(0, .285, 0), [(0, .046), (.075, .046)], o, "hand_r"); s.lathe(V(0, .355, 0), [(0, .042), (.06, .042)], d, "hand_r"); return s, dict(voxel=.0026, faces=5000)
+def p_whistle(_=0):
+    """What a whistle looks like when it is official: three bows of sound, one behind the other."""
+    s = Creature({}, floor=-9); m = [s.mat(c, GLOW, glow=g) for c, g in (((1.0, .96, .80), 1.6), ((1.0, .80, .36), 1.3), ((1.0, .62, .16), 1.0))]
+    for i, (x, r, w) in enumerate(((.02, .46, .052), (-.20, .37, .044), (-.40, .28, .036))): A = np.radians(np.linspace(-62, 62, 11)); P = [V(x + r * (np.cos(a) - .75), 0, r * np.sin(a)) for a in A]; [s.limb(P[j], P[j + 1], w * (.35 + .65 * np.cos(A[j])), w * (.35 + .65 * np.cos(A[j + 1])), m[i], "root", .004) for j in range(10)]
+    return s, dict(voxel=.012, faces=1800)
+
 ALL = {f"{f.__name__}{t}": (f, t) for f in (melee, ranged, siege, tower, core, baker) for t in (0, 1)}
 ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, signora, panaro, player, musician, zampognaro, supporter, strillone, taxi, tourist, chandelier, drum, hoof, scooter, riders_couple, riders_boxes, riders_family, riders_nonna, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ, p_keys, p_card, p_note, p_lemon, p_mozzarella, p_anchovies, p_clams, coatman, brick, p_box, customer, piano, horn, haunt, pot)})
 ALL.update({f"{f.__name__}{t}{x}": (lambda t, f=f, who=who: f(t, who), t) for f, x, who in ((melee, "b", "zia"), (melee, "c", "nonno"), (ranged, "b", "ninnella"), (ranged, "c", "spilungone")) for t in (0, 1)})
 PAINTS = {"": (.05, .62, .58), "_r": (.80, .06, .05), "_y": (.97, .70, .16)}
 def parked(paint): s, o = scooter(paint=paint, lit=False); return s, dict(voxel=.0135, faces=1500)       # the same one, seen from further away and never close
+ALL.update({f.__name__: (f, None) for f in (lights, zebra, glove, p_whistle)}); ALL.update({"lamp_" + c: (lambda i=i: lamp(i), None) for i, c in enumerate("rag")})
 ALL.update({"kid_" + w: (lambda w=w: kid(w), None) for w in "ab"})
 ALL.update({"parked" + k: (lambda p=p: parked(p), None) for k, p in PAINTS.items()})
 ALL.update(scooter_r=(lambda: scooter(paint=PAINTS["_r"]), None), scooter_y=(lambda: scooter(paint=PAINTS["_y"]), None))

@@ -238,6 +238,20 @@ const DB := {
 			{"name": "Mind the Peel", "kind": "blast", "desc": "Drop a slippery peel. Whoever steps on it sits down, and right in the middle it hits 40% harder.", "core": [0.45, 1.4], "range": 8.5, "radius": 1.8, "delay": 0.75, "cast": 0.2, "cd": [15, -1.1], "mana": [60, 3], "dmg": [60, 34], "ap": 0.45, "type": "magic", "stun": 1.0},
 			{"name": "Lemon of the Year", "kind": "blast", "desc": "The prize one. Hurts and slows the enemies it lands on, and the juice heals allies.", "range": 11, "radius": 4.2, "delay": 0.8, "cast": 0.3, "cd": [115, -16], "mana": [100, 0], "dmg": [140, 85], "ap": 0.8, "type": "magic", "slow": [0.45, 1.75], "ally_heal": [150, 95]},
 		]},
+	"signal": {
+		"name": "Signal", "city": "kinshasa", "title": "Right Hand Has Priority", "role": "mid", "style": "mage",
+		"blurb": "Built from two water tanks, a door and a solar panel, and put on the busiest crossing in town. Drivers who ignore everybody stop for Signal, because Signal waves back.",
+		"color": Color(1.0, 0.66, 0.23), "accent": Color(1.0, 0.86, 0.40),
+		"hp": [570, 92], "mana": [390, 46], "ad": [53, 3.0], "armor": [27, 4.0], "mr": [28, 1.3], "aspd": [0.6, 0.016],
+		"ms": 3.3, "range": 5.3, "hreg": 1.3, "mreg": 2.2,
+		"trick": "Green for your friends, then red for whoever chases them. It is the same key.",
+		"passive": {"id": "solar", "name": "Runs on Sunshine", "desc": "Mana comes back twice as fast by day. At night it comes back three times as fast near a coffee bar your side has lit."},
+		"abilities": [
+			{"name": "Whistle", "kind": "line", "desc": "A short, sharp, entirely official sound. It goes through everybody.", "range": 9.5, "width": 0.8, "speed": 17, "pierce": true, "cast": 0.2, "cd": [6.5, -0.5], "mana": [45, 5], "dmg": [78, 45], "ap": 0.65, "type": "magic"},
+			{"name": "Red, Amber, Green", "kind": "zone", "desc": "Put up a crossing. Enemies who step in stop, once each. Allies on it speed up.", "range": 8.5, "radius": 2.4, "dur": 3.0, "cast": 0.25, "cd": [14, -1.1], "mana": [65, 0], "dps": [25, 14], "ap": 0.15, "type": "magic", "root": 0.9, "ally_haste": 0.30},
+			{"name": "You There", "kind": "blast", "desc": "Point. The one pointed at has to pull over: pushed aside and slowed.", "range": 9, "radius": 1.5, "delay": 0.55, "cast": 0.2, "cd": [12, -1.0], "mana": [60, 5], "dmg": [70, 42], "ap": 0.6, "type": "magic", "push": [1.6, 0.3], "slow": [0.35, 1.25]},
+			{"name": "Everybody Stop", "kind": "nova", "desc": "Both hands up, all lights red. The whole crossing stands still.", "radius": 6.5, "delay": 0.45, "cast": 0.2, "cd": [120, -15], "mana": [100, 0], "dmg": [180, 105], "ap": 0.75, "type": "magic", "stun": 1.4},
+		]},
 }
 
 const BLINK := {"name": "Shortcut", "kind": "blink", "desc": "There is a door here if you know the family. Instantly appear a short distance away, even in the middle of a cast.", "anytime": true, "range": 4.2, "cd": [240, 0], "mana": [0, 0]}
@@ -297,9 +311,12 @@ static func coming() -> Dictionary:
 static func about(key: String) -> Dictionary:
 	return DB[key] if DB.has(key) else coming()[key]
 
-## Who comes from a city and plays in that place. Everybody there is so far comes from Naples, and plays everywhere.
+static func home(key: String) -> String:
+	return about(key).get("city", "naples")
+
+## Who comes from a city and plays in that place: first those who can be played, then those who are only drawn.
 static func at_home(town: String, role: String) -> Array:
-	return for_role(role) if town == "naples" else coming().keys().filter(func(k: String) -> bool: return coming()[k].city == town and coming()[k].role == role)
+	return (DB.keys() + coming().keys()).filter(func(k: String) -> bool: return home(k) == town and about(k).role == role)
 
 static func for_role(role: String) -> Array:
 	return DB.keys().filter(func(k: String) -> bool: return DB[k].role == role)
