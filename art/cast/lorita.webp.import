@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d12faik73qpu4"
-path.bptc="res://.godot/imported/signal.jpg-3fbd58039cda594c6bc6bcaea617c6fe.bptc.ctex"
+uid="uid://c37eby2cssind"
+path.bptc="res://.godot/imported/lorita.webp-868837b4e52bb0ea1f462c90a994037e.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/signal.jpg"
-dest_files=["res://.godot/imported/signal.jpg-3fbd58039cda594c6bc6bcaea617c6fe.bptc.ctex"]
+source_file="res://art/cast/lorita.webp"
+dest_files=["res://.godot/imported/lorita.webp-868837b4e52bb0ea1f462c90a994037e.bptc.ctex"]
 
 [params]
 

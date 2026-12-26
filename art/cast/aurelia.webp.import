@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://co14q1p6jr3e8"
-path.bptc="res://.godot/imported/bufeo.jpg-8758ebfbb7e748e7ab5f32e38aeb4d94.bptc.ctex"
+uid="uid://d2j87y6kn3t68"
+path.bptc="res://.godot/imported/aurelia.webp-d7ae2d3df96f06e7337070a5d54e0d2f.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/bufeo.jpg"
-dest_files=["res://.godot/imported/bufeo.jpg-8758ebfbb7e748e7ab5f32e38aeb4d94.bptc.ctex"]
+source_file="res://art/cast/aurelia.webp"
+dest_files=["res://.godot/imported/aurelia.webp-d7ae2d3df96f06e7337070a5d54e0d2f.bptc.ctex"]
 
 [params]
 

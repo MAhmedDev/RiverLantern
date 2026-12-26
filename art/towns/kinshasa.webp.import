@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://m2xqf2hnbxi4"
-path.bptc="res://.godot/imported/kapi.jpg-fcf3f6428e3e0d6273dfec66310222e5.bptc.ctex"
+uid="uid://dydnuctdsskrl"
+path.bptc="res://.godot/imported/kinshasa.webp-121b3685f510ac6946d6d599299ab245.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/kapi.jpg"
-dest_files=["res://.godot/imported/kapi.jpg-fcf3f6428e3e0d6273dfec66310222e5.bptc.ctex"]
+source_file="res://art/towns/kinshasa.webp"
+dest_files=["res://.godot/imported/kinshasa.webp-121b3685f510ac6946d6d599299ab245.bptc.ctex"]
 
 [params]
 

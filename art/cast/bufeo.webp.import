@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ci45acpecxh6e"
-path.bptc="res://.godot/imported/lorita.jpg-2ebe06abb122c4c22cfbb3b03c91617b.bptc.ctex"
+uid="uid://du65cu4lfu2xo"
+path.bptc="res://.godot/imported/bufeo.webp-deca80867c527a5a64a42cde6bce13b9.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/lorita.jpg"
-dest_files=["res://.godot/imported/lorita.jpg-2ebe06abb122c4c22cfbb3b03c91617b.bptc.ctex"]
+source_file="res://art/cast/bufeo.webp"
+dest_files=["res://.godot/imported/bufeo.webp-deca80867c527a5a64a42cde6bce13b9.bptc.ctex"]
 
 [params]
 

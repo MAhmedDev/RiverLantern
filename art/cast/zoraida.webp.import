@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d0pcj8whpdoat"
-path.bptc="res://.godot/imported/eusebio.jpg-b239e451bee750b7258d78d89ebd4ce1.bptc.ctex"
+uid="uid://dl64lsk851sf3"
+path.bptc="res://.godot/imported/zoraida.webp-5de92485dd3bb26290218c8cf6d4dd60.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/eusebio.jpg"
-dest_files=["res://.godot/imported/eusebio.jpg-b239e451bee750b7258d78d89ebd4ce1.bptc.ctex"]
+source_file="res://art/cast/zoraida.webp"
+dest_files=["res://.godot/imported/zoraida.webp-5de92485dd3bb26290218c8cf6d4dd60.bptc.ctex"]
 
 [params]
 

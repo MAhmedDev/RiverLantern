@@ -1,7 +1,7 @@
 # Fifteen heroes to come
 
 Drawings and abilities only, no models yet: how they are built is the user's choice. Together with the fifteen there are now, every place in a team would have six.
-Names, stories and numbers live in `cast.json`, in the same words as `data/heroes.gd`, so that a hero can be moved over as it is. **New** marks what the rules cannot do yet.
+Names, stories and numbers live in `data/cast.json`, in the same words as `data/heroes.gd`, so that a hero can be moved over as it is. **New** marks what the rules cannot do yet.
 The numbers are first guesses taken from heroes of the same kind; nothing has been played. The drawings come from `tools/make_cast.sh`.
 
 ## Iquitos, on the Amazon

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ykoaprmxjuhk"
-path.bptc="res://.godot/imported/bea.jpg-a76e4c97e7b5c0ed28f96e39bdf2752b.bptc.ctex"
+uid="uid://dfpll5wtlxn7x"
+path.bptc="res://.godot/imported/eusebio.webp-d5daa04ff2ac34db34726f0e8e2469ac.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/bea.jpg"
-dest_files=["res://.godot/imported/bea.jpg-a76e4c97e7b5c0ed28f96e39bdf2752b.bptc.ctex"]
+source_file="res://art/cast/eusebio.webp"
+dest_files=["res://.godot/imported/eusebio.webp-d5daa04ff2ac34db34726f0e8e2469ac.bptc.ctex"]
 
 [params]
 

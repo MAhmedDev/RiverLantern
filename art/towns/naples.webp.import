@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://f5vl7fgaqcwa"
-path.bptc="res://.godot/imported/dieudonne.jpg-e61abe9d62fc5b76305c38b96176a5dd.bptc.ctex"
+uid="uid://lk4vawwwb168"
+path.bptc="res://.godot/imported/naples.webp-606ce7bb6c0ea18d1fca98e755b08f0d.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/dieudonne.jpg"
-dest_files=["res://.godot/imported/dieudonne.jpg-e61abe9d62fc5b76305c38b96176a5dd.bptc.ctex"]
+source_file="res://art/towns/naples.webp"
+dest_files=["res://.godot/imported/naples.webp-606ce7bb6c0ea18d1fca98e755b08f0d.bptc.ctex"]
 
 [params]
 

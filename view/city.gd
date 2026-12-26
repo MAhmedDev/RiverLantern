@@ -102,6 +102,24 @@ static func begin_early(town_ := "naples") -> void:
 			s.places.free()
 			s.free())
 
+static var _next := ""                  # which one after that
+
+## The same for a city picked meanwhile, without ever waiting for the one before. Call tend() now and then until it returns true.
+static func plan(town_: String) -> void:
+	_next = town_
+
+static func tend() -> bool:
+	if _early >= 0 and WorkerThreadPool.is_task_completed(_early):
+		settle()
+	if _early < 0 and _next != "":
+		var t := _next
+		_next = ""
+		begin_early(t)
+	return _early < 0
+
+static func ready_for(town_: String) -> bool:
+	return tend() and _kept.has(_name(town_))
+
 ## Waits for that. Call it before using anything the task writes, and before leaving the game.
 static func settle() -> void:
 	if _early >= 0:

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lowf4r7wrl17"
-path.bptc="res://.godot/imported/pelejo.jpg-a70be036d7e875cea38b5e21534b0768.bptc.ctex"
+uid="uid://dw8j14tmtchqd"
+path.bptc="res://.godot/imported/bea.webp-8dbb9a3945b59d285f84d51a15adacc0.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/pelejo.jpg"
-dest_files=["res://.godot/imported/pelejo.jpg-a70be036d7e875cea38b5e21534b0768.bptc.ctex"]
+source_file="res://art/cast/bea.webp"
+dest_files=["res://.godot/imported/bea.webp-8dbb9a3945b59d285f84d51a15adacc0.bptc.ctex"]
 
 [params]
 

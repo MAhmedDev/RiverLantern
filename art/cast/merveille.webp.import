@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bv3pvoh8mc1ov"
-path.bptc="res://.godot/imported/ngubu.jpg-2a071415bef3ada6d15820ccbe9b6654.bptc.ctex"
+uid="uid://nodch4qocm84"
+path.bptc="res://.godot/imported/merveille.webp-45c05813c354ff902b2a56e6d49e46ed.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/ngubu.jpg"
-dest_files=["res://.godot/imported/ngubu.jpg-2a071415bef3ada6d15820ccbe9b6654.bptc.ctex"]
+source_file="res://art/cast/merveille.webp"
+dest_files=["res://.godot/imported/merveille.webp-45c05813c354ff902b2a56e6d49e46ed.bptc.ctex"]
 
 [params]
 

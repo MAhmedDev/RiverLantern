@@ -6,6 +6,11 @@ var hover := ""
 var spin := 0.0
 const LEVELS := ["easy", "normal", "hard", "master"]
 const GRAPHICS := ["Low", "High", "Ultra"]
+const POSTERS := {"naples": preload("res://art/towns/naples.webp"), "iquitos": preload("res://art/towns/iquitos.webp"), "kinshasa": preload("res://art/towns/kinshasa.webp")}
+var home := "naples"          # whose heroes the cards show
+var soon := ""                # a hero who is only drawn so far, being looked at in place of the one picked
+var drawings := {}            # the drawings of those
+var due := ""                 # the city that is being built, or was last
 
 func _ready() -> void:
 	_set_scene()
@@ -25,19 +30,34 @@ func _exit_tree() -> void:
 
 func _process(dt: float) -> void:
 	spin += dt * 0.5
+	_prepare()
 	scene.show_hero(main.settings.hero)
 	queue_redraw()
 	if going >= 0:
-		wall.progress = maxf(wall.progress, Warmup.done() * 0.85 + main.faces * 0.15)
+		wall.progress = maxf(wall.progress, minf(Warmup.done() * 0.85 + main.faces * 0.15, 1.0 if City.ready_for(main.town()) else 0.9))
 		if (wall.shown >= 1.0 and wall.t > 2.4) or Time.get_ticks_msec() > patience:
 			main.start(going == 1)
+
+## The city that is picked gets built meanwhile. A browser has no other core for that: there it waits until the loading screen hides it.
+func _prepare() -> void:
+	var t: String = main.town()
+	Warmup.town(main, t)
+	if OS.has_feature("web") and (going < 0 or wall.t < 1.3):
+		return
+	if due != t:
+		due = t
+		City.plan(t)
+	City.tend()
 
 var going := -1               # 0 a match, 1 watching one: chosen, and waiting until the browser is ready for it
 var wall: LoadingScreen       # what is shown meanwhile
 var patience := 0
 
 func _go(watch: bool) -> void:
-	if not OS.has_feature("web") and not main.opts.has("wall"):      # wall=1 shows it outside a browser too
+	if soon != "" and not watch:
+		_meet("")
+		return
+	if not OS.has_feature("web") and not main.opts.has("wall") and City.ready_for(main.town()):      # wall=1 shows it outside a browser every time
 		main.start(watch)
 	elif going < 0:
 		going = int(watch)
@@ -76,10 +96,18 @@ func _draw() -> void:
 	var s: Dictionary = main.settings
 	_shade()
 	draw_texture_rect(LOGO, Rect2(30, 14, 330, 330.0 * LOGO.get_height() / LOGO.get_width()), false)
-	_roster(Rect2(36, 182, 470, size.y - 218), s.hero)
-	_between(s)
-	_hero(Rect2(size.x - 496, 72, 460, size.y - 214), s.hero)
-	button(Rect2(size.x - 496, size.y - 126, 460, 90), "PLAY", _go.bind(false), true, 46)
+	var who: String = soon if soon != "" else s.hero
+	_tabs(Rect2(36, 180, 470, 32))
+	_roster(Rect2(36, 218, 470, size.y - 542), who)
+	_places(Rect2(36, size.y - 288, 470, 252), s.town)
+	if soon != "":
+		_drawing(who)
+	_between(who)
+	_hero(Rect2(size.x - 496, 72, 460, size.y - 214), who)
+	if soon == "":
+		button(Rect2(size.x - 496, size.y - 126, 460, 90), "PLAY", _go.bind(false), true, 46)
+	else:
+		button(Rect2(size.x - 496, size.y - 126, 460, 90), "Back to " + Heroes.DB[s.hero].name, _meet.bind(""), false, 28)
 	_corner(s)
 	_rules(s)
 	draw_tip()
@@ -124,8 +152,84 @@ func _rules(s: Dictionary) -> void:
 		if over:
 			tip = {"title": row[i][0], "body": row[i][4], "pos": Vector2(r.get_center().x, r.position.y)}
 
+## Whose heroes: one tab for each city.
+func _tabs(r: Rect2) -> void:
+	var w := (r.size.x - 16.0) / 3.0
+	for i in 3:
+		var t: String = Towns.ORDER[i]
+		var b := Rect2(r.position + Vector2(i * (w + 8.0), 0), Vector2(w, r.size.y))
+		var over := b.has_point(mouse())
+		if spying:
+			frames.append(b)
+		slab(b, Color(0.90, 0.24, 0.16) if home == t else Color(0.13, 0.19, 0.36, 0.96) if over else Color(0.05, 0.08, 0.17, 0.90), Color(1.0, 0.62, 0.40) if home == t else Color(0.24, 0.31, 0.52), 1.0, 9.0)
+		txt(b.get_center() + Vector2(0, 5), "From " + Towns.DB[t].name, 15, PAPER if home == t or over else SOFT, 1, serif, 0)
+		hot(b, _open.bind(t))
+		if over:
+			tip = {"title": "From " + Towns.DB[t].name, "body": "Everybody here plays in every city." if t == "naples" else "Drawn, but not built yet: who they are and what they will be able to do.", "pos": Vector2(b.get_center().x, b.end.y + 96)}
+
+func _open(t: String) -> void:
+	home = t
+	soon = "" if t == "naples" else _all()[0]
+	telling = 0
+	main.sfx.play("click")
+
+## Where the match is played: a picture of every city, or one drawn by lot.
+func _places(r: Rect2, chosen: String) -> void:
+	txt(r.position + Vector2(0, 18), "Where to play", 17, BRASS, 0, serif, 5)
+	var any := Rect2(r.end.x - 132, r.position.y - 4, 132, 28)
+	var on := chosen == "any"
+	slab(any, Color(0.90, 0.24, 0.16) if on else Color(0.13, 0.19, 0.36, 0.96) if any.has_point(mouse()) else Color(0.05, 0.08, 0.17, 0.90), Color(1.0, 0.62, 0.40) if on else Color(0.24, 0.31, 0.52), 1.0, 9.0)
+	if spying:
+		frames.append(any)
+	txt(any.get_center() + Vector2(0, 5), "Surprise me", 14, PAPER, 1, serif, 0)
+	hot(any, _choose.bind("town", "any"))
+	var w := (r.size.x - 16.0) / 3.0
+	for i in 3:
+		var t: String = Towns.ORDER[i]
+		var b := Rect2(r.position + Vector2(i * (w + 8.0), 34), Vector2(w, r.size.y - 34.0))
+		var over := b.has_point(mouse())
+		var mine := chosen == t
+		if spying:
+			frames.append(b)
+		if mine or over:
+			b = b.grow(3 if mine else 2)
+		var pic: Texture2D = POSTERS[t]
+		var part := Vector2(b.size.x / b.size.y, 1.0) * pic.get_height() * (1.0 if t == "naples" else 0.66)      # the two bosses fill theirs
+		draw_texture_rect_region(pic, b.grow(-3), Rect2(pic.get_size() * Vector2(0.5, 0.5 if t == "naples" else 0.53) - part * 0.5, part), Color.WHITE if mine or over or on else Color(0.76, 0.79, 0.90))
+		var foot := Rect2(b.position.x + 3, b.end.y - 37, b.size.x - 6, 34)
+		draw_rect(foot, Color(0.90, 0.24, 0.16) if mine else Color(0.04, 0.06, 0.14, 0.92))
+		txt(foot.get_center() + Vector2(0, 6), Towns.DB[t].name, 18, Color.WHITE if mine else PAPER, 1, serif, 0)
+		slab(b, Color.TRANSPARENT, Color(1.0, 0.80, 0.44) if mine else PAPER if over else Color(0.30, 0.38, 0.60), 3.0, 8.0)
+		hot(b, _choose.bind("town", t))
+		if over:
+			var words: Dictionary = TownWords.OF[t]
+			tip = {"title": Towns.DB[t].name, "body": "%s\n\n%s\n\nLanes: %s.\nBosses: %s and %s." % [words.tagline, words.layout, ", ".join(Towns.DB[t].lane_names), words.siren, words.mountain], "pos": Vector2(r.end.x + 190, b.end.y - 60)}
+
+## Somebody who is only drawn so far: the drawing hangs in front of the terrace.
+func _drawing(key: String) -> void:
+	var mid := (506.0 + size.x - 496.0) * 0.5
+	var tall := minf(size.y - 330.0, (size.x - 1150.0) * 1.25)
+	var r := Rect2(mid - tall * 0.4, 80.0 + (size.y - 330.0 - tall) * 0.5, tall * 0.8, tall)
+	slab(r.grow(16), Color(0, 0, 0, 0.28), Color.TRANSPARENT, 0.0, 12.0)
+	slab(r.grow(9), Color(0.97, 0.94, 0.86), Color.TRANSPARENT, 0.0, 5.0)
+	draw_texture_rect(_art(key), r, false)
+	var w := 196.0
+	slab(Rect2(mid - w * 0.5, r.end.y - 18, w, 34), Color(0.90, 0.24, 0.16), Color(0.97, 0.94, 0.86), 2.0, 8.0)
+	txt(Vector2(mid, r.end.y + 5), "Still to come", 18, Color.WHITE, 1, serif, 0)
+
+func _art(key: String) -> Texture2D:
+	if not drawings.has(key):
+		drawings[key] = load("res://art/cast/%s.webp" % key)
+	return drawings[key]
+
+func _meet(key: String) -> void:
+	soon = key
+	home = "naples" if key == "" else str(Heroes.about(key).city)
+	telling = 0
+	main.sfx.play("click")
+
 ## Left and right of the figure on the terrace: whoever comes before and after.
-func _between(s: Dictionary) -> void:
+func _between(who: String) -> void:
 	var y := size.y * 0.5 - 60.0
 	for side in 2:
 		var r := Rect2(530 if side == 0 else size.x - 496 - 24 - 52, y, 52, 84)
@@ -135,7 +239,7 @@ func _between(s: Dictionary) -> void:
 		var d := (1.0 if side == 1 else -1.0) * 9.0
 		draw_polyline(PackedVector2Array([m + Vector2(-d * 0.6, -15), m + Vector2(d * 0.7, 0), m + Vector2(-d * 0.6, 15)]), PAPER if over else SOFT, 5.0, true)
 		hot(r, _step_hero.bind(side * 2 - 1))
-	var d_: Dictionary = Heroes.DB[s.hero]
+	var d_: Dictionary = Heroes.about(who)
 	var c := Vector2((506.0 + size.x - 496.0) * 0.5, size.y - 130.0)
 	var big := 54
 	while big > 26 and serif.get_string_size(d_.name, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > size.x - 1070.0:
@@ -170,7 +274,7 @@ static func span(k: String) -> Vector2:
 
 ## Who this is: what they can do, their numbers at the start and how they grow, what they buy.
 func _hero(r: Rect2, key: String) -> void:
-	var d: Dictionary = Heroes.DB[key]
+	var d: Dictionary = Heroes.about(key)
 	panel(r)
 	var x := r.position.x + 26.0
 	var w := r.size.x - 52.0
@@ -188,13 +292,18 @@ func _hero(r: Rect2, key: String) -> void:
 			telling = i
 		if i == 0:
 			slab(b, c.darkened(0.45))
-			if main.portraits.has(key):
+			if soon != "":
+				draw_texture_rect_region(_art(key), b.grow(-3), Rect2(100, 40, 440, 440))
+			elif main.portraits.has(key):
 				var p: Texture2D = main.portraits[key]
 				draw_texture_rect_region(p, b.grow(-3), Rect2(p.get_width() * 0.14, p.get_height() * 0.05, p.get_width() * 0.72, p.get_height() * 0.72))
+		elif soon != "":             # no pictures for these yet: the letter alone
+			slab(b.grow(-2), c.darkened(0.52))
+			txt(b.get_center() + Vector2(0, 11), "QWER"[i - 1], 30, c.lightened(0.45), 1, serif, 0)
 		else:
 			ability_icon(b, key, i - 1, c)
 		edge(b, Color(1.5, 1.2, 0.72) if telling == i else Color.WHITE)
-		if i > 0:
+		if i > 0 and soon == "":
 			_cap(b.position + Vector2(-3, -5), "QWER"[i - 1])
 		hot(b, _tell.bind(i))
 	y += 92.0
@@ -222,13 +331,20 @@ func _hero(r: Rect2, key: String) -> void:
 		var hue: Color = PAPER if k == "range" else SIGN[k][1]
 		var b := Rect2(p + Vector2(24, -8), Vector2(80, 6))
 		slab(b, Color(0.03, 0.05, 0.11), Color.TRANSPARENT, 0.0, 3.0)
-		slab(Rect2(b.position, Vector2(b.size.x * lerpf(0.18, 1.0, inverse_lerp(lim.x, lim.y, v)), 6)), hue, Color.TRANSPARENT, 0.0, 3.0)
+		slab(Rect2(b.position, Vector2(b.size.x * lerpf(0.18, 1.0, clampf(inverse_lerp(lim.x, lim.y, v), 0.0, 1.0)), 6)), hue, Color.TRANSPARENT, 0.0, 3.0)
 		txt(p + Vector2(112, 0), BASE[i][2] % (v * 100.0 if k == "ms" else v), 14, PAPER, 0, serif, 0)
 		if n is Array and n.size() > 1 and k != "aspd":
 			txt(p + Vector2(153, 0), "+%s" % str(snappedf(n[1], 0.1)).trim_suffix(".0"), 11, SOFT, 0, null, 0)
 		if Rect2(p + Vector2(0, -15), Vector2(half - 10, 22)).has_point(mouse()):
 			tip = {"title": BASE[i][1], "body": "At level 1. The small number is added with every level." if n is Array else "The same at every level.", "pos": Vector2(r.position.x - 175, p.y - 10), "right": ""}
 	y += 124.0
+	if soon != "":
+		txt(Vector2(x, y), "Worth knowing", 14, BRASS, 0, serif)
+		y += 21.0
+		y += wrap_text(Vector2(x, y), d.trick, w, 13, PAPER) + 16.0
+		txt(Vector2(x, y), "Where they stand", 14, BRASS, 0, serif)
+		wrap_text(Vector2(x, y + 21), "Drawn and written. The numbers are first guesses: nobody has played them yet.", w, 13, PAPER)
+		return
 	if y + 74.0 > r.end.y:
 		return
 	txt(Vector2(x, y), "What to buy, in order", 14, BRASS, 0, serif)
@@ -256,25 +372,22 @@ func _chip(p: Vector2, s: String, c: Color) -> float:
 func _tell(i: int) -> void:
 	telling = i
 
-## Everybody: one column for each place in the team, in every column whoever plays there. Room for six in each.
+## Everybody from one city: one column for each place in the team, in every column whoever plays there.
 func _roster(r: Rect2, chosen: String) -> void:
-	var rows := 0
-	for role: String in Heroes.ROLES:
-		rows = maxi(rows, Heroes.for_role(role).size())
 	var w := (r.size.x - 4 * 8.0) / 5.0
-	var h := minf(w * 1.22, (r.size.y - 34.0) / maxi(rows, 3) - 8.0)
+	var h := minf(w * 1.22, (r.size.y - 30.0) / 3.0 - 8.0)
 	for i in 5:
 		var role: String = Heroes.ROLES[i]
 		var x := r.position.x + i * (w + 8.0)
-		var mine: bool = Heroes.DB[chosen].role == role
+		var mine: bool = Heroes.about(chosen).role == role
 		txt(Vector2(x + w * 0.5, r.position.y + 14), Heroes.TRADES[role], 15, BRASS if mine else SOFT, 1, serif, 5)
-		var who := Heroes.for_role(role)
+		var who := Heroes.at_home(home, role)
 		for j in who.size():
-			_card(Rect2(x, r.position.y + 26 + j * (h + 8.0), w, h), who[j], who[j] == chosen)
+			_card(Rect2(x, r.position.y + 24 + j * (h + 8.0), w, h), who[j], who[j] == chosen)
 
 func _card(r: Rect2, key: String, on: bool) -> void:
 	var over := r.has_point(mouse())
-	var c: Color = Heroes.DB[key].color
+	var c: Color = Heroes.about(key).color
 	if spying:
 		frames.append(r)
 	if on or over:
@@ -282,33 +395,47 @@ func _card(r: Rect2, key: String, on: bool) -> void:
 	var inside := r.grow(-r.size.x * 0.045)
 	draw_polygon(PackedVector2Array([inside.position, Vector2(inside.end.x, inside.position.y), inside.end, Vector2(inside.position.x, inside.end.y)]), PackedColorArray([c.lightened(0.10), c, c.darkened(0.72), c.darkened(0.72)]))
 	var foot := 21.0
-	if main.portraits.has(key):
+	var see := Vector2(inside.size.x, inside.size.y - foot * 0.4)
+	var tint := Color.WHITE if on or over else Color(0.84, 0.86, 0.94)
+	if not Heroes.DB.has(key):
+		draw_texture_rect_region(_art(key), Rect2(inside.position, see), Rect2(40, 14, 560, 560 * see.y / see.x), tint)
+	elif main.portraits.has(key):
 		var p: Texture2D = main.portraits[key]
-		var see := Vector2(inside.size.x, inside.size.y - foot * 0.4)
 		var wide := minf(1.0, see.x / see.y) * 0.92
-		draw_texture_rect_region(p, Rect2(inside.position, see), Rect2(Vector2(p.get_width() * (0.5 - wide * 0.5), p.get_height() * 0.02), Vector2(p.get_width() * wide, p.get_width() * wide * see.y / see.x)), Color.WHITE if on or over else Color(0.84, 0.86, 0.94))
+		draw_texture_rect_region(p, Rect2(inside.position, see), Rect2(Vector2(p.get_width() * (0.5 - wide * 0.5), p.get_height() * 0.02), Vector2(p.get_width() * wide, p.get_width() * wide * see.y / see.x)), tint)
 	draw_rect(Rect2(inside.position.x, inside.end.y - foot, inside.size.x, foot), Color(0.90, 0.24, 0.16) if on else Color(0.04, 0.06, 0.14, 0.92))
-	var words: String = Heroes.DB[key].name
+	var words: String = Heroes.about(key).get("short", Heroes.about(key).name)
 	var z := 14
 	while z > 9 and serif.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > inside.size.x - 6.0:
 		z -= 1
 	txt(Vector2(inside.get_center().x, inside.end.y - foot * 0.5 + z * 0.33), words, z, Color.WHITE if on else PAPER, 1, serif, 0)
 	var rim := r.size * Vector2(6.0 / 72.0, 6.0 / 88.0)
 	draw_texture_rect(SKINS.card[0], Rect2(r.position - rim, r.size + rim * 2.0), false, Color(1.25, 0.86, 0.42) if on else (Color.WHITE if over else Color(0.42, 0.50, 0.74)))
-	hot(r, _pick.bind(key))
+	hot(r, _look_at.bind(key))
 
-## Everybody in the order of the columns, for the arrows beside the figure and the mouse wheel.
-func _step_hero(by: int) -> void:
-	var all := []
+func _look_at(key: String) -> void:
+	if Heroes.DB.has(key):
+		_pick(key)
+	else:
+		_meet(key)
+
+## Everybody on the cards in the order of the columns, for the arrows beside the figure and the mouse wheel.
+func _all() -> Array:
+	var out := []
 	for role: String in Heroes.ROLES:
-		all.append_array(Heroes.for_role(role))
-	_pick(all[posmod(all.find(main.settings.hero) + by, all.size())])
+		out.append_array(Heroes.at_home(home, role))
+	return out
+
+func _step_hero(by: int) -> void:
+	var all := _all()
+	_look_at(all[posmod(all.find(soon if soon != "" else main.settings.hero) + by, all.size())])
 
 func _walk_grid(to: Vector2i) -> void:
-	var role: String = Heroes.DB[main.settings.hero].role
-	var row := Heroes.for_role(role).find(main.settings.hero)
-	var next := Heroes.for_role(Heroes.ROLES[posmod(Heroes.ROLES.find(role) + to.x, 5)])
-	_pick(next[mini(row, next.size() - 1)] if to.x != 0 else next[posmod(row + to.y, next.size())])
+	var now: String = soon if soon != "" else main.settings.hero
+	var role: String = Heroes.about(now).role
+	var row := Heroes.at_home(home, role).find(now)
+	var next := Heroes.at_home(home, Heroes.ROLES[posmod(Heroes.ROLES.find(role) + to.x, 5)])
+	_look_at(next[mini(row, next.size() - 1)] if to.x != 0 else next[posmod(row + to.y, next.size())])
 
 var stalling := false
 
@@ -358,5 +485,7 @@ func _choose(k: String, v: Variant) -> void:
 
 func _pick(k: String) -> void:
 	main.settings.hero = k
+	soon = ""
+	home = "naples"
 	telling = 0
 	main.sfx.play("click")

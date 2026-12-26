@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bl11ig6ky2h63"
-path.bptc="res://.godot/imported/shapi.jpg-3d86ed6bdf40a2b3549a1e6e9865b7b8.bptc.ctex"
+uid="uid://bbkkc5ejmrxiv"
+path.bptc="res://.godot/imported/signal.webp-085ea39680134c7e5e04f34867949dbc.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/shapi.jpg"
-dest_files=["res://.godot/imported/shapi.jpg-3d86ed6bdf40a2b3549a1e6e9865b7b8.bptc.ctex"]
+source_file="res://art/cast/signal.webp"
+dest_files=["res://.godot/imported/signal.webp-085ea39680134c7e5e04f34867949dbc.bptc.ctex"]
 
 [params]
 

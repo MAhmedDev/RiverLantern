@@ -348,7 +348,7 @@ func topping_icon(r: Rect2, id: String) -> void:
 	_picture(r, TOPPINGS, Toppings.DB.keys().find(id), true)
 
 static func ability_text(hero: String, slot: int, u: Unit = null) -> String:
-	var a := u.ability(slot) if u else Heroes.ability(hero, slot)
+	var a: Dictionary = u.ability(slot) if u else (Heroes.ability(hero, slot) if Heroes.DB.has(hero) else Heroes.about(hero).abilities[slot])
 	var s: String = a.desc
 	if a.kind == "smite":
 		s += "\n%d damage, 40 more with every level." % int(Heroes.slipper(u.level if u else 1))

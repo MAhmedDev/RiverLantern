@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dknmql2kdclwu"
-path.bptc="res://.godot/imported/tonton.jpg-bc327b7ba083418aada892cb49b1501e.bptc.ctex"
+uid="uid://dk7whhbjte1hr"
+path.bptc="res://.godot/imported/tonton.webp-776a24e0c8b26aade94b71189ed5d349.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/tonton.jpg"
-dest_files=["res://.godot/imported/tonton.jpg-bc327b7ba083418aada892cb49b1501e.bptc.ctex"]
+source_file="res://art/cast/tonton.webp"
+dest_files=["res://.godot/imported/tonton.webp-776a24e0c8b26aade94b71189ed5d349.bptc.ctex"]
 
 [params]
 

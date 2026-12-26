@@ -5,7 +5,7 @@ extends Node
 
 const SAVE := "user://settings.json"
 const HABITS := "user://how_you_dodge.json"
-var settings := {"hero": "carmela", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.5, "cast_on_release": false, "quality": 2, "best_look": true, "edge_pan": true, "shadows": true, "won": {}, "played": 0, "short": false,
+var settings := {"hero": "carmela", "town": "naples", "enemy": "normal", "ally": "hard", "side": 0, "sound": 0.8, "music": 0.5, "cast_on_release": false, "quality": 2, "best_look": true, "edge_pan": true, "shadows": true, "won": {}, "played": 0, "short": false,
 	"screen": "window", "window_size": [1600, 900], "render_scale": 100, "vsync": "on", "fps_cap": 0}
 var sfx: Sfx
 var menu: Menu
@@ -282,6 +282,7 @@ func _exit_tree() -> void:
 	City.settle()
 
 func show_menu() -> void:
+	lot = Towns.ORDER[randi() % Towns.ORDER.size()]
 	sfx.surround(0.6, 0.25)
 	sfx.corner("", 0.0)
 	menu = Menu.new()
@@ -320,10 +321,12 @@ func _lift(wall: LoadingScreen) -> void:
 		await get_tree().process_frame
 	wall.leave()
 
-## Where the next match is played.
+var lot: String = Towns.ORDER[randi() % Towns.ORDER.size()]      # where "surprise me" leads this time
+
+## Where the next match is played: what the options say, or what was picked. A match started by the options alone is in Naples.
 func town() -> String:
-	var t := str(opts.get("town", "naples"))
-	return t if Towns.DB.has(t) else "naples"
+	var t := str(opts.get("town", "naples" if opts.has("hero") or opts.has("watch") else settings.town))
+	return t if Towns.DB.has(t) else lot if t == "any" else "naples"
 
 func start(watch := false) -> void:
 	TabGuard.hold(false)

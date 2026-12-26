@@ -34,7 +34,7 @@ The user's list, worked through on its own in a loop. They let me decide looks, 
 - [x] 5. Movement that feels like steering a character: quick to answer, crisp, with weight
 - [x] 6. Iquitos (Peru), a map with its own lanes, river and shortcuts (`town=iquitos` until the map can be chosen in the menu)
 - [x] 7. Kinshasa (DRC, on the Congo River), the same (`town=kinshasa`)
-- [ ] 8. Heroes belong to a city, everybody can play everywhere; the map is chosen before the match
+- [x] 8. Heroes belong to a city, everybody can play everywhere; the map is chosen before the match
 - [ ] 9. Own ideas
 
 Choices made on the way:
@@ -65,6 +65,9 @@ Choices made on the way:
   petals with a restaurant that never opened, a traffic robot in sunglasses, a monument to a two-tone shoe, a hippo in a checked suit (for the love of dressing well), a bandstand, a station, a water tower, a river barge.
   Animals: goat, shoebill, pangolin on its hind legs. Bosses: Mokele, the one who stops the river, with two fishermen stranded on her back; Old Number Seven, a retired steam engine that got up, asleep on its turntable. Minibuses with everybody on top.
   Eight matches: 17 to 24 minutes, wins 4 to 4, a boss in most of them. The minibus passengers first had white dots for smiles, which looked like a caricature; changed at once.
+- **Choosing the city** (`review/three/cities.jpg`): three pictures under the heroes, taken in the game with the match camera (`tools/make_posters.sh`), and "Surprise me", which draws a new city for every match. Pointing at one tells its lanes, its river and
+  its bosses. The heroes hang under a tab for their city. Today's fifteen are from Naples and play everywhere; the fifteen drawings hang under Iquitos and Kinshasa, marked "Still to come", with all they will be able to do. They cannot be played.
+  Their words moved to `data/cast.json`, since the game reads them now. The city that is picked is built while the title is up; whoever presses Play before it is ready sees the loading screen, on the desktop too. The title itself stays in Naples.
 - A boss on an island has only one way in: computer players waited for each other on the wrong bank and never took it. Now each map works out where a side gathers (`GameMap.gather`). Eight matches: one boss each, 17 to 22 minutes, wins 4 to 4.
 - `tools/look_menu.gd keep=<folder>` shows the title in 4 s, `tools/look_wall.gd` the loading screen. Before and after pictures of this branch: `review/three/`.
 

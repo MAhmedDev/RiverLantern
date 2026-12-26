@@ -352,10 +352,10 @@ def one(a):
     f, bg, how, at, L.FIT = CAST[k]; s = Icon(*bg, how, at, seed=sum(map(ord, k))); ground(s, 117, 40); f(s); cv2.imwrite(f"{out}/{k}.{'png' if n < 500 else 'jpg'}", s.done(), [] if n < 500 else [cv2.IMWRITE_JPEG_QUALITY, 90]); return k
 TRADE = dict(steps="Top", alleys="Alleys", mid="Middle", carry="Carry", support="Support"); CITY = dict(iquitos="Iquitos, on the Amazon", kinshasa="Kinshasa, on the Congo"); KEYS = "QWER"
 def page(out):
-    """docs/cast/README.md from cast.json, so that the words are written down in one place only."""
+    """docs/cast/README.md from data/cast.json, so that the words are written down in one place only."""
     import json
-    d = json.load(open(f"{out}/cast.json")); t = ["# Fifteen heroes to come", "", "Drawings and abilities only, no models yet: how they are built is the user's choice. Together with the fifteen there are now, every place in a team would have six.",
-        "Names, stories and numbers live in `cast.json`, in the same words as `data/heroes.gd`, so that a hero can be moved over as it is. **New** marks what the rules cannot do yet.",
+    d = json.load(open("data/cast.json")); t = ["# Fifteen heroes to come", "", "Drawings and abilities only, no models yet: how they are built is the user's choice. Together with the fifteen there are now, every place in a team would have six.",
+        "Names, stories and numbers live in `data/cast.json`, in the same words as `data/heroes.gd`, so that a hero can be moved over as it is. **New** marks what the rules cannot do yet.",
         "The numbers are first guesses taken from heroes of the same kind; nothing has been played. The drawings come from `tools/make_cast.sh`.", ""]
     for city, where in CITY.items():
         t += [f"## {where}", "", f"![{where}]({city}.jpg)", ""]
@@ -367,6 +367,7 @@ def page(out):
                 t.append(f"- **{KEYS[i]}, {a['name']}**: {a['desc']} *{', '.join(bits)} s.*{' **New:** ' + a['new'] + '.' if a.get('new') else ''}")
             t += ["", f"Worth knowing: {h['trick']}", "", "<br clear=\"right\">", ""]
         ks = [k for k, h in d.items() if h["city"] == city]; ims = [cv2.imread(f"{out}/{k}.jpg") for k in ks]
+        [cv2.imwrite(f"art/cast/{k}.webp", cv2.resize(i, (640, 800), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 82]) for k, i in zip(ks, ims) if i is not None]      # for the choice of hero
         if all(i is not None for i in ims): cv2.imwrite(f"{out}/{city}.jpg", np.hstack([cv2.resize(i, (240, 300), interpolation=cv2.INTER_AREA) for i in ims]), [cv2.IMWRITE_JPEG_QUALITY, 88])
     open(f"{out}/README.md", "w").write("\n".join(t))
 if __name__ == "__main__":

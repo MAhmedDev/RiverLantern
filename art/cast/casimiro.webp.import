@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://brr2uruc6ijiu"
-path.bptc="res://.godot/imported/aurelia.jpg-2d5a2738721a692f9a955f4143459f52.bptc.ctex"
+uid="uid://d4djj20dycos7"
+path.bptc="res://.godot/imported/casimiro.webp-1cebf2b84e9ab74d916689f5bf100471.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/aurelia.jpg"
-dest_files=["res://.godot/imported/aurelia.jpg-2d5a2738721a692f9a955f4143459f52.bptc.ctex"]
+source_file="res://art/cast/casimiro.webp"
+dest_files=["res://.godot/imported/casimiro.webp-1cebf2b84e9ab74d916689f5bf100471.bptc.ctex"]
 
 [params]
 

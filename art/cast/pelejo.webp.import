@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://fdtjar1oo2jp"
-path.bptc="res://.godot/imported/zoraida.jpg-76b06a97946ccd61d18e016bb455063f.bptc.ctex"
+uid="uid://bupuuhujkv1pe"
+path.bptc="res://.godot/imported/pelejo.webp-e42fac1d1ebfb312995c9df129bdc067.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://docs/cast/zoraida.jpg"
-dest_files=["res://.godot/imported/zoraida.jpg-76b06a97946ccd61d18e016bb455063f.bptc.ctex"]
+source_file="res://art/cast/pelejo.webp"
+dest_files=["res://.godot/imported/pelejo.webp-e42fac1d1ebfb312995c9df129bdc067.bptc.ctex"]
 
 [params]
 
