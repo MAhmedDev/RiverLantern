@@ -307,13 +307,12 @@ func _hero(r: Rect2, key: String) -> void:
 			elif main.portraits.has(key):
 				var p: Texture2D = main.portraits[key]
 				draw_texture_rect_region(p, b.grow(-3), Rect2(p.get_width() * 0.14, p.get_height() * 0.05, p.get_width() * 0.72, p.get_height() * 0.72))
-		elif soon != "":             # no pictures for these yet: the letter alone
-			slab(b.grow(-2), c.darkened(0.52))
-			txt(b.get_center() + Vector2(0, 11), "QWER"[i - 1], 30, c.lightened(0.45), 1, serif, 0)
+		elif soon != "":
+			_picture(b, _art("abilities"), Heroes.coming().keys().find(key) * 4 + i - 1, true)
 		else:
 			ability_icon(b, key, i - 1, c)
 		edge(b, Color(1.5, 1.2, 0.72) if telling == i else Color.WHITE)
-		if i > 0 and soon == "":
+		if i > 0:
 			_cap(b.position + Vector2(-3, -5), "QWER"[i - 1])
 		hot(b, _tell.bind(i))
 	y += 92.0

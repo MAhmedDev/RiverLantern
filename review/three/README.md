@@ -25,6 +25,9 @@ Thirteen heroes. Ciuccio and Munaciello are the same files to the byte.
 ## 4. Fifteen heroes to come
 
 Drawings, stories and abilities, no models: [docs/cast/README.md](../../docs/cast/README.md). To decide: which of them get built, and how.
+Their abilities, four each, in the order Eusebio, Zoraida, Pelejo, Shapi, Bufeo, Aurelia, Lorita, Casimiro, Béa, Kapi, Signal, Dieudonné, Merveille, Tonton, Ngubu:
+
+![Abilities](abilities_to_come.jpg)
 
 ## 5. Icons, toppings, items
 

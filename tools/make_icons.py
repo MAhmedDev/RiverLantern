@@ -1,6 +1,6 @@
-"""The pictures of all abilities, toppings and items, 192 dots each, eight to a row: art/abilities.png, art/toppings.png, art/items.png.   tools/make_icons.sh
+"""The pictures of all abilities, toppings and items, 192 dots each, eight to a row: art/abilities.png, art/toppings.png, art/items.png, art/cast/abilities.webp (heroes to come).   tools/make_icons.sh
 Abilities stand in the order of Heroes.DB (four each, then Shortcut, Emergency Espresso and Nonna's Slipper), toppings and items in the order of their lists."""
-import os, re, sys
+import json, os, re, sys
 from concurrent.futures import ProcessPoolExecutor
 import cv2, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -244,14 +244,16 @@ def _(s):
 HEROES = "gennaro concetta nunzia ciuccio fiammetta pasquale carmela gaetano rosaria pulcinella totonno munaciello assunta mimi sasa".split()          # in the order of Heroes.DB
 def one(k):
     if k[0] == "item": from icon_items import I; f, bg, how, at = I[k[1]]; n = len(k[1])
+    elif k[0] == "cast": from icon_cast import CAST; f, bg, how, at = CAST[k[1:]]; n = k[2]
     else: f, how, at = D[k]; bg = C[k[0]]; n = k[1]
-    s = Icon(*bg, how, at, seed=sum(map(ord, k[0])) + n); f(s); return k, s.done()
+    s = Icon(*bg, how, at, seed=sum(map(ord, k[1] if k[0] == "cast" else k[0])) + n); f(s); return k, s.done()
 def main(out):
-    items = re.findall(r'^\t"(\w+)": \{"name"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../data/items.gd")).read(), re.M); todo = list(D) + [("item", i) for i in items]
+    items = re.findall(r'^\t"(\w+)": \{"name"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../data/items.gd")).read(), re.M)
+    cast = [("cast", k, n) for k in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../data/cast.json"))) for n in range(4)]; todo = list(D) + [("item", i) for i in items] + cast
     with ProcessPoolExecutor(6) as ex: P = dict(ex.map(one, todo, chunksize=2))
-    def sheet(name, keys):
+    def sheet(name, keys, kind="png"):
         im = np.zeros(((len(keys) + 7) // 8 * N, 8 * N, 3), np.uint8)
         for i, k in enumerate(keys): im[i // 8 * N:i // 8 * N + N, i % 8 * N:i % 8 * N + N] = P[k]
-        cv2.imwrite(f"{out}/{name}.png", im)
-    sheet("abilities", [(k, n) for k in HEROES for n in range(4)] + [("all", n) for n in range(3)]); sheet("toppings", [("top", n) for n in range(9)]); sheet("items", [("item", i) for i in items])
+        cv2.imwrite(f"{out}/{name}.{kind}", im, [cv2.IMWRITE_WEBP_QUALITY, 92] if kind == "webp" else [])
+    sheet("abilities", [(k, n) for k in HEROES for n in range(4)] + [("all", n) for n in range(3)]); sheet("toppings", [("top", n) for n in range(9)]); sheet("items", [("item", i) for i in items]); sheet("cast/abilities", cast, "webp")
 if __name__ == "__main__": sys.modules["make_icons"] = sys.modules["__main__"]; main(sys.argv[1])
