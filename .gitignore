@@ -18,3 +18,5 @@ build/
 # Generated voices stay on this computer until their terms for sharing are clear
 audio/voice/
 audio/originals/
+
+.claude

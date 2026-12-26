@@ -23,8 +23,13 @@ func _init() -> void:
 	_mountain()
 	_area()
 	_crossing()
+	_ferry()
+	_branch()
+	_puddle()
+	_rumour()
 	_steps()
 	_taxi()
+	_vanish_aboard()
 	_knocked()
 	_wade()
 	_hunt()
@@ -401,6 +406,31 @@ func _knocked() -> void:
 	ok("knocked aside, a hero still arrives", lost.is_empty(), "%d of 60 did not, at %s" % [lost.size(), lost])
 
 ## Get in, steer with the usual order to move, get out by going ashore.
+## Pelejo and Bufeo vanish out of a boat: the boat is free again, and they come down on their feet where the ability says.
+func _vanish_aboard() -> void:
+	for who: String in ["pelejo", "bufeo"]:
+		var w := World.new(7)
+		var me := w.add_hero(who, 0)
+		w.add_hero("gennaro", 1)
+		w.next_wave = INF
+		w.t = World.TAXI_FIRST + 1.0
+		var x: Dictionary = w.taxis[0]
+		w._enter_taxi(x, me)
+		w._steer(x, w.map.taxi_ways[0].sample_baked(14.0))
+		for i in 15:
+			w.step()
+		me.ranks[3] = 1
+		me.mana = me.max_mana
+		var from := me.pos
+		w._fire(me, 3, from + Vector2(6, 0), null)
+		var free: bool = me.inside == me and me.boat < 0 and x.rider == null
+		var to := me.drop_to
+		var stop := w.t + 5.0
+		while me.inside != null and w.t < stop:
+			w.step()
+		ok("%s vanishes out of a boat and lands on his feet" % who, free and me.inside == null and me.boat < 0 and w.map.walkable(me.pos) and me.pos.distance_to(to) < 0.5, "%s, meant %s" % [me.pos, to])
+		w.dispose()
+
 func _taxi() -> void:
 	for line in 2:
 		var side: String = ["north", "south"][line]
@@ -536,6 +566,170 @@ func _area() -> void:
 			ok("%s's area deals its damage per second for its whole time" % key, absf(sum / want - 1.0) < 0.05, "%.0f of %.0f" % [sum, want])
 			w.dispose()
 
+## Bufeo: a puddle under his feet makes the next ability free and stronger, whoever is charmed comes closer, and the wave takes him away for a second.
+func _puddle() -> void:
+	var w := World.new(7)
+	var me := w.add_hero("bufeo", 0)
+	var foe := w.add_hero("gennaro", 1)
+	w.next_wave = INF
+	w.t = 100.0
+	var p := w.map.landing(Vector2(80, 50), Vector2.RIGHT, 0.5)
+	me.pos = p
+	foe.pos = p + Vector2(6, 0)
+	for i in 4:
+		me.ranks[i] = 1
+	me.mana = me.max_mana
+	w._status(me)
+	var dry := w._ability_power(me, 1, "dmg")
+	var full := me.mana_cost(1)
+	w.cast(me, 0, foe.pos)
+	w._status(me)
+	var paid := me.max_mana - me.mana
+	me.cast_slot = -1
+	var free := me.mana_cost(1)
+	w.cast(me, 1, foe.pos)
+	ok("wet shoes: the next ability is free and hits 12% harder", absf(paid - 45.0) < 3.0 and full == 60.0 and free == 0.0 and absf(me.max_mana - me.mana - paid) < 3.0 and is_equal_approx(w._ability_power(me, 1, "dmg") / dry, 1.12), str([paid, full, free]))
+	me.cast_slot = -1
+	me.pos = p + Vector2(-3, 0)
+	w._status(me)
+	var left := me.wet
+	me.pos = p
+	w._status(me)
+	var back := me.wet
+	w.t += 4.1
+	w._status(me)
+	ok("only in the puddle, and only until it is dry", not left and back and not me.wet, str([left, back, me.wet]))
+	for i in 40000:
+		me.pos = Vector2(i % 200, i / 200) * 0.8
+		if w.map.wading(me.pos) and w.map.walkable(me.pos):
+			break
+	w._status(me)
+	ok("the river counts as a puddle", w.map.wading(me.pos) and me.wet, str(me.pos))
+	me.pos = p
+	w._fire(me, 2, foe.pos, null)
+	for i in 50:
+		w._update_shots()
+		w._step_shoves()
+		w.t += World.DT
+	ok("asked to dance: comes closer, of his own accord as it were", foe.pos.x < p.x + 5.0 and foe.pos.x > p.x + 3.5, "%.2f m" % (foe.pos.x - p.x))
+	foe.hp = foe.max_hp
+	foe.pos = p + Vector2(3, 0)
+	w._fire(me, 3, foe.pos, null)
+	var hp := me.hp
+	w.damage(foe, me, 300.0, "true", {})
+	var since := w.t
+	while me.inside != null and w.t < since + 5.0:
+		w._update_mouths()
+		w.t += World.DT
+	ok("collected by the river: hits all round, untouchable for a second, back in the same place", foe.hp < foe.max_hp and me.hp == hp and absf(w.t - since - 1.0) < 0.1 and me.pos.distance_to(p) < 0.6, "%.2f s, %.2f m" % [w.t - since, me.pos.distance_to(p)])
+	w.dispose()
+
+## Pelejo: slows and the river do nothing to him, he is faster unseen, and between two branches nothing reaches him.
+func _branch() -> void:
+	var w := World.new(7)
+	var me := w.add_hero("pelejo", 0)
+	var foe := w.add_hero("gennaro", 1)
+	w.next_wave = INF
+	w.t = 100.0
+	var p := w.map.landing(Vector2(80, 50), Vector2.RIGHT, 0.5)
+	me.pos = p
+	w.add_effect(me, Unit.Fx.SLOW, 2.0, 0.5, foe)
+	me.vis_mask = 3
+	w._status(me)
+	var seen := me.ms_now / me.ms
+	me.vis_mask = 1
+	w._status(me)
+	ok("slowed by half: seen, and unseen", is_equal_approx(seen, 1.0) and is_equal_approx(me.ms_now / me.ms, 1.2), str([seen, me.ms_now / me.ms]))
+	foe.pos = p + Vector2(6, 0)
+	me.ranks[0] = 1
+	me.ranks[3] = 1
+	me.mana = me.max_mana
+	w._fire(me, 0, foe.pos, null)
+	for i in 40:
+		w._update_shots()
+		w._step_shoves()
+		w.t += World.DT
+	ok("signed for: pulled close, not past him", foe.pos.distance_to(me.pos) < 2.4 and foe.pos.x > me.pos.x, "%.2f m" % foe.pos.distance_to(me.pos))
+	foe.hp = foe.max_hp
+	foe.pos = w.map.settle(p + Vector2(12, 2))
+	var hp := me.hp
+	w._fire(me, 3, foe.pos, null)
+	w.damage(foe, me, 500.0, "true", {})
+	w.add_effect(me, Unit.Fx.STUN, 2.0, 1.0, foe)
+	me.is_player = true
+	w.cmd_stop(me)
+	me.vis_mask = 3
+	ok("in the trees nothing reaches him", me.inside == me and me.hp == hp and not me.stunned(w.t) and not w.can_target(foe, me) and not w.sees(1, me) and not w.can_act(me), "")
+	var since := w.t
+	while me.inside != null and w.t < since + 5.0:
+		w._update_zones()
+		w._update_mouths()
+		w.t += World.DT
+	ok("down after a second, on top of them", absf(w.t - since - float(me.ability(3).delay)) < 0.1 and me.pos.distance_to(foe.pos) < 0.5 and foe.stunned(w.t) and foe.hp < foe.max_hp and w.map.walkable(me.pos), "after %.2f s, %.2f m away" % [w.t - since, me.pos.distance_to(foe.pos)])
+	me.mana = me.max_mana
+	w._fire(me, 3, Vector2(-40, 50), null)
+	while me.inside != null:
+		w._update_mouths()
+		w.t += World.DT
+	ok("aimed outside the city he still lands in it", w.map.walkable(me.pos), str(me.pos))
+	w.dispose()
+
+## Ngubu: the river does not slow him or friends beside him; and a friend in his mouth cannot be seen, hit, stunned or pushed.
+func _ferry() -> void:
+	var w := World.new(7)
+	var me := w.add_hero("ngubu", 0)
+	var friend := w.add_hero("carmela", 0)
+	var foe := w.add_hero("gennaro", 1)
+	w.next_wave = INF
+	w.t = 100.0
+	var wet := Vector2.INF
+	for x in range(10, 150):
+		for y in range(10, 90):
+			if wet == Vector2.INF and w.map.wading(Vector2(x, y)):
+				wet = Vector2(x, y)
+	var pace := func(u: Unit, away: float) -> float:
+		friend.pos = wet
+		foe.pos = wet
+		me.pos = wet + Vector2(away, 0)
+		w._status(u)
+		return u.ms_now / u.ms
+	ok("the river: with him, without him, and a foe", [roundi(pace.call(friend, 2.0) * 100.0), roundi(pace.call(friend, 12.0) * 100.0), roundi(pace.call(foe, 2.0) * 100.0)] == [115, 75, 75], str([pace.call(friend, 2.0), pace.call(friend, 12.0), pace.call(foe, 2.0)]))
+	var p := w.map.landing(Vector2(80, 50), Vector2.RIGHT, 0.5)
+	me.pos = p
+	friend.pos = p + Vector2(2, 0)
+	foe.pos = p + Vector2(3, 0)
+	me.ranks[1] = 1
+	me.mana = me.max_mana
+	foe.hp = foe.max_hp
+	friend.hp = 200.0
+	friend.vis_mask = 3
+	ok("he does not swallow himself", w._passenger(me, me.pos, me, 3.5) == friend, "")
+	ok("he takes a friend", w.cast(me, 1, friend.pos, friend), "")
+	for i in 6:
+		w._update_hero(me)
+		w.t += World.DT
+	w._update_mouths()
+	ok("in the mouth", friend.inside == me and me.holds == friend and friend.pos == me.pos, "")
+	w.damage(foe, friend, 5000.0, "true", {})
+	w.add_effect(friend, Unit.Fx.STUN, 2.0, 1.0, foe)
+	w.shove(friend, Vector2(5, 0))
+	ok("nothing reaches them there", friend.hp == 200.0 and not friend.stunned(w.t) and not w.can_target(foe, friend) and not w._hittable(1, me.pos, 5.0).has(friend) and not w.shoved.has(friend), "health %.0f" % friend.hp)
+	ok("and they can do nothing", not w.can_act(friend) and not w.cast(friend, 4, foe.pos), "")
+	var since := w.t
+	while friend.inside != null and w.t < since + 5.0:
+		w._update_mouths()
+		w.t += World.DT
+	ok("out again after two seconds, with a shield", absf(w.t - since - float(me.ability(1).carry)) < 0.2 and friend.effects.any(func(x: Unit.Effect) -> bool: return x.kind == Unit.Fx.SHIELD) and me.holds == null and friend.pos.distance_to(me.pos) < 2.5, "after %.2f s" % (w.t - since))
+	friend.is_player = true
+	w._swallow(me, friend, 1)
+	w.cmd_stop(friend)
+	ok("S lets a player out at once", friend.inside == null and me.holds == null, "")
+	w._swallow(me, friend, 1)
+	w.damage(foe, me, 99999.0, "true", {})
+	w._update_mouths()
+	ok("when he falls, his guest is free", friend.inside == null and friend.alive, "")
+	w.dispose()
+
 ## Signal: mana by day, by night and by the lamp of a coffee bar; and a crossing that stops everybody once and hurries friends along.
 func _crossing() -> void:
 	var w := World.new(7)
@@ -611,4 +805,76 @@ func _dash(n: int) -> void:
 							stuck += 1
 						break
 	ok("a stun during a dash over a wall does not leave the hero in the wall", stuck == 0, "%d of %d" % [stuck, tried])
+	w.dispose()
+
+## Kapi: not to be seen when he stands still off the street, nobody can pick him out behind the paper, and the coat comes off.
+func _rumour() -> void:
+	var w := World.new(7)
+	var me := w.add_hero("kapi", 0)
+	var foe := w.add_hero("gennaro", 1)
+	w.next_wave = INF
+	w.t = 100.0
+	var spot := Vector2.ZERO
+	for i in 40000:
+		var q := Vector2(i % 200, i / 200) * 0.8
+		if q.x < w.map.W - 8 and q.y < w.map.H - 4 and w.map.room(q) > 0.8 and w._off_the_street(q) and w.map.reed_at(q) == 0 and w.map.reed_at(q + Vector2(4, 0)) == 0 and w.map.room(q + Vector2(4, 0)) > 0.8 and w.map.clear_line(q, q + Vector2(4, 0)):
+			spot = q
+			break
+	me.pos = spot
+	foe.pos = spot + Vector2(4, 0)
+	for i in 4:
+		me.ranks[i] = 1
+	me.mana = me.max_mana
+	var look := func(secs: float) -> bool:
+		for i in int(secs / World.DT):
+			w.t += World.DT
+			w._status(me)
+		w._update_vision(1)
+		return w.sees(1, me)
+	var first: bool = look.call(1.0)
+	var later: bool = look.call(1.5)
+	foe.pos = spot + Vector2(1.5, 0)
+	var close: bool = look.call(0.1)
+	foe.pos = spot + Vector2(4, 0)
+	var street := w.map.lane_point(1, 30.0)
+	me.pos = street
+	foe.pos = w.map.settle(street + Vector2(4, 0))
+	var open: bool = look.call(3.0)
+	ok("stands still in the alleys: gone after 2s, unless somebody comes within 2m; never in the street", spot != Vector2.ZERO and first and not later and close and open, str([spot, first, later, close, open]))
+	me.pos = spot
+	foe.pos = spot + Vector2(4, 0)
+	look.call(2.5)
+	var a := w.damage(me, foe, 100.0, "true", {})
+	var b := w.damage(me, foe, 100.0, "true", {})
+	ok("the first hit out of nowhere is worth 20% more, the second is not", is_equal_approx(a / b, 1.2), str([a, b]))
+	w._update_vision(1)
+	look.call(0.1)
+	var before := w.can_target(foe, me)
+	w.cast(me, 2, foe.pos)
+	var during := w.can_target(foe, me)
+	var hp := me.hp + me.shield
+	w.damage(foe, me, 50.0, "true", {})
+	var hurt := me.hp + me.shield < hp
+	w.t += 1.6
+	var after := w.can_target(foe, me)
+	me.paper = w.t + 1.0
+	w._start_attack(me, foe)
+	ok("behind the paper nobody can pick him out, until 1.5s are over or he strikes", before and not during and hurt and after and w.can_target(foe, me), str([before, during, hurt, after]))
+	me.windup_target = null
+	w._status(me)
+	var slow := me.aspd_now
+	w._fire(me, 3, foe.pos, null)
+	w._status(me)
+	var fast := me.aspd_now
+	foe.stun_until = -1.0
+	w._fire(me, 3, foe.pos, null)
+	ok("coat off: everybody near is dizzy, and he strikes 30% faster for 5s", foe.stunned(w.t) and fast > slow * 1.2 and absf(me.bare - w.t - 5.0) < 0.01, "%.2f to %.2f" % [slow, fast])
+	foe.pos = spot + Vector2(4, 0)
+	foe.push = Vector2.ZERO
+	w._fire(me, 1, foe.pos, null)
+	for i in 40:
+		w._update_shots()
+		w._step_shoves()
+		w.t += World.DT
+	ok("the tongue brings them back to the hooves", foe.pos.distance_to(spot) < 2.6, "%.2f m" % foe.pos.distance_to(spot))
 	w.dispose()

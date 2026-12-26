@@ -1,6 +1,6 @@
-# Fourteen heroes to come
+# Ten heroes to come
 
-Drawings and abilities only, no models yet. Signal, the traffic robot, was the fifteenth: he can be played ([drawing](signal.jpg), `tools/make_robot.py`). Together with the sixteen there are now, every place in a team would have six.
+Drawings and abilities only, no models yet. Five of the fifteen can be played already: Signal, the traffic robot ([drawing](signal.jpg), `tools/make_robot.py`), Ngubu, the hippo ([drawing](ngubu.jpg), `tools/blender/ngubu.py`), Pelejo, the sloth ([drawing](pelejo.jpg), `tools/blender/pelejo.py`), Señor Bufeo, who is certainly not a dolphin ([drawing](bufeo.jpg), `tools/blender/bufeo.py`), and Monsieur Kapi, who does not exist ([drawing](kapi.jpg), `tools/blender/kapi.py`). Together with the twenty there are now, every place in a team would have six.
 Names, stories and numbers live in `data/cast.json`, in the same words as `data/heroes.gd`, so that a hero can be moved over as it is. **New** marks what the rules cannot do yet.
 The numbers are first guesses taken from heroes of the same kind; nothing has been played. The drawings come from `tools/make_cast.sh`.
 
@@ -44,24 +44,6 @@ Worth knowing: Pull the Cord before you go in, not once you are there. The motor
 
 <br clear="right">
 
-### Pelejo, Express Delivery
-
-<img src="pelejo.jpg" width="260" align="right" alt="Pelejo">
-
-*Alleys, tank*
-
-Every parcel arrives. Nobody has seen him run, nobody has seen him arrive, and nobody has ever complained, because by then they have forgotten what they ordered.
-
-- **In No Hurry** (always): Slows do nothing to him: he had not noticed. Out of sight of enemies he moves 20% faster. **New.**
-- **Q, Sign Here**: Reach out, very far, and pull the first enemy close for a signature. *damage 70/110/150/190/230, ready after 15/13.8/12.6/11.4/10.2 s.*
-- **W, Moss**: Sit in the shade a moment. A shield that grows with his health. *shield 70/110/150/190/230, ready after 13/12/11/10/9 s.*
-- **E, Fragile**: Set down a parcel. It ticks, it opens, everybody near it is slowed. *damage 75/120/165/210/255, ready after 10/9.2/8.4/7.6/6.8 s.*
-- **R, Straight From the Branch**: Let go. He lands somewhere else, on top of whoever is there. *damage 170/270/370, ready after 120/105/90 s.* **New:** carries him to the spot.
-
-Worth knowing: Nobody looks at a sloth who stands still. Wait in the washing until they walk past.
-
-<br clear="right">
-
 ### Shapi, This Way, Trust Me
 
 <img src="shapi.jpg" width="260" align="right" alt="Shapi">
@@ -77,24 +59,6 @@ One of his feet is a foot. The other leaves tracks that lead home, which is why 
 - **R, Lost by Lamplight**: Blow out the lamp. Everybody near him sees only a few steps for 3s, and he is quick in the dark. *damage 130/215/300, ready after 100/86/72 s.* **New:** shorter sight for those hit.
 
 Worth knowing: Leave your likeness facing them and walk round. People argue with it for two seconds.
-
-<br clear="right">
-
-### Señor Bufeo, Certainly Not a Dolphin
-
-<img src="bufeo.jpg" width="260" align="right" alt="Señor Bufeo">
-
-*Middle, mage*
-
-He dances beautifully, he never sits down, he never takes off his hat, and at five in the morning there is only a puddle on the dance floor. Ask anybody's aunt.
-
-- **Always a Little Wet** (always): Abilities leave a puddle for 4s. Standing in one, or in the river, his next ability costs nothing and hits 12% harder. **New.**
-- **Q, A Rose for You**: Throw a rose. It goes through the first and stops at the second. *damage 75/120/165/210/255, ready after 6/5.5/5/4.5/4 s.*
-- **W, Tip of the Hat**: Lift the hat a finger wide. What comes out was never explained. *damage 80/126/172/218/264, ready after 10/9.2/8.4/7.6/6.8 s.*
-- **E, May I Have This Dance?**: A bow, a hand. The hero who takes it is charmed and walks towards him. *damage 50/82/114/146/178, ready after 15/13.8/12.6/11.4/10.2 s.*
-- **R, Five in the Morning**: The river comes to collect him: a great wave all round, and he is gone for a second. *damage 210/335/460, ready after 105/91/77 s.* **New:** cannot be hit for 1s.
-
-Worth knowing: Ask for This Dance first, then tip the hat. Whoever is dancing cannot step aside.
 
 <br clear="right">
 
@@ -174,24 +138,6 @@ Worth knowing: Throw them towards your own oven. The crowd likes that best, and 
 
 <br clear="right">
 
-### Monsieur Kapi, Only a Rumour
-
-<img src="kapi.jpg" width="260" align="right" alt="Monsieur Kapi">
-
-*Alleys, fighter*
-
-For a hundred years scholars wrote that he does not exist. He has read every one of those papers, from behind.
-
-- **Does Not Exist** (always): Standing still for 2s in the alleys or behind washing, he cannot be seen. His first hit from there deals 20% more. **New.**
-- **Q, Hind Legs**: Turn round and kick. The coat stays on. *damage 70/112/154/196/238, ready after 8/7.4/6.8/6.2/5.6 s.*
-- **W, Forty Centimetres**: The tongue. It reaches, it sticks, it pulls. *damage 60/96/132/168/204, ready after 13/12/11/10/9 s.*
-- **E, Behind Today's Paper**: Unfold the paper: a shield, and nobody can pick him out until he attacks or 1.5s have passed. *shield 60/95/130/165/200, ready after 16/14.8/13.6/12.4/11.2 s.* **New:** cannot be aimed at for a moment.
-- **R, Now You Have Seen Me**: Coat off. The stripes make everybody dizzy. *damage 150/245/340, ready after 100/86/72 s.*
-
-Worth knowing: Kick, lick, kick. The tongue brings them back to where the hooves are.
-
-<br clear="right">
-
 ### Dieudonné, Three Colours, Never Four
 
 <img src="dieudonne.jpg" width="260" align="right" alt="Dieudonné">
@@ -243,23 +189,5 @@ The orchestra had forty players and no double bass, so he looked at a picture of
 - **R, Beethoven, More or Less**: Four notes. Everybody knows them. Heals allies, stuns enemies on the last one. *damage 130/210/290, heals allies 140/220/300, ready after 120/105/90 s.*
 
 Worth knowing: Keep the beat: use an ability every four seconds and the whole team plays along.
-
-<br clear="right">
-
-### Ngubu, Last Ferry
-
-<img src="ngubu.jpg" width="260" align="right" alt="Ngubu">
-
-*Support, tank*
-
-He crosses the river when he feels like it, with whoever is standing on him. Tickets are checked by the bird.
-
-- **River Has Right of Way** (always): He and allies close to him are not slowed by the river and walk 15% faster in it. **New.**
-- **Q, Mind the Gap**: A yawn that closes. Holds everybody in front of him. *damage 70/112/154/196/238, ready after 14/12.9/11.8/10.7/9.6 s.*
-- **W, Step Inside**: Takes an ally into his mouth for up to 2s. Nothing can reach them there. Then he puts them down where he stands. *shield 60/95/130/165/200, ready after 22/20/18/16/14 s.* **New:** carries an ally safely.
-- **E, Fenders Out**: Belly first. Whoever is hit bounces off the tyres. *damage 55/89/123/157/191, ready after 15/13.9/12.8/11.7/10.6 s.*
-- **R, High Water**: He comes up from below. A wave runs ahead of him and lifts everybody it meets. *damage 160/255/350, ready after 115/100/85 s.*
-
-Worth knowing: Swallow your friend before the ultimate lands, not after. He gives everything back.
 
 <br clear="right">

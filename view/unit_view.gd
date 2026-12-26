@@ -342,6 +342,10 @@ func _sync_hero(alpha: float, dt: float) -> void:
 		dash_len = maxf(0.1, u.dash_left)
 		backwards = rig.st.dash == "hop" and u.dash_dir.dot(Vector2(cos(yaw), -sin(yaw))) < 0.25
 	rig.dashing = dash
+	rig.full = u.holds != null
+	if world and u.key == "kapi":
+		rig.reading = world.t < u.paper
+		rig.bare = world.t < u.bare
 	if dash:
 		rig.dash_u = clampf(1.0 - (u.dash_left - v.length() * alpha * World.DT) / dash_len, 0.0, 1.0)
 	else:
@@ -399,6 +403,7 @@ func _jump(dt: float, high: float) -> float:
 	return up
 
 const FLY := 0.62
+var lift := 0.0                  # metres above the street (Pelejo, between two branches)
 var baked := INF                 # seconds since it came out of the oven; negative: still inside
 var oven := Vector2.ZERO
 

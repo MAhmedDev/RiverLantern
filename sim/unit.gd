@@ -141,6 +141,22 @@ var respawn_at := 0.0
 var hail := -1                 # which water taxi they are walking to
 var boat := -1                 # which one they sit in
 var ledger: Array = []          # what was bought and sold since coming home: [items before, items after, gold spent]
+var inside: Unit = null        # in whose mouth they are: out of sight, out of reach, and out of action
+var inside_until := -1.0
+var inside_slot := -1          # the ability that put them there
+var drop_from := Vector2.ZERO   # Pelejo between two branches: then `inside` is himself
+var drop_to := Vector2.ZERO
+var drop_since := -1.0
+var holds: Unit = null         # and the other way round
+var still_at := Vector2.ZERO   # Kapi: where he stands and since when. After two seconds nobody believes in him
+var still_since := 0.0
+var unseen := false
+var ambush := -1.0             # until then the first hero he hits takes more
+var paper := -1.0              # until then he reads the paper and nobody can pick him out
+var bare := -1.0               # until then the coat is off
+var charmed := -1.0            # until when they are on their way to a dance (only to call it by its name)
+var wet := false               # Bufeo with his feet in water: the next ability is free and hits harder
+var soaked := [false, false, false, false]      # which of them were cast like that
 var brick := false            # what the man with the coat had in the parcel
 var pizza := false            # carries a hot box to whoever ordered
 var coffee_at := 0.0           # when they may have another
@@ -213,7 +229,7 @@ func rank(slot: int) -> int:
 	return 1 if slot >= 4 else ranks[slot]
 
 func mana_cost(slot: int) -> float:
-	return Heroes.val(ability(slot).mana, rank(slot))
+	return 0.0 if wet and slot < 4 else Heroes.val(ability(slot).mana, rank(slot))
 
 func ready(slot: int, t: float) -> bool:
 	return rank(slot) > 0 and t >= cd[slot] and mana >= mana_cost(slot)

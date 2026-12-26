@@ -363,13 +363,13 @@ func recalc(u: Unit) -> void:
 # ---------------------------------------------------------------- queries
 
 func sees(team: int, u: Unit) -> bool:
-	return u.team == team or (u.vis_mask >> team) & 1 == 1
+	return u.team == team or (u.inside == null and (u.vis_mask >> team) & 1 == 1)
 
 func hostile(a: Unit, b: Unit) -> bool:
 	return a.team != b.team
 
 func can_target(u: Unit, v: Unit) -> bool:
-	return v != null and v.alive and v.team != u.team and (u.team == 2 or sees(u.team, v)) and not protected(v)
+	return v != null and v.alive and v.team != u.team and (u.team == 2 or sees(u.team, v)) and t >= v.paper and not protected(v)
 
 ## Towers fall outside-in: an inner structure is immune until the one before it is gone.
 func protected(s: Unit) -> bool:
@@ -432,7 +432,7 @@ func xp_needed(level: int) -> float:
 # ---------------------------------------------------------------- commands
 
 func can_act(u: Unit) -> bool:
-	return u.alive and not u.stunned(t) and not u.casting() and u.dash_left <= 0.0
+	return u.alive and not u.stunned(t) and not u.casting() and u.dash_left <= 0.0 and u.inside == null
 
 func cmd_move(u: Unit, p: Vector2, avoid := false) -> void:
 	if not u.alive:
@@ -482,6 +482,8 @@ func cmd_stop(u: Unit) -> void:
 	u.hail = -1
 	if u.boat >= 0:
 		taxis[u.boat].way = PackedVector2Array()      # the boat stops; one gets out on land
+	if u.inside != null and u.inside != u and u.is_player:
+		_let_out(u)                           # nobody is kept in there against their will
 	u.recall_end = -1.0
 	u.next_slot = -1
 	u.order = Unit.Order.IDLE
@@ -624,7 +626,7 @@ func _run_buffer(u: Unit) -> void:
 func _can_start(u: Unit, a: Dictionary) -> bool:
 	if can_act(u):
 		return true
-	if not u.alive or u.stunned(t):
+	if not u.alive or u.stunned(t) or u.inside != null:
 		return false
 	if a.get("anytime", false):
 		return u.dash_left <= 0.0
@@ -644,6 +646,10 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 	if kind == "ally":
 		if tgt == null or not tgt.alive or tgt.team != u.team or tgt.pos.distance_to(u.pos) > a.range + 0.5:
 			tgt = _pick_ally(u, aim, a.range)
+		if a.has("carry"):
+			tgt = _passenger(u, aim, tgt, a.range)
+			if tgt == null:
+				return false
 	if kind == "smite":
 		tgt = smite_target(u, aim, tgt)
 		if tgt == null:
@@ -652,7 +658,11 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 	u.recall_end = -1.0
 	if breaks:
 		_cancel_windup(u)
+		u.paper = -1.0
 	u.mana -= u.mana_cost(slot)
+	if slot < 4 and u.passive() == "wet":
+		u.soaked[slot] = u.wet
+		_drip(u)
 	var cool: float = Heroes.val(a.cd, u.rank(slot))
 	if slot < 4:
 		cool *= 100.0 / (100.0 + u.haste)
@@ -701,6 +711,91 @@ func smite_target(u: Unit, aim: Vector2, want: Unit = null) -> Unit:
 				bs = s
 				best = v
 	return best
+
+## Whom a mouth would take: the friend pointed at, or else the one nearest to the pointer. Never himself, and only one at a time.
+func _passenger(u: Unit, aim: Vector2, want: Unit, r: float) -> Unit:
+	if u.holds != null or u.inside != null:
+		return null
+	var best: Unit = null
+	for h in allies_of(u.team, u.pos, r + 0.5):
+		if h == u or h.inside != null or h.holds != null:
+			continue
+		if h == want:
+			return h
+		if best == null or h.pos.distance_to(aim) < best.pos.distance_to(aim):
+			best = h
+	return best
+
+func _swallow(u: Unit, v: Unit, slot: int) -> void:
+	if v.boat >= 0:
+		_leave_taxi(taxis[v.boat], true)
+	_cancel_windup(v, false)
+	v.cast_slot = -1
+	v.cast_target = null
+	v.next_slot = -1
+	v.dash_left = 0.0
+	v.recall_end = -1.0
+	v.hail = -1
+	v.push_until = -1.0
+	shoved.erase(v)
+	v.inside = u
+	v.inside_until = t + float(u.ability(slot).carry)
+	v.inside_slot = slot
+	u.holds = v
+	emit({"t": "swallow", "u": u, "v": v})
+
+## Out again, in front of him, with the shield that was promised.
+func _let_out(v: Unit) -> void:
+	var u := v.inside
+	v.inside = null
+	if u == v:                                # down from the branch
+		v.pos = v.drop_to
+		v.prev = v.pos
+		v.path.clear()
+		if v.order in [Unit.Order.MOVE, Unit.Order.AMOVE] and v.goal.distance_to(v.pos) > 0.5:
+			_path_to(v, v.goal, false)
+		return
+	u.holds = null
+	if not v.alive:
+		return
+	v.pos = map.settle(u.pos + u.facing * (u.radius + v.radius + 0.25))
+	v.prev = v.pos
+	v.path.clear()
+	if v.order in [Unit.Order.MOVE, Unit.Order.AMOVE] and v.goal.distance_to(v.pos) > 0.5:
+		_path_to(v, v.goal, false)          # an order given in there is carried out now
+	var a := u.ability(v.inside_slot)
+	add_effect(v, Unit.Fx.SHIELD, a.dur, _ability_power(u, v.inside_slot, "shield") * (1.2 if u.has_unique("healpower") else 1.0), u)
+	emit({"t": "spat", "u": u, "v": v})
+
+## Up into the branches and down again somewhere else: until then nobody sees him, nothing reaches him, and he can do nothing.
+func _climb(u: Unit, to: Vector2, dur: float) -> void:
+	if u.boat >= 0:                           # out of the boat first, or both would carry him
+		var stays := to == u.pos
+		_leave_taxi(taxis[u.boat], true)
+		if stays:
+			to = u.pos
+	u.path.clear()
+	u.drop_from = u.pos
+	u.drop_to = to
+	u.drop_since = t
+	u.inside = u
+	u.inside_until = t + dur
+	u.push = Vector2.ZERO
+	shoved.erase(u)
+	emit({"t": "climb", "u": u, "to": to})
+
+func _update_mouths() -> void:
+	for v in heroes:
+		if v.inside == v:                     # through the treetops, from one branch to the other
+			v.prev = v.pos
+			v.pos = v.drop_from.lerp(v.drop_to, smoothstep(0.22, 0.70, (t - v.drop_since) / (v.inside_until - v.drop_since)))
+			if t >= v.inside_until:           # the same instant his blow lands (_update_zones comes first)
+				_let_out(v)
+		elif v.inside != null:
+			v.pos = v.inside.pos
+			v.prev = v.inside.prev
+			if t >= v.inside_until or not v.inside.alive or not v.alive:
+				_let_out(v)
 
 func _pick_ally(u: Unit, aim: Vector2, r: float) -> Unit:
 	var best := u
@@ -760,8 +855,11 @@ func step() -> void:
 	_update_zones()
 	_update_traffic()
 	_update_taxis()
+	_update_mouths()
 	if not shoved.is_empty():
 		_step_shoves()
+	if not puddles.is_empty() and t >= puddles[0].until:
+		puddles = puddles.filter(func(d: Dictionary) -> bool: return t < d.until)
 	_separate()
 	if tick % 15 == 0:
 		_sweep()
@@ -813,9 +911,18 @@ func _status(u: Unit) -> void:
 			u.fresh_until = -1.0
 		if t < u.fresh_until:
 			haste = maxf(haste, FRESH)
+	var calm := u.kind == Unit.Kind.HERO and u.passive() == "unhurried"
+	if calm:
+		slow = 0.0                            # he had not noticed
+		if (u.vis_mask >> (1 - u.team)) & 1 == 0:
+			haste += UNSEEN
+	if u.kind == Unit.Kind.HERO and u.passive() == "wet":
+		u.wet = _is_wet(u)
+	if u.kind == Unit.Kind.HERO and u.passive() == "rumour":
+		_rumour(u)
 	u.ms_now = u.ms * (1.0 + haste) * (1.0 - slow)
-	if u.kind == Unit.Kind.HERO and map.wading(u.pos):
-		u.ms_now *= GameMap.WADE
+	if u.kind == Unit.Kind.HERO and map.wading(u.pos) and (not calm or _ferried(u)):
+		u.ms_now *= 1.15 if _ferried(u) else GameMap.WADE
 	if u.kind == Unit.Kind.HERO and not u.uniques.is_empty():
 		if u.has_unique("doorstep") and t - u.last_combat > 5.0:
 			u.ms_now *= 1.10
@@ -829,11 +936,66 @@ func _status(u: Unit) -> void:
 		if u.hp < u.max_hp and u.hreg > 0.0:
 			u.hp = minf(u.max_hp, u.hp + u.hreg * 0.5)
 		if u.mana < u.max_mana:
-			u.mana = minf(u.max_mana, u.mana + u.mreg * 0.5 * (_sunshine(u) if u.passive() == "solar" else 1.0))
+			u.mana = minf(u.max_mana, u.mana + mana_back(u) * 0.5)
 
 ## The sun is down from here on (view/scenery.gd dims the light round the same time; on the last night of the year main.gd sets it to 0).
 var sunset := 700.0
 const LAMPLIGHT := 7.0             # how near a coffee bar has to be to charge somebody who runs on light
+
+const UNSEEN := 0.20              # how much faster a sloth is while nobody is looking
+
+## The river does not slow a hippo, nor whoever wades beside him.
+const FERRY := 6.0
+func _ferried(u: Unit) -> bool:
+	for h in heroes:
+		if h.team == u.team and h.alive and h.passive() == "ferry" and h.pos.distance_to(u.pos) < FERRY:
+			return true
+	return false
+
+## Señor Bufeo drips. Whoever watches where he stood knows where he will stand again.
+const PUDDLE_R := 1.5
+const PUDDLE_DRY := 4.0
+const SOAKED := 1.12
+var puddles: Array[Dictionary] = []
+
+func _drip(u: Unit) -> void:
+	for d in puddles:
+		if d.u == u and d.pos.distance_to(u.pos) < PUDDLE_R * 0.5:
+			d.until = t + PUDDLE_DRY
+			return
+	puddles.append({"u": u, "pos": u.pos, "born": t, "until": t + PUDDLE_DRY, "id": next_id})
+	next_id += 1
+
+func _is_wet(u: Unit) -> bool:
+	if map.wading(u.pos):
+		return true
+	for d in puddles:
+		if d.u == u and t < d.until and d.pos.distance_to(u.pos) < PUDDLE_R:
+			return true
+	return false
+
+## Monsieur Kapi stands still, and people stop believing in him. In the street there are too many witnesses.
+const RUMOUR := 2.0
+const RUMOUR_NEAR := 2.0           # whoever comes this close cannot deny him any longer
+const HEARSAY := 1.20
+const AMBUSH := 1.5                # how long after leaving his place he still surprises somebody
+
+func _rumour(u: Unit) -> void:
+	if u.pos.distance_to(u.still_at) > 0.12 or u.windup_target != null or u.casting() or u.dash_left > 0.0 or u.last_combat > u.still_since:
+		u.still_at = u.pos
+		u.still_since = t
+	u.unseen = t - u.still_since >= RUMOUR and _off_the_street(u.pos)
+	if u.unseen:
+		u.ambush = t + AMBUSH
+
+func _off_the_street(p: Vector2) -> bool:
+	if map.reed_at(p) != 0:
+		return true
+	return not map.wading(p) and map.lane_dist(0, p) > 6.0 and map.lane_dist(1, p) > 6.0 and map.lane_dist(2, p) > 6.0
+
+## Mana a second, as things stand.
+func mana_back(u: Unit) -> float:
+	return u.mreg * (_sunshine(u) if u.passive() == "solar" else 1.0)
 
 func _sunshine(u: Unit) -> float:
 	if t < sunset:
@@ -863,6 +1025,8 @@ func _update_hero(u: Unit) -> void:
 			damage(null, u, u.max_hp * 0.3, "true", {})
 			if not u.alive:
 				return
+	if u.inside != null:
+		return
 	if u.stunned(t):
 		_cancel_windup(u, false)
 		u.recall_end = -1.0
@@ -1063,6 +1227,7 @@ func _step_path(u: Unit) -> bool:
 
 func _start_attack(u: Unit, v: Unit) -> void:
 	u.windup_target = v
+	u.paper = -1.0
 	u.windup_end = t + u.windup()
 	u.atk_ready = t + 1.0 / u.aspd_now
 	u.facing = (v.pos - u.pos).normalized()
@@ -1179,7 +1344,7 @@ func _attack_hit(u: Unit, v: Unit, dmg: float, crit: bool, extra: float) -> void
 
 func _ability_power(u: Unit, slot: int, field: String) -> float:
 	var a := u.ability(slot)
-	return Heroes.val(a[field], u.rank(slot)) + u.ad * a.get("ad", 0.0) + u.ap * a.get("ap", 0.0) + (u.max_hp * a.get("hp", 0.0) if field == "dmg" or field == "dps" else 0.0)
+	return (Heroes.val(a[field], u.rank(slot)) + u.ad * a.get("ad", 0.0) + u.ap * a.get("ap", 0.0) + (u.max_hp * a.get("hp", 0.0) if field == "dmg" or field == "dps" else 0.0)) * (SOAKED if slot < 4 and u.soaked[slot] else 1.0)
 
 func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 	var a := u.ability(slot)
@@ -1214,6 +1379,9 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			var p := aim
 			if p.distance_to(u.pos) > a.range:
 				p = u.pos + dir * float(a.range)
+			if a.get("drop", false):
+				p = map.settle(p)
+				_climb(u, p, float(a.delay))
 			_add_zone(u, slot, p, a.radius, t + float(a.delay), true, false)
 			if u.toppings[slot].has("seconds"):
 				_add_zone(u, slot, p, a.radius, t + float(a.delay) + 0.7, true, false).share = 0.4
@@ -1222,6 +1390,11 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 				_add_zone(u, slot, u.pos, a.radius, t + float(a.delay), true, true)
 			else:
 				_burst(u, slot, u.pos, a.radius)
+			if a.has("bare"):                     # the coat is off, and he moves like it
+				u.bare = t + float(a.bare)
+				add_effect(u, Unit.Fx.ASPD, a.bare, Heroes.val(a.aspd, rk), u)
+			if a.has("gone"):                     # the river has collected him; it brings him back
+				_climb(u, u.pos, float(a.gone))
 			if u.toppings[slot].has("seconds"):
 				_add_zone(u, slot, u.pos, a.radius, t + a.get("delay", 0.0) + 0.7, true, true).share = 0.4
 		"cone":
@@ -1257,6 +1430,8 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			var dur: float = a.dur
 			if a.has("shield"):
 				add_effect(u, Unit.Fx.SHIELD, dur, Heroes.val(a.shield, rk) + u.max_hp * a.get("shield_hp", 0.0), u)
+			if a.has("veil"):
+				u.paper = t + dur
 			if a.has("haste"):
 				add_effect(u, Unit.Fx.HASTE, a.haste[1], a.haste[0], u)
 			if a.has("aspd"):
@@ -1265,6 +1440,13 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 				add_effect(u, Unit.Fx.EMPOWER, dur, Heroes.val(a.empower, rk) + u.ad * float(a.empower_ad), u)
 			if a.has("heal"):
 				heal(u, u, Heroes.val(a.heal, rk), false)
+		"ally" when a.has("carry"):
+			if tgt != null and tgt.alive and _passenger(u, aim, tgt, a.range + 1.5) == tgt:
+				_swallow(u, tgt, slot)
+				_credit_help(u, tgt)
+			else:                              # gone before the mouth was open: nothing is lost but the breath
+				u.cd[slot] = t + 1.0
+				u.mana = minf(u.max_mana, u.mana + u.mana_cost(slot))
 		"ally":
 			var ally := tgt if tgt and tgt.alive and not tgt.kind in [Unit.Kind.TOWER, Unit.Kind.CORE] else u      # an oven cannot be shielded
 			var mult := 1.2 if u.has_unique("healpower") else 1.0
@@ -1343,7 +1525,7 @@ func _hittable(team: int, p: Vector2, r: float) -> Array[Unit]:
 	var out: Array[Unit] = []
 	for l: Array in [heroes, minions, monsters]:
 		for v: Unit in l:
-			if v.alive and v.team != team and v.pos.distance_to(p) < r + v.radius:
+			if v.alive and v.team != team and v.inside == null and v.pos.distance_to(p) < r + v.radius:
 				out.append(v)
 	return out
 
@@ -1409,11 +1591,13 @@ func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float, light := false) -> vo
 		add_effect(v, Unit.Fx.ROOT, a.root, 1.0, u)
 	if a.has("push"):
 		_throw(u, a, v)
+		if u.passive() == "wet" and slot == 2:
+			v.charmed = v.stun_until
 	if u.has_unique("chill") and v.kind == Unit.Kind.HERO:
 		add_effect(v, Unit.Fx.SLOW, 1.0, 0.2, u)
 
 func add_effect(v: Unit, kind: int, dur: float, amount: float, src: Unit) -> void:
-	if v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE:
+	if v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE or (v.inside != null and (src == null or src.team != v.team)):
 		return
 	if v.kind == Unit.Kind.MONSTER and (v.key == "siren" or v.key == "mountain") and kind in [Unit.Fx.STUN, Unit.Fx.ROOT, Unit.Fx.SLOW]:
 		return
@@ -1469,7 +1653,7 @@ func _throw(u: Unit, a: Dictionary, v: Unit) -> void:
 
 ## Throws a unit by `way` over `dur` seconds: fast at first, then easing off. Walls stop it. It cannot walk meanwhile.
 func shove(v: Unit, way: Vector2, dur := 0.3) -> void:
-	if not v.alive or v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE or v.key in ["siren", "mountain"]:
+	if not v.alive or v.inside != null or v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE or v.key in ["siren", "mountain"]:
 		return
 	if v.dash_left > 0.0:
 		v.dash_left = 0.0
@@ -1605,7 +1789,7 @@ func _update_shots() -> void:
 		var first_at := 2.0
 		for l: Array in [heroes, minions, monsters]:
 			for v: Unit in l:
-				if not v.alive or v.team == s.team:
+				if not v.alive or v.team == s.team or v.inside != null:
 					continue
 				var r := s.width + v.radius
 				if absf(v.pos.x - b.x) > r + step + 1.0 or absf(v.pos.y - b.y) > r + step + 1.0 or s.hit.has(v.id):
@@ -1701,7 +1885,7 @@ func mitigation(src: Unit, dst: Unit, type: String) -> float:
 	return 100.0 / (100.0 + maxf(0.0, r))
 
 func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary) -> float:
-	if not dst.alive or amount <= 0.0 or protected(dst):
+	if not dst.alive or amount <= 0.0 or dst.inside != null or protected(dst):
 		return 0.0
 	amount *= mitigation(src, dst, type)
 	var structure := dst.kind == Unit.Kind.TOWER or dst.kind == Unit.Kind.CORE
@@ -1709,6 +1893,11 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 		if src.kind == Unit.Kind.HERO:
 			if t < src.jinx_until:
 				amount *= 0.88
+			if dst.kind == Unit.Kind.HERO and t < src.ambush:
+				src.ambush = -1.0
+				src.still_since = t
+				amount *= HEARSAY
+				_trick(src, dst, "Who was that?")
 			if src.passive() == "execute" and dst.hp_frac() < 0.45:
 				amount *= 1.14
 			if dst.kind == Unit.Kind.MONSTER and src.role == "alleys" and not info.has("smite"):
@@ -2199,7 +2388,7 @@ func _update_minion(m: Unit) -> void:
 		if t >= m.windup_end:
 			_release_attack(m)
 		return
-	if m.target != null and (not m.target.alive or not sees(m.team, m.target) or m.pos.distance_to(m.target.pos) > 8.5):
+	if m.target != null and (not m.target.alive or not sees(m.team, m.target) or t < m.target.paper or m.pos.distance_to(m.target.pos) > 8.5):
 		m.target = null
 	if t >= m.next_scan:
 		m.next_scan = t + 0.3
@@ -2273,7 +2462,7 @@ func _minion_target(m: Unit) -> Unit:
 			return s
 	bd = 5.5
 	for h in heroes:
-		if h.alive and h.team != m.team and sees(m.team, h):
+		if h.alive and h.team != m.team and sees(m.team, h) and t >= h.paper:
 			var d := m.pos.distance_to(h.pos)
 			if d < bd:
 				bd = d
@@ -2298,7 +2487,7 @@ func _notice(u: Unit) -> void:
 		for v: Unit in l:
 			var p := v.pos
 			var dx := p.x - at.x
-			if dx > 4.2 or dx < -4.2 or not v.alive or v == u:
+			if dx > 4.2 or dx < -4.2 or not v.alive or v == u or v.inside != null:
 				continue
 			var d := at.distance_to(p) - v.radius
 			if d < 2.4:
@@ -2378,7 +2567,7 @@ func _in_way(u: Unit, dir: Vector2, reach: float) -> Unit:
 ## walk, a hero who is attacking or casting stands firm, and one between attacks only slips sideways.
 func _separate() -> void:
 	for h in heroes:
-		if not h.alive or h.boat >= 0:
+		if not h.alive or h.boat >= 0 or h.inside != null:
 			continue
 		if (tick + h.id) % 8 == 0:
 			_notice(h)
@@ -2529,10 +2718,10 @@ func _update_monster(m: Unit) -> void:
 						damage(m, h, m.ad * 0.25, "magic", {})
 		return
 	var leash := 9.0
-	if m.target != null and (not m.target.alive or m.target.pos.distance_to(m.home) > leash):
+	if m.target != null and (not m.target.alive or m.target.inside != null or m.target.pos.distance_to(m.home) > leash):
 		m.target = null
 		for h in heroes:
-			if h.alive and h.pos.distance_to(m.pos) < 5.0 and h.last_combat > t - 2.0 and h.pos.distance_to(m.home) < leash:
+			if h.alive and h.inside == null and h.pos.distance_to(m.pos) < 5.0 and h.last_combat > t - 2.0 and h.pos.distance_to(m.home) < leash:
 				m.target = h
 	if m.target == null:
 		var d := m.home - m.pos
@@ -2565,7 +2754,7 @@ func _update_structure(s: Unit) -> void:
 			else:
 				_release_attack(s)
 		return
-	if s.target != null and (not s.target.alive or s.target.pos.distance_to(s.pos) > TOWER_RANGE + s.target.radius or not sees(s.team, s.target)):
+	if s.target != null and (not s.target.alive or s.target.pos.distance_to(s.pos) > TOWER_RANGE + s.target.radius or not sees(s.team, s.target) or t < s.target.paper):
 		s.target = null
 		s.heat = 0
 	if s.target == null and t >= s.next_scan:
@@ -2579,7 +2768,7 @@ func _update_structure(s: Unit) -> void:
 					s.target = m
 		if s.target == null:
 			for h in heroes:
-				if h.alive and h.team != s.team:
+				if h.alive and h.team != s.team and h.inside == null and t >= h.paper:
 					var d := h.pos.distance_to(s.pos)
 					if d < bd:
 						bd = d
@@ -3023,7 +3212,9 @@ func _update_vision(team: int) -> void:
 			if not v.alive or v.team == team:
 				continue
 			var seen := t < v.reveal_until and _near_any(eyes, v.pos, 14.0)
-			if not seen:
+			if not seen and v.unseen:
+				seen = _near_any(eyes, v.pos, RUMOUR_NEAR)
+			elif not seen:
 				seen = point_visible(team, v.pos, eyes)
 			if seen:
 				v.vis_mask |= bit

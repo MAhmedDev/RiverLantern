@@ -134,7 +134,7 @@ func check(w: World, s: int) -> void:
 				note("mana below zero", "%s %.1f" % [who, u.mana])
 			if u.gold < 0.0:
 				note("gold below zero", who)
-			if u.dash_left <= 0.0 and w.map.room(u.pos) < -0.15:
+			if u.dash_left <= 0.0 and u.inside != u and w.map.room(u.pos) < -0.15:      # inside himself: up in the branches, between two of them (World._climb)
 				note("%s inside a wall" % ["hero", "minion", "tower", "core", "monster"][u.kind], "%s at %s" % [who, u.pos])
 			if u.shield < -0.01:
 				note("shield below zero", who)
