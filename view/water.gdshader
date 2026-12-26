@@ -113,5 +113,11 @@ void fragment() {
 	EMISSION = (body * (0.32 + streak * 0.40) * murk * (1.0 - sk) + sheen * sk + mix(vec3(0.34, 0.36, 0.26), vec3(0.20, 0.22, 0.36), dusk) * net * 0.45) * lit + bed * (1.0 - murk) * (1.0 - foam * 0.6) * (1.0 - scum) * vec3(0.78, 0.94, 0.92);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(rip.x * 0.28, 1.0, -rip.y * 0.28)), 0.0)).xyz);
 	ROUGHNESS = mix(0.24, 0.7, max(foam, scum)); SPECULAR = 0.36; METALLIC = 0.0;
+#ifdef TOWN_IQUITOS
+	OUT_BOTH(mix(vec3(1.55, 1.20, 0.92), vec3(0.45, 0.50, 0.75), dusk))      // the low sun is warm, the moon is not
+#elif defined(TOWN_KINSHASA)
+	OUT_BOTH(mix(vec3(1.25, 0.78, 0.50), vec3(0.36, 0.34, 0.42), dusk))
+#else
 	OUT_ALBEDO OUT_EMISSION
+#endif
 }

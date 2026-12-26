@@ -80,6 +80,8 @@ Choices made on the way:
 - **Balance over all three cities, 222 matches** (seeds 101-129, 201-218, 301-336, 401-449): every hero 43 to 56%, sides 112 to 110, 15 to 27 minutes, 20 on average. Halfway Iquitos looked unfair (18 to 36), 49 more matches there came out 29 to 20 the other way: chance. Nothing changed.
 - **Grandfather Island has a bed.** The bare floor he slept on is dried mud in plates now, with his own damp print in it: belly, snout, feet and a dragged tail, seen whole once he is gone (`review/three/island.jpg`, `view/terrain.gdshader`).
   Palm roofs in Iquitos are weathered instead of bright yellow. "Hit by 4 minibuses" instead of "met 4 of the minibuses"; traffic, not scooters, spares Nunzia.
+- **Muddy water in the browser** was some 27 of 255 steps too bright (glow and light were each turned into screen colours, then added). `OUT_BOTH` in `view/screen.gdshaderinc` corrects it for Iquitos (within 3 steps by day) and Kinshasa (slightly browner than on
+  the desktop). By night both cities are 10 to 20 steps brighter in the browser, land included. Naples is unchanged (`review/three/browser_water.jpg`: left desktop, right browser).
 - **Kinshasa's rapids** were one regular washboard of white stripes. Now short crests, heaped up as if behind rocks, with dark water between (`review/three/rapids.jpg`, `view/water.gdshader`).
 - **Stutter and flicker in the new cities.** Riding through a match costs per frame about what it does in Naples (worst single frames 20 ms Iquitos, 26 Kinshasa, 23 Naples, on a machine without a graphics card).
   Flicker by day at five places each: 0.27% of the picture in Iquitos, 0.23% in Kinshasa (two places in Naples: 0.34%). By night, and at the other 40 places, not measured: too slow here.

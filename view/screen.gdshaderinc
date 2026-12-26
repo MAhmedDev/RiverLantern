@@ -10,10 +10,14 @@ vec3 to_screen(vec3 c) { return max(1.055 * pow(max(c, vec3(0.0)), vec3(0.416666
 #define IN(c_) from_screen(c_)
 #define OUT_ALBEDO ALBEDO = to_screen(ALBEDO);
 #define OUT_EMISSION EMISSION = to_screen(EMISSION);
+// For a surface that both glows and takes a lot of light (muddy water): the browser adds the two as screen colours, which comes out too bright.
+// Here the glow only gets what is left once the light, about `l_` times ALBEDO, has had its share.
+#define OUT_BOTH(l_) { vec3 lit_ = to_screen(ALBEDO * (l_)); EMISSION = max(vec3(0.0), to_screen(ALBEDO * (l_) + EMISSION) - lit_); ALBEDO = to_screen(ALBEDO); }
 #define OUT_SKY COLOR = to_screen(COLOR);
 #else
 #define IN(c_) (c_)
 #define OUT_ALBEDO
 #define OUT_EMISSION
+#define OUT_BOTH(l_)
 #define OUT_SKY
 #endif
