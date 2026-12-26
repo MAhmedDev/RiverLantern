@@ -1,7 +1,6 @@
 class_name Taxi extends Node3D
 ## The water taxis: the boats, a ring at the steps where one gets in, the wake, and what the boatman says.
 const GOLD := Color(1.0, 0.80, 0.30)
-const CALLS := ["Taxi! Water taxi!", "No meter. We are all friends here", "Express! Next stop: trouble", "Mind the volcano"]
 const SIZE := 1.45
 var game: MatchView
 var boats: Array[MeshInstance3D] = []
@@ -10,8 +9,10 @@ var yaw := [0.0, 0.0, 0.0, 0.0]
 var bow := [0.0, 0.0, 0.0, 0.0]          # how far the bow lifts under way
 var wake := [0.0, 0.0, 0.0, 0.0]
 var words := [0, 1, 2, 0]
+var calls: Array
 
 func _ready() -> void:
+	calls = TownWords.say(game.world.map.town, "boatmen")
 	for line in game.world.taxis.size():
 		var b := Creatures.spawn("taxi")
 		b.scale = Vector3.ONE * SIZE
@@ -84,7 +85,7 @@ func news(e: Dictionary) -> void:
 	match e.t:
 		"taxi":
 			if e.u != null:
-				words[e.line] = randi() % CALLS.size()
+				words[e.line] = randi() % calls.size()
 				if e.u == game.me:
 					game.hud.announce("Express to the %s" % Towns.DB[game.world.map.town].stop_names[e.line][e.to], GOLD, 1.8)
 			if game._seen(e.pos):

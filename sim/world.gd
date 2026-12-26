@@ -2358,7 +2358,7 @@ func _update_camps() -> void:
 			m.home = m.pos
 			match m.key:
 				"siren":
-					m.name = Game.SIREN
+					m.name = TownWords.say(map.town, "siren")
 					m.max_hp = 3600 + 210 * age
 					m.ad = 95 + 5 * age
 					m.radius = 1.6
@@ -2366,7 +2366,7 @@ func _update_camps() -> void:
 					m.mr = 25
 					m.atk_range = 2.6
 				"mountain":
-					m.name = Game.MOUNTAIN
+					m.name = TownWords.say(map.town, "mountain")
 					m.max_hp = 5600 + 210 * age
 					m.ad = 190 + 7 * age
 					m.radius = 1.9

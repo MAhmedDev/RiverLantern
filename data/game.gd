@@ -6,5 +6,3 @@ const TEAM := ["Margherita", "Marinara"]
 const TEAM_COLOR := [Color(0.24, 0.86, 0.62), Color(1.0, 0.40, 0.20)]
 const NEUTRAL := Color(1.0, 0.86, 0.50)
 const CORE := "Great Oven"
-const SIREN := "Parthenope"          # sings in the harbour
-const MOUNTAIN := "The Mountain"     # what the volcano sends down when it has had enough

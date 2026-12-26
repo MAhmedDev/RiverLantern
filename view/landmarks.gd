@@ -19,7 +19,14 @@ const PLACES := {
 		"court": [["lava0", Vector2(72.5, 21.5), 10.0], ["lava1", Vector2(87.6, 21.0), 80.0], ["lava2", Vector2(71.5, 37.0), 200.0], ["lava0", Vector2(88.2, 37.0), 130.0], ["lava1", Vector2(74.2, 39.8), 30.0], ["lava2", Vector2(86.0, 40.5), 20.0]],
 		"garden": [["quay0", Vector2(73.5, 62.5), -60.0], ["quay1", Vector2(87.0, 63.5), -120.0], ["quay1", Vector2(72.8, 77.0), -40.0], ["quay0", Vector2(87.8, 78.0), 200.0]],
 		"moored": [["boat0", Vector2(24, 99.5), -78.0], ["boat1", Vector2(47, 101.5), -100.0], ["boat1", Vector2(73, 100.5), -64.0], ["boat0", Vector2(86, 101.5), -112.0], ["boat1", Vector2(120, 99.2), -84.0], ["boat0", Vector2(139, 102.0), -60.0]]},
-	"iquitos": {"homes": [], "court": [], "garden": [], "moored": []},
+	"iquitos": {
+		"homes": [
+			["ironhouse", Vector2(64, 5.4), -84.0, 3.1], ["lookout", Vector2(74.5, 5.2), -70.0, 2.2], ["ironhouse", Vector2(97, 5.4), -98.0, 3.1], ["lookout", Vector2(110, 5.4), -110.0, 2.2],
+			["lupuna", Vector2(70, 40), -80.0, 3.2], ["maloca", Vector2(90, 40.2), -98.0, 3.4], ["juane", Vector2(72, 59), -76.0, 2.8], ["paiche", Vector2(88.5, 59), -90.0, 2.4],
+			["maloca", Vector2(17, 16), -60.0, 3.8], ["lupuna", Vector2(142.5, 16), -110.0, 4.0], ["maloca", Vector2(38, 72), -84.0, 3.4], ["juane", Vector2(121.5, 72.5), -100.0, 3.0]],
+		"court": [["boa1", Vector2(72.6, 33), -40.0], ["boa1", Vector2(87.6, 33), -140.0]],
+		"garden": [["boa0", Vector2(72.6, 75), -50.0], ["boa0", Vector2(87.6, 75), -130.0], ["boa1", Vector2(75, 62), -75.0], ["boa1", Vector2(85.2, 62), -105.0]],
+		"moored": [["lancha", Vector2(66, 97.5), -92.0], ["lancha", Vector2(103, 99), -86.0], ["lilies0", Vector2(78, 95), 20.0], ["lilies1", Vector2(86, 96.5), 140.0], ["lilies0", Vector2(52, 96.5), 70.0], ["lilies1", Vector2(117, 95.5), 10.0], ["boat0", Vector2(38, 99.5), -78.0], ["boat1", Vector2(126, 99.2), -100.0]]},
 	"kinshasa": {"homes": [], "court": [], "garden": [], "moored": []},
 }
 const SOURCE := Vector2(80, 5.4)       # Naples: the aqueduct the channel falls from

@@ -11,6 +11,11 @@ func _initialize() -> void:
 	var main: Node = load("res://view/main.tscn").instantiate()
 	root.add_child(main)
 	RenderingServer.render_loop_enabled = false      # nothing is drawn until a picture is wanted
+	while main.match_view == null:
+		await process_frame
+	if o.has("beasts"):                       # every animal and both bosses at home from the start
+		for c: Dictionary in main.match_view.world.camps:
+			c.at = 0.0
 	while main.match_view == null or main.match_view.world.t < float(o.get("skip", "0")):
 		if main.match_view:
 			main.match_view.speed = 8.0

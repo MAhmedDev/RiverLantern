@@ -489,9 +489,7 @@ func _plant() -> void:
 	var leaf := leaf_mat(false, 0.16)
 	var leaf_shade := leaf_mat(false, 0.12, false)
 	stones.append(bark)
-	var kinds := {"orange": tree_mesh(2, 2.7, 1.15, bark, leaf), "pine": umbrella_mesh(3, 5.6, 2.5, bark, leaf), "cypress": cypress_mesh(4, 4.6, 0.62, bark, leaf)}
-	var shades := {"orange": tree_mesh(2, 2.7, 1.15, bark, leaf_shade, true), "pine": umbrella_mesh(3, 5.6, 2.5, bark, leaf_shade), "cypress": cypress_mesh(4, 4.6, 0.62, bark, leaf_shade)}
-	var tints := {"orange": Color(0.20, 0.42, 0.10), "pine": Color(0.17, 0.32, 0.12), "cypress": Color(0.10, 0.24, 0.11)}
+	var plants := Dress.plants(map.town, bark, leaf, leaf_shade)
 	var bins := {}
 	city = City.of(self)
 	var paving := Paving.new()
@@ -505,13 +503,16 @@ func _plant() -> void:
 		for t: Array in some:
 			if firs.size() < 11 and firs.all(func(q: Vector2) -> bool: return q.distance_to(t[0]) > 19.0):
 				firs.append(t[0])
+	for c: Array in places.clearings:                  # the kapok trunk is sculpted, its leaves are not
+		if c[3] and c[3][0] == "lupuna":
+			city.trees.append([c[0], "crown"])
 	for t: Array in city.trees:
 		var p: Vector2 = t[0]
 		var k: String = t[1]
-		if p.y < -3.0 and rng.randf() < 0.5:
+		if map.town == "naples" and p.y < -3.0 and rng.randf() < 0.5:
 			k = "pine"
 		var key := "%s|%d|%d" % [k, floori(p.x / CHUNK), floori(p.y / CHUNK)]
-		var tree := [Transform3D(_spin(rng.randf_range(0.8, 1.15)), Vector3(p.x, height_at(p) - 0.05, p.y)), (tints[k] as Color).lightened(rng.randf() * 0.08).darkened(rng.randf() * 0.22)]
+		var tree := [Transform3D(_spin(rng.randf_range(0.8, 1.15) if k != "crown" else 1.0), Vector3(p.x, height_at(p) - 0.05, p.y)), (plants[k][2] as Color).lightened(rng.randf() * 0.08).darkened(rng.randf() * 0.22)]
 		if map.basket_houses.any(func(two: Array) -> bool: return two.any(func(p: Vector2) -> bool: return absf(p.x - t[0].x) < 2.3 and t[0].y > p.y - 0.5 and t[0].y < p.y + 3.5)):
 			continue                                   # nothing may hide the basket; after the dice, so that the other trees stay
 		if firs.has(p):
@@ -527,7 +528,7 @@ func _plant() -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_colors = true
-			mm.mesh = shades[k] if shade == 1 else kinds[k]
+			mm.mesh = plants[k][1] if shade == 1 else plants[k][0]
 			mm.instance_count = items.size()
 			for j in items.size():
 				mm.set_instance_transform(j, items[j][0])
@@ -713,11 +714,14 @@ func _hour(d: float) -> void:
 	sun.light_color = Color(1.0, 0.84, 0.64).lerp(Color(1.0, 0.70, 0.52), low).lerp(Color(0.66, 0.74, 0.98), moon)
 	sun.light_energy = lerpf(lerpf(3.5, 2.6, low), 1.55, moon) * (1.0 - 0.62 * _gloom)
 	sun.light_color = sun.light_color.lerp(Color(0.72, 0.80, 0.94), _gloom * 0.7)
+	var over := Dress.light(map.town)
+	sun.light_color *= over[0]
 	if plain:
 		in_screen_colours(sun, lerpf(0.5, 0.4, low), lerpf(2.0, 1.5, low))
 	sun.rotation_degrees.x = lerpf(lerpf(-43.0, -30.0, low), -50.0, moon)
 	sun.light_volumetric_fog_energy = lerpf(1.4, 0.8, moon)
 	env.ambient_light_color = Color(0.40, 0.52, 0.86).lerp(Color(0.42, 0.44, 0.84), low).lerp(Color(0.42, 0.48, 0.80), moon)
+	env.ambient_light_color *= over[1]
 	env.ambient_light_energy = lerpf(lerpf(1.05, 1.10, low), 1.10, moon) * (1.2 if plain else 1.0)
 	env.tonemap_exposure = lerpf(lerpf(1.34, 1.42, low), 1.55, moon)
 	env.adjustment_saturation = lerpf(lerpf(1.16, 1.04, low), 1.06, moon) - 0.14 * _gloom

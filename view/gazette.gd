@@ -126,7 +126,7 @@ func write(w: World) -> Dictionary:
 	var stars := w.heroes.filter(func(h: Unit) -> bool: return h.team == a)
 	stars.sort_custom(func(p: Unit, q: Unit) -> bool: return p.kills * 3 + p.assists * 2 - p.deaths > q.kills * 3 + q.assists * 2 - q.deaths)
 	var star: Unit = stars[0]
-	var lead := "The Great Oven of %s went out at %s. Smoke was seen as far as the harbour" % [lost, clock(w.t)]
+	var lead := "The Great Oven of %s went out at %s. %s" % [lost, clock(w.t), TownWords.say(w.map.town, "smoke")]
 	if star.kills + star.assists > 0:
 		lead += ", and so was %s, who had a part in %d of the evening's %d quarrels and was %s." % [star.name, star.kills + star.assists, w.team_kills[a], "sent home " + times(star.deaths) if star.deaths else "not sent home once"]
 	else:
@@ -148,15 +148,18 @@ func _stories(w: World, luck: int) -> Array[Array]:
 	var bump := _most(bumps)
 	u = w.by_id.get(bump[0])
 	if u and bump[1] >= 2:
-		out.append(["Scooters win again", ("%s met them %s in one evening. The scooters say they sounded the horn." if other else "%s was knocked aside %s. The white dashed lines, we remind readers, mean something.") % [u.name, times(bump[1])]])
+		var says: Array = TownWords.say(w.map.town, "news_traffic")
+		out.append([says[0], says[1 if other else 2] % [u.name, times(bump[1])]])
 	if mountains[0] + mountains[1] > 0:
-		out.append(["Mountain sent home", ("%s asked it to leave. It left, but the plates went on shaking for a while." if other else "%s climbed all over it until it lay down again. It may be back.") % Game.TEAM[0 if mountains[0] >= mountains[1] else 1]])
+		var says: Array = TownWords.say(w.map.town, "news_mountain")
+		out.append([says[0], says[1 if other else 2] % Game.TEAM[0 if mountains[0] >= mountains[1] else 1]])
 	if not draws.is_empty():
 		var n := draws[-1]
 		out.append(["Tonight's number: %d" % n, ("It means %s, says the dream book. Half the street now claims to have dreamt it." if other else "In the dream book that is %s. The crier asks people to stop kissing the table.") % Lines.NUMBERS[n][0]])
 	if songs[0] + songs[1] > 0:
 		var s := 0 if songs[0] >= songs[1] else 1
-		out.append(["Song in the harbour", ("%s sang for %s %s. Fishermen report very calm fish." if other else "%s sang for %s %s. Windows were opened, for once without shouting.") % [Game.SIREN, Game.TEAM[s], times(songs[s])]])
+		var says: Array = TownWords.say(w.map.town, "news_siren")
+		out.append([says[0], says[1 if other else 2] % [TownWords.say(w.map.town, "siren"), Game.TEAM[s], times(songs[s])]])
 	var cup := _most(cups)
 	u = w.by_id.get(cup[0])
 	if u and cup[1] >= 4:

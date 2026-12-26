@@ -10,24 +10,22 @@ const TEXT := {
 	"cafe": ["Coffee bar", "Stand by it for two seconds and it opens for your side. It shows you the streets around it and brews coffee."],
 	"cup": ["A cup is waiting", "Hurt or tired? Walk up to your coffee bar and drink: some health, some mana and quick feet."],
 	"paid": ["One for a stranger", "You left a paid coffee at the bar for 15 gold. Whoever drinks there next gets a better one, friend or rival, and you get 35 gold in thanks."],
-	"taxi": ["Water taxi", "Right-click the yellow boat by the middle bridge and step in: it takes you to the top or bottom lane three times as fast as walking, and wading is slower still. You can use abilities on board. S jumps off, and a knock throws you into the water."],
 	"basket": ["A basket on a rope", "A grandmother has let something warm down from her balcony. Stand under it: health, mana and a little gold for whoever comes first. There is one on their half too."],
 	"hands": ["Speak with your hands", "Keys 1 to 4: what do you want, perfect, against bad luck, come here. It changes nothing, and it matters a great deal. Somebody may answer."],
-	"horn": ["Mind the scooters", "That horn means scooters in three seconds, along the dashed lines. They knock everyone aside. Step off, or dash over them."],
 	"lotto": ["Numbers are being called", "Win the draw by standing at the table, on the bridge that is marked, with no rival beside you. Every number means something."],
 	"order": ["Somebody is hungry", "Pass your own Great Oven (B takes you home) and you carry a hot pizza. Bring it to the boat before they do. Fall, and they eat it."],
-	"washing": ["Behind the washing", "Nobody outside these sheets can see you, unless they walk in too. Good for waiting. They know that as well."],
-	"dens": ["Animals in the alleys", "A cat, a gull and a crab live in each corner between the streets, on their own tiled floors. Beat one for gold and experience, most of all if you work the alleys. It comes back after a minute and a half, stronger and worth more. The small map shows their faces."],
 	"food": ["Stolen goods", "The animals took food from the kitchens. It helps you while you carry it. Three pieces brought to your Great Oven (B takes you home) make a pizza that strengthens the whole team. If you fall, you drop them."],
-	"coat": ["The man with the coat", "He sells one thing for 30% less than the shop, wherever you are, to whoever comes first. Stand in front of him and press T. He is on the small map while he is here, and he is not always honest."],
-	"siren": ["Parthenope is singing", "She is in the harbour, south of the middle. Win her over with your team and your side stays stronger for the whole match."],
-	"mountain": ["The Mountain is awake", "It stands north of the middle. Beat it as a team and your side hits harder for two and a half minutes."]}
+	"coat": ["The man with the coat", "He sells one thing for 30% less than the shop, wherever you are, to whoever comes first. Stand in front of him and press T. He is on the small map while he is here, and he is not always honest."],}
 const SHOW := 9.0
 
 var game: MatchView
 var now := ""
 var age := 0.0
 var _next := 0.0
+
+## What a hint says in this city.
+static func text(id: String, town: String) -> Array:
+	return TEXT[id] if TEXT.has(id) else TownWords.say(town, "hint_" + id)
 
 func on() -> bool:
 	return game.me != null and game.me.is_player and game.settings.get("hints", true) and game.hud.result < 0

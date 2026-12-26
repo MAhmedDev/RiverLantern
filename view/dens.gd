@@ -19,7 +19,7 @@ func _ready() -> void:
 		sm.shader = load("res://view/den.gdshader")
 		sm.set_shader_parameter("noise_tex", Scenery.tex("noise"))
 		sm.set_shader_parameter("hue", HUE[k])
-		sm.set_shader_parameter("sign_", KINDS.find(k))
+		sm.set_shader_parameter("sign_", TownWords.say(game.world.map.town, "sign")[KINDS.find(k)])
 		mats[k] = sm
 	for i in game.world.camps.size():
 		var c := game.world.camps[i]
@@ -32,7 +32,7 @@ func _ready() -> void:
 		add_child(floor_)
 		floor_.position = Vector3(c.pos.x, 0, c.pos.y)
 		var at := game.world.map.clamp_walk(c.pos)
-		var m := Creatures.spawn(c.type)          # stands in for the animal while nobody is near enough to see the real one
+		var m := Creatures.spawn(TownWords.model(game.world.map.town, c.type))          # stands in for the animal while nobody is near enough to see the real one
 		m.scale = Vector3.ONE * SIZE[c.type]
 		m.rotation.y = -PI * 0.5 + 0.3 * sin(i * 2.4)
 		m.set_instance_shader_parameter("pose", Vector4(0, 0, 1, i * 0.21))

@@ -53,7 +53,7 @@ func _dens() -> void:
 			txt(p + Vector2(0, 31), "%d" % ceili(wait), 13, PAPER, 1)
 
 func hud_face(p: Vector2, r: float, kind: String, gray := false) -> void:
-	round_face(p, r, hud.portraits.get(kind), Dens.HUE[kind].darkened(0.62), Dens.HUE[kind].lightened(0.15) if not gray else Color(0.45, 0.45, 0.5), Color(0.5, 0.5, 0.55) if gray else Color.WHITE)
+	round_face(p, r, hud.portraits.get(TownWords.model(hud.game.world.map.town, kind)), Dens.HUE[kind].darkened(0.62), Dens.HUE[kind].lightened(0.15) if not gray else Color(0.45, 0.45, 0.5), Color(0.5, 0.5, 0.55) if gray else Color.WHITE)
 
 ## Over the man with the coat: what he has, what he wants for it, and how long he stays.
 func _coat() -> void:
@@ -73,7 +73,7 @@ func _coat() -> void:
 	txt(p + Vector2(0, 11), "%d gold" % cost, 13, Color(1.0, 0.88, 0.5) if game.me == null or game.me.gold >= cost else Color(0.75, 0.70, 0.66), 1)
 
 func _food(p: Vector2, r: float, kind: String) -> void:
-	round_face(p, r, hud.portraits.get(kind), Color(0.10, 0.17, 0.33), Larder.HUE[kind])
+	round_face(p, r, hud.portraits.get(TownWords.model(hud.game.world.map.town, kind)), Color(0.10, 0.17, 0.33), Larder.HUE[kind])
 
 var lift: Dictionary = {}      # how far each hero's bar is raised to clear the ones in front
 

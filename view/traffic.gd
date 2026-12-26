@@ -1,7 +1,5 @@
 class_name Traffic extends Node3D
 ## The scooters: worn wheel tracks that show where they cross, a warning that runs along them after the horn, and the riders.
-const RIDERS := ["riders_family", "riders_boxes", "gatto", "riders_couple", "riders_nonna", "gabbiano", "riders_boxes"]
-const PAINTS := ["scooter", "scooter_r", "scooter_y"]
 var game: MatchView
 var tracks: ShaderMaterial
 var warned := -99.0
@@ -9,6 +7,7 @@ var views := {}          # scooter id -> {node, bike, rider, wet}
 
 func _ready() -> void:
 	tracks = Fx.shader_mat("tracks")
+	tracks.set_shader_parameter("lines", 1.0 if game.world.map.town == "naples" else 0.0)
 	for c in game.world.map.shortcuts:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -84,12 +83,13 @@ func _rider(id: int) -> Dictionary:
 	var n := Node3D.new()
 	add_child(n)
 	@warning_ignore("integer_division")
-	var bike := Creatures.spawn(PAINTS[(id + id / 7) % 3])
+	var bike := Creatures.spawn(TownWords.say(game.world.map.town, "traffic")[(id + id / 7) % 3])
 	bike.scale = Vector3.ONE * 1.12
 	n.add_child(bike)
-	var who: String = RIDERS[id % RIDERS.size()]
+	var riders: Array = TownWords.say(game.world.map.town, "riders")
+	var who: String = riders[id % riders.size()]
 	var r := Creatures.spawn(who)
-	if who.begins_with("riders"):       # sculpted sitting on it
+	if "_" in who:       # sculpted sitting on it
 		r.scale = bike.scale
 	else:                               # animals stand on the seat
 		r.scale = Vector3.ONE * 0.62

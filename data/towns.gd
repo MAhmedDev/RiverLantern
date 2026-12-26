@@ -89,7 +89,7 @@ const DB := {
 		"stops": [[Vector2(0, 1), Vector2(0, -1.7)], [Vector2(0, 1), Vector2(0, -1.7)], [Vector2(0, -1), Vector2(0, 2)], [Vector2(0, -1), Vector2(0, 2)]],
 		"stop_names": [["island", "top lane"], ["island", "top lane"], ["island", "bottom lane"], ["island", "bottom lane"]],
 		"lotto": [Vector2(80, 14), Vector2(80, 50), Vector2(80, 85)],
-		"baskets": [],
+		"baskets": [[Vector2(33, 55.7), Vector2(127, 55.7)], [Vector2(68, 78.8), Vector2(92, 78.7)], [Vector2(56.5, 68.7), Vector2(102.5, 68.7)], [Vector2(56, 6.7), Vector2(104, 7.7)], [Vector2(33, 11.66), Vector2(127, 11.7)]],
 		"coats": [Vector2(57, 35.5), Vector2(58, 61), Vector2(40, 29.5), Vector2(39, 65.5)],
 		"orders": [Vector2(80, 23), Vector2(80, 76.8)]},
 	# The river runs along the lanes, not across them: the top lane crosses it near home and goes on along the far bank. Boats carry people

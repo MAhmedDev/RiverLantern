@@ -5,7 +5,13 @@ uniform float clock = 0.0;
 uniform float dusk = 0.0;
 uniform vec4 walkers[10];
 uniform vec4 taxis[4];        // the water taxis: everything small makes way for them
+#ifdef TOWN_IQUITOS
+const float FIRST = 2.0;
+// How far each arm of the river lies from the middle of the map
+float arm(float y) { return 20.0 * smoothstep(21.0, 46.0, y) * smoothstep(72.0, 53.0, y) + 5.0 * exp(-pow((y - 29.0) / 5.0, 2.0)) + 3.0 * exp(-pow((y - 66.0) / 3.5, 2.0)); }
+#else
 const float FIRST = 7.2;      // y where the river leaves the aqueduct
+#endif
 const float LAST = 97.0;      // y where it opens into the bay
 
 // Where a boat floats now (xz), and how much of it shows: it slips under the bridges and fades in and out at the river's ends.
@@ -16,12 +22,22 @@ vec3 drift(vec3 home, vec4 data) {
 		float len = LAST - FIRST; float along = mod(data.y - FIRST + (clock - data.x) * (0.50 + 0.22 * data.w), len); p.y = FIRST + along;
 		float wide = 2.3 + 2.6 * (exp(-pow((p.y - 30.0) / 5.5, 2.0)) + exp(-pow((p.y - 70.0) / 5.5, 2.0)));
 		p.x = 80.0 + data.z * wide + sin(p.y * 0.21 + data.w * 6.0) * 0.9 + sin(sway) * 0.15;
+#ifdef TOWN_IQUITOS
+		float way = data.z < 0.0 ? -1.0 : 1.0; p.x = 80.0 + way * arm(p.y) + (abs(data.z) - 0.5) * 3.4 + sin(sway) * 0.15;
+#endif
 		show = smoothstep(0.0, 3.0, along) * smoothstep(len, len - 4.0, along);
-		for (int i = 0; i < 3; i++) { float y = i == 0 ? 12.0 : (i == 1 ? 50.0 : 88.0); show *= smoothstep(6.4, 8.2, abs(p.y - y)); }      // not under the bridges, on their steps or where the taxis lie
+#ifdef TOWN_IQUITOS
+		vec3 spans = vec3(14.0, 50.0, 85.0);
+#else
+		vec3 spans = vec3(12.0, 50.0, 88.0);
+#endif
+		for (int i = 0; i < 3; i++) { float y = spans[i]; show *= smoothstep(6.4, 8.2, abs(p.y - y)); }      // not under the bridges, on their steps or where the taxis lie
 		show *= smoothstep(0.0, 1.5, clock - data.x);
 	} else { p += vec2(sin(sway * 0.7), cos(sway * 0.5)) * 0.5; }
 	for (int i = 0; i < 10; i++) { vec2 d = p - walkers[i].xy; float l = length(d); p += d / max(l, 0.05) * smoothstep(1.5, 0.2, l) * 0.9 * walkers[i].z; }      // people wading through push them aside
+#if !defined(TOWN_IQUITOS) && !defined(TOWN_KINSHASA)
 	vec2 isle = p - vec2(80.0, 30.0); float far = length(isle); if (far < 7.0) { p = vec2(80.0, 30.0) + vec2(isle.x + (data.z < 0.0 ? -1.0 : 1.0) * 2.0, isle.y) / max(length(vec2(abs(isle.x) + 2.0, isle.y)), 0.1) * mix(6.5, 7.0, far / 7.0); }      // round The Mountain's island
+#endif
 	for (int i = 0; i < 4; i++) { vec2 d = p - taxis[i].xy; float l = length(d); p += vec2(d.x < 0.0 ? -1.0 : 1.0, 0.0) * smoothstep(3.6, 1.2, l) * 2.2 * taxis[i].z; }
 	return vec3(p, show);
 }

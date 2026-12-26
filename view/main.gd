@@ -210,7 +210,12 @@ func _make_portraits() -> void:
 	if DisplayServer.get_name() == "headless" or opts.has("bare"):
 		faces = 1.0
 		return
-	var all: Array = Heroes.DB.keys() + Dens.KINDS + World.FOOD.values() + ["coatman"]
+	var beasts := {}            # sculpture -> which animal of the rules it is, for every city
+	for t: String in Towns.ORDER:
+		for k: String in Dens.KINDS:
+			if Creatures.exists(TownWords.model(t, k)):
+				beasts[TownWords.model(t, k)] = k
+	var all: Array = Heroes.DB.keys() + beasts.keys() + World.FOOD.values() + ["coatman"]
 	for key: String in all:
 		faces = float(portraits.size()) / all.size()
 		while menu and menu.wall and Warmup.done() < 1.0:      # a face whose shader is not ready would stop the wall of pictures
@@ -237,12 +242,12 @@ func _make_portraits() -> void:
 			vp.add_child(b)
 			at = Vector3(0, 0.70, 0)
 			c.fov = 6.6
-		elif key in Dens.KINDS:
+		elif beasts.has(key):
 			var b := Creatures.spawn(key)
 			b.rotation_degrees.y = -62
 			vp.add_child(b)
-			at = {"gatto": Vector3(0.25, 1.05, 0.40), "gabbiano": Vector3(0.12, 1.0, 0.25), "granchio": Vector3(0.0, 0.50, 0.0)}[key]
-			c.fov = {"gatto": 24.0, "gabbiano": 26.0, "granchio": 34.0}[key]
+			at = {"gatto": Vector3(0.25, 1.05, 0.40), "gabbiano": Vector3(0.12, 1.0, 0.25), "granchio": Vector3(0.0, 0.50, 0.0), "tigrillo": Vector3(0.25, 1.0, 0.40), "lobo": Vector3(0.22, 0.78, 0.40), "motelo": Vector3(0.12, 0.62, 0.22)}.get(key, Vector3(0.25, 0.9, 0.4))
+			c.fov = {"gatto": 24.0, "gabbiano": 26.0, "granchio": 34.0, "motelo": 30.0}.get(key, 25.0)
 		else:
 			var m := Rig.make(key)
 			vp.add_child(m)

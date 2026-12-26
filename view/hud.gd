@@ -311,10 +311,10 @@ func _top() -> void:
 		var x := c - 192 if team == 0 else c + 192
 		txt(Vector2(x, 14), "%d ovens out" % w.towers_down[1 - team], 11, PAPER, 0 if team == 0 else 2)
 		var s := ""
-		if w.siren_stacks[team] > 0: s += "Song x%d " % w.siren_stacks[team]
+		if w.siren_stacks[team] > 0: s += "%s x%d " % [TownWords.say(game.world.map.town, "song"), w.siren_stacks[team]]
 		txt(Vector2(x, 28), s, 11, Color(0.75, 1.0, 0.86), 0 if team == 0 else 2)
 		s = ""                                             # what runs out: under the panel, from the middle outwards
-		if w.t < w.mountain_until[team]: s = "Lava %ds  " % int(w.mountain_until[team] - w.t)
+		if w.t < w.mountain_until[team]: s = "%s %ds  " % [TownWords.say(game.world.map.town, "lava"), int(w.mountain_until[team] - w.t)]
 		if w.t < w.kitchens[team].until: s += "Pizza %ds  " % int(w.kitchens[team].until - w.t)
 		if w.t < w.mad_until[team]: s += "Quick hands %ds  " % int(w.mad_until[team] - w.t)
 		if w.t < w.fear_until[team]: s += "Hands afraid %ds" % int(w.fear_until[team] - w.t)
@@ -637,7 +637,7 @@ func _minimap() -> void:
 			if w.t >= c.at and c.unit != null:
 				dot(p, 5.0, Color(0.55, 1.0, 0.7) if c.type == "siren" else Color(0.6, 0.8, 1.0))
 		elif game.dens.due(i) <= w.t:
-			round_face(p, 7.5, portraits.get(c.type), Dens.HUE[c.type].darkened(0.62), Dens.HUE[c.type].lightened(0.15), Color.WHITE, 0.16)
+			round_face(p, 7.5, portraits.get(TownWords.model(w.map.town, c.type)), Dens.HUE[c.type].darkened(0.62), Dens.HUE[c.type].lightened(0.15), Color.WHITE, 0.16)
 		else:
 			dot(p, 3.2, Color(0, 0, 0, 0.7))
 			dot(p, 2.2, Color(Dens.HUE[c.type].darkened(0.45), 0.9))
@@ -691,7 +691,7 @@ func _minimap() -> void:
 ## A first-time explanation, low on the left where nothing else lives.
 func _hint() -> void:
 	var a := clampf(minf(hints.age * 4.0, (Hints.SHOW - hints.age) * 2.0), 0.0, 1.0)
-	var l: Array = Hints.TEXT[hints.now]
+	var l: Array = Hints.text(hints.now, game.world.map.town)
 	var says: String = l[1].replace("Ctrl", TabGuard.learn)
 	var h := font.get_multiline_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, 316, 14).y
 	var r := Rect2(20.0 - 30.0 * (1.0 - a), size.y - 340.0 - h, 348, h + 48.0)

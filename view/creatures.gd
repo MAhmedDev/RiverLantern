@@ -7,6 +7,8 @@ const LOOK := {
 	"melee": {"bob": 0.055, "leg_swing": 0.85, "grain": 1.6}, "ranged": {"bob": 0.045, "leg_swing": 0.7, "grain": 1.6}, "siege": {"bob": 0.02, "grain": 1.4},
 	"gatto": {"beast": 1.0, "bob": 0.07, "leg_swing": 0.55}, "gabbiano": {"beast": 1.0, "bob": 0.12, "leg_swing": 0.6}, "granchio": {"beast": 1.0, "bob": 0.03, "leg_swing": 0.35},
 	"siren": {"bob": 0.05, "leg_swing": 0.0, "grain": 0.6}, "mountain": {"bob": 0.10, "leg_swing": 0.45, "grain": 0.55},
+	"tigrillo": {"beast": 1.0, "bob": 0.07, "leg_swing": 0.55}, "lobo": {"beast": 1.0, "bob": 0.08, "leg_swing": 0.60}, "motelo": {"beast": 1.0, "bob": 0.02, "leg_swing": 0.30},
+	"yacumama": {"beast": 1.0, "bob": 0.04, "leg_swing": 0.0, "grain": 0.6}, "isla": {"beast": 1.0, "bob": 0.04, "leg_swing": 0.32, "grain": 0.6}, "mototaxi": {}, "motopark": {"building": 1.0}, "aboard": {"building": 1.0, "leg_swing": 0.0, "bob": 0.02},
 	"tower": {"building": 1.0, "moss": 0.12, "grain": 0.75}, "core": {"building": 1.0, "moss": 0.08, "grain": 0.7}, "post": {"building": 1.0}, "lotto": {"building": 1.0},
 	"baker": {"building": 1.0, "leg_swing": 0.7, "bob": 0.03}, "customer": {"building": 1.0}, "taxi": {"building": 1.0}, "p_box": {}, "sweeper": {"building": 1.0, "leg_swing": 0.1, "bob": 0.01}, "signora": {"building": 1.0, "leg_swing": 0.0, "bob": 0.0}, "panaro": {"building": 1.0}, "player": {"building": 1.0, "hip": 0.26}, "musician": {"building": 1.0, "leg_swing": 0.15, "bob": 0.03}, "zampognaro": {"building": 1.0, "leg_swing": 0.12, "bob": 0.03}, "supporter": {"building": 1.0, "leg_swing": 0.2}, "scooter": {}, "strillone": {"building": 1.0, "leg_swing": 0.0, "bob": 0.02}, "tourist": {"building": 1.0, "leg_swing": 0.0, "bob": 0.01}, "kid": {"building": 1.0, "leg_swing": 0.95, "bob": 0.10}, "parked": {"building": 1.0}, "riders": {"building": 1.0, "leg_swing": 0.0, "bob": 0.025}, "chandelier": {}, "drum": {}, "hoof": {},
 	"p_cheese": {}, "p_ball": {}, "p_tomato": {}, "p_calzone": {}, "p_cutter": {}, "p_rocket": {}, "p_shard": {}, "p_writ": {}, "p_keys": {}, "p_card": {}, "p_note": {}, "p_lemon": {}, "coatman": {"building": 1.0}, "brick": {}, "p_mozzarella": {}, "p_anchovies": {}, "p_clams": {}, "piano": {}, "horn": {}, "haunt": {}, "pot": {}}
@@ -65,7 +67,7 @@ static func still(key: String) -> ShaderMaterial:
 	return _still[own]
 
 static func material(key: String) -> ShaderMaterial:
-	var base := key.get_slice("_", 0) if key.begins_with("riders_") or key.begins_with("scooter_") or key.begins_with("kid_") or key.begins_with("parked") else key.rstrip("bc").rstrip("01") if key.begins_with("melee") or key.begins_with("ranged") else key.trim_suffix("0").trim_suffix("1")
+	var base := key.get_slice("_", 0) if key.begins_with("riders_") or key.begins_with("scooter_") or key.begins_with("kid_") or key.begins_with("parked") or key.begins_with("mototaxi") or key.begins_with("motopark") or key.begins_with("aboard_") else key.rstrip("bc").rstrip("01") if key.begins_with("melee") or key.begins_with("ranged") else key.trim_suffix("0").trim_suffix("1")
 	if not _mat.has(base):
 		var sm := ShaderMaterial.new()
 		sm.shader = load("res://view/creature.gdshader")

@@ -60,7 +60,7 @@ func _gait() -> float:
 		return 3.2
 	return minf(11.0 if unit and unit.kind == Unit.Kind.MINION else 6.5, PI / (2.0 * limb.x * k * sin(limb.y * maxf(stride, 0.35))))
 
-func setup(u: Unit, my_team: int) -> void:
+func setup(u: Unit, my_team: int, town := "naples") -> void:
 	unit = u
 	match u.kind:
 		Unit.Kind.HERO:
@@ -70,7 +70,7 @@ func setup(u: Unit, my_team: int) -> void:
 			mob = Creatures.spawn(Creatures.hand(u.key, u.team, u.id))
 			mob.scale = Vector3.ONE * (1.28 if u.empowered else 1.06)
 		Unit.Kind.MONSTER:
-			mob = Creatures.spawn(u.key)
+			mob = Creatures.spawn(TownWords.model(town, u.key))
 			if u.key in Dens.KINDS:
 				mob.scale = Vector3.ONE * Dens.size_of(u.key, u.level - 1)
 		Unit.Kind.TOWER:

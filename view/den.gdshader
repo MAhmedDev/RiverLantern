@@ -5,7 +5,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular
 // The border is lit while the animal is at home. While it is away the light runs round once, and is full when it comes back.
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform vec4 hue : source_color = vec4(1.0);
-uniform int sign_ = 0;               // 0 a paw, 1 a fish, 2 a crab
+uniform int sign_ = 0;               // 0 a paw, 1 a fish, 2 a crab, 3 a tortoise, 4 a hoof, 5 a pangolin
 uniform float size = 4.4;
 instance uniform float home = 1.0;   // 1 the animal is in
 instance uniform float turn = 0.0;   // how much of the wait is over
@@ -30,6 +30,16 @@ float emblem(vec2 p) {
 		float body = max(length(p - vec2(-0.25, 0.95)) - 1.55, length(p - vec2(-0.25, -0.95)) - 1.55);
 		float tail = max(max(0.85 - p.x, p.x - 1.55), abs(p.y) - (p.x - 0.72) * 0.85);
 		return max(min(body, tail), 0.12 - length(p - vec2(-0.98, -0.12)));
+	}
+	if (sign_ == 3) {      // seen from above
+		float shell = oval(p, vec2(0.0, 0.05), vec2(0.86, 1.00), 0.0); float seams = min(abs(length(p - vec2(0.0, 0.05)) - 0.46), max(abs(sin(atan(p.y - 0.05, p.x) * 3.0)) * length(p), 0.46 - length(p - vec2(0.0, 0.05))));
+		float feet = min(oval(m, vec2(0.86, -0.72), vec2(0.22, 0.36), 0.8), oval(m, vec2(0.84, 0.82), vec2(0.20, 0.32), 2.3));
+		return min(max(shell, 0.05 - seams), min(feet, min(oval(p, vec2(0.0, -1.24), vec2(0.27, 0.34), 0.0), oval(p, vec2(0.0, 1.18), vec2(0.09, 0.24), 0.0))));
+	}
+	if (sign_ == 4) { return max(oval(m, vec2(0.40, 0.05), vec2(0.36, 1.10), 0.16), 0.07 - m.x); }
+	if (sign_ == 5) {      // rolled up
+		float d = length(p); float a = atan(p.y, p.x); float ring = floor(d / 0.34); float scale_ = abs(fract(a / 6.2832 * (6.0 + ring * 5.0) + ring * 0.5) - 0.5);
+		return max(max(d - 1.35, 0.045 - abs(d - (ring + 0.55 + scale_ * 0.7) * 0.34)), 0.12 - length(p - vec2(0.28, -0.16)));
 	}
 	float legs = 9.0; for (int i = 0; i < 3; i++) { float f = float(i); legs = min(legs, oval(m, vec2(1.02, 0.28 + f * 0.30), vec2(0.46, 0.085), 0.35 + f * 0.25)); }
 	float claw = max(oval(m, vec2(1.02, -0.72), vec2(0.42, 0.46), 0.3), 0.15 - length(m - vec2(1.0, -1.12)));

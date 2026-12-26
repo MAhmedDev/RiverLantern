@@ -29,6 +29,11 @@ void fragment() {
 	}
 	else if (kind == 7.0 || kind == 4.0) { d = tri_n(bark_n, p * vec3(1.1, 0.45, 1.1), w); k = 0.6; c *= 0.74 + 0.50 * nz; }
 	else if (kind == 3.0) { d = tri_n(metal_n, p * 0.6, w); k = 0.7; rough = clamp(rough * (0.8 + nz * 0.5), 0.15, 0.95); c *= 0.76 + 0.38 * grime; }
+	else if (kind == 10.0) {      // palm leaf: straws running down from the middle of the roof
+		float a = atan(p.z, p.x) * 4.0; float r = length(p.xz);
+		float straw = texture(noise_tex, vec2(a * 1.9, r * 0.10)).g * 0.6 + texture(noise_tex, vec2(a * 4.7, r * 0.16 + 0.4)).r * 0.4; float row = fract(r * 2.6 + texture(noise_tex, vec2(a * 0.8, 0.3)).r * 0.55);
+		c *= (0.42 + 1.05 * smoothstep(0.28, 0.72, straw)) * mix(0.66, 1.08, smoothstep(0.0, 0.35, row)); d = vec3((straw - 0.5) * 1.2, 0.0, 0.0); k = 0.8;
+	}
 	else if (kind == 1.0) {
 		c *= 0.80 + 0.36 * nz;
 	}

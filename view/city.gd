@@ -3,7 +3,7 @@ class_name City extends RefCounted
 ## thousand boxes, merged into one mesh per 20 x 20 patch; view/city.gdshader paints windows, tiles and washing on them.
 ## A building never hides the street behind it: the closer that street is to the north, the lower the building.
 
-enum {WALL, TILES, TERRACE, PLAIN, CLOTH, GLAZED, GLOW, LEAF, RAIL, HIDE, STEEL}
+enum {WALL, TILES, TERRACE, PLAIN, CLOTH, GLAZED, GLOW, LEAF, RAIL, HIDE, STEEL, PLANK, TIN, THATCH, AZULEJO, BLOCK, DAUB}      # from PLANK on: only outside Naples
 const FLOOR := 1.3                   # height of one storey
 const SEE := 1.15                    # how tall per unit of distance to the street north of it (the camera looks down at 55 degrees)
 const PLASTER := [Color(0.86, 0.56, 0.24), Color(0.80, 0.38, 0.24), Color(0.90, 0.74, 0.46), Color(0.84, 0.50, 0.42), Color(0.72, 0.30, 0.20), Color(0.93, 0.84, 0.66), Color(0.66, 0.70, 0.62), Color(0.88, 0.64, 0.36), Color(0.60, 0.68, 0.74)]
@@ -68,6 +68,7 @@ var trees: Array = []                  # [place, kind]: planted by Scenery
 static var _kept := {}                  # the finished cities, dressed for Christmas or not: they are the same in every match
 static var _early := -1                 # the task that builds one while the title is on the screen
 var town := "naples"
+var cloths: Array = WASH                # what hangs in the hiding places
 
 static func _name(town_: String) -> String:
 	return "%s|%s" % [town_, natale()]
@@ -142,7 +143,7 @@ func _put(s: Scenery) -> void:
 	s.plant_mats.append(finish(s, _lamps_tex, s.quality))
 	s.plant_mats.append(glows(s))
 	for v in parked:
-		var m := Creatures.spawn("parked%s" % ["", "_r", "_y"][v[2]], true)
+		var m := Creatures.spawn(TownWords.say(town, "parked")[v[2]], true)
 		m.position = Vector3(v[0].x, s.height_at(v[0]), v[0].y)
 		m.rotation = Vector3(0.13, v[1], 0)            # leaning on its stand
 		m.visibility_range_end = 58.0          # as far as a player can zoom out
@@ -568,7 +569,7 @@ func _line(a: Vector2, b: Vector2, y: float, h: float, kind: int, posts := true)
 		var p1 := a + u * (s + w)
 		var t0: float = sag.call(s / L)
 		var t1: float = sag.call((s + w) / L)
-		_quad(Vector3(p0.x, t0 - hang, p0.y), Vector3(p1.x, t1 - hang, p1.y), Vector3(p1.x, t1, p1.y), Vector3(p0.x, t0, p0.y), _pick(WASH) if kind == CLOTH or rng.randf() < 0.4 else _pick(WASH.slice(0, 3)), kind, rng.randf(), w, hang, 1.0)
+		_quad(Vector3(p0.x, t0 - hang, p0.y), Vector3(p1.x, t1 - hang, p1.y), Vector3(p1.x, t1, p1.y), Vector3(p0.x, t0, p0.y), _pick(cloths) if kind == CLOTH or rng.randf() < 0.4 else _pick(cloths.slice(0, 3)), kind, rng.randf(), w, hang, 1.0)
 		s += w + rng.randf_range(0.03, 0.16)
 
 ## The side the camera sees: balconies, awnings over the shops, washing.
@@ -638,7 +639,9 @@ func _street() -> void:
 			var tall := cap[i] > 2.2
 			var t := rng.randf()
 			var room := 0.0                       # how much of the pavement it takes
-			if kept and tall and t < 0.30:
+			if town != "naples":
+				room = _furnish(p, g, kept, tall, t, d)
+			elif kept and tall and t < 0.30:
 				trees.append([p, "orange" if rng.randf() < 0.75 else "cypress"])
 				room = 0.3
 			elif kept and t < 0.40:
@@ -668,8 +671,14 @@ func _street() -> void:
 				room = 0.4
 			elif d < 1.4 and p.y > 1.0 and p.y < 92.0 and p.x > 1.0 and p.x < GameMap.W - 1.0:
 				bare.append(p)
+			if town != "naples" and room == 0.0 and d < 1.4 and p.y > 1.0 and p.y < 92.0 and p.x > 1.0 and p.x < GameMap.W - 1.0:
+				bare.append(p)
 			if room > 0.0:
 				busy.append(Vector3(p.x, p.y, room))
+
+## What stands on a bit of pavement in the other cities; t is the roll of the dice. Returns how much room it takes, 0 for nothing.
+func _furnish(_p: Vector2, _g: float, _kept: bool, _tall: bool, _t: float, _d: float) -> float:
+	return 0.0
 
 func in_den(p: Vector2) -> bool:
 	if scn.map.coat_spots.any(func(c: Vector2) -> bool: return minf(p.distance_to(c), p.distance_to(GameMap.mirror(c))) < 3.4):      # nor where the man with the coat turns up
@@ -704,7 +713,7 @@ func _pitches() -> void:
 ## Scooters along the kerb, wherever one fits: clear of the street, the houses and everything else that stands about. The place decides, never the dice.
 func _park() -> void:
 	for p in bare:
-		if _luck(p, 1.0) > 0.36:
+		if _luck(p, 1.0) > (0.36 if town == "naples" else 0.24):
 			continue
 		var out := Vector2(scn.dist_at(p + Vector2(0.2, 0)) - scn.dist_at(p - Vector2(0.2, 0)), scn.dist_at(p + Vector2(0, 0.2)) - scn.dist_at(p - Vector2(0, 0.2)))
 		if out.length() < 0.2:                         # a corner: no kerb to stand along
@@ -712,7 +721,7 @@ func _park() -> void:
 		out = out.normalized()
 		var way := out.orthogonal() * (1.0 if _luck(p, 2.0) < 0.5 else -1.0)
 		var at := p + out * (0.80 - scn.dist_at(p))
-		for n in 1 + int(_luck(p, 3.0) * 2.6):         # where one stands, another follows
+		for n in 1 + int(_luck(p, 3.0) * (2.6 if town == "naples" else 1.6)):         # where one stands, another follows
 			var q := at + way * (n * 1.62)
 			var turn := way.rotated((_luck(q, 4.0) - 0.5) * 0.30)
 			if not _fits(q, turn):
@@ -1063,7 +1072,7 @@ func glows(parent: Node3D) -> ShaderMaterial:
 ## Turns everything built so far into meshes under `parent`, and returns the one material they share.
 func finish(parent: Node3D, light: Texture2D = null, quality := -1) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
-	sm.shader = load("res://view/city.gdshader")
+	sm.shader = Dress.shader("city", town)
 	for t: Array in [["noise_tex", "noise"], ["rock_n", "rock_normal"], ["slab_a", "slab_albedo"]]:
 		sm.set_shader_parameter(t[0], Scenery.tex(t[1]))
 	sm.set_shader_parameter("lamp_tex", light)

@@ -361,7 +361,7 @@ func _sync_units(alpha: float, dt: float) -> void:
 				v = UnitView.new()
 				v.world = world
 				add_child(v)
-				v.setup(u, my_team if me else -1)
+				v.setup(u, my_team if me else -1, world.map.town)
 				views[u.id] = v
 				if u.kind == Unit.Kind.MINION and world.wave_no > 0 and world.t - (world.next_wave - World.WAVE_EVERY) < 0.25:
 					v.bake(bakery.mouth(u.team, u.lane))
@@ -773,9 +773,9 @@ func _consume_events() -> void:
 					say(e.u, "oven", 1.0)
 				neighbours.cheer(e.v.pos, 18.0)
 			"spawn":
-				hud.announce("%s is singing in the harbour" % Game.SIREN if e.key == "siren" else "%s has woken up" % Game.MOUNTAIN, Color(0.6, 1.0, 0.7) if e.key == "siren" else Color(0.6, 0.8, 1.0))
+				hud.announce(TownWords.say(world.map.town, e.key + "_up"), Color(0.6, 1.0, 0.7) if e.key == "siren" else Color(0.6, 0.8, 1.0))
 			"objective":
-				hud.announce("%s won over %s" % [Game.TEAM[e.team], Game.SIREN if e.key == "siren" else Game.MOUNTAIN], Game.TEAM_COLOR[e.team])
+				hud.announce("%s won over %s" % [Game.TEAM[e.team], TownWords.say(world.map.town, e.key)], Game.TEAM_COLOR[e.team])
 			"cafe":
 				if e.team == my_team or _seen(world.cafes[e.i].pos):
 					fx.ring(world.cafes[e.i].pos, 4.0, Game.TEAM_COLOR[e.team], 0.8)

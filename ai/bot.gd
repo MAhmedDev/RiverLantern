@@ -1279,8 +1279,7 @@ func _boss() -> void:
 			return
 		_attack_camp(i)
 	else:
-		var side := -1.0 if me.team == 0 else 1.0
-		var p: Vector2 = c.pos + Vector2(side * 10.0, 0.0)
+		var p := world.map.gather(c.pos, me.team)
 		if me.pos.distance_to(p) > 3.0:
 			_go(p)
 

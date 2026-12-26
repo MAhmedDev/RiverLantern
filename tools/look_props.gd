@@ -1,13 +1,13 @@
 extends SceneTree
 ## Lists every solid-looking thing of the scenery that stands where a hero can walk, between shin and shoulder height.
 ## Washing on the lines (a place to hide) and the low walls of the bridges (stepped over) are meant to be there and left out.
-## Needs a screen: tools/screen.sh godot --path . --resolution 320x180 --audio-driver Dummy -s tools/look_props.gd
+## A city can be named at the end: -- iquitos. Needs a screen: tools/screen.sh godot --path . --resolution 320x180 --audio-driver Dummy -s tools/look_props.gd
 var hit := {}
 var sc: Node
 var map: GameMap
 func _initialize() -> void:
 	var main: Node = load("res://view/main.tscn").instantiate()
-	main.opts = {"seed": "4", "auto": "1"}
+	main.opts = {"seed": "4", "auto": "1", "town": (OS.get_cmdline_user_args() + PackedStringArray(["naples"]))[0]}
 	root.add_child(main)
 	for i in 3: await process_frame
 	if main.menu != null or main.match_view == null: main.start(true)
@@ -77,9 +77,9 @@ func _mesh(m: Mesh, ts: Array, who: String) -> void:
 						hit[g][who] = 1
 
 func _meant(c: Vector2) -> bool:
-	if absf(c.x - 80.0) < 6.2:
-		for by: float in Landmarks.BRIDGES:
-			if absf(absf(c.y - by) - 3.0) < 0.6: return true
+	for b: Array in map.bridges:
+		var q: Vector2 = c - b[0]
+		if absf(q.dot(b[1].orthogonal())) < 6.2 and absf(absf(q.dot(b[1])) - 3.0) < 0.6: return true
 	for d: Vector2 in [Vector2(0.8, 0), Vector2(-0.8, 0), Vector2(0, 0.8), Vector2(0, -0.8)]:
 		if map.reed_at(c + d) > 0: return true          # the ends of the washing lines
 	return false

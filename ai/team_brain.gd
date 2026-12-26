@@ -315,7 +315,7 @@ func _announce(p: Dictionary) -> void:
 			break
 	match p.type:
 		"boss":
-			say(speaker, "Group up, taking %s." % (Game.MOUNTAIN if world.camps[p.camp].type == "mountain" else Game.SIREN))
+			say(speaker, "Group up, taking %s." % TownWords.say(world.map.town, world.camps[p.camp].type))
 		"siege":
 			say(speaker, "Push %s together." % world.map.lane_names[p.lane], 45.0)
 		"defend":

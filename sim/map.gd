@@ -86,6 +86,30 @@ func _init(town_ := "naples") -> void:
 					g.set_point_weight_scale(Vector2i(x, y), 1.0 / WADE)
 		astar.append(g)
 
+var _gather := {}
+
+## Where a team waits for the others before it takes a boss: ten metres toward home, or if that is on the wrong side of water or a wall,
+## the last open spot on the way there.
+func gather(pit: Vector2, team: int) -> Vector2:
+	var key := [pit, team]
+	if not _gather.has(key):
+		var p := pit + Vector2(-10.0 if team == 0 else 10.0, 0.0)
+		var way := find_path(0, settle(p), settle(pit))
+		var long := 0.0
+		for i in range(1, way.size()):
+			long += way[i].distance_to(way[i - 1])
+		if long > 16.0:
+			way = find_path(0, core[team], settle(pit))
+			var left := 10.0
+			for i in range(way.size() - 1, 0, -1):
+				var d := way[i].distance_to(way[i - 1])
+				p = way[i].move_toward(way[i - 1], left)
+				left -= d
+				if left <= 0.0:
+					break
+		_gather[key] = p
+	return _gather[key]
+
 static func mirror(p: Vector2) -> Vector2:
 	return Vector2(W - p.x, p.y)
 

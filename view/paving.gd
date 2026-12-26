@@ -12,8 +12,9 @@ func build(s: Scenery) -> void:
 	rng.seed = 33
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# ironwork first: covers out in the street, gutters along the kerbs
-	_scatter(26, 0.52, 0.9, 13.0, [8, 9, 8, 9, 11], true)
-	_scatter(20, 0.46, 0.55, 12.0, [10], true)
+	if s.map.town == "naples":      # the other two have no drains to cover
+		_scatter(26, 0.52, 0.9, 13.0, [8, 9, 8, 9, 11], true)
+		_scatter(20, 0.46, 0.55, 12.0, [10], true)
 	_scatter(24, 1.15, 1.5, 11.0, [0, 1, 2, 3, 4, 5, 6, 7], false)
 	mesh = st.commit()
 	material_override = Fx.shader_mat("paving")
@@ -38,6 +39,8 @@ func _scatter(n: int, half: float, room: float, apart: float, cells: Array, iron
 
 func _open(p: Vector2, room: float) -> bool:
 	if minf(p.distance_to(scn.map.mountain_pit), p.distance_to(scn.map.siren_pit)) < 10.0:
+		return false
+	if scn.map.town != "naples" and range(3).all(func(l: int) -> bool: return scn.map.lane_dist(l, p) > 3.0):       # nobody draws on clay
 		return false
 	for k in 9:
 		var q := p + (Vector2.from_angle(k * TAU / 8.0) * room if k > 0 else Vector2.ZERO)

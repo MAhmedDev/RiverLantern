@@ -32,7 +32,7 @@ The user's list, worked through on its own in a loop. They let me decide looks, 
 - [x] 3b. Fifteen more heroes, **designs only** (drawing and abilities, `docs/cast/`), no models: the user decides later how they are built. Hero selection modern, easy to move through, ready for 30
 - [x] 4. Skills, items, progression reworked; ability icons modern and better
 - [x] 5. Movement that feels like steering a character: quick to answer, crisp, with weight
-- [ ] 6. Iquitos (Peru), a map with its own lanes, river and shortcuts
+- [x] 6. Iquitos (Peru), a map with its own lanes, river and shortcuts (`town=iquitos` until the map can be chosen in the menu)
 - [ ] 7. Kinshasa (DRC, on the Congo River), the same
 - [ ] 8. Heroes belong to a city, everybody can play everywhere; the map is chosen before the match
 - [ ] 9. Own ideas
@@ -52,6 +52,15 @@ Choices made on the way:
 - **Items with an idea of their own**: those that were only numbers have a rule now (Frozen Swordfish freezes, the Street Drain Cover is heavy, the Sheet off the Line swallows one ability, and so on), and there are four new ones: Garlic Braid and Burnt Moka weaken healing (nothing did before), The Second Slice survives one death every three minutes, the Procession Drum quickens a team. New items go to the end of `Items.DB`: the order is the order of the pictures.
 - **Pictures** (`tools/make_icons.sh`, 15 s, no Blender): 63 abilities, 48 items and 9 toppings drawn anew, bold shapes with an ink edge on a glowing ground in the hero's colours; for items the ground says what they are for (red attack, violet magic, blue protection, green health, teal walking). Before and after: `review/three/icons.jpg`. The Blender tools for the old ones are gone; hands and number signs moved to `tools/make_signs.py`.
 - **Fifteen heroes to come** (`docs/cast/README.md`, drawings by `tools/make_cast.sh`): eight from Iquitos (the keeper of the iron house, a boat racer with her motor, a sloth courier, a forest trickster, the dolphin in a white suit, the weather lady with her cloud, the market parrot, the captain who sleepwalks), seven from Kinshasa (a street wrestler, an okapi nobody believes in, the traffic robot, a dandy of three colours, ten thousand bottle caps, a double bass made from a door, the hippo ferry). Three for every place in the team; seven are animals, spirits or machines, because Ciuccio and Munaciello are the user's favourites. No real people, no sacred objects. Nothing is built or balanced: the numbers are first guesses.
+- **Why there are pizzerias in Iquitos and Kinshasa:** Margherita and Marinara took their quarrel on tour. The two sides, their ovens, their kitchen hands and the coffee bars are the same everywhere;
+  the city round them, its animals, its bosses, its traffic and what people say are its own. The rules are the same too: only positions differ (`data/towns.gd`), names and models are in `data/town_words.gd`.
+- **Three layouts, not three paint jobs.** Naples: one channel straight across the lanes. Iquitos: the river parts round an island in the middle, meets again in a black lagoon; four ferries; whoever fights in the middle has
+  water behind them. Kinshasa: the river runs along the lanes, the top lane crosses it near home and goes on along the far bank; rapids in the middle. The grid stays 160 x 100 and mirrored, so both sides have the same way to everything.
+- **Iquitos, the look:** red clay and grass instead of stone; the Malecon with cement tiles, the Island with river stones and a board walk, the Long Pier all boards. Houses on poles with porch, ladder and hammock, merchants' houses with
+  glazed tiles, floating houses. Landmarks are our own takes: an iron house from a catalogue, a kapok tree with a swing, a round palm-leaf hall, a juane you can eat in, a fountain with a paiche, a lookout, the night boat.
+  Animals: ocelot, giant otter, tortoise with a potted plant (they keep the colours and the ingredients of cat, gull and crab). Bosses: Yacumama, a river snake with a family living on her third coil; Grandfather Island, a caiman that was
+  taken for an island until somebody lit a cooking fire on it. Mototaxis instead of scooters. Yacumama is folklore, treated with respect: she nods, she is won over, not killed.
+- A boss on an island has only one way in: computer players waited for each other on the wrong bank and never took it. Now each map works out where a side gathers (`GameMap.gather`). Eight matches: one boss each, 17 to 22 minutes, wins 4 to 4.
 - `tools/look_menu.gd keep=<folder>` shows the title in 4 s, `tools/look_wall.gd` the loading screen. Before and after pictures of this branch: `review/three/`.
 
 ## Decisions
