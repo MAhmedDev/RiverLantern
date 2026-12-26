@@ -16,6 +16,7 @@ timeout 200 $G --headless --path . -s tools/soak.gd -- n=1 seed=${WILD:-1} quick
 timeout 200 $G --headless --path . -s tools/soak.gd -- view=1 seed=2 speed=8 secs=20 > "$out/view.log" 2>&1 &
 timeout 200 $G --headless --path . -s tools/look_text.gd > "$out/text.log" 2>&1 &
 for shape in 2100x900 1600x1200; do timeout 200 $G --headless --path . -s tools/look_text.gd -- shape=$shape > "$out/text_$shape.log" 2>&1 & done          # ultrawide and 4:3
+timeout 200 $G --headless --path . -s tools/compile_test.gd > "$out/compile.log" 2>&1 &
 timeout 200 $G --headless --path . -s tools/rules_test.gd > "$out/rules.log" 2>&1 &
 timeout 200 $G --headless --path . -s tools/yard_test.gd > "$out/yard.log" 2>&1 &
 for t in naples iquitos kinshasa; do timeout 200 $G --headless --path . -s tools/overlap_test.gd -- town=$t > "$out/overlap_$t.log" 2>&1 & done
@@ -37,6 +38,7 @@ grep -q '^MATCH' "$out/wild.log" || { bad=1; echo "the match with random players
 grep -hE 'SAME|DIFF' "$out/same.log" | tail -1; grep -q 'SAME' "$out/same.log" || bad=1
 for f in "$out"/text.log "$out"/text_2100x900.log "$out"/text_1600x1200.log; do grep -h '^TEXT' "$f"; grep -q '^TEXT good' "$f" || { bad=1; echo "texts overlap or stick out: $f"; }; done
 grep -h '^FAIL' "$out/rules.log" && bad=1; echo "rules: $(grep -c '^PASS' "$out/rules.log") pass"; [ "$(grep -c '^PASS' "$out/rules.log")" -ge 40 ] || bad=1
+grep -hE '^(PASS|FAIL)' "$out/compile.log"; grep -q '^PASS' "$out/compile.log" || bad=1
 grep -hE '^(yard|FAIL)' "$out/yard.log"; grep -q '^yard: PASS' "$out/yard.log" || bad=1
 for t in naples iquitos kinshasa; do grep -hE '^(PASS|FAIL)' "$out/overlap_$t.log" | sed "s/^/$t: /"; grep -q '^PASS' "$out/overlap_$t.log" || bad=1; done
 grep -hE '^(PASS|FAIL|     )' "$out/towns.log"; [ "$(grep -c '^PASS' "$out/towns.log")" = 3 ] || bad=1
