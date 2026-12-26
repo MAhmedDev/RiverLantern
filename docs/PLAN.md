@@ -28,10 +28,10 @@ The user's list, worked through on its own in a loop. They let me decide looks, 
 
 - [x] 1. A much better logo, the same on the title and the loading screen
 - [x] 2. HUD: more modern, better (first round; icons follow with 4)
-- [ ] 3. Every hero unique in face, hands and pose, no needless open arms. **Ciuccio and Munaciello stay exactly as they are** (look, poses, movements)
+- [x] 3. Every hero unique in face, hands and pose, no needless open arms. **Ciuccio and Munaciello stay exactly as they are** (look, poses, movements)
 - [ ] 3b. Fifteen more heroes, **designs only** (drawing and abilities, `docs/cast/`), no models: the user decides later how they are built. Hero selection modern, easy to move through, ready for 30
 - [ ] 4. Skills, items, progression reworked; ability icons modern and better
-- [ ] 5. Movement that feels like steering a character: quick to answer, crisp, with weight
+- [x] 5. Movement that feels like steering a character: quick to answer, crisp, with weight
 - [ ] 6. Iquitos (Peru), a map with its own lanes, river and shortcuts
 - [ ] 7. Kinshasa (DRC, on the Congo River), the same
 - [ ] 8. Heroes belong to a city, everybody can play everywhere; the map is chosen before the match
@@ -46,6 +46,8 @@ Choices made on the way:
 - **Choice of heroes**: one column for each place in the team with room for six, so 30 fit. Arrows, mouse wheel and arrow keys walk through them, Enter plays. How the match is played is one row of keys below. Places have names that fit any city (`Heroes.TRADES`): Top, Alleys, Middle, Carry, Support.
 - **Thirteen heroes of their own** (Ciuccio and Munaciello untouched: their model files are the same to the byte): every face has its own bones now (width, length, chin, cheeks, six kinds of nose, eyelids, crooked mouths, one brow up), see `face()` in `tools/sculpt_lib.py`. Totonno wears a grey chin beard instead of a third black moustache, Sasà has curls, freckles and big ears instead of a moustache, Pasquale a goatee; Carmela, Nunzia and Rosaria no longer share the two strands beside the face.
 - Free hands say something (`HANDS` in `sculpt_lib.py`, `RigStyle.IDLE` for where they are): Gennaro's fist on his hip, Concetta's wagging finger, Totonno's thumb up, Pulcinella's pinched fingers, Assunta's horns pointing at the ground against bad luck, Sasà calling out to customers, Pasquale's hand behind his back, Carmela both hands on her hips. Nobody stands with open arms any more.
+- **Movement** (`review/three/strikes.jpg`: strikes before, strikes after, ultimates after). A hero faces a new direction in 69 ms instead of 106, turned right round in 95 instead of 149 (`tools/look_feel.gd`). Blows keep drawing back until a twelfth of a second before they land, then snap, run past a little and are over a third of a second later; before, everyone stood frozen in the follow-through for half a second. The body gathers and stretches with each blow and leans harder into a run. The rules did not change: when a hit lands is the same as before.
+- Totonno, Assunta, Sasà, Gaetano and Mimi have strikes of their own instead of borrowed ones, and 13 heroes have 43 casting movements of their own (`RigStyle.MOVES`) instead of ten shared ones.
 - `tools/look_menu.gd keep=<folder>` shows the title in 4 s, `tools/look_wall.gd` the loading screen. Before and after pictures of this branch: `review/three/`.
 
 ## Decisions

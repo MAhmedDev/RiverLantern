@@ -217,7 +217,7 @@ func adopt(s: Skeleton3D, key_: String) -> void:
 	own = RigStyle.IDLE.get(key_, {})
 	st = style_of(key_)
 	hold = st.hold
-	strikes = RigStyle.STRIKES.get(like, [])
+	strikes = RigStyle.STRIKES.get(key_, RigStyle.STRIKES.get(like, []))
 	sk = s
 	add_child(sk)
 	for m in sk.find_children("*", "MeshInstance3D", true, false):
@@ -584,7 +584,7 @@ func _weight(dt: float) -> void:
 	var right := dv.x * s + dv.y * c
 	_kick("com_x", -fwd * (0.16 if fwd > 0.0 else 0.62))
 	_kick("com_z", -right * 0.45)
-	_kick("lean", fwd * (34.0 if fwd > 0.0 else 52.0))
+	_kick("lean", fwd * (62.0 if fwd > 0.0 else 58.0))
 	_kick("bank", right * 26.0)
 	_spring("com_x", 0.0, dt, 95.0, 11.0)
 	_spring("com_z", 0.0, dt, 95.0, 11.0)
@@ -595,14 +595,14 @@ func _curves() -> void:
 	cst_w = 0.0
 	if dead_t >= 0.0 or stunned:
 		return
-	var quick := 1.0 + 0.7 * moving                      # drop the follow-through sooner when walking off
+	var quick := 1.0 + 1.1 * moving                      # drop the follow-through sooner when walking off
 	if swing_t < swing_wind + swing_rest and not strikes.is_empty():
 		var set_: Array = strikes
-		atk_w = _ease(0.0, swing_wind * 0.45, swing_t) * (1.0 - _ease(swing_wind + swing_rest * 0.30 / quick, swing_wind + swing_rest / quick, swing_t))
+		atk_w = _ease(0.0, swing_wind * 0.30, swing_t) * (1.0 - _ease(swing_wind + 0.09 / quick, swing_wind + minf(0.34, swing_rest) / quick, swing_t))      # nobody stands there admiring their own blow
 		_through(set_[swing_n % set_.size()], swing_t, swing_wind, atk)
-	if cast_t < cast_len + 0.5 and hold != "aim" and hold != "beast":
-		cst_w = _ease(0.0, cast_len * 0.4, cast_t) * (1.0 - _ease(cast_len + 0.14 / quick, cast_len + 0.48 / quick, cast_t))
-		_through(RigStyle.CASTS[cast_kind], cast_t, cast_len, cst)
+	if cast_t < cast_len + 0.5 and hold != "beast" and (hold != "aim" or (RigStyle.MOVES.get(key, {}) as Dictionary).has(cast_slot)):
+		cst_w = _ease(0.0, cast_len * 0.30, cast_t) * (1.0 - _ease(cast_len + (0.22 if cast_slot == 3 else 0.11) / quick, cast_len + (0.50 if cast_slot == 3 else 0.36) / quick, cast_t))
+		_through((RigStyle.MOVES.get(key, {}) as Dictionary).get(cast_slot, RigStyle.CASTS[cast_kind]), cast_t, cast_len, cst)
 		if cast_slot == 3:
 			for i: int in [TW, FOLD, SIDE, PX, DROP, STEP]:
 				cst[i] *= 1.3
@@ -612,15 +612,16 @@ func _through(p: Array, t: float, w: float, out: PackedFloat32Array) -> void:
 	var b: Array = p[1]
 	var c: Array = p[2]
 	if t < w:
-		var k := clampf((t / w - 0.58) / 0.42, 0.0, 1.0)
-		k *= k                                                # gathers speed right up to the blow
-		var settle := 0.86 + 0.14 * _ease(0.0, 0.6, t / w)
+		var snap := maxf(0.70, 1.0 - 0.085 / w)               # the blow itself takes a twelfth of a second at most, however long the wind-up
+		var k := clampf((t / w - snap) / (1.0 - snap), 0.0, 1.0)
+		k = pow(k, 1.7)                                       # gathers speed right up to the blow
+		var settle := 0.80 + 0.32 * _ease(0.0, snap, t / w)   # never still while it loads: it goes on drawing back
 		for i in N:
 			out[i] = lerpf(float(a[i]) * settle, b[i], k)
 	else:
 		var bite := 0.030 if hold in ["heavy", "knives"] else 0.0   # the weapon meets something before it carries on
-		var x := clampf((t - w - bite) / 0.17, 0.0, 1.0)
-		var k := 0.05 * minf(1.0, (t - w) / 0.03) + 0.95 * (1.0 - pow(1.0 - x, 2.4)) + 0.10 * sin(x * PI) * x    # runs a little past, then settles
+		var x := clampf((t - w - bite) / 0.12, 0.0, 1.0)
+		var k := 0.05 * minf(1.0, (t - w) / 0.03) + 0.95 * (1.0 - pow(1.0 - x, 2.4)) + 0.16 * sin(x * PI) * x    # runs a little past, then settles
 		for i in N:
 			out[i] = lerpf(b[i], c[i], k)
 	out[STEP] = b[STEP]                                    # the step starts with the wind-up, so the foot is down when the blow lands
@@ -951,18 +952,18 @@ func _person(dt: float) -> void:
 	var busy := moving > 0.15 or atk_w > 0.02 or cst_w > 0.02 or dashing or stunned or channeling or end_w > 0.01 or dead_t >= 0.0
 	ease = move_toward(ease, 0.0 if busy else 1.0, dt * (14.0 if busy else 3.2))
 	var at_ease := ease * ease * (3.0 - 2.0 * ease)
-	var lean: float = _spring("lean", float(st.lean) * run * moving, dt, 110.0, 12.0)
+	var lean: float = _spring("lean", float(st.lean) * 1.3 * run * moving, dt, 150.0, 15.0)
 	var bank: float = _spring("bank", clampf(-turn * 2.6, -15.0, 15.0) * moving, dt, 80.0, 10.0)
 	# Hips: lowest over the planted foot at a run, swinging from foot to foot
 	var shift := (sin(clock * 0.62 + sin(clock * 0.21) * 1.5) * (0.45 if own else 1.0) + float(own.get("hip", 0.0)) * 25.0 * at_ease) * still       # idle: weight moves from leg to leg
-	var bob: float = -float(st.bounce) * cos(mid * 2.0) * run * moving - (0.035 * run + 0.012) * moving - still * (0.012 + 0.005 * breathe + 0.012 * absf(shift))
+	var bob: float = -float(st.bounce) * 1.35 * cos(mid * 2.0) * run * moving - (0.035 * run + 0.012) * moving - still * (0.012 + 0.005 * breathe + 0.012 * absf(shift))
 	var hip_yaw: float = float(st.twist) * cos(p) * moving
 	var hip_roll: float = (-3.5 - 60.0 * float(st.sway)) * cos(mid) * moving - shift * 2.4
 	var side: float = float(st.sway) * cos(mid) * moving + shift * 0.030
 	var crouch: float = float(st.crouch) + _ch(DROP) + (0.02 if channeling else 0.0) + 0.13 * landed * landed
 	var hop := _hop()
 	var com := Vector2(clampf(springs.com_x.x, -0.16, 0.16), clampf(springs.com_z.x, -0.16, 0.16))
-	var hips_at: Vector3 = rest.hips + Vector3(com.x + _ch(PX) * still, bob - _spring("drop", crouch, dt, 420.0, 38.0) + hop, side + com.y)
+	var hips_at: Vector3 = rest.hips + Vector3(com.x + _ch(PX) * 1.5 * still, bob - _spring("drop", crouch, dt, 420.0, 38.0) + hop, side + com.y)
 	if key == "fiammetta":
 		hips_at.y += (0.05 + sin(clock * 1.9) * 0.03) * (1.0 if dead_t < 0.0 else 0.0)
 	var pitch := lean
@@ -1024,6 +1025,11 @@ func _person(dt: float) -> void:
 		hips_at = _die(hips_at)
 	_put("hips", hips_at)
 	sk.rotation.y = deg_to_rad(spin)
+	# The body gathers for a blow and stretches into it
+	var load_ := maxf(atk_w * _ease(0.0, 0.5, swing_t / swing_wind) * (1.0 if swing_t < swing_wind * 0.72 else 0.0), cst_w * _ease(0.0, 0.5, cast_t / cast_len) * (1.0 if cast_t < cast_len * 0.72 else 0.0))
+	var hit := maxf(atk_w if swing_t >= swing_wind * 0.72 and swing_t < swing_wind + 0.05 else 0.0, cst_w if cast_t >= cast_len * 0.72 and cast_t < cast_len + 0.05 else 0.0)
+	var squash := clampf(_spring("squash", load_ * 0.045 - hit * 0.050 + 0.05 * landed, dt, 900.0, 34.0), -0.08, 0.08) if dead_t < 0.0 else 0.0
+	sk.scale = Vector3(1.0 + squash * 0.15, 1.0 - squash, 1.0 + squash * 0.15)      # hardly wider, or the feet would slide
 	_floats(dt)
 
 ## Things that hover round the hero lag behind and spin faster when magic is worked.
@@ -1238,14 +1244,15 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 				re = 14.0
 				le = 14.0
 	# Attack, then cast, take over the arms
-	r = r.lerp(Vector3(atk[RX], 0, atk[RZ]), atk_w)
-	re = lerpf(re, atk[RE], atk_w)
-	l = l.lerp(Vector3(atk[LX], 0, atk[LZ]), atk_w)
-	le = lerpf(le, atk[LE], atk_w)
-	r = r.lerp(Vector3(cst[RX], 0, cst[RZ]), cst_w)
-	re = lerpf(re, cst[RE], cst_w)
-	l = l.lerp(Vector3(cst[LX], 0, cst[LZ]), cst_w)
-	le = lerpf(le, cst[LE], cst_w)
+	if hold != "aim":
+		r = r.lerp(Vector3(atk[RX], 0, atk[RZ]), atk_w)
+		re = lerpf(re, atk[RE], atk_w)
+		l = l.lerp(Vector3(atk[LX], 0, atk[LZ]), atk_w)
+		le = lerpf(le, atk[LE], atk_w)
+		r = r.lerp(Vector3(cst[RX], 0, cst[RZ]), cst_w)
+		re = lerpf(re, cst[RE], cst_w)
+		l = l.lerp(Vector3(cst[LX], 0, cst[LZ]), cst_w)
+		le = lerpf(le, cst[LE], cst_w)
 	if channeling:
 		r = Vector3(8.0, 0, 62.0)
 		re = 72.0 + sin(clock * 2.0) * 4.0

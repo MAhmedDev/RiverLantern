@@ -3,10 +3,10 @@ extends SceneTree
 ## direction and distance of each surface, from which step 2 draws the ink. Those in DRAWN are taken apart into plain pictures instead: the paint
 ## without light, weave or grime; what each spot is made of; and which way and how far off each surface is.   -- out=<folder> [only=carmela,mimi] [size=3600]
 const DRAWN := ["rosaria"]          # the new way of drawing, liked by the user "for now"; the others are photographed in light and then flattened
-const POSE := {        # what they are doing, how many seconds in, and how far they turn to us
-	"gennaro": ["line", 0.36, -58], "concetta": ["attack", 0.33, -52], "nunzia": ["zone", 0.36, -58], "ciuccio": ["", 0.0, -52], "fiammetta": ["zone", 0.36, -62],
-	"pasquale": ["zone", 0.36, -62], "carmela": ["attack", 0.33, -56], "gaetano": ["attack", 0.33, -48], "rosaria": ["nova", 0.36, -60], "pulcinella": ["zone", 0.36, -62],
-	"totonno": ["attack", 0.33, -50], "munaciello": ["zone", 0.36, -60], "assunta": ["nova", 0.36, -60], "mimi": ["", 0.0, -60], "sasa": ["line", 0.36, -60]}
+const POSE := {        # what they are doing ("" is their own way of standing, RigStyle.IDLE), how many seconds in, how far they turn to us, and which ability it is
+	"gennaro": ["", 0.0, -56], "concetta": ["", 0.0, -54], "nunzia": ["line", 0.30, -58, 0], "ciuccio": ["", 0.0, -52], "fiammetta": ["line", 0.56, -60, 0],
+	"pasquale": ["blast", 0.52, -58, 1], "carmela": ["", 0.0, -56], "gaetano": ["attack", 0.33, -48], "rosaria": ["", 0.0, -60], "pulcinella": ["", 0.0, -60],
+	"totonno": ["", 0.0, -52], "munaciello": ["zone", 0.36, -60, 0], "assunta": ["", 0.0, -56], "mimi": ["", 0.0, -60], "sasa": ["", 0.0, -56]}
 const SHAPE := "ALBEDO = pow(vec3(NORMAL.xy * 0.5 + 0.5, clamp((-VERTEX.z - 5.0) / 4.0, 0.0, 1.0)), vec3(2.2));"
 const WHOLE := "shader_type spatial; render_mode unshaded, cull_disabled; void fragment() { ALBEDO = pow(vec3(NORMAL.xy * 0.5 + 0.5, clamp((-VERTEX.z - 5.0) / 4.0, 0.0, 1.0)), vec3(2.2)); }"
 const STUFF := "ALBEDO = pow(vec3(floor(surf.z + 0.5) / 10.0, COLOR.a, surf.y), vec3(2.2));"          # kind as in view/hero.gdshader, contact shade, metal
@@ -54,7 +54,7 @@ func _go() -> void:
 		if p[0] == "attack":
 			m.attack(0.4)
 		elif p[0] != "":
-			m.cast(0, 0.5, p[0])
+			m.cast(p[3], 0.5, p[0])
 		for i in int(p[1] / 0.03):
 			m.animate(0.03)
 		m.rotation_degrees.y = p[2]

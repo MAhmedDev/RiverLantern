@@ -306,7 +306,7 @@ func _sync_hero(alpha: float, dt: float) -> void:
 	var aim := -face.angle() + (PI if backwards else 0.0)
 	var old := yaw
 	var off := wrapf(aim - yaw, -PI, PI)
-	yaw = wrapf(yaw + clampf(off * (1.0 - exp(-dt * 25.0)), -dt * 27.0, dt * 27.0), -PI, PI)
+	yaw = wrapf(yaw + clampf(off * (1.0 - exp(-dt * 42.0)), -dt * 46.0, dt * 46.0), -PI, PI)
 	body.rotation.y = yaw + (TAU * 2.0 * pow(whirl / WHIRL, 1.6) if whirl > 0.0 else 0.0)
 	rig.turn = lerpf(rig.turn, wrapf(yaw - old, -PI, PI) / maxf(dt, 0.001), 1.0 - exp(-dt * 14.0))
 	rig.look = lerp_angle(rig.look, _gaze(aim, dt), 1.0 - exp(-dt * 12.0))
