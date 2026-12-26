@@ -149,7 +149,10 @@ func _initialize() -> void:
 		await _look(hud, "fallen, pointing, " + k, Vector2(hud.size.x * 0.5 - 40, 155))
 		u.alive = true
 		hud.show_board = true
+		hud.hints.now = "topping"                         # a first-time tip must not lie on the scores
+		hud.hints.age = 1.0
 		await _look(hud, "scores, " + k)
+		hud.hints.now = ""
 		hud.show_board = false
 		hud.escape()
 		for i in SettingsPage.TABS.size():
