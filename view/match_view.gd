@@ -237,7 +237,7 @@ func _process(dt: float) -> void:
 	_lap("fog")
 	_sync_aim()
 	aware.sync(dt)
-	scenery.follow(focus, world.heroes)
+	scenery.follow(focus, world.heroes, shown)
 	sfx.focus = focus
 	sfx.tick(dt)
 	var sea := _sea()

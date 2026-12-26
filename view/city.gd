@@ -243,7 +243,12 @@ func _open(p: Vector2) -> void:
 		bufs[key] = Buf.new()
 	buf = bufs[key]
 
+## Set while something is built that hangs over the street: it thins out where it would cover a hero (city.gdshader).
+const OVERHEAD := 100
+var overhead := false
 func _quad(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, col: Color, kind: int, rnd := 0.0, w := 1.0, h := 1.0, sway := 0.0) -> void:
+	if overhead:
+		kind += OVERHEAD
 	var k := buf.v.size()
 	var nrm := (p1 - p0).cross(p3 - p0).normalized()
 	buf.v.append_array(PackedVector3Array([p0, p1, p2, p3]))
@@ -1000,6 +1005,7 @@ func _festoons() -> void:
 					_bar(Vector3(e.x, g, e.y), Vector3(e.x, g + 3.5, e.y), 0.045, wood)
 					_turned(e, g + 3.5, [[0.0, 0.09], [0.10, 0.07], [0.16, 0.0]], 6, shades[n % 6])
 					tops.append(Vector3(e.x, g + 3.42, e.y))
+				overhead = true
 				if xmas:
 					_comet(tops[0] if tops[0].z < tops[1].z else tops[1], 1.0 if n % 2 else -1.0)
 				var many := int(tops[0].distance_to(tops[1]) / 0.62)
@@ -1012,6 +1018,7 @@ func _festoons() -> void:
 						_turned(Vector2(q.x, q.z), q.y - 0.23, [[0.0, 0.0], [0.06, 0.105], [0.14, 0.105], [0.22, 0.035]], 6, shades[(i + n) % 6], GLOW)
 						halos.append([q - Vector3(0, 0.12, 0), shades[(i + n) % 6], 0.55, 0.9])
 					last = q
+				overhead = false
 				lamps.append([p, 5.0, 0.55])
 				festoons.append(p)
 
@@ -1092,6 +1099,7 @@ func _lido() -> void:
 		var g: float = ground.call(p)
 		var a := _pick(cloth)
 		_bar(Vector3(p.x, g, p.y), Vector3(p.x + 0.05, g + 1.62, p.y - 0.04), 0.024, Color(0.90, 0.86, 0.76))
+		overhead = true
 		for k in 10:
 			var t0 := TAU * k / 10.0
 			var t1 := TAU * (k + 1) / 10.0
@@ -1101,6 +1109,7 @@ func _lido() -> void:
 			_quad(rim.call(t1, 0.50, 1.56), rim.call(t0, 0.50, 1.56), rim.call(t0, 0.02, 1.66), rim.call(t1, 0.02, 1.66), col, PLAIN)
 			_quad(rim.call(t1, 0.99, 1.22), rim.call(t0, 0.99, 1.22), rim.call(t0, 0.98, 1.32), rim.call(t1, 0.98, 1.32), col.darkened(0.15), PLAIN)
 		_turned(p + Vector2(0.05, -0.04), g + 1.64, [[0.0, 0.05], [0.07, 0.05], [0.12, 0.0]], 6, white)
+		overhead = false
 		for s: float in [-0.62, 0.62]:
 			var b := p + Vector2(s, 0.28)
 			var towel := _pick(cloth)

@@ -309,7 +309,7 @@ func _top() -> void:
 	txt(Vector2(c, 28), "%d:%02d" % [int(w.t) / 60, int(w.t) % 60], 19, PAPER, 1, serif, 0)
 	for team in 2:
 		var x := c - 192 if team == 0 else c + 192
-		txt(Vector2(x, 14), "%d ovens out" % w.towers_down[1 - team], 11, PAPER, 0 if team == 0 else 2)
+		txt(Vector2(x, 14), ("%d oven out" if w.towers_down[1 - team] == 1 else "%d ovens out") % w.towers_down[1 - team], 11, PAPER, 0 if team == 0 else 2)
 		var s := ""
 		if w.siren_stacks[team] > 0: s += "%s x%d " % [TownWords.say(game.world.map.town, "song"), w.siren_stacks[team]]
 		txt(Vector2(x, 28), s, 11, Color(0.75, 1.0, 0.86), 0 if team == 0 else 2)

@@ -20,6 +20,9 @@ void vertex() {
 		VERTEX.z += (sin(TIME * 2.3 + f.y * 40.0 + wp.x * 2.0) * 0.07 + (gust - 0.42) * 0.55) * CUSTOM1.z; VERTEX.x += sin(TIME * 1.7 + f.y * 60.0) * 0.03 * CUSTOM1.z;
 	}
 	if (f.x == 9.0) { for (int i = 0; i < 10; i++) { near = max(near, smoothstep(3.2, 1.0, distance(wp.xz, walkers[i].xy)) * walkers[i].z); } }
+	if (f.x >= 100.0) {      // over the street: what is this high up covers whoever stands a little further back, since the camera looks down at a slant
+		f.x -= 100.0; vec2 over = wp.xz - vec2(0.0, max(0.0, wp.y - 0.9) * 0.69); for (int i = 0; i < 10; i++) { near = max(near, smoothstep(2.2, 1.1, distance(over, walkers[i].xy)) * walkers[i].z * 1.2); }
+	}
 }
 // The tone curve fades whatever is bright towards white, so red awnings in the sun turned pink. Strong colours are made deeper to begin with; white, grey, yellow and skin stay as they are.
 vec3 deep(vec3 c) {
@@ -28,6 +31,7 @@ vec3 deep(vec3 c) {
 	return max(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.0 + 0.30 * s), vec3(0.0)) * (1.0 - 0.58 * s * smoothstep(0.12, 0.65, hi));
 }
 void fragment() {
+	if (near > 0.0) { float gr = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))); if (near * 0.72 > gr) { discard; } }      // washing, lamps and parasols in front of a hero
 	int kind = int(f.x + 0.5); vec3 paint = pow(COLOR.rgb, vec3(1.75)); vec3 c = paint; vec2 u = UV; float rough = 0.88; float metal = 0.0; vec3 e = vec3(0.0); float ao = 1.0; vec3 n = NORMAL; vec3 add = vec3(0.0);
 	vec3 nz = texture(noise_tex, vec2(wp.x + wp.z * 0.7, wp.y + wp.z * 0.3) / 7.0).rgb; vec3 fine = texture(noise_tex, vec2(wp.x + wp.z, wp.y - wp.z) / 1.9).rgb;
 	if (kind == 0) {      // plaster: sun-bleached, patched, stained below the sills
@@ -88,7 +92,6 @@ void fragment() {
 		float st = fract(f.y * 7.0); if (st < 0.30) { float s = step(0.5, fract(u.x * (3.0 + st * 14.0))); c = mix(c, vec3(0.95, 0.93, 0.88), s * 0.75); } else if (st < 0.42) { vec2 d = fract(u * 6.0) - 0.5; c = mix(c, vec3(0.86, 0.24, 0.22), smoothstep(0.22, 0.18, length(d)) * 0.8); }
 #endif
 		c *= 0.86 + 0.20 * sin(u.x * 24.0 + f.y * 20.0 + u.y * 2.0) * (1.0 - u.y / max(f.w, 0.1)) + 0.06; BACKLIGHT = c * 0.40; rough = 0.95;
-		if (kind == 9) { float gr = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))); if (near * 0.72 > gr) { discard; } }
 	} else if (kind == 5) {   // glazed tiles on a dome, in a pattern of two colours
 		vec2 g = vec2(u.x * 2.0, u.y * 2.6); float row = floor(g.y); g.x += 0.5 * mod(row, 2.0); vec2 id = floor(g); vec2 q = abs(fract(g) - 0.5); vec3 other = COLOR.r > 0.5 ? vec3(0.10, 0.40, 0.26) : vec3(0.94, 0.80, 0.42); c = mix(c, other, step(0.5, fract((id.x + id.y) * 0.25 + 0.1) * 1.0)); c *= 0.80 + 0.30 * hash(id); c = mix(c, vec3(0.22, 0.20, 0.17), smoothstep(0.42, 0.50, max(q.x, q.y)) * 0.7); rough = 0.16;
 	} else if (kind == 6) { e = c * mix(0.8, 2.1, dusk); c *= 0.5;

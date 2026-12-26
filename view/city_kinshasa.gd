@@ -254,6 +254,7 @@ func _dish(at: Vector3) -> void:
 
 func _parasol(p: Vector2, g: float, r: float, tall: float, a: Color, b: Color) -> void:
 	_bar(Vector3(p.x, g, p.y), Vector3(p.x + 0.04, g + tall, p.y - 0.03), 0.024, Color(0.80, 0.74, 0.64))
+	overhead = true
 	for k in 8:
 		var t0 := TAU * k / 8.0
 		var t1 := TAU * (k + 1) / 8.0
@@ -262,6 +263,7 @@ func _parasol(p: Vector2, g: float, r: float, tall: float, a: Color, b: Color) -
 		_quad(rim.call(t1, r, -0.26), rim.call(t0, r, -0.26), rim.call(t0, r * 0.5, -0.06), rim.call(t1, r * 0.5, -0.06), col, PLAIN)
 		_quad(rim.call(t1, r * 0.5, -0.06), rim.call(t0, r * 0.5, -0.06), rim.call(t0, 0.02, 0.03), rim.call(t1, 0.02, 0.03), col, PLAIN)
 		_quad(rim.call(t1, r, -0.36), rim.call(t0, r, -0.36), rim.call(t0, r, -0.26), rim.call(t1, r, -0.26), col.darkened(0.14), PLAIN)
+	overhead = false
 
 ## A parasol, a table, a stool: telephone minutes, one egg, two aspirins, a haircut by appointment.
 func _kiosk(p: Vector2, g: float) -> void:

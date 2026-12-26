@@ -730,14 +730,23 @@ func _hour(d: float) -> void:
 		if m:
 			m.set_shader_parameter("dusk", d)
 
-func follow(focus: Vector2, heroes: Array[Unit]) -> void:
+var _clear := {}                 # hero -> [last place seen, how much makes way for them, 0 to 1]
+
+## Cloth, leaves and lamps make way for heroes, and the water ripples round them, but only for those the player may see (`seen`):
+## washing that thins by itself would give away whoever hides behind it.
+func follow(focus: Vector2, heroes: Array[Unit], seen: Callable) -> void:
 	leaves.position = Vector3(focus.x - 4.0, 7.0, focus.y)
 	leaves.amount_ratio = 0.35
 	flies.position = Vector3(focus.x, 1.1, focus.y)
 	flies.amount_ratio = 0.15 + 0.85 * smoothstep(42.0, 60.0, focus.y)
 	var w := PackedVector4Array()
 	for h in heroes:
-		w.append(Vector4(h.pos.x, h.pos.y, 1.0 if h.alive else 0.0, 0.0))
+		var there: bool = h.alive and seen.call(h)
+		var c: Array = _clear.get_or_add(h.id, [h.pos, 0.0])
+		if there:
+			c[0] = h.pos
+		c[1] = move_toward(c[1], 1.0 if there else 0.0, get_process_delta_time() * 5.0)
+		w.append(Vector4(c[0].x, c[0].y, c[1], 0.0))
 	while w.size() < 10:
 		w.append(Vector4(-99, -99, 0, 0))
 	for m in plant_mats:

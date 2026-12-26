@@ -42,6 +42,10 @@ Strikes before, strikes after, ultimates after. This has to be felt, not seen: p
 
 ![Strikes](strikes.jpg)
 
+Lamps and parasols thin out over heroes (left before, right after):
+
+![In the way](in_the_way.jpg)
+
 ## 7. Iquitos
 
 The river parts round an island in the middle. Bosses: Yacumama, a river snake, and Grandfather Island, a caiman with a house on his back.

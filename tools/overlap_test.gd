@@ -29,7 +29,7 @@ func _init() -> void:
 		var b: City.Buf = c.bufs[key]
 		for i in range(0, b.i.size(), 3):
 			var k := b.i[i]
-			var kind := int(b.a[k * 4])
+			var kind := int(b.a[k * 4]) % City.OVERHEAD
 			if kind == City.LEAF:
 				continue
 			var p0 := b.v[k]
