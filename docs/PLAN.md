@@ -30,6 +30,7 @@ The user's list, worked through on its own in a loop. They let me decide looks, 
 - [x] 2. HUD: more modern, better (first round; icons follow with 4)
 - [x] 3. Every hero unique in face, hands and pose, no needless open arms. **Ciuccio and Munaciello stay exactly as they are** (look, poses, movements)
 - [x] 3b. Fifteen more heroes, **designs only** (drawing and abilities, `docs/cast/`), no models: the user decides later how they are built. Hero selection modern, easy to move through, ready for 30
+- [ ] 3c. **Build the fifteen** (user, 26 December, after the designs: "carry on with ... extra chars build"). One at a time. First Signal, the traffic robot: the only one of them a ruler can measure, so it may be built in code (CLAUDE.md, "Which way to make a model"). The other fourteen are people and animals: reference sheets first (`review/reference/<hero>/`), then the user's yes, then generator and Blender. Blender is not installed here, and a generator may cost money: both wait for the user.
 - [x] 4. Skills, items, progression reworked; ability icons modern and better
 - [x] 5. Movement that feels like steering a character: quick to answer, crisp, with weight
 - [x] 6. Iquitos (Peru), a map with its own lanes, river and shortcuts (`town=iquitos` until the map can be chosen in the menu)
