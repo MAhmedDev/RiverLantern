@@ -33,7 +33,7 @@
   const SHADE = [defs('DISABLE_LIGHTMAP DISABLE_LIGHT_DIRECTIONAL DISABLE_LIGHT_OMNI DISABLE_LIGHT_SPOT DISABLE_LIGHT_AREA DISABLE_FOG RENDER_SHADOWS')];
   const special = f => {
     const flat = f.includes('#define MODE_UNSHADED\n'), many = f.includes('#define USE_INSTANCING\n');
-    if (f.includes('#define MODE_RENDER_DEPTH\n')) return flat ? [] : SHADE;      // equal things are put together for the shadows, so always both
+    if (/#define MODE_RENDER_DEPTH\s/.test(f)) return flat ? [] : SHADE;      // equal things are put together for the shadows, so always both
     if (window.shaderUse !== 'both' && many !== (window.shaderUse === 'many')) return [];
     const face = !many && /\bm_(rim_power|leg_swing)\b/.test(f) ? FEW.map(l => defs(l + 'DISABLE_REFLECTION_PROBE DISABLE_FOG BASE_PASS APPLY_TONEMAPPING')) : [];      // the portraits
     return (!later ? FEW : flat ? [FEW[0]] : [...BAR, FEW[0]]).map(l => defs(l + (flat ? FLAT : SUN))).concat(face);
