@@ -77,7 +77,7 @@ const DB := {
 		"hp": [670, 104], "mana": [290, 40], "ad": [63, 3.3], "armor": [35, 4.4], "mr": [32, 1.9], "aspd": [0.67, 0.024],
 		"ms": 3.45, "range": 1.8, "hreg": 1.8, "mreg": 1.7,
 		"trick": "Fight from the edge of your reach: the far end of Two Back Hooves hits 40% harder.",
-		"passive": {"id": "regen", "name": "Siesta", "desc": "After 5s out of combat, regenerate 2% of maximum health per second."},
+		"passive": {"id": "regen", "name": "Siesta", "desc": "After 5s out of combat, regenerate 2% of maximum health per second. The animals in the alleys listen to him: he deals 25% more damage to them."},
 		"abilities": [
 			{"name": "Two Back Hooves", "kind": "cone", "desc": "Kick a wide arc. Physics does the rest: the far end hits 40% harder.", "range": 3.8, "angle": 120, "cast": 0.2, "cd": [6, -0.45], "mana": [30, 2], "dmg": [74, 38], "hp": 0.03, "ad": 0.7, "type": "magic", "tip": [0.58, 1.4]},
 			{"name": "Thick Skin", "kind": "buff", "desc": "Lay the ears back: absorb damage and restore health.", "cast": 0.0, "cd": [14, -1.0], "mana": [45, 0], "shield": [74, 42], "shield_hp": 0.07, "heal": [40, 25], "dur": 4.0},
@@ -161,9 +161,9 @@ const DB := {
 		"hp": [640, 100], "mana": [320, 42], "ad": [58, 3.0], "armor": [36, 4.5], "mr": [32, 1.8], "aspd": [0.62, 0.020],
 		"ms": 3.4, "range": 1.8, "hreg": 1.7, "mreg": 2.0,
 		"trick": "Stun with Flying Ladle, then Tarantella before it wears off. The dance makes the stun last longer.",
-		"passive": {"id": "aura", "name": "Good Company", "desc": "Nearby allied heroes gain 12 armor and 12 magic resist."},
+		"passive": {"id": "aura", "name": "Good Company", "desc": "Nearby allied heroes gain 9 armor and 9 magic resist."},
 		"abilities": [
-			{"name": "Flying Ladle", "kind": "line", "desc": "Hurl the soup ladle, stunning the first enemy hit.", "range": 9, "width": 0.6, "speed": 17, "cast": 0.3, "cd": [15, -1.1], "mana": [60, 3], "dmg": [80, 42], "hp": 0.03, "ap": 0.5, "type": "magic", "stun": 1.1},
+			{"name": "Flying Ladle", "kind": "line", "desc": "Hurl the soup ladle, stunning the first enemy hit.", "range": 9, "width": 0.6, "speed": 17, "cast": 0.3, "cd": [15.5, -1.1], "mana": [60, 3], "dmg": [70, 38], "hp": 0.03, "ap": 0.5, "type": "magic", "stun": 1.1},
 			{"name": "Laugh It Off", "kind": "ally", "desc": "Shield an allied hero with a very bad joke.", "range": 7.5, "cast": 0.0, "cd": [13, -0.9], "mana": [55, 3], "shield": [70, 37], "shield_hp": 0.04, "ap": 0.3, "dur": 3.0},
 			{"name": "Tarantella", "kind": "nova", "desc": "Dance and slow enemies around you. Any that are stunned take 40% more and stay stunned 0.6s longer.", "radius": 4.0, "cast": 0.2, "cd": [10, -0.7], "mana": [45, 3], "dmg": [60, 34], "hp": 0.03, "ap": 0.4, "type": "magic", "slow": [0.4, 1.5], "extend": 0.6},
 			{"name": "Curtain Call", "kind": "nova", "desc": "Beat the big drum once. Every enemy nearby is stunned.", "radius": 5.2, "delay": 0.45, "cast": 0.2, "cd": [120, -16], "mana": [100, 0], "dmg": [150, 100], "hp": 0.03, "ap": 0.6, "type": "magic", "stun": 1.35},

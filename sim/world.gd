@@ -1615,8 +1615,8 @@ func mitigation(src: Unit, dst: Unit, type: String) -> float:
 	var r := dst.armor if type == "phys" else dst.mr
 	if dst.kind == Unit.Kind.HERO:
 		for h in heroes:
-			if h.alive and h.team == dst.team and h.key == "pulcinella" and h.pos.distance_to(dst.pos) < 7.0:
-				r += 12.0
+			if h.alive and h.team == dst.team and h.passive() == "aura" and h.pos.distance_to(dst.pos) < 7.0:
+				r += 9.0
 				break
 	if src != null:
 		r *= 1.0 - (src.apen if type == "phys" else src.mpen)
@@ -1634,7 +1634,7 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 			if src.passive() == "execute" and dst.hp_frac() < 0.45:
 				amount *= 1.14
 			if dst.kind == Unit.Kind.MONSTER and src.role == "alleys" and not info.has("smite"):
-				amount *= 1.35
+				amount *= 1.7 if src.passive() == "regen" else 1.35      # animals listen to a donkey
 			if structure and not _minions_near(src.team, dst.pos, TOWER_RANGE + 1.0):
 				amount *= 0.35
 		elif src.kind == Unit.Kind.MINION:
