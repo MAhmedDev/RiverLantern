@@ -66,10 +66,13 @@ func _home(u: Unit) -> void:
 ## Everybody to level `n`: abilities learnt in the usual order, the toppings are for the player to choose.
 func raise(n: int) -> void:
 	level = n
+	world.emit({"t": "level", "u": me})
 	for u: Unit in [me, friend] + rivals:
 		_raise(u, n)
 
 func _raise(u: Unit, n: int) -> void:
+	var quiet := world.record_events         # nobody wants to hear seventeen levels at once
+	world.record_events = false
 	u.level = 1
 	u.xp = 0.0
 	u.points = 1
@@ -96,6 +99,7 @@ func _raise(u: Unit, n: int) -> void:
 	u.hp = u.max_hp
 	u.mana = u.max_mana
 	u.cd.assign([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	world.record_events = quiet
 
 ## Another hero in the same place, with the same level.
 func swap(key: String) -> Unit:
