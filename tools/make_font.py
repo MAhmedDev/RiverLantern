@@ -18,7 +18,7 @@ G = {
  "zero": (.66, ["0,0,.34 0,1,.34 1,1,.34 1,0,.34 z"]), "one": (.40, ["-.1,.74 1,1.06", "1,1 1,0"]), "two": (.64, ["0,.72 0,1,.28 1,1,.28 1,.54,.20 0,0 1,0"]), "three": (.64, ["0,1 .97,1,.24 .97,.52,.24 .3,.52", ".3,.52 1,.52,.25 1,0,.25 0,0"]),
  "four": (.70, [".74,0 .74,1", ".72,.93 0,.27 1,.27"]), "five": (.64, ["1,1 0,1 0,.58 1,.58,.28 1,0,.28 0,0"]), "six": (.65, [".95,1 0,1,.32 0,0,.30 1,0,.30 1,.56,.28 0,.56"]), "seven": (.62, ["0,1 1,1 .30,-.02"]),
  "eight": (.66, [".04,.53,.24 .04,1,.24 .96,1,.24 .96,.53,.24 z", "0,.53,.26 1,.53,.26 1,0,.26 0,0,.26 z"]), "nine": (.65, [".05,0 1,0,.32 1,1,.30 0,1,.30 0,.44,.28 1,.44"]),
- "period": (.205, [".0,.0 .0,.06"]), "colon": (.205, ["0,0 0,.02", "0,.60 0,.86"]), "exclam": (.205, ["0,0 0,.02", "0,.36 0,1"]), "question": (.60, ["0,.74 0,1,.28 1,1,.28 1,.52,.2 .5,.40 .5,.30", ".5,0 .5,.02"]), "hyphen": (.44, ["0,.42 1,.42"]), "plus": (.60, ["0,.45 1,.45", ".5,.12 .5,.78"]),
+ "period": (.205, [".0,.0 .0,.06"]), "colon": (.205, ["0,0 0,.10", "0,.45 0,.68"]), "exclam": (.205, ["0,0 0,.10", "0,.40 0,1"]), "question": (.60, ["0,.74 0,1,.28 1,1,.28 1,.52,.2 .5,.40 .5,.30", ".5,0 .5,.02"]), "hyphen": (.44, ["0,.42 1,.42"]), "plus": (.60, ["0,.45 1,.45", ".5,.12 .5,.78"]),
  "slash": (.52, ["0,0 1,1"]), "parenleft": (.40, ["1,1.06 0,.94,.3 0,.06,.3 1,-.06"]), "parenright": (.40, ["0,1.06 1,.94,.3 1,.06,.3 0,-.06"]), "percent": (.98, [".05,0 .95,1"])}
 COMMA = Polygon([(0, .205), (.205, .205), (.205, .03), (.10, -.17), (-.03, -.17), (.0, 0)]); QUOTE = Polygon([(0, 1), (.19, 1), (.15, .66), (.04, .66)])
 def corner(p, q, r, rad):
@@ -56,7 +56,7 @@ for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         H, w = (SH, SW) if low else (1, WGT); s, W = draw(c, H, w); n = c.lower() + "sc" if low else c; add(n, s, W, ord(c.lower() if low else c))
         for a in ACC.get(c, ""): add(WHICH[a] + n, unary_union([s, marks[WHICH[a]](W / 2, H, w)]), W, ord(a.lower() if low else a))
 for i, n in enumerate("zero one two three four five six seven eight nine".split()): s, W = draw(n, 1, WGT); from shapely.affinity import translate; add(n, translate(s, (.67 - W) / 2), .67, 48 + i, .035)
-for n, ch in (("period", "."), ("colon", ":"), ("exclam", "!"), ("question", "?"), ("hyphen", "-"), ("plus", "+"), ("slash", "/"), ("parenleft", "("), ("parenright", ")")): s, W = draw(n, 1, WGT if n not in ("hyphen", "plus") else .17); add(n, s, W, ord(ch))
+for n, ch in (("period", "."), ("colon", ":"), ("exclam", "!"), ("question", "?"), ("hyphen", "-"), ("plus", "+"), ("slash", "/"), ("parenleft", "("), ("parenright", ")")): s, W = draw(n, 1, WGT if n not in ("hyphen", "plus") else .17); add(n, s, W, ord(ch), .085 if n in ("colon", "exclam") else .045)
 add("percent", PCT(1, WGT), .98, ord("%")); add("comma", COMMA, .205, ord(",")); add("quotesingle", QUOTE, .19, ord("'")); add("quoteright", QUOTE, .19, 0x2019)
 glyphs[".notdef"] = TTGlyphPen(None).glyph(); adv[".notdef"] = (400, 0); glyphs["space"] = TTGlyphPen(None).glyph(); adv["space"] = (210, 0); cmap[32] = "space"; cmap[0xA0] = "space"
 order = [".notdef", "space"] + [g for g in glyphs if g not in (".notdef", "space")]; fb = FontBuilder(EM, isTTF=True); fb.setupGlyphOrder(order); fb.setupCharacterMap(cmap); fb.setupGlyf(glyphs)
