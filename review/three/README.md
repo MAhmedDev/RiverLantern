@@ -52,6 +52,10 @@ And impacts are a drawn bang instead of a soft ring:
 
 ![Impacts](bang.jpg)
 
+Cuts are one swing of a brush instead of a smooth wedge (above before, below after):
+
+![Cuts](swing.jpg)
+
 Lamps and parasols thin out over heroes (left before, right after):
 
 ![In the way](in_the_way.jpg)

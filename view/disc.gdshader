@@ -45,8 +45,12 @@ void fragment() {
 		vec3 fire = mix(vec3(0.55, 0.05, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.25, 0.6, v)); fire = mix(fire, vec3(1.0, 0.70, 0.22), smoothstep(0.66, 0.92, v)); c = mix(fire * vec3(1.0, 0.72, 0.60), IN(color.rgb) * 1.5, rim * 0.85);
 		al = clamp(0.42 + hot * 0.36 + tongue * 0.30 + rim * 0.8, 0.0, 0.94);
 	} else if (style < 3.5) {
-		float sweep = mix(-wedge * 0.5, wedge * 0.5, clamp((1.0 - life) * 1.7, 0.0, 1.0)); float lag = sweep - a; float arc = smoothstep(0.0, 0.05, lag) * exp(-max(lag, 0.0) * 2.6);
-		float band = smoothstep(0.25, 0.92, r) * (0.55 + 0.9 * n2); al = clamp(arc * band * 1.35 + rim * arc, 0.0, 1.0); c = mix(c * 1.6, vec3(1.7), arc * arc * smoothstep(0.7, 1.0, r) * 0.8);
+		// One swing of a broad brush: bristles along the swing, each with a tail of its own length, a hard front, and the reach drawn round the outside.
+		float sweep = mix(-wedge * 0.5, wedge * 0.5, clamp((1.0 - life) * 1.7, 0.0, 1.0)); float lag = sweep - a; float m = r * radius;
+		float b1 = texture(noise_tex, vec2(m * 0.21, a * 0.035 + 0.3)).r; float b2 = texture(noise_tex, vec2(m * 0.55 + 0.4, a * 0.05)).g; float b = smoothstep(0.30, 0.70, b1 * 0.55 + b2 * 0.45);
+		float tail = wedge * (0.12 + 1.0 * b) * smoothstep(0.16, 0.60, r); float on = smoothstep(0.0, 0.03, lag) * (1.0 - smoothstep(tail * 0.80, tail + 0.02, lag));
+		float front = on * (1.0 - smoothstep(0.05, 0.05 + 0.22 * b, lag)); float reach = stroke(m - radius + 0.10, 0.10, fwidth(m)) * smoothstep(0.0, 0.03, lag);
+		al = clamp(on * (0.50 + 0.38 * b) + front * 0.4 + reach * 0.85, 0.0, 0.96); c = mix(c * (0.92 + 0.30 * b), c * 0.6 + vec3(0.85, 0.78, 0.62), max(front * 0.75, reach * 0.35));
 	} else {
 		// A drawn bang: hard on the outside, torn into strokes of different length on the inside. Sampled on a circle, so that it has no seam.
 		vec2 on = vec2(cos(a), sin(a)); float t1 = texture(noise_tex, on * 0.85 + 0.2).r; float t2 = texture(noise_tex, on * 1.25 + 0.6).g; float torn = smoothstep(0.28, 0.72, t1 * 0.45 + t2 * 0.55);
