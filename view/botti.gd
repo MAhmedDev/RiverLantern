@@ -12,7 +12,7 @@ var midnight := 600.0           # match time
 func _ready() -> void:
 	var city := game.scenery.city
 	for p: Vector2 in city.corners + city.tables:
-		if p.x > 2.0 and p.y > 2.0 and p.x < GameMap.W - 2.0 and p.y < 95.0 and not game.world.map.walkable(p):
+		if p.x > 2.0 and p.y > 2.0 and p.x < GameMap.W - 2.0 and p.y < 95.0 and not game.world.map.on_street(p):
 			places.append(Vector3(p.x, 0.5, p.y))
 	for f: Array in city.fronts:                 # the roof a little behind the front
 		var foot: Vector2 = f[0]

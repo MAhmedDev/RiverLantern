@@ -29,7 +29,7 @@ echo "took $SECONDS s"
 bad=0
 grep -hE '^FAIL' "$out/controls.log" && bad=1
 echo "controls: $(grep -c '^PASS' "$out/controls.log") pass, $(grep -c '^FAIL' "$out/controls.log") fail"
-[ "$(grep -c '^PASS' "$out/controls.log")" -ge "${CONTROLS:-21}" ] || { bad=1; echo "some control checks did not run"; }
+[ "$(grep -c '^PASS' "$out/controls.log")" -ge "${CONTROLS:-44}" ] || { bad=1; echo "some control checks did not run"; }
 grep -hE '^(MATCH|PROBLEM)' "$out"/match_*.log "$out/wild.log" "$out/view.log"
 grep -hP '^PROBLEM (?!none)' "$out"/match_*.log "$out/wild.log" "$out/view.log" > /dev/null && bad=1
 [ "$(cat "$out"/match_*.log | grep -c '^MATCH')" = 6 ] || { bad=1; echo "a match did not finish"; }

@@ -13,6 +13,8 @@ const GREENS := [Color(0.20, 0.42, 0.12), Color(0.28, 0.50, 0.16), Color(0.15, 0
 func _init() -> void:
 	super()
 	park = [0.95, 0.42]
+	spread = Vector3(0.05, 0.175, 0.46)
+	bed = [WOOD.lightened(0.10), GREENS[0], GREENS[1], GREENS[2]]       # planks round it, against the rain
 	cloths = HAMMOCK                          # the hiding places: hammocks for sale, hung up in rows
 
 func _house(r: Rect2, low: float) -> void:
@@ -157,6 +159,7 @@ func _mansion(c: Vector2, half: Vector2, low: float) -> void:
 func _thicket(r: Rect2, low: float) -> void:
 	var c := r.get_center()
 	_open(c)
+	_fence(r)
 	var area := r.size.x * r.size.y
 	var far := c.y < -9.0 or c.x < -9.0 or c.x > GameMap.W + 9.0
 	_detail(not far)

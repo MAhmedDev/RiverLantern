@@ -18,7 +18,7 @@
 | Marinara | tomato red-orange, brick, garlic white |
 | The city | ochre, terracotta, faded pink, cream; shutters in green, brown and sea blue; pantiles |
 | Streets | dark warm grey, so everybody stands out on them |
-| Yards | terracotta herringbone behind a pale kerb: you cannot walk here |
+| Pavement | terracotta herringbone behind a pale kerb, to walk on like the street |
 | Water | turquoise near the quay, ink blue further out |
 | Light nobody owns | warm lamp yellow |
 
@@ -34,7 +34,7 @@ Characters are brighter than the street they stand on. Paving stays between 20 a
 - Every hero is recognised by their outline alone: a toque, a rolling pin, a scooter helmet, a fan, a hair bun, a football, a white hat.
 - Houses are lower the closer they stand to the street north of them, so a roof never hides a fight. `City.SEE` in `view/city.gd` is that rule.
 - Warnings on the ground are drawn in chalk (`view/chalk.gdshaderinc`): a rough double line exactly at the edge, hatching that fills up until it lands, a darker tone underneath for contrast. No glow, no dials, no glass.
-- Blocked ground is a kerb higher than the street. Walkable ground is flat. No exceptions but the bridges.
+- What stops you can be seen: a house, a garden behind a low wall, a stall, water. Never an empty bit of paving.
 
 ## Ability effects
 

@@ -64,11 +64,15 @@ func shade(seen: PackedFloat32Array) -> void:
 func modal() -> bool:
 	return menu_open or shop_open
 
+var talking := false            # the list of what one can ask of the team is open
+
 func toggle_shop() -> void:
 	shop_open = not shop_open
 
 func escape() -> void:
-	if shop_open:
+	if talking:
+		talking = false
+	elif shop_open:
 		shop_open = false
 	elif result < 0:
 		menu_open = not menu_open
@@ -309,7 +313,7 @@ func _draw() -> void:
 			var f := 1.0 - (game.me.recall_end - game.world.t) / World.RECALL_TIME
 			var r := Rect2(page.x * 0.5 - 130, page.y - (190.0 if game.me.picks <= 0 else 166.0 + 150.0 / unit), 260, 12)
 			bar(r, f, Color(0.95, 0.80, 0.45))
-			txt(r.position + Vector2(130, -6), "Returning home", 14, PAPER, 1)
+			txt(r.position + Vector2(130, -6), "Going home", 14, PAPER, 1)
 	_minimap()
 	unshrink()
 	map_rect = Rect2(map_rect.position * scale_of(), map_rect.size * scale_of())
@@ -345,6 +349,7 @@ func _draw() -> void:
 	game.cost["hud"] = lerpf(game.cost.get("hud", 0.0), Time.get_ticks_usec() - t0, 0.05)
 
 ## Who plays whom tonight, while the camera comes down: one row for each place in the team. A click or a key puts it away.
+
 func _tonight() -> void:
 	var p := 1.0 - game.intro
 	var a := clampf(minf(p * 7.0, (1.0 - p) * 7.0), 0.0, 1.0)
@@ -509,6 +514,16 @@ func _feed() -> void:
 
 func _chat() -> void:
 	var y := size.y - 170.0
+	if game.me and result < 0 and not modal():
+		if talking:
+			var n := TeamBrain.ORDERS.size()
+			var r := Rect2(12, y - 12 - n * 32.0, 232, n * 32.0 + 12.0)
+			panel(r, Color(0.04, 0.07, 0.17, 0.95))
+			for i in n:
+				button(Rect2(r.position + Vector2(7, 7 + i * 32), Vector2(218, 28)), "%d   %s" % [i + 1, TeamBrain.ORDERS[i]], game.ask.bind(i), false, 14)
+			y = r.position.y - 12.0
+		else:
+			txt(Vector2(14, y + 24), "Enter: ask your team", 13, Color(PAPER, 0.75))
 	for i in range(chat_lines.size() - 1, -1, -1):
 		var l := chat_lines[i]
 		var a := clampf(9.0 - l.t, 0, 1)
@@ -868,6 +883,8 @@ func _board() -> void:
 	var r := Rect2(roundf(size.x * 0.5 - BOARD_W * 0.5), roundf(maxf(150.0, size.y * 0.5 - 310.0)) + (14.0 if result >= 0 else 0.0), BOARD_W, tall)
 	var c := r.get_center().x
 	panel(r, Color(0.06, 0.06, 0.1, 0.96))
+	awning(r)
+	r.position.y += 24.0
 	if result >= 0:
 		txt(Vector2(c, r.position.y - 40), _verdict(), 58, _verdict_hue(), 1, serif, 10)
 	for team in 2:
@@ -1049,6 +1066,8 @@ func _shop() -> void:
 		if ir.has_point(mouse()):
 			tip = {"title": Items.DB[id].name, "body": Items.describe(id) + "\nRight-click to sell", "pos": Vector2(76 + SHOP_W + 175, ir.position.y), "right": "sell %d" % int(Items.DB[id].cost * 0.7)}
 		hot(ir, _pick.bind(id), _sell.bind(i))
+	if can:
+		button(Rect2(r.position.x + 330, foot + 14, 104, 30), "Undo (Z)", undo, false, 14, game.world.can_undo(u))
 	txt(Vector2(left.end.x - 22, foot + 25), "%d gold" % int(u.gold), 19, GOLD, 2)
 	txt(Vector2(left.end.x - 22, foot + 43), "Right-click an item to buy", 11, DIM, 2)
 
@@ -1366,6 +1385,13 @@ func _buy(id: String) -> void:
 func _sell(i: int) -> void:
 	if game.world.sell(game.me, i):
 		game.sfx.play("gold")
+
+func undo() -> void:
+	if game.world.undo(game.me):
+		shop_pick = ""
+		game.sfx.play("gold")
+	elif shop_open:
+		note("Nothing to undo", Color(1, 0.75, 0.6), 1.0)
 
 func _menu() -> void:
 	SettingsPage.draw(self, game.get_parent(), escape, self)

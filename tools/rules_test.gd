@@ -32,6 +32,10 @@ func _init() -> void:
 	_bargain()
 	_toppings()
 	_last_resort()
+	_undo()
+	_pavement()
+	_rested()
+	_orders()
 	for n in 3:                                      # the first, second and third hero of every place
 		_dash(n)
 	quit(bad)
@@ -126,6 +130,84 @@ func _last_resort() -> void:
 	w.heal(v, v, 100.0, true)
 	ok("garlic breath makes healing a third weaker", absf((v.hp - 200.0) / whole - 0.65) < 0.02, "%.0f instead of %.0f" % [v.hp - 200.0, whole])
 	w.dispose()
+## What was bought or sold by mistake can be taken back in full, until the hero leaves home.
+func _undo() -> void:
+	var w := world()
+	var u := w.heroes[0]
+	w.step()
+	u.gold = 3000.0
+	u.items.assign(["boots"])
+	var cheap: String = Items.DB.keys().filter(func(k: String) -> bool: return not Items.DB[k].has("from") and Items.DB[k].cost < 900 and k != "boots" and not Items.DB[k].has("starter"))[0]
+	w.buy(u, cheap)
+	var less := u.gold
+	w.sell(u, 0)
+	ok("undo gives a sale back", w.undo(u) and u.items == ["boots", cheap] and is_equal_approx(u.gold, less))
+	ok("undo gives a purchase back in full", w.undo(u) and u.items == ["boots"] and is_equal_approx(u.gold, 3000.0) and not w.undo(u))
+	w.buy(u, cheap)
+	u.pos = w.map.fountain[u.team] + (w.map.core[0] - w.map.fountain[0]).normalized() * 20.0 * (1.0 if u.team == 0 else -1.0)
+	w.step()
+	u.pos = w.map.fountain[u.team]
+	w.step()
+	ok("no undo after leaving home", not w.undo(u) and u.items.has(cheap))
+
+## The pavement is for walking on, the same on both halves, and never leads through a block into another street.
+func _pavement() -> void:
+	var m := GameMap.new()
+	var open := 0
+	var odd := 0
+	for y in GameMap.H:
+		for x in GameMap.W:
+			var i := y * GameMap.W + x
+			open += int(m.walk[i] == 1 and m.street[i] == 0)
+			odd += int(m.walk[i] != m.walk[y * GameMap.W + GameMap.W - 1 - x])
+	ok("one can walk on the pavement, alike on both halves", open > 900 and odd == 0, "%d m2, %d uneven" % [open, odd])
+
+## Whoever comes from home walks faster, until the first blow.
+func _rested() -> void:
+	var w := world()
+	var u := w.heroes[0]
+	var foe: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team != u.team)[0]
+	w.t = 100.0
+	w.step()
+	u.pos = w.map.core[u.team]
+	w.step()
+	var quick := u.ms_now
+	w.damage(foe, u, 10.0, "phys", {})
+	w.step()
+	ok("quick feet from home, until the first blow", quick > u.ms * 1.7 and u.ms_now < u.ms * 1.05, "%.2f then %.2f" % [quick, u.ms_now])
+
+## The team does what the player asks, answers, and says no when it would only lose.
+func _orders() -> void:
+	var w := Match.setup(GameMap.new(), 5, ["hard", "hard"])
+	while w.t < 200.0:
+		w.step()
+	var b: TeamBrain = w.brains[0]
+	var me: Unit = b.bots[2].me
+	b.bots.remove_at(2)                              # that one is played by us
+	var said := []
+	b.ask(0, me)
+	for i in 75:
+		w.step()
+		for e in w.events:
+			if e.t == "say" and e.team == 0:
+				said.append(e.text)
+		w.events.clear()
+	ok("group with me: they come and say so", b.bots.any(func(x: Bot) -> bool: return x.job.type == "rally") and not said.is_empty(), str(said))
+	var down := 0
+	for h in w.heroes:                               # three of theirs are out of it: now is the time
+		if h.team == 1 and down < 3:
+			h.alive = false
+			h.respawn_at = w.t + 60.0
+			down += 1
+	b.ask(2, me)
+	for i in 45:
+		w.step()
+	ok("push: the team plan is the one asked for", b.plan.get("asked", false) and b.plan.type == "siege" and b.bots.any(func(x: Bot) -> bool: return x.job.get("push", false)), str(b.plan.type))
+	for h in w.heroes:
+		if h.team == 0:
+			h.hp = h.max_hp * 0.1
+	b.ask(1, me)
+	ok("no big monster when it is not there or cannot be won", b.order.is_empty() and not b.replies.is_empty(), b.replies[0].text)
 
 ## The slipper is for those who work the alleys, hits animals and never heroes, and an animal comes back stronger and pays guests less.
 func _hunt() -> void:

@@ -106,7 +106,7 @@ static func spot(map: GameMap, p: Vector2, r: float) -> Vector2:
 			var ok := true
 			for i in 13:
 				var e := q + (Vector2.from_angle(TAU * i / 12.0) * r if i < 12 else Vector2.ZERO)
-				if e.x >= 0 and e.y >= 0 and e.x < GameMap.W and e.y < GameMap.H and map.walkable(e):
+				if e.x >= 0 and e.y >= 0 and e.x < GameMap.W and e.y < GameMap.H and map.on_street(e):
 					ok = false
 					break
 			if ok and q.distance_to(p) < bd:
@@ -154,8 +154,10 @@ func build(ground: Callable) -> void:
 			var d := b - a
 			put("wall%d" % team, (a + b) * 0.5, 0.0, 90.0 - rad_to_deg(d.angle()), Vector3(1, 1, d.length() / 3.2), like("side%d" % team))
 
-func _process(_dt: float) -> void:
-	var t := Time.get_ticks_msec() * 0.001
+var clock := 0.0
+func _process(dt: float) -> void:
+	clock += dt
+	var t := clock
 	for i in bobbing.size():
 		bobbing[i].position.y = -1.36 + 0.05 * sin(t * 1.1 + i * 2.0)
 		bobbing[i].rotation.x = 0.035 * sin(t * 0.9 + i * 1.3)

@@ -82,7 +82,7 @@ static func _sound(main: Node, _hud: Hud) -> Array:
 
 static func _controls(ui: Ui, r: Rect2) -> void:
 	var keys := [["Right click", "move or attack"], ["Q  W  E  R", "abilities"], [TabGuard.learn + " + Q W E R", "learn an ability"], ["D", "shortcut"], ["F", "espresso, or the slipper"], ["1  2  3", "choose a topping"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"],
-		["B", "go home"], ["P", "shop"], ["Tab", "scores"], ["T", "buy from the coat, throw a brick"], ["G or Alt + click", "call allies to a spot"], ["1  2  3  4", "speak with your hands"], ["Space", "center on yourself"], ["Y", "lock or free the camera"], ["Mouse wheel", "zoom"]]
+		["B", "go home"], ["P", "shop"], ["Z", "undo a purchase"], ["Enter", "ask your team"], ["Tab", "scores"], ["T", "buy from the coat, throw a brick"], ["G or Alt + click", "call allies to a spot"], ["1  2  3  4", "speak with your hands"], ["Space", "center on yourself"], ["Y", "lock or free the camera"], ["Mouse wheel", "zoom"]]
 	for i in keys.size():
 		@warning_ignore("integer_division")
 		var p := r.position + Vector2(36 + (i / 9) * 354.0, 142 + (i % 9) * 38.0)

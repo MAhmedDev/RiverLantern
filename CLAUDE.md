@@ -14,7 +14,10 @@ rules that do not change from task to task. **When the user corrects something, 
 - Loading screen: the parallax is a slow, steady glide (one way across in 20 s). Nothing in it follows the mouse.
 - Report what is still wrong. No praise, no score from whoever built it.
 - Several sessions may be open. If someone else is working in this folder, use your own branch and worktree.
+- Whatever one rides is entered with one right-click and steered with the usual move click, no rules to read first (user, about the boats). Test clicks with a button held for 0.25 s, as a hand does: the old boat dropped every real click.
 - Players know League of Legends: keep its keys and habits, and do not label on the screen what they already know ("Home B", user). Every key is listed under Settings, Controls.
+
+- Never stop a player at something they cannot see. Pavement is walked on; only houses, gardens, stalls and water block the way.
 
 ## How a piece of work goes
 
@@ -26,7 +29,8 @@ rules that do not change from task to task. **When the user corrects something, 
 - A second version starts from three lists: **push** (what should be stronger), **kill** (what goes), **leave alone** (what must not
   change). If the user gives loose notes, sort them into these lists and show the lists first.
 - Old and new side by side, same camera, same moment. Where the old one wins, that part comes back.
-- Small, quick previews while working. Full quality only at the end.
+- Small, quick previews while working (moving pictures at 480p, only the shots that changed). Full quality only at the end.
+- The trailer shows the city, the map and real play, nothing else, under 30 s at 60 pictures a second. No animals or side stories (user: the gull was a distraction).
 - Names, jokes and headlines the user has not given: write [TEXT] and ask. Everything visible is our own work or something the user supplied or approved.
 
 ## Working with several agents

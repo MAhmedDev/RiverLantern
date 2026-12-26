@@ -2,7 +2,7 @@ class_name Warmup
 ## Only in a browser: loads what a match draws with while the title is on the screen, one shader at a time. The page translates them in the
 ## background on the other cores (tools/web_head.js), so that the first match does not stand still for half a minute.
 ## A shader that is missing here does no harm: it is translated when it is first drawn, and the match waits for it.
-const ONE_BY_ONE := ["terrain", "landmark", "water", "falls", "paving", "tracks", "den", "disc", "marker", "seen", "through", "bolt", "beam", "tell", "brush", "thread", "wisp"]
+const ONE_BY_ONE := ["terrain", "landmark", "water", "falls", "paving", "tracks", "den", "disc", "marker", "seen", "through", "bolt", "beam", "tell", "brush", "thread", "wisp", "fire", "homeward"]
 const IN_SWARMS := ["leaf", "stone", "pigeon", "halo", "lantern", "lantern_glow", "petals", "fireflies", "rain"]
 const BOTH := ["city", "umbrella"]
 static var _kept: Array[Material] = []

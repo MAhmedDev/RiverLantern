@@ -357,6 +357,25 @@ func _run() -> void:
 	w.recalc(me)
 	await wait(0.2)
 	await _boat(g, me, w)
+	# Orders to the team: Enter opens the list, a number picks
+	await key(KEY_ENTER)
+	var opened: bool = g.hud.talking
+	await key(KEY_1)
+	check("Enter and 1 ask the team to group", opened and not g.hud.talking and (w.brains[0] as TeamBrain).order.get("type", "") == "follow")
+	# Undo in the shop
+	kept = [me.pos, me.gold, me.items.duplicate()]
+	me.pos = w.map.fountain[me.team]
+	await wait(0.1)
+	me.gold = 3000.0
+	me.items.clear()
+	w.buy(me, "boots")
+	await key(KEY_Z)
+	check("Z takes back a purchase", me.items.is_empty() and me.gold >= 3000.0)
+	me.pos = kept[0]
+	me.gold = kept[1]
+	me.items.assign(kept[2])
+	w.recalc(me)
+	await wait(0.2)
 	# Rally allies
 	await mouse(g.screen_of(me.pos + Vector2(-2, 0)))
 	await key(KEY_G)
@@ -405,6 +424,7 @@ func _run() -> void:
 		g.focus = Vector2(40, 50)
 		await mouse(hud.map_rect.position + hud.map_rect.size * Vector2(0.75, 0.5), 1)
 		var there := g.focus.distance_to(Vector2(GameMap.W * 0.75, GameMap.H * 0.5)) < 2.0
+		me.gold = floorf(me.gold) + 0.01       # so that the words on the button stay the same while we look for it
 		await _press(hud, "%d gold" % int(me.gold))
 		check("small map and shop button at %d%%" % z, there and hud.shop_open, "camera at %s, shop %s" % [g.focus, hud.shop_open])
 		hud.shop_open = false

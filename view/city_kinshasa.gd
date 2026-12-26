@@ -12,6 +12,8 @@ const SHADE := [Color(0.90, 0.24, 0.16), Color(0.98, 0.74, 0.16), Color(0.14, 0.
 func _init() -> void:
 	super()
 	park = [1.08, 0.44]
+	spread = Vector3(0.055, 0.202, 0.38)
+	bed = [Color(0.62, 0.45, 0.33), GREENS[0], GREENS[1], GREENS[2]]
 	cloths = WAX                              # the hiding places: printed cotton, six metres to the length
 
 func _house(r: Rect2, low: float) -> void:
@@ -149,6 +151,7 @@ func _flats(c: Vector2, half: Vector2, low: float) -> void:
 func _garden(r: Rect2, low: float) -> void:
 	var c := r.get_center()
 	_open(c)
+	_fence(r)
 	var small_plot := minf(r.size.x, r.size.y) < 2.4
 	_detail(true)
 	if r.size.x > 2.4 and rng.randf() < 0.55:        # cassava

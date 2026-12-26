@@ -62,7 +62,7 @@ func _walk(team: int, every: int, town: String) -> void:
 		var from := u.pos
 		w.cmd_move(u, goal)
 		w.step()
-		var due := map.toil(from, u.path) / maxf(0.1, u.ms_now)
+		var due := map.toil(from, u.path) / maxf(0.1, minf(u.ms_now, u.ms))      # not the quick feet from home, which wear off
 		var best := INF
 		var idle := 0.0
 		var t0 := w.t
@@ -70,7 +70,7 @@ func _walk(team: int, every: int, town: String) -> void:
 		while u.path_i < u.path.size() and w.t - t0 < due * 2.0 + 5.0:
 			var was := u.pos
 			w.step()
-			u.hp = u.max_hp                            # ovens still throw things
+			u.hp = 100000.0                            # ovens still throw things, harder with every hit
 			w.events.clear()
 			metres += was.distance_to(u.pos)
 			var left := map.toil(u.pos, u.path.slice(u.path_i))

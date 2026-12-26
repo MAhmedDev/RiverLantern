@@ -2,7 +2,7 @@
 
 A single-player, offline 5v5 lane battle for Linux, inspired by the genre League of Legends made famous. Two pizzerias share one Naples, and neither thinks there is room. Put out the other side's Great Oven before they put out yours. The heroes, map, art, sound and rules text are original. Fifteen heroes, three for each place in the team, from a pizzaiolo with his oven on his back to a removal man who has not yet found the right address. Nine bots play with and against you under your rules: same gold, same damage, same fog of war.
 
-(The game was called RiverLantern and then Spaccaforno before; the repository still has the first name.)
+(The game was called RiverLantern and then Spaccaforno before.)
 
 ## Set up
 
@@ -27,9 +27,11 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 | Q W E R | Abilities |
 | Ctrl + Q W E R | Learn an ability (in a browser Shift does it too: Ctrl + W closes tabs) |
 | D / F | Shortcut (a short jump) / Espresso, or the Slipper against animals if you play the alleys |
-| B / P / Tab | Recall / shop / scoreboard |
+| B / P / Tab | Go home / shop / scoreboard |
+| Z | Take back the last thing you bought or sold, until you leave home |
 | T | Buy from the man with the coat, or throw his brick |
 | G, or Alt + left click | Call your team to a place |
+| Enter | Ask your team: group, take the big monster, push, defend, fall back |
 | 1 2 3 4 | Speak with your hands: what do you want, perfect, against bad luck, come here. While topping cards lie on the table, 1 to 3 choose one |
 | Space / Y | Centre on your hero / lock or free the camera |
 | Mouse wheel | Zoom |
@@ -67,6 +69,7 @@ If it hangs or stutters: http://localhost:8060/diag.html?cold=1 is the same game
   (75 gold each), 52 the mother (health and mana for all), 90 the fear (the other side's kitchen hands do little harm for a minute).
 - **Deliveries.** Every two and a half minutes, from 4:45, a man in a rowing boat on the channel orders a pizza. Pass your own Great Oven while he waits and
   you carry a hot one. The first side to bring it to him gets a tip (110 gold for whoever ran, 30 for the others). Fall on the way and whoever beat you eats it.
+- **Water taxis.** Two yellow boats wait at the middle bridge, one for the northern half of the channel and one for the southern. Right-click one to get in. From then on your usual move clicks steer it: on the water it goes where you click, and a click on land takes you to the best bank, lets you out and walks you on. It is more than twice as fast as walking, slower for a second after you are hit, and a knock throws you into the water. Abilities and blows work on board.
 - **Washing lines.** Stand among the sheets and nobody outside them sees you, unless they come very close.
 - **Parthenope** sings in the harbour from minute 5; winning her over makes your side stronger for good. **The Mountain** wakes at minute 13; beat it and your side hits harder for two and a half minutes.
 - **Tomorrow's paper.** When an oven has gone cold, *The Evening Crust* prints a front page about your match: a headline, a photograph, three short stories and how the evening went.
@@ -151,3 +154,7 @@ The usage is at the top of each file.
     tools/export.sh
 
 Makes `build/RiverRivals-linux.tar.gz`, which runs without Godot. It needs Godot's export templates for the same version.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Music, sounds and some of the pictures were generated from our own descriptions. The headline font is Noto Serif, under the SIL Open Font License (`art/fonts/OFL.txt`). Builds also carry the notices of Godot Engine and its libraries.

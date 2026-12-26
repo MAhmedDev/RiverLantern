@@ -3,6 +3,9 @@ class_name Hints extends RefCounted
 ## What has been read is remembered in the player's settings ("seen"); the pause menu can turn hints off or start them again.
 const TEXT := {
 	"start": ["Two pizzerias, one city", "Put out their ovens from the outside in, then the Great Oven. Kitchen hands walk each street: go with them and let them take the heat."],
+	"eye": ["Can they see you?", "The eye beside your health tells you. Open and red: the other side sees you, and will come for you. Closed: you are hidden. Houses and washing hide you."],
+	"fresh": ["Rested", "Fresh from home you walk much faster, until the first blow. Go home early rather than late."],
+	"team": ["Talk to your team", "Enter opens a list: group with me, take a big monster, push, defend, fall back. G calls them to a spot. They answer."],
 	"points": ["Learn something", "You have an ability point. Ctrl and Q, W, E or R spends it."],
 	"topping": ["Something on top?", "At levels 4, 8 and 12 you choose a topping for one of your abilities: click a card above your abilities, or press 1, 2 or 3. It stays on for the whole match."],
 	"tower": ["Hot ovens", "An oven burns kitchen hands first. Walk up without them, or hit an enemy hero beside it, and it burns you."],
@@ -62,6 +65,9 @@ func tick(dt: float) -> void:
 	for h in w.heroes:
 		if h.team != u.team and h.alive and h.pos.distance_squared_to(u.pos) < 144.0 and game.views.has(h.id) and game.views[h.id].visible and game.views[h.id].has_up.visible:
 			tell("up")
+	if w.t > 40.0 and not w.sees(1 - u.team, u) and u.pos.distance_to(w.map.fountain[u.team]) > 25.0: tell("eye")
+	if w.t > 150.0: tell("team")
+	if w.t > 60.0 and w.t < u.fresh_until and w.in_fountain(u): tell("fresh")
 	if w.map.reed_at(u.pos) > 0: tell("washing")
 	for s in w.structures:
 		if s.alive and s.team != u.team and s.pos.distance_to(u.pos) < 12.0: tell("tower")

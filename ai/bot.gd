@@ -48,6 +48,11 @@ var strafe := 1.0
 var tech := 0.0
 var shoot_at := 0.0            # when the next attack will really be pressed; nobody is exactly on time
 var dash_seen := -1.0          # the dash for which the follow-up has already been decided
+var nerve := 0.0               # how readily this one bets everything on a fight
+var bet: Dictionary = {}       # {"foe", "until", "n": enemies there when it was made}: no running any more
+var bet_at := 0.0
+var bolt := Vector2.INF        # where to, while somebody is close behind
+var bolt_at := 0.0
 var why := ""                  # reason for the latest attack order, for the farming report
 
 func _init(brain_: TeamBrain, u: Unit, difficulty: String) -> void:
@@ -61,6 +66,7 @@ func _init(brain_: TeamBrain, u: Unit, difficulty: String) -> void:
 	tech = brain.w.get("tech", skill.tech)
 	rng.seed = world.rng.randi() + u.id * 7919
 	next_think = rng.randf() * 0.3
+	nerve = rng.randf() + float({"assassin": 0.35, "fighter": 0.25, "tank": 0.10, "marksman": 0.05, "mage": 0.0, "healer": -0.35}.get(style, 0.0))
 	job = {"type": "alleys"} if role == "alleys" else {"type": "lane", "lane": Heroes.ROLE_LANE[role], "push": false}
 
 func dispose() -> void:
@@ -231,6 +237,10 @@ func _decide() -> void:
 	if _own_tower_near(me.pos, 5.0) and hpf > 0.35:
 		flee -= 0.25
 	scores["retreat"] = flee
+	_weigh_bet(target, near)
+	if not bet.is_empty():
+		scores["fight"] = maxf(scores.get("fight", 0.0), 1.15)
+		scores["retreat"] = minf(flee, 0.3)
 	# --- recall
 	if t > 60.0 and not world.in_fountain(me):
 		var need := 0.0
@@ -297,6 +307,53 @@ func _decide() -> void:
 			bs = scores[k]
 			best = k
 	mode = best
+
+## Hurt, with somebody close behind: run, or turn round and try to take them along? Not everybody decides the same way, nor the same way twice.
+func _weigh_bet(foe: Unit, near: float) -> void:
+	var t := world.t
+	if not int(brain.w.get("bold", 3)) & 1:          # to compare with
+		return
+	if not bet.is_empty():
+		var f: Unit = bet.foe
+		if t < bet.until and f.alive and world.sees(me.team, f) and f.pos.distance_to(me.pos) < 9.0 and foes.size() <= bet.n:
+			return
+		bet = {}
+		bet_at = t + 2.5
+	if foe == null or t < bet_at or me.hp_frac() > 0.5 or near > 6.5:
+		return
+	bet_at = t + 0.8
+	if rng.randf() > skill.tech + 0.15:
+		return
+	var hit := (Fight.burst(world, brain, me) * 0.8) * Fight.resist(foe, 0.55)
+	var kill_in := maxf(0.4, (foe.hp + foe.shield - hit) / maxf(1.0, Fight.auto_dps(me) * Fight.resist(foe, 0.55))) + maxf(0.0, foe.pos.distance_to(me.pos) - world.attack_reach(me, foe)) / 3.5
+	var pain := 0.0
+	var blow := 0.0
+	for f in foes:
+		if f.pos.distance_to(me.pos) < 9.0:
+			pain += Fight.auto_dps(f)
+			blow += Fight.burst(world, brain, f) * 0.6
+	var tower := _enemy_tower_at(foe.pos)
+	if tower:
+		pain += tower.ad * tower.aspd * 1.4
+	for a in friends:                                    # somebody helps, or takes some of it
+		if a != me and a.pos.distance_to(foe.pos) < 8.0:
+			kill_in *= 0.65
+			pain *= 0.75
+	var mine := Fight.resist(me, 0.55)
+	var fall_in := maxf(0.2, (me.hp + me.shield - blow * mine) / maxf(1.0, pain * mine))
+	var odds := clampf(0.5 + (fall_in - kill_in) * 0.20, 0.0, 1.0)
+	var out := 0.25 + (near - foe.atk_range) * 0.07 + (me.ms_now - foe.ms_now) * 0.15      # the chance to get away
+	if me.ready(4, t):
+		out += 0.25
+	for s in 3:
+		if me.ranks[s] > 0 and me.ready(s, t) and me.ability(s).kind == "dash":
+			out += 0.15
+	if _own_tower_near(me.pos, 11.0):
+		out += 0.30
+	out -= 0.15 * maxf(0.0, foes.size() - friends.size())
+	if odds + nerve * 0.30 - clampf(out, 0.0, 1.0) * 0.55 + rng.randfn() * (0.05 + skill.noise) > 0.64 and odds > 0.44:
+		bet = {"foe": foe, "until": t + clampf(kill_in + 1.5, 2.5, 5.0), "n": foes.size()}
+		world.emit({"t": "bet", "u": me, "v": foe, "odds": odds})
 
 ## 0 near our own towers, 1 deep in enemy land.
 func _forwardness() -> float:
@@ -877,7 +934,32 @@ func _retreat() -> void:
 		if ranged() and chaser.atk_range < 3.0 and cd > chaser.atk_range + 2.2 and t >= me.atk_ready and cd < world.attack_reach(me, chaser) and me.hp_frac() > 0.3:
 			world.cmd_attack(me, chaser)
 			return
-	_go(_safe_spot(), true)
+	_go(_way_out(chaser, cd), true)
+
+## Good players do not run home in a straight line: they put a corner between themselves and whoever is after them.
+func _way_out(chaser: Unit, cd: float) -> Vector2:
+	var home := _safe_spot()
+	if chaser == null or cd > 9.0 or tech < 0.7 or not int(brain.w.get("bold", 3)) & 2 or me.pos.distance_to(home) < 9.0:
+		bolt = Vector2.INF
+		return home
+	if world.t < bolt_at:
+		return bolt if bolt != Vector2.INF and me.pos.distance_to(bolt) > 1.5 else home
+	bolt_at = world.t + 1.5
+	bolt = Vector2.INF
+	var ahead := _home_dir()
+	var base := me.pos.distance_to(home)
+	var best := 2.5
+	for i in 7:
+		var p := me.pos + ahead.rotated((i - 3) * 0.32) * (6.0 + 2.5 * rng.randf())
+		if not world.map.walkable(p) or not world.map.clear_line(me.pos, p) or world.map.wet_way(me.pos, p) > 0.3 or _enemy_tower_at(p, 1.0):
+			continue
+		if world.map.clear_line(chaser.pos + (chaser.vel if chaser.vel.length() < 8.0 else Vector2.ZERO), p):
+			continue                                   # no corner there: straight home is faster
+		var s := base - p.distance_to(home)
+		if s > best:
+			best = s
+			bolt = p
+	return bolt if bolt != Vector2.INF else home
 
 func _safe_spot() -> Vector2:
 	# Closest friendly tower that is behind us, otherwise home.

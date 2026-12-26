@@ -6,6 +6,7 @@ const W := 160
 const H := 100
 const CENTER_X := 80.0
 const BODY := 0.32       # how far feet keep from a wall
+const PLINTH := 0.2      # and how much of the pavement along a house belongs to its pots and lamps
 const FINE := 4          # samples per unit in the wall-distance table
 const NOTCH := 24.0      # steps per unit of distance stored in that table
 const CARRY := 2.5       # the furthest a leap is carried on so that it clears a wall
@@ -31,7 +32,9 @@ var walk := PackedByteArray()
 var reeds := PackedByteArray()
 var water := PackedByteArray()
 var road := PackedByteArray()
+var street := PackedByteArray()        # as `walk`, without the pavement
 var nearest := PackedInt32Array()
+var nearest_street := PackedInt32Array()
 const WADE := 0.75                    # wading through water: this share of the usual speed
 var deep := PackedByteArray()         # per cell: 1 where one wades
 var taxi_ways: Array[Curve2D] = []
@@ -67,7 +70,9 @@ func _init(town_ := "naples") -> void:
 	_make_taxi_ways(d.taxis)
 	_paint(d)
 	_make_deep(d.isle)
-	_make_nearest()
+	_open_pavement(not d.isle.is_empty())
+	nearest = _nearest_of(walk)
+	nearest_street = _nearest_of(street)
 	_make_gap()
 	for team in 2:
 		var g := AStarGrid2D.new()
@@ -361,15 +366,47 @@ static func _cells_near(lo: Vector2, hi: Vector2, r: float) -> PackedInt32Array:
 			out.append(y * W + x)
 	return out
 
+## The pavement: the first metre beside every street, where no house ever stands. The city is laid out along the streets (`street`),
+## but feet and eyes go by `walk`, which ends at the house fronts. The same on both halves, because the streets are.
+func _open_pavement(isle: bool) -> void:
+	street = walk.duplicate()
+	for y in range(5, 94):
+		for x in range(4, W - 4):
+			var i := y * W + x
+			var p := _middle(i)
+			if street[i] == 1 or water[i] == 1 or isle and p.distance_to(mountain_pit) < 10.0 or bridges.any(func(b: Array) -> bool: return absf(p.x - b[0].x) < 7.0 and (b[0].y < 20.0 and p.y < b[0].y - 2.0 or b[0].y > 80.0 and p.y > b[0].y + 2.0)):
+				continue
+			for j: int in [i - 1, i + 1, i - W, i + W]:
+				if street[j] == 1 and water[j] == 0:
+					walk[i] = 1
+					break
+
+func on_street(p: Vector2) -> bool:
+	return street[cell(p)] == 1
+
 ## Measures how far every spot is from the nearest wall, which gives smooth walls to slide along.
 func _make_gap() -> void:
-	gap.resize(W * H)
+	gap = _gap_of(walk)
+	var kerb := _gap_of(street)
+	for i in W * H:
+		gap[i] = maxf(kerb[i], gap[i] - PLINTH)
+	var bytes := PackedByteArray()
+	bytes.resize(W * H)
+	for i in W * H:
+		bytes[i] = clampi(roundi(128.0 + gap[i] * NOTCH), 0, 255)
+	var img := Image.create_from_data(W, H, false, Image.FORMAT_L8, bytes)
+	img.resize(W * FINE, H * FINE, Image.INTERPOLATE_BILINEAR)
+	fine = img.get_data()
+
+func _gap_of(mask: PackedByteArray) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(W * H)
 	for side in 2:
 		# Two sweeps hand each cell the offset to the closest cell of the other kind.
 		var off := PackedVector2Array()
 		off.resize(W * H)
 		for i in W * H:
-			off[i] = Vector2.ZERO if walk[i] == side else Vector2(99, 99)
+			off[i] = Vector2.ZERO if mask[i] == side else Vector2(99, 99)
 		for back in 2:
 			var s := 1 if back == 0 else -1
 			for y0 in H:
@@ -393,15 +430,9 @@ func _make_gap() -> void:
 							best = c
 					off[i] = best
 		for i in W * H:
-			if walk[i] != side:
-				gap[i] = sqrt(_box(off[i])) * (1.0 if side == 0 else -1.0)
-	var bytes := PackedByteArray()
-	bytes.resize(W * H)
-	for i in W * H:
-		bytes[i] = clampi(roundi(128.0 + gap[i] * NOTCH), 0, 255)
-	var img := Image.create_from_data(W, H, false, Image.FORMAT_L8, bytes)
-	img.resize(W * FINE, H * FINE, Image.INTERPOLATE_BILINEAR)
-	fine = img.get_data()
+			if mask[i] != side:
+				out[i] = sqrt(_box(off[i])) * (1.0 if side == 0 else -1.0)
+	return out
 
 ## Squared distance from the middle of a cell to the box of the cell `o` cells away.
 static func _box(o: Vector2) -> float:
@@ -409,13 +440,15 @@ static func _box(o: Vector2) -> float:
 	var y := maxf(0.0, absf(o.y) - 0.5)
 	return x * x + y * y
 
-func _make_nearest() -> void:
-	nearest.resize(W * H)
-	nearest.fill(-1)
+## For every cell, the closest one that is in `mask`.
+func _nearest_of(mask: PackedByteArray) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	out.resize(W * H)
+	out.fill(-1)
 	var queue := PackedInt32Array()
 	for i in W * H:
-		if walk[i] == 1:
-			nearest[i] = i
+		if mask[i] == 1:
+			out[i] = i
 			queue.append(i)
 	var head := 0
 	while head < queue.size():
@@ -427,9 +460,10 @@ func _make_nearest() -> void:
 		for o: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var nx := x + o.x
 			var ny := y + o.y
-			if nx >= 0 and ny >= 0 and nx < W and ny < H and nearest[ny * W + nx] == -1:
-				nearest[ny * W + nx] = nearest[i]
+			if nx >= 0 and ny >= 0 and nx < W and ny < H and out[ny * W + nx] == -1:
+				out[ny * W + nx] = out[i]
 				queue.append(ny * W + nx)
+	return out
 
 func cell(p: Vector2) -> int:
 	return clampi(int(p.y), 0, H - 1) * W + clampi(int(p.x), 0, W - 1)
