@@ -285,7 +285,8 @@ func _process(dt: float) -> void:
 	feed = feed.filter(func(n: Dictionary) -> bool: return n.t < 7.0)
 	chat_lines = chat_lines.filter(func(n: Dictionary) -> bool: return n.t < 9.0)
 	pings = pings.filter(func(n: Dictionary) -> bool: return n.t < 3.0)
-	hints.tick(dt)
+	if not show_board:                    # a tip waits while the scores are open
+		hints.tick(dt)
 	_pass_news(dt)
 
 # ---------------------------------------------------------------- drawing
@@ -334,7 +335,7 @@ func _draw() -> void:
 		txt(Vector2(size.x * 0.5, size.y * 0.26 + 38), "%s's Great Oven has gone cold" % Game.TEAM[1 - game.world.winner], 20, PAPER, 1, serif, 6)
 	elif show_board or result >= 0:
 		_board()
-	if hints.now != "" and not modal() and result < 0:
+	if hints.now != "" and not modal() and result < 0 and not show_board:
 		_hint()
 	if game.intro > 0.0:
 		_tonight()
