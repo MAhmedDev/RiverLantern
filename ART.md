@@ -33,6 +33,7 @@ Characters are brighter than the street they stand on. Paving stays between 20 a
 - Round, thick and hand-made. Nothing thin and realistic. Heads and hands are too big; so are moustaches.
 - Every hero is recognised by their outline alone: a toque, a rolling pin, a scooter helmet, a fan, a hair bun, a football, a white hat.
 - Houses are lower the closer they stand to the street north of them, so a roof never hides a fight. `City.SEE` in `view/city.gd` is that rule.
+- Warnings on the ground are drawn in chalk (`view/chalk.gdshaderinc`): a rough double line exactly at the edge, hatching that fills up until it lands, a darker tone underneath for contrast. No glow, no dials, no glass.
 - Blocked ground is a kerb higher than the street. Walkable ground is flat. No exceptions but the bridges.
 
 ## Ability effects

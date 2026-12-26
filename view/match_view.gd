@@ -456,7 +456,7 @@ func _make_shot(s: Shot) -> Node3D:
 		l.omni_range = 3.0 + w * 2.0
 		n.add_child(l)
 		# On the ground below: exactly the area the shot strikes, so that near misses can be judged.
-		var mark := Fx.disc_mesh(w, Color(0.45, 0.8, 1.0, 0.30) if s.team == my_team else Color(1.0, 0.35, 0.22, 0.45), 0.75, 0.02)
+		var mark := Fx.disc_mesh(w, Color(0.45, 0.8, 1.0, 0.30) if s.team == my_team else Color(1.0, 0.35, 0.22, 0.45), 1.0, 0.02, 6.3, 6)
 		mark.position.y = -0.92
 		n.add_child(mark)
 	elif s.src.kind == Unit.Kind.TOWER:

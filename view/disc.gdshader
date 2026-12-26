@@ -8,10 +8,12 @@ uniform float fill = 0.0;
 uniform float wedge = 6.3;
 uniform float edge = 0.05;
 uniform float body = 0.18;
-uniform float style = 0.0;     // 0 plain ring, 1 warning with marks, 2 living field, 3 sweeping cut, 4 shock ring, 5 burning oven floor
+uniform float style = 0.0;     // 0 plain ring, 1 warning with marks, 2 living field, 3 sweeping cut, 4 shock ring, 5 burning oven floor, 6 soft light under a shot
 uniform float life = 1.0;
+uniform float radius = 1.0;    // in metres
 uniform bool drape = true;     // lie on the ground, up banks and over stones, instead of cutting through them
 global uniform sampler2D ground_tex : filter_linear, repeat_disable;
+#include "res://view/chalk.gdshaderinc"
 void vertex() {
 	if (drape) {
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -27,11 +29,17 @@ void fragment() {
 	vec3 c = IN(color.rgb); float al = 0.0;
 	if (style < 0.5) { al = clamp(body + rim * 0.85, 0.0, 1.0); c *= 1.0 + rim * 0.6; }
 	else if (style < 1.5) {
-		float marks = smoothstep(0.6, 0.9, sin(a * 28.0 + TIME * 1.5)) * smoothstep(0.80, 0.83, r) * (1.0 - smoothstep(0.90, 0.93, r));
-		float front = exp(-pow((r - fill) * 16.0, 2.0)) * step(r, fill + 0.05); float inner = step(r, fill) * (0.16 + 0.16 * n);
-		al = clamp(body * (0.5 + r * r) + rim * 0.95 + marks * 0.55 + front * 0.7 + inner, 0.0, 0.95); c *= 1.0 + rim * 0.9 + front * 1.2;
+		// Drawn in chalk: the edge twice round, and hatched from the middle outwards until it is full. Darker underneath, so that it shows on pale stone.
+		vec2 m = p * radius; float d = r * radius; float g = grain(m); float reach = radius - 0.09; float px = fwidth(d);
+		float line = max(stroke(d - reach + max(stray(m), 0.0), 0.16, px), stroke(d - reach + 0.13 + stray(m.yx + 5.0), 0.05, px) * 0.8);
+		float in_ = 1.0 - smoothstep(fill * reach - 0.05, fill * reach + 0.05, d + stray(m) * 0.8); float lines = hatch(m, 0.40, 0.15) * in_ * step(d, reach);
+		float front = stroke(d - fill * reach + stray(m), 0.10, px) * step(d, reach); float chalk = max(max(line, front * 0.9), lines * 0.85) * mix(0.30, 1.0, g);
+		float under = (0.16 + 0.12 * in_ + 0.30 * smoothstep(0.42, 0.05, abs(d - reach + 0.05))) * step(d, radius);
+		vec3 stick = c * (0.86 + 0.24 * g); al = max(chalk * 0.96, under); c = mix(c * 0.20, stick, smoothstep(0.0, 0.5, chalk));
 	} else if (style < 2.5) {
-		float v = smoothstep(0.42, 0.74, n * 0.6 + n2 * 0.55); al = clamp((body * 0.9 + v * 0.55) * smoothstep(1.0, 0.75, r + (n - 0.5) * 0.25) + rim * 0.5 * (0.4 + n), 0.0, 0.9) * 0.48; c *= 0.75 + v * 1.7;
+		float v = smoothstep(0.42, 0.74, n * 0.6 + n2 * 0.55); al = clamp((body * 0.9 + v * 0.55) * smoothstep(1.0, 0.75, r + (n - 0.5) * 0.25), 0.0, 0.9) * 0.48; c *= 0.75 + v * 1.7;
+		vec2 m = p * radius; float d = r * radius; float line = stroke(d - radius + 0.08 + max(stray(m), 0.0), 0.11, fwidth(d)) * mix(0.25, 1.0, grain(m)); al = max(al, line * 0.85); c = mix(c, IN(color.rgb) * 0.95, line);      // its edge in chalk
+	} else if (style > 5.5) { al = body * pow(1.0 - smoothstep(0.15, 1.0, r), 1.3); c *= 1.15;
 	} else if (style > 4.5) {       // an oven floor: coals and tongues of flame, with the side's colour round the rim
 		float v = n * 0.62 + n2 * 0.55; float hot = smoothstep(0.36, 0.86, v); float tongue = smoothstep(0.80, 1.0, r + (n2 - 0.5) * 0.34) * (1.0 - smoothstep(0.93, 1.0, r));
 		vec3 fire = mix(vec3(0.55, 0.05, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.25, 0.6, v)); fire = mix(fire, vec3(1.0, 0.70, 0.22), smoothstep(0.66, 0.92, v)); c = mix(fire * vec3(1.0, 0.72, 0.60), IN(color.rgb) * 1.5, rim * 0.85);

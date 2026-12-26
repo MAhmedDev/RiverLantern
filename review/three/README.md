@@ -44,6 +44,10 @@ Strikes before, strikes after, ultimates after. This has to be felt, not seen: p
 
 ![Strikes](strikes.jpg)
 
+Warnings on the ground are drawn in chalk now (left before, right after):
+
+![Chalk](chalk.jpg)
+
 Lamps and parasols thin out over heroes (left before, right after):
 
 ![In the way](in_the_way.jpg)

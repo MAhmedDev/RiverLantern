@@ -28,6 +28,7 @@ static func disc_mesh(r: float, c: Color, body := 0.18, edge := 0.05, wedge := 6
 	sm.set_shader_parameter("edge", edge)
 	sm.set_shader_parameter("wedge", wedge)
 	sm.set_shader_parameter("style", float(style))
+	sm.set_shader_parameter("radius", r)
 	m.material_override = sm
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m
