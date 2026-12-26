@@ -168,6 +168,8 @@ var feet: Array[Foot] = []
 var leg := 0.8                # leg length
 var spin := 0.0
 var off_grip := 0.0
+var ease := 0.0               # 1 when standing about with nothing to do, in their own manner (RigStyle.IDLE)
+var own: Dictionary = {}
 var glow_light: OmniLight3D
 var ride: MeshInstance3D      # what a rider dashes on
 var ball_roll := 0.0
@@ -212,6 +214,7 @@ static func make(key_: String, fine := false) -> Rig:
 func adopt(s: Skeleton3D, key_: String) -> void:
 	key = key_
 	like = RigStyle.LIKE.get(key_, key_)
+	own = RigStyle.IDLE.get(key_, {})
 	st = style_of(key_)
 	hold = st.hold
 	strikes = RigStyle.STRIKES.get(like, [])
@@ -945,10 +948,13 @@ func _person(dt: float) -> void:
 	var mid := (phase - duty * 0.5) * TAU                   # zero when the weight is right over the right foot
 	var breathe := sin(clock * 1.7)
 	var still := 1.0 - moving
+	var busy := moving > 0.15 or atk_w > 0.02 or cst_w > 0.02 or dashing or stunned or channeling or end_w > 0.01 or dead_t >= 0.0
+	ease = move_toward(ease, 0.0 if busy else 1.0, dt * (14.0 if busy else 3.2))
+	var at_ease := ease * ease * (3.0 - 2.0 * ease)
 	var lean: float = _spring("lean", float(st.lean) * run * moving, dt, 110.0, 12.0)
 	var bank: float = _spring("bank", clampf(-turn * 2.6, -15.0, 15.0) * moving, dt, 80.0, 10.0)
 	# Hips: lowest over the planted foot at a run, swinging from foot to foot
-	var shift := sin(clock * 0.62 + sin(clock * 0.21) * 1.5) * still       # idle: weight moves from leg to leg
+	var shift := (sin(clock * 0.62 + sin(clock * 0.21) * 1.5) * (0.45 if own else 1.0) + float(own.get("hip", 0.0)) * 25.0 * at_ease) * still       # idle: weight moves from leg to leg
 	var bob: float = -float(st.bounce) * cos(mid * 2.0) * run * moving - (0.035 * run + 0.012) * moving - still * (0.012 + 0.005 * breathe + 0.012 * absf(shift))
 	var hip_yaw: float = float(st.twist) * cos(p) * moving
 	var hip_roll: float = (-3.5 - 60.0 * float(st.sway)) * cos(mid) * moving - shift * 2.4
@@ -979,6 +985,13 @@ func _person(dt: float) -> void:
 	_add("neck", 0, idle_look * 0.4 + look_c * 0.22, pitch * 0.40)
 	_add("head", -bank * 0.6, idle_look * 0.6 - chest_yaw * 0.55 + look_c * 0.36, pitch * 0.42 + breathe * 0.6 + cos(mid * 2.0 - 0.6) * 2.0 * run * moving)
 	_arms(dt, p, breathe)
+	if own and at_ease > 0.0:
+		var bend: float = own.get("fold", 0.0) * at_ease
+		var round_: float = own.get("tw", 0.0) * at_ease
+		var over_: float = own.get("side", 0.0) * at_ease
+		_add("spine", over_ * 0.5, round_ * 0.4, -bend * 0.5)
+		_add("chest", over_ * 0.5, round_ * 0.6, -bend * 0.5)
+		_add("head", -over_ * 0.5 + float(own.get("tilt", 0.0)) * at_ease, -round_ * 0.9, bend * 0.7 - float(own.get("nod", 0.0)) * at_ease)
 	# Attack and cast drive the whole body from the hips up
 	if end_w > 0.01 and dead_t < 0.0:
 		var e: Array = RigStyle.ENDS[ending if ending != "" else "won"]
@@ -1293,8 +1306,24 @@ func _reach(dt: float) -> void:
 		a.lo = q * _euler(0, 0, arm_now[i * 4 + 2]) * Vector3(0.262, -0.766, 0.587 * a.side)
 		_elbow(a, q)
 		_arm(a, chest)
+	_at_ease(chest)
 	_weapon(dt)
 	_grip(dt)
+
+## Puts the free hands where this hero likes to have them.
+func _at_ease(chest: Quaternion) -> void:
+	for i in 2:
+		var k := "rl"[i]
+		if not own.has(k) or ease < 0.01:
+			_turn("hand_" + k, Quaternion.IDENTITY)
+			continue
+		var o: Array = own[k]
+		var on := _ease(float(own.get("rest", 0.0)) - 0.1, float(own.get("rest", 0.0)) + 0.1, 0.5 + 0.5 * sin(clock * 0.8 + 1.2))      # comes in bursts
+		var at: Vector3 = (o[1] as Vector3) + (own.get("wag", Vector3.ZERO) as Vector3) * sin(clock * float(own.get("beat", 1.0))) * on
+		var turn_ := chest if o[0] != "hips" else _whole("hips")
+		_bring(arms[i], _at(o[0]) + turn_ * at, ease, 0.28 * arms[i].l2, o[2])
+		var w: Vector3 = o[3] * ease
+		_turn("hand_" + k, _euler(w.x, w.y, w.z))
 
 ## Bends the elbow only the way elbows go, and finds the axis it bends about.
 func _elbow(a: Arm, q: Quaternion) -> void:

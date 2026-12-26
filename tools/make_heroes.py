@@ -12,9 +12,9 @@ TOMATO, BASIL, CREAM, LEMON, INK = (.80, .13, .07), (.13, .42, .12), (.94, .90, 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 SIDES = (("r", 1), ("l", -1))
 
-def basics(s, skin, top, pants, boot, lips=None, bootkw={}, **f):
+def basics(s, skin, top, pants, boot, lips=None, bootkw={}, left="grip", hand={}, **f):
     m = dict(skin=s.mat(skin, SKIN), top=s.mat(top, CLOTH), pants=s.mat(pants, CLOTH), boot=s.mat(boot, LEATHER), sole=s.mat((.10, .08, .07), LEATHER))
-    s.legs(m["pants"]); s.boots(m["boot"], m["sole"], **bootkw); s.face(m["skin"], lips=lips, **f); s.hand("r", m["skin"]); s.hand("l", m["skin"]); return m
+    s.legs(m["pants"]); s.boots(m["boot"], m["sole"], **bootkw); s.face(m["skin"], lips=lips, **f); s.hand("r", m["skin"], **hand); s.hand("l", m["skin"], left, **hand); return m
 def belt(s, m, buckle, y=.06, r=.150, sq=(.86, 1.0)):
     c = s.joints["hips"] + V(0, y, 0); s.lathe(c, [(-.026, r), (.026, r - .004)], m, "hips", squash=sq, thick=.011)
     if buckle is not None: s.slab(c + V(r * sq[0] + .006, 0, 0), V(.010, .030, .034), buckle, "hips", bevel=.008)
@@ -49,7 +49,7 @@ def badge(s, at, h, bone, flat=(1.5, 1, 1)):
 
 def gennaro():
     s = Sculpt(height=1.96, shoulder=.300, hip=.140, arm=1.50, leg=1.40, spread=38, head=1.08); J = s.joints; H = J["hips"]
-    m = basics(s, (.82, .57, .42), CREAM, (.30, .31, .35), (.50, .16, .10), lips=(.62, .32, .27), iris=(.30, .19, .09), nose=1.55, jaw=1.22, brow=1.5, old=1, grin=0.7)
+    m = basics(s, (.82, .57, .42), CREAM, (.30, .31, .35), (.50, .16, .10), lips=(.62, .32, .27), iris=(.30, .19, .09), brow=1.5, old=1, nose=1.75, jaw=1.34, smile=.5, kind="bulb", wide=1.13, chin=1.35, cheek=1.22, knit=.9, lid=(.74, 2, .16), bags=1.0, stick=1.3, left="fist", hand=dict(big=1.12))
     red, grn, hr, br, brk, em, iron, wd, fl = s.mat(TOMATO, CLOTH), s.mat(BASIL, CLOTH), s.mat((.06, .045, .04), HAIR), s.mat((.62, .30, .18), STONE), s.mat((.78, .50, .34), STONE), s.mat((1.0, .42, .08), GLOW, glow=5.0), s.mat(IRON, METAL), s.mat((.52, .34, .18), WOOD), s.mat((.97, .96, .93), CLOTH)
     s.torso(m["top"], chest=(.180, .200, .250), waist=(.180, .160, .220), hips=(.175, .130, .215), belly=1.45); s.arms(m["skin"], upper=False); c = J["head"] + V(.012, .115, 0) * 1.04
     for q, z in SIDES: a, e, w = (J[n + "_" + q] for n in ("arm", "fore", "hand")); s.limb(a, e, .102, .094, m["top"], "arm_" + q, .04); s.limb(e, e + (w - e) * .42, .092, .080, m["top"], "fore_" + q, .04); [s.ring(e + (w - e) * t, r, .020, fl, "fore_" + q, .012, R=rot(X, -40 * z)) for t, r in ((.40, .078), (.52, .070))]
@@ -80,7 +80,7 @@ def gennaro():
 
 def concetta():
     s = Sculpt(height=1.60, shoulder=.225, hip=.115, arm=1.20, leg=1.12, spread=44, head=1.24); J = s.joints; H = J["hips"]
-    m = basics(s, (.84, .63, .51), (.23, .13, .22), (.55, .43, .38), (.42, .15, .20), bootkw=dict(top=.10, big=1.05), lips=(.66, .30, .30), iris=(.28, .20, .12), jaw=1.08, nose=1.35, brow=.9, old=1, brows=(.80, .78, .76), smile=-.3, arch=.2)
+    m = basics(s, (.84, .63, .51), (.23, .13, .22), (.55, .43, .38), (.42, .15, .20), bootkw=dict(top=.10, big=1.05), lips=(.66, .30, .30), iris=(.28, .20, .12), brow=.9, old=1, brows=(.80, .78, .76), nose=1.25, jaw=.90, smile=-.75, arch=.3, kind="hook", wide=.93, long=.93, chin=.92, cheek=1.12, hollow=.55, knit=.6, quirk=-.9, lid=(.82, -6, .05), mouth=.74, left="point")
     ap, sh, hr, gd, wd, rind, wax, rope, prl = s.mat(CREAM, CLOTH), s.mat((.62, .12, .20), CLOTH), s.mat((.80, .79, .78), HAIR), s.mat(GOLD, METAL), s.mat((.74, .54, .32), WOOD), s.mat((.95, .72, .24), LEATHER, rough=.42), s.mat((.70, .10, .08), LEATHER, rough=.4), s.mat((.62, .48, .28), CLOTH), s.mat((.95, .92, .86), GLASS, glow=.15)
     s.torso(m["top"], chest=(.155, .175, .205), waist=(.150, .130, .185), hips=(.155, .120, .195), belly=1.12); s.arms(m["skin"]); c = J["head"] + V(.012, .115, 0) * 1.05; k = 1.05
     for q, z in SIDES: sleeve(s, q, m["top"], 1.15, .092, .074, m["top"])
@@ -102,7 +102,7 @@ def concetta():
 
 def nunzia():
     s = Sculpt(height=1.76, shoulder=.188, hip=.098, arm=.90, leg=.95, spread=42, head=1.06); J = s.joints; H = J["hips"]
-    m = basics(s, (.74, .50, .37), (.06, .52, .50), (.13, .14, .20), (.93, .90, .84), lips=(.62, .24, .24), iris=(.36, .24, .10), jaw=.94, nose=1.02, brows=(.10, .055, .04), grin=.85, arch=.7, bootkw=dict(top=.13, big=1.12))
+    m = basics(s, (.74, .50, .37), (.06, .52, .50), (.13, .14, .20), (.93, .90, .84), lips=(.62, .24, .24), iris=(.36, .24, .10), brows=(.10, .055, .04), bootkw=dict(top=.13, big=1.12), nose=.92, jaw=.80, grin=.45, arch=.4, kind="button", wide=.92, long=.95, chin=.90, gap=1.03, knit=.7, lid=(.80, 12, .02), skew=1.0, quirk=.7, hand=dict(slim=.92))
     fr = s.mat((.52, .30, .20), SKIN, rough=.7)
     for z in (1, -1):                                   # freckles, from nine hours a day in the wind
         for y, w in ((-.022, .036), (-.027, .052), (-.034, .043), (-.036, .060), (-.018, .062), (-.043, .054)): s.ball(s.touch(m["skin"], s.fc + V(.16, y, w * 1.15 * z) * s.fk, (-1, 0, -.12 * z)), .0027 * s.fk, fr, "head", .001)
@@ -119,7 +119,7 @@ def nunzia():
     r = np.random.default_rng(4)
     for i, t in enumerate(np.linspace(np.pi - 1.25, np.pi + 1.25, 8)):                    # what the helmet cannot hold down
         d = V(np.cos(t), 0, np.sin(t)); q = c + V(-.01, -.03, 0) + d * .105; l = .17 + .05 * ((i * 5) % 3); s.lock([q, q + d * .035 + V(0, -.06, 0), q + d * .020 + V(0, -l * .7, 0), q + d * .055 + V(0, -l, 0)], .034, hr, "hair", turns=.9, root="head")
-    [s.lock([c + V(.052, .010, z * .092), c + V(.058, -.045, z * .104), c + V(.044, -.085, z * .110), c + V(.062, -.118, z * .114)], .020, hr, "head", turns=1.1) for z in (1, -1)]
+    [s.lock([c + V(.052, .010, z * .092), c + V(.058, -.045, z * .104), c + V(.044, -.085, z * .110), c + V(.062, -.118, z * .114)], .020, hr, "head", turns=1.1) for z in (-1,)]; s.limb(c + V(.046, .020, .092), c + V(.050, -.046, .098), .018, .005, hr, "head", .01, flat=(1, 1, 1.8))
     # the box: dinner for somebody, still hot
     b = J["chest"] + V(-.33, .03, 0); s.slab(b, V(.180, .205, .215), box, "chest", bevel=.030); s.slab(b + V(0, .205, 0), V(.192, .030, .227), lid, "chest", bevel=.020); s.slab(b + V(-.180, .02, 0), V(.008, .110, .130), lid, "chest", bevel=.006); [s.slab(b + V(-.186, -.135, z * .13), V(.010, .020, .045), tail, "chest", bevel=.006) for z in (1, -1)]
     s.ball(b + V(-.188, .035, 0), V(.008, .070, .080), og, "chest", .002); [s.ball(b + V(-.194, .035 + y, z), V(.008, .016, .017), box, "chest", .002) for y, z in ((.02, .03), (-.02, -.02), (.03, -.035), (-.035, .03))]; [badge(s, lambda u, v: b + V(u, v - .150, z * .213), .270, "chest", (1, 1, 1.5)) for z in (1, -1)]
@@ -159,7 +159,7 @@ def ciuccio():
 def fiammetta():
     s = Sculpt(height=1.90, shoulder=.186, hip=.105, arm=.94, spread=44, head=1.06); J = s.joints; n = J["neck"]
     sk, gn, gn2, hr, gd, gl, wh, ros, blk = s.mat((.88, .69, .59), SKIN), s.mat((.50, .045, .11), CLOTH, rough=.55), s.mat((.80, .10, .17), CLOTH, rough=.45), s.mat((.075, .04, .035), HAIR), s.mat(GOLD, METAL), s.mat((1.0, .88, .66), GLASS, glow=1.1), s.mat((.95, .91, .85), CLOTH, rough=.5), s.mat((.95, .22, .26), CLOTH), s.mat((.05, .03, .04), CLOTH)
-    s.face(sk, lips=(.76, .06, .10), iris=(.20, .34, .16), jaw=1.0, nose=1.08, brow=1.05, eye=1.10, brows=(.075, .04, .035), lash=True, smile=.3, arch=1.6); s.hand("r", wh, False); s.hand("l", wh, False); s.torso(gn, chest=(.140, .165, .180), waist=(.100, .115, .120), hips=(.125, .110, .150)); s.arms(sk); c = J["head"] + V(.012, .112, 0) * 1.03
+    s.face(sk, lips=(.76, .06, .10), iris=(.20, .34, .16), jaw=.88, nose=1.10, brow=1.05, eye=1.10, brows=(.075, .04, .035), lash=True, smile=-.15, arch=1.7, wide=.92, long=1.10, chin=.90, cheek=.85, hollow=.35, kind="straight", lid=(.62, 10, .18), mouth=.78, quirk=.5, skew=.3); s.hand("r", wh, slim=.80); s.hand("l", wh, "dainty", slim=.80); s.torso(gn, chest=(.140, .165, .180), waist=(.100, .115, .120), hips=(.125, .110, .150)); s.arms(sk); c = J["head"] + V(.012, .112, 0) * 1.03
     s.ball(J["chest"] + V(.048, .11, 0), V(.110, .085, .142), sk, "chest", .04); [s.ball(J["chest"] + V(.082, .015, .062 * z), V(.078, .080, .078), gn, "chest", .03) for z in (1, -1)]
     # a gown that needs its own dressing room
     s.lathe(V(0, .015, 0), [(0, .540), (.08, .500), (.30, .395), (.60, .270), (.86, .170), (1.00, .125)], gn, "hips", folds=13, amp=.055, squash=(1.0, 1.0), bone2=["skirt_f"]); s.lathe(V(-.02, .10, 0), [(0, .555), (.10, .500), (.36, .385), (.66, .255), (.90, .160)], gn2, "hips", thick=.010, folds=9, amp=.060, open_front=.60, seed=2, bone2=["skirt_b"])
@@ -184,7 +184,7 @@ def fiammetta():
 
 def pasquale():
     s = Sculpt(height=1.98, shoulder=.192, hip=.095, arm=.94, leg=.90, spread=40, head=1.02); J = s.joints; H = J["hips"]; n = J["neck"]
-    m = basics(s, (.80, .58, .45), (.075, .07, .11), (.12, .12, .16), (.08, .06, .06), lips=(.56, .29, .25), iris=(.22, .15, .08), nose=1.60, jaw=.94, brow=1.35, old=1, smile=-.5)
+    m = basics(s, (.80, .58, .45), (.075, .07, .11), (.12, .12, .16), (.08, .06, .06), lips=(.56, .29, .25), iris=(.22, .15, .08), old=1, nose=1.55, jaw=.80, brow=1.15, smile=-.9, kind="long", wide=.86, long=1.15, chin=.85, cheek=.72, hollow=1.0, gap=.93, lid=(.62, -13, .20), bags=1.25, skew=.35, mouth=.85, left="dainty", hand=dict(slim=.84))
     wh, gd, pa, hr, red, sil, nib, blk, inkm = s.mat((.96, .95, .92), CLOTH), s.mat(GOLD, METAL), s.mat((.97, .94, .84), CLOTH, rough=.8), s.mat((.045, .04, .05), HAIR, rough=.35), s.mat((.72, .08, .09), CLOTH), s.mat((.66, .52, .22), CLOTH, rough=.45), s.mat((1.0, .80, .36), METAL, rough=.18, glow=.8), s.mat((.035, .035, .05), LEATHER, rough=.12), s.mat((.36, .44, 1.0), GLOW, glow=3.4)
     s.torso(m["top"], chest=(.120, .165, .165), waist=(.098, .12, .128), hips=(.108, .10, .135)); s.arms(m["top"], r=(.076, .066, .066, .062)); c = J["head"] + V(.012, .115, 0) * 1.02
     # the gown: wide, black, swishes on purpose
@@ -195,7 +195,7 @@ def pasquale():
     for z in (1, -1): o = J["arm_r"] * V(1, 1, z) + V(.02, .070, -.02 * z); s.ball(o, V(.062, .022, .055), gd, "chest", .01); [s.limb(o + V(.03 + .012 * i, -.01, .010 * i * z), o + V(.095 + .010 * i, -.20 - .022 * i, .010 * i * z), .007, .010, gd, "chest", .004) for i in range(4)]
     for q, z in SIDES: e, w = J["fore_" + q], J["hand_" + q]; d = (w - e) / np.linalg.norm(w - e); u = np.cross(d, V(1, 0, 0)); u /= np.linalg.norm(u); R = np.stack([np.cross(-d, u), -d, u], 1); s.lathe(w + d * .00, [(0, .135), (.12, .090), (.26, .060)], m["top"], "fore_" + q, R=R, thick=.010, folds=6, amp=.018); s.ring(w - d * .02, .044, .014, wh, "fore_" + q, .01, R=R)
     # slicked hair, a pencil moustache, half-moon glasses down the nose
-    s.ball(c + V(-.036, .040, 0), V(.112, .106, .100), hr, "head", .02); s.ball(c + V(.022, .108, 0), V(.082, .030, .078), hr, "head", .03); s.limb(c + V(.082, .092, 0), c + V(.02, .125, 0), .012, .020, hr, "head", .02); s.ball(c + V(-.128, -.052, 0), V(.036, .040, .052), hr, "hair", .03); moustache(s, c, hr, .72, .5)
+    s.ball(c + V(-.036, .040, 0), V(.112, .106, .100), hr, "head", .02); s.ball(c + V(.022, .108, 0), V(.082, .030, .078), hr, "head", .03); s.limb(c + V(.082, .092, 0), c + V(.02, .125, 0), .012, .020, hr, "head", .02); s.ball(c + V(-.128, -.052, 0), V(.036, .040, .052), hr, "hair", .03); [s.limb(c + V(.118, -.052, .005 * z), c + V(.098, -.060, .040 * z), .0065, .0030, hr, "head", .004) for z in (1, -1)]; s.limb(c + V(.094, -.118, 0), c + V(.112, -.176, 0), .019, .005, hr, "head", .008)
     for z in (1, -1): s.limb(c + V(.040, .02, .092 * z), c + V(.040, -.058, .090 * z), .024, .011, hr, "head", .015, flat=(1, 1, 2.3)); s.ring(c + V(.128, -.016, .034 * z), .025, .0050, gd, "head", R=rot(Z, 90)); s.limb(c + V(.122, -.012, .058 * z), c + V(-.005, .006, .098 * z), .0036, .0036, gd, "head"); s.limb(c + V(.112, .046, .014 * z), c + V(.082, .060, .064 * z), .010, .006, hr, "head", .004)
     s.limb(c + V(.133, -.012, .010), c + V(.133, -.012, -.010), .004, .004, gd, "head")
     for i in range(9): t = i * 2 * np.pi / 9; q = .62 + .09 * (i % 3); p = V(np.cos(t) * q, .98 + .17 * (i % 4), np.sin(t) * q); R = rot(Y, -np.degrees(t) + 25) @ rot(Z, 20 * np.sin(i * 2)) @ rot(X, 14 * np.cos(i * 3)); s.slab(p, V(.011, .125, .092), pa, "float", R=R, bevel=.003, bend=.030); [s.slab(p + R @ V(.012, y, -.008), V(.004, .006, .060 - .02 * (y < -.02)), m["top"], "float", R=R, bevel=.002) for y in (.075, .045, .015, -.015)]; s.ball(p + R @ V(.014, -.075, .045), V(.012, .022, .022), red, "float", .002, R=R)
@@ -206,7 +206,7 @@ def pasquale():
 
 def carmela():
     s = Sculpt(height=1.80, shoulder=.186, hip=.102, arm=.92, leg=1.06, spread=40, head=1.04); J = s.joints; H = J["hips"]; J["float"] = V(.40, .15, .03)
-    m = basics(s, (.76, .53, .39), (.97, .78, .10), (.08, .34, .22), (.10, .10, .12), lips=(.62, .28, .26), iris=(.30, .20, .10), nose=1.02, jaw=.98, brows=(.09, .05, .04), grin=1.0, arch=.4, bootkw=dict(top=.05, big=1.10))
+    m = basics(s, (.76, .53, .39), (.97, .78, .10), (.08, .34, .22), (.10, .10, .12), lips=(.62, .28, .26), iris=(.30, .20, .10), brows=(.09, .05, .04), bootkw=dict(top=.05, big=1.10), nose=1.0, jaw=1.12, grin=.95, arch=.15, kind="broad", wide=1.02, chin=1.12, knit=1.0, lid=(.92, 5, 0), skew=-.5, left="fist")
     gr, wh = s.mat((.05, .42, .24), LEATHER, rough=.6), s.mat((.97, .96, .92), LEATHER, rough=.6)
     for z in (1, -1):                                   # the colours on her cheeks, as for every match
         for w, m1 in ((.042, gr), (.0505, wh), (.059, gr)): a, b = [s.touch(m["skin"], s.fc + V(.16, y, w * 1.15 * z) * s.fk, (-1, 0, -.12 * z)) for y in (-.020, -.040)]; s.limb(a, b, .0040 * s.fk, .0040 * s.fk, m1, "head", .001)
@@ -229,7 +229,7 @@ def carmela():
     # headband and a long braid
     s.ball(c + V(-.036, .036, 0), V(.112, .110, .104), hr, "head", .03); s.ball(c + V(.030, .108, 0), V(.072, .028, .076), hr, "head", .03); s.lathe(c + V(-.012, .086, 0), [(-.015, .114), (.015, .110)], tape, "head", thick=.010, R=rot(Z, -10), squash=(1.0, .95)); P = [c + V(-.13, .06, 0), c + V(-.24, .01, .01), c + V(-.30, -.12, .02), c + V(-.31, -.27, .03), c + V(-.28, -.41, .03)]
     s.plait(P, .070, hr, knots=8)
-    s.ring(P[0] + V(-.03, -.01, 0), .040, .014, tape, "hair", R=rot(Z, 70)); s.ring(P[4] + V(0, .02, 0), .026, .011, tape, "hair"); s.lock([P[4], P[4] + V(.02, -.05, .004), P[4] + V(.05, -.10, 0)], .036, hr); [s.lock([c + V(.070, .070, .066 * z), c + V(.074, .022, .096 * z), c + V(.052, -.030, .106 * z), c + V(.056, -.066, .112 * z), c + V(.074, -.080, .112 * z)], .015, hr, "head") for z in (1, -1)]
+    s.ring(P[0] + V(-.03, -.01, 0), .040, .014, tape, "hair", R=rot(Z, 70)); s.ring(P[4] + V(0, .02, 0), .026, .011, tape, "hair"); s.lock([P[4], P[4] + V(.02, -.05, .004), P[4] + V(.05, -.10, 0)], .036, hr); [s.limb(c + V(.012, .040, .098 * z), c + V(.030, -.028, .094 * z), .024, .006, hr, "head", .012, flat=(1, 1, 2.0)) for z in (1, -1)]
     # the ball, never far from her foot
     o = J["float"]; R0 = .150; s.ball(o, R0, leather, "float"); g = (1 + 5 ** .5) / 2
     for v in [(0, a, b * g) for a in (1, -1) for b in (1, -1)] + [(a, b * g, 0) for a in (1, -1) for b in (1, -1)] + [(b * g, 0, a) for a in (1, -1) for b in (1, -1)]: d = rot((1, 1, 0), 20) @ V(*v); d /= np.linalg.norm(d); u = np.cross(d, V(.3, .9, .2)); u /= np.linalg.norm(u); s.ball(o + d * (R0 - .004), V(.052, .009, .052), patch, "float", .002, R=np.stack([u, d, np.cross(u, d)], 1))
@@ -237,7 +237,7 @@ def carmela():
 
 def gaetano():
     s = Sculpt(height=1.72, shoulder=.240, hip=.125, arm=1.25, leg=1.22, spread=42, head=1.14); J = s.joints; H = J["hips"]; n = J["neck"]
-    m = basics(s, (.72, .47, .35), (.98, .72, .08), (.14, .20, .34), (.12, .26, .22), lips=(.58, .30, .26), iris=(.22, .42, .55), nose=1.65, jaw=1.12, brow=1.35, old=1, bootkw=dict(top=.36, big=1.12))
+    m = basics(s, (.72, .47, .35), (.98, .72, .08), (.14, .20, .34), (.12, .26, .22), lips=(.58, .30, .26), iris=(.22, .42, .55), brow=1.35, old=1, bootkw=dict(top=.36, big=1.12), nose=1.75, jaw=1.12, kind="bulb", wide=1.10, cheek=1.35, gap=.94, lid=(.50, -9, .06), bags=1.1, quirk=.8, smile=.8, stick=1.5)
     sw, bd, cap, wd, iron, em, tube, blue, grn, rope, fish, gd, blk = s.mat((.92, .91, .87), CLOTH), s.mat((.91, .90, .87), HAIR), s.mat((.62, .10, .10), CLOTH), s.mat((.50, .32, .17), WOOD), s.mat(IRON, METAL), s.mat((1.0, .62, .18), GLOW, glow=6.0), s.mat((.84, .12, .10), LEATHER, rough=.5), s.mat((.10, .26, .66), LEATHER, rough=.5), s.mat((.10, .50, .24), LEATHER, rough=.5), s.mat((.70, .58, .38), CLOTH), s.mat((.62, .70, .78), METAL, rough=.28), s.mat(GOLD, METAL), s.mat(INK, LEATHER)
     s.torso(m["top"], chest=(.155, .180, .205), waist=(.150, .140, .180), hips=(.155, .120, .185), belly=1.22); s.arms(sw, r=(.070, .060, .058, .050)); c = J["head"] + V(.013, .115, 0) * 1.09; s.stripe = (sw, (.12, .22, .46))
     s.lathe(H + V(0, -.34, 0), [(0, .275), (.2, .245), (.42, .205)], m["top"], "hips", thick=.014, folds=6, amp=.024, open_front=.32, bone2=["skirt_b"]); s.ball(J["chest"] + V(.062, .075, 0), V(.110, .110, .088), sw, "chest", .03); belt(s, m["boot"], gd, y=.02, r=.226, sq=(.92, 1.0)); [s.ball(J["spine"] + V(.205 - .01 * i, .12 - i * .10, .04), .015, gd, "spine", .002) for i in range(2)]
@@ -261,7 +261,7 @@ def gaetano():
 
 def rosaria():
     s = Sculpt(height=1.78, shoulder=.180, hip=.100, arm=.92, leg=.94, spread=42, head=1.05); J = s.joints; H = J["hips"]; n = J["neck"]
-    m = basics(s, (.70, .47, .35), (.95, .92, .86), (.16, .12, .12), (.20, .10, .07), lips=(.64, .22, .22), iris=(.32, .19, .08), nose=1.04, jaw=.98, eye=1.06, brows=(.12, .06, .045), lash=True, grin=0.6, arch=.9)
+    m = basics(s, (.70, .47, .35), (.95, .92, .86), (.16, .12, .12), (.20, .10, .07), lips=(.64, .22, .22), iris=(.32, .19, .08), brows=(.12, .06, .045), lash=True, arch=.9, nose=.95, jaw=.96, eye=1.14, smile=1.5, kind="button", wide=1.05, long=.94, chin=.88, cheek=1.25, gap=1.04, lid=(1.02, 3, 0), skew=.35, mouth=1.42, left="easy", hand=dict(slim=.90))
     s.ball(s.touch(m["skin"], s.fc + V(.16, -.047, .044) * s.fk, (-1, 0, 0)), .0036 * s.fk, s.mat((.16, .07, .05), SKIN, rough=.6), "head", .001)      # a beauty mark, or coffee
     br, ap, hr, gd, st, em, wd, blk, coffee, cup, red = s.mat((.36, .17, .09), CLOTH), s.mat((.55, .30, .15), CLOTH), s.mat((.12, .055, .035), HAIR), s.mat(BRASS, METAL), s.mat((.78, .78, .80), METAL, rough=.20), s.mat((1.0, .52, .14), GLOW, glow=4.5), s.mat((.42, .26, .14), WOOD), s.mat(INK, LEATHER, rough=.3), s.mat((.20, .09, .04), LEATHER, rough=.15), s.mat((.96, .95, .92), LEATHER, rough=.18), s.mat(TOMATO, CLOTH)
     s.torso(m["top"], chest=(.115, .158, .160), waist=(.096, .116, .122), hips=(.112, .10, .140)); s.arms(m["top"], r=(.074, .062, .058, .046)); c = J["head"] + V(.012, .112, 0) * 1.03
@@ -293,7 +293,8 @@ def rosaria():
     for W, r in (([(.044, -.338), (.066, -.342), (.064, -.362), (.036, -.368)], .0058), ([(-.054, -.398), (-.027, -.401), (0, -.402), (.027, -.401), (.054, -.398)], .0085), ([(-.016, -.312), (-.026, -.294), (-.010, -.276), (-.020, -.256)], .0055), ([(.016, -.312), (.006, -.294), (.022, -.276), (.012, -.256)], .0055)): P0 = [sew(*w) for w in W]; [s.limb(a, b, r, r, tw, "skirt_f", .002) for a, b in zip(P0, P0[1:])]
     # hair up, held by a coffee spoon
     s.ball(c + V(-.034, .042, 0), V(.118, .112, .106), hr, "head", .03); s.limb(c + V(.075, .092, .045), c + V(-.02, .125, -.05), .036, .040, hr, "head", .03); s.ball(c + V(-.110, .150, 0), V(.082, .076, .082), hr, "hair", .016); [s.ball(c + V(-.110 + .055 * np.cos(a), .150 + .055 * np.sin(a), .045 * np.cos(2 * a)), V(.040, .040, .040), hr, "hair", .012) for a in np.linspace(0, 6.28, 7)[:-1]]; s.limb(c + V(-.20, .23, .09), c + V(-.02, .08, -.09), .0075, .0075, gd, "hair"); s.ball(c + V(-.215, .243, .100), V(.026, .032, .018), gd, "hair")
-    for z in (1, -1): s.lock([c + V(.072, .080, .066 * z), c + V(.076, .020, .098 * z), c + V(.052, -.040, .108 * z), c + V(.060, -.090, .114 * z), c + V(.082, -.102, .110 * z)], .018, hr, "head", turns=1.0); s.ring(c + V(-.004, -.062, .100 * z), .015, .0042, gd, "head", R=rot(X, 90))
+    s.lock([c + V(.090, .086, .020), c + V(.112, .060, .054), c + V(.088, .020, .092), c + V(.066, -.022, .108), c + V(.078, -.046, .112)], .017, hr, "head", turns=1.6)          # the one curl that never stays up
+    for z in (1, -1): s.ring(c + V(-.004, -.062, .100 * z), .015, .0042, gd, "head", R=rot(X, 90))
     # cups on the hip, tray under them
     for i in range(3): p = H + V(.02, -.10 + i * .052, -.200); s.lathe(p, [(-.026, .028), (.026, .046)], cup, "hips"); s.lathe(p, [(.018, .036), (.0275, .038)], coffee, "hips")
     s.lathe(H + V(.02, -.135, -.200), [(-.006, .078), (.006, .084)], st, "hips")
@@ -309,7 +310,7 @@ def rosaria():
 
 def pulcinella():
     s = Sculpt(height=1.98, shoulder=.285, hip=.140, arm=1.42, leg=1.40, spread=40, head=1.06); J = s.joints; H = J["hips"]; n = J["neck"]
-    m = basics(s, (.80, .57, .45), (.96, .95, .92), (.95, .94, .91), (.07, .06, .07), lips=(.70, .20, .18), iris=(.20, .13, .07), nose=.7, jaw=1.15, brow=1.0, ears=False, eye=1.10, grin=1.0, bootkw=dict(top=.05, big=1.18))
+    m = basics(s, (.80, .57, .45), (.96, .95, .92), (.95, .94, .91), (.07, .06, .07), lips=(.70, .20, .18), iris=(.20, .13, .07), nose=.7, brow=1.0, ears=False, eye=1.10, grin=1.0, bootkw=dict(top=.05, big=1.18), jaw=1.02, wide=1.08, long=1.05, chin=1.30, cheek=1.1, mouth=1.15, left="pinch")
     msk, red, rope, wd, st, skin2, gd, hat = s.mat((.105, .075, .070), LEATHER, rough=.36), s.mat((.78, .08, .09), CLOTH), s.mat((.13, .11, .12), CLOTH), s.mat((.56, .37, .20), WOOD), s.mat(STEEL, METAL), s.mat((.93, .84, .68), LEATHER, rough=.6), s.mat(GOLD, METAL), s.mat((.95, .94, .90), CLOTH)
     s.torso(m["top"], chest=(.185, .195, .245), waist=(.185, .160, .225), hips=(.180, .130, .220), belly=1.38); s.arms(m["top"], r=(.080, .070, .064, .052)); c = J["head"] + V(.012, .115, 0) * 1.03
     # smock down to the knee, sleeves a size too big, trousers two
@@ -339,7 +340,7 @@ def lemon(s, c, r, bone, m, leaf=None, tip=V(0, 1, 0)):
 
 def totonno():
     s = Sculpt(height=1.92, shoulder=.290, hip=.135, arm=1.55, leg=1.35, spread=38, head=1.02); J = s.joints; H = J["hips"]; n = J["neck"]
-    m = basics(s, (.78, .53, .39), (.93, .91, .85), (.20, .34, .58), (.36, .22, .13), lips=(.60, .31, .26), iris=(.26, .17, .09), nose=1.35, jaw=1.30, brow=1.45, grin=0.75)
+    m = basics(s, (.78, .53, .39), (.93, .91, .85), (.20, .34, .58), (.36, .22, .13), lips=(.60, .31, .26), iris=(.26, .17, .09), brow=1.45, nose=1.45, jaw=1.45, grin=1.0, kind="broad", wide=1.08, long=1.12, chin=1.6, gap=1.05, lid=(.86, -5, .06), skew=-.8, mouth=1.12, stick=1.7, left="thumb", hand=dict(big=1.10))
     dn, st, cap, hr, wd, wd2, iv, bk, gd, rug, rd, cr = m["pants"], s.mat((.80, .16, .12), CLOTH), s.mat((.42, .36, .30), CLOTH), s.mat((.09, .06, .05), HAIR), s.mat((.42, .17, .08), WOOD, rough=.25), s.mat((.27, .10, .05), WOOD, rough=.25), s.mat((.97, .95, .88), LEATHER, rough=.2), s.mat(INK, LEATHER, rough=.2), s.mat(GOLD, METAL), s.mat((.46, .06, .08), CLOTH, rough=.95), s.mat((.93, .74, .36), CLOTH), s.mat((.16, .28, .48), CLOTH)
     s.torso(m["top"], chest=(.175, .200, .245), waist=(.155, .15, .195), hips=(.155, .125, .195), belly=1.05); s.arms(m["skin"]); c = J["head"] + V(.012, .112, 0) * 1.02; s.stripe = (m["top"], (.62, .13, .12))
     for q, z in SIDES: sleeve(s, q, m["top"], .42, .118, .112, m["top"])
@@ -348,7 +349,9 @@ def totonno():
     for z in (1, -1): s.sheet(J["chest"] * V(0, 1, 0) + V(0, 0, .098 * z), [(.03, .024), (.30, .024)], dn, "chest", m["top"], off=.019); s.ball(J["chest"] + V(.200, .050, .098 * z), V(.016, .020, .020), gd, "chest", .002)
     s.slab(J["shin_l"] + V(.092, .150, 0), V(.014, .055, .050), st, "leg_l", R=rot(X, 12), bevel=.012); belt(s, m["boot"], gd, y=.035, r=.200, sq=(.90, 1.06))
     # neckerchief, flat cap, jaw that has not seen a razor since Tuesday
-    s.lathe(n + V(.01, -.06, 0), [(0, .140), (.05, .118), (.08, .108)], st, "chest", thick=.017, folds=5, amp=.01); s.ball(n + V(.142, -.070, 0), V(.028, .026, .032), st, "chest", .01); s.ball(c + V(-.040, .010, 0), V(.106, .090, .104), hr, "head", .03); [s.limb(c + V(.01, .03, .098 * z), c + V(.040, -.060, .096 * z), .031, .014, hr, "head", .02, flat=(1, 1, 2.3)) or s.limb(c + V(.116, .040, .014 * z), c + V(.086, .044, .074 * z), .017, .010, hr, "head", .006) for z in (1, -1)]; moustache(s, c, hr, .95, -.4)
+    s.lathe(n + V(.01, -.06, 0), [(0, .140), (.05, .118), (.08, .108)], st, "chest", thick=.017, folds=5, amp=.01); s.ball(n + V(.142, -.070, 0), V(.028, .026, .032), st, "chest", .01); s.ball(c + V(-.040, .010, 0), V(.106, .090, .104), hr, "head", .03); [s.limb(c + V(.01, .03, .098 * z), c + V(.040, -.060, .096 * z), .031, .014, hr, "head", .02, flat=(1, 1, 2.3)) or s.limb(c + V(.116, .040, .014 * z), c + V(.086, .044, .074 * z), .017, .010, hr, "head", .006) for z in (1, -1)]
+    gz = s.mat((.34, .30, .27), HAIR)          # whiskers from ear to ear round the jaw, going grey, and a bare lip
+    W = lambda z: [c + V(.020, -.030, .098 * z), c + V(.026, -.078, .092 * z), c + V(.050, -.122, .064 * z), c + V(.082, -.148, .024 * z), c + V(.086, -.152, 0)]; [s.limb(a, b, r0, r1, gz, "head", .012) for z in (1, -1) for a, b, r0, r1 in zip(W(z), W(z)[1:], (.018, .026, .029, .031), (.026, .029, .031, .032))]
     s.ball(c + V(-.012, .100, 0), V(.142, .050, .132), cap, "head", .03, rot(Z, -8)); s.ball(c + V(.120, .066, 0), V(.075, .016, .088), cap, "head", .02, rot(Z, -14)); s.ball(c + V(-.01, .150, 0), V(.018, .012, .018), cap, "head", .004)
     # the piano. It is always the fourth floor
     b = J["chest"] + V(-.37, .04, 0); s.slab(b, V(.155, .400, .430), wd, "chest", bevel=.022); s.slab(b + V(-.015, .418, 0), V(.185, .022, .460), wd2, "chest", bevel=.014); s.slab(b + V(0, -.400, 0), V(.175, .030, .445), wd2, "chest", bevel=.014); s.slab(b + V(-.215, -.045, 0), V(.085, .028, .415), wd2, "chest", bevel=.012); s.slab(b + V(-.222, -.008, 0), V(.066, .012, .385), iv, "chest", bevel=.004)
@@ -381,7 +384,7 @@ def munaciello():
 
 def assunta():
     s = Sculpt(height=1.70, shoulder=.190, hip=.105, arm=1.02, leg=.78, spread=42, head=1.12); J = s.joints; H = J["hips"]; n = J["neck"]
-    m = basics(s, (.70, .48, .36), (.44, .12, .38), (.14, .10, .14), (.16, .07, .10), lips=(.74, .12, .16), iris=(.20, .46, .34), nose=1.45, jaw=1.02, brow=1.1, eye=1.15, old=1, brows=(.10, .08, .09), lash=True, smile=.3, arch=1.0)
+    m = basics(s, (.70, .48, .36), (.44, .12, .38), (.14, .10, .14), (.16, .07, .10), lips=(.74, .12, .16), iris=(.20, .46, .34), brow=1.1, eye=1.15, old=1, brows=(.10, .08, .09), lash=True, arch=1.0, nose=1.35, jaw=1.16, smile=.55, kind="hook", wide=1.12, long=.96, chin=1.1, cheek=1.35, gap=1.06, lid=(.78, 6, .16), quirk=1.0, skew=-.7, fold=1.2, bags=.8, mouth=.95, left="horns")
     sh, gd, hr, rd, grn, wd, wh, blu, blk, sk, fr = s.mat((.10, .36, .36), CLOTH), s.mat(GOLD, METAL), s.mat((.16, .14, .17), HAIR), s.mat((.74, .02, .03), LEATHER, rough=.10, glow=.05), s.mat((.14, .46, .22), CLOTH), s.mat((.30, .17, .10), WOOD), s.mat((.97, .96, .93), LEATHER, rough=.15, glow=.3), s.mat((.10, .36, .86), LEATHER, rough=.1, glow=.6), s.mat(INK, LEATHER, rough=.1), s.mat((.58, .16, .46), CLOTH), s.mat((.95, .68, .20), CLOTH)
     s.torso(m["top"], chest=(.135, .165, .175), waist=(.125, .125, .150), hips=(.140, .105, .165), belly=.7); s.arms(m["top"], r=(.078, .066, .062, .050)); c = J["head"] + V(.012, .112, 0) * 1.09
     s.stars = sh      # printed on the shawl and the overskirt
@@ -402,7 +405,7 @@ def assunta():
 
 def mimi():
     s = Sculpt(height=1.88, shoulder=.198, hip=.098, arm=.94, leg=.94, spread=42, head=1.04); J = s.joints; H = J["hips"]; n = J["neck"]
-    m = basics(s, (.80, .57, .43), (.97, .96, .92), (.12, .13, .20), (.06, .05, .06), bootkw=dict(top=.05), lips=(.62, .28, .26), iris=(.26, .16, .08), nose=1.12, jaw=1.06, brows=(.05, .035, .03), grin=0.8, arch=.8)
+    m = basics(s, (.80, .57, .43), (.97, .96, .92), (.12, .13, .20), (.06, .05, .06), bootkw=dict(top=.05), lips=(.62, .28, .26), iris=(.26, .16, .08), brows=(.05, .035, .03), nose=1.0, jaw=1.10, grin=.55, arch=.5, wide=.96, long=1.05, chin=1.2, cheek=1.0, gap=.98, lid=(.72, 2, .20), skew=.9, quirk=-1.0, lash=True, hand=dict(slim=.88))
     jk, sa, hr, gd, blk, wd, wd2, st, ros, grn, cr = s.mat((.52, .72, .86), CLOTH), s.mat((.80, .10, .14), CLOTH), s.mat((.05, .035, .03), HAIR, rough=.22), s.mat(GOLD, METAL), s.mat(INK, LEATHER, rough=.12), s.mat((.93, .62, .28), WOOD, rough=.16), s.mat((.36, .14, .07), WOOD, rough=.18), s.mat((.90, .90, .92), METAL, rough=.15), s.mat((.86, .08, .12), CLOTH), s.mat((.13, .42, .14), CLOTH), s.mat((.98, .95, .86), CLOTH)
     s.torso(m["top"], chest=(.124, .165, .172), waist=(.098, .118, .126), hips=(.110, .10, .138)); s.arms(jk, r=(.076, .064, .060, .050)); c = J["head"] + V(.012, .112, 0) * 1.02
     # pale jacket, wide lapels, sash, rose
@@ -435,7 +438,7 @@ def mimi():
 
 def sasa():
     s = Sculpt(height=1.72, shoulder=.215, hip=.115, arm=1.12, leg=1.12, spread=42, head=1.12); J = s.joints; H = J["hips"]; n = J["neck"]
-    m = basics(s, (.74, .50, .37), (.98, .96, .88), (.95, .94, .90), (.20, .46, .56), lips=(.60, .30, .26), iris=(.24, .40, .28), nose=1.30, jaw=1.06, brows=(.30, .20, .13), grin=0.95, arch=.8)
+    m = basics(s, (.74, .50, .37), (.98, .96, .88), (.95, .94, .90), (.20, .46, .56), lips=(.60, .30, .26), iris=(.24, .40, .28), brows=(.30, .20, .13), nose=1.05, jaw=.86, grin=.85, arch=1.0, kind="button", wide=1.06, long=.90, chin=.80, cheek=1.3, gap=1.08, eye=1.12, lid=(1.12, -4, -.04), mouth=1.2, stick=2.3, left="spread")
     ye, lf, wd, ir, ice, hr, st, aq, wh, gd = s.mat(LEMON, LEATHER, rough=.38), s.mat((.18, .48, .15), CLOTH), s.mat((.60, .40, .21), WOOD), s.mat(IRON, METAL), s.mat((.72, .92, 1.0), LEATHER, rough=.04, glow=.35), s.mat((.36, .22, .13), HAIR), s.mat((.84, .86, .88), METAL, rough=.16), s.mat((.16, .62, .70), CLOTH), s.mat((.97, .96, .93), CLOTH), s.mat(GOLD, METAL)
     s.torso(m["top"], chest=(.142, .172, .192), waist=(.138, .130, .165), hips=(.142, .112, .172), belly=.95); s.arms(m["skin"]); c = J["head"] + V(.012, .112, 0) * 1.09; s.stripe = (m["top"], (.98, .82, .24))
     for q, z in SIDES: sleeve(s, q, m["top"], .72, .090, .086, wh); f, k = J["foot_" + q], J["shin_" + q]; s.ring(k + (f - k) * .10, .078, .018, wh, "shin_" + q, .01)
@@ -443,7 +446,7 @@ def sasa():
     s.sheet(V(0, H[1], 0), [(.0, .170), (J["chest"][1] - H[1] - .06, .128), (J["chest"][1] - H[1] + .05, .108), (J["chest"][1] - H[1] + .068, .094)], aq, "chest", m["top"]); apron(s, H + V(0, -.40, 0), [(0, .275), (.20, .240), (.42, .182)], aq, wide=1.40, folds=6, amp=.020); belt(s, aq, None, y=.04, r=.180, sq=(.92, 1.0)); s.lemons = aq; [s.ball(H + V(-.185, .055, .062 * z), V(.024, .040, .060), aq, "hips", .01, rot(X, 20 * z)) for z in (1, -1)]
     for z in (1, -1): s.sheet(J["chest"] * V(0, 1, 0) + V(0, 0, .086 * z), [(.03, .019), (.26, .019)], aq, "chest", m["top"], off=.016)
     # straw hat with a lemon and leaves in the band
-    hs = s.mat((.92, .78, .46), WOOD, rough=.8); s.ball(c + V(-.036, .016, 0), V(.112, .096, .110), hr, "head", .03); [s.limb(c + V(.02, .03, .100 * z), c + V(.042, -.070, .098 * z), .034, .020, hr, "head", .02, flat=(1, 1, 2.3)) for z in (1, -1)]; moustache(s, c, hr, .80, 1.8); R = rot(Z, 9); T = c + V(-.014, .074, 0); s.lathe(T, [(-.010, .215), (.008, .205)], hs, "head", R=R); s.lathe(T, [(0, .128), (.075, .118), (.105, .095), (.115, .05)], hs, "head", R=R, k=.02); s.lathe(T, [(.006, .134), (.042, .130)], aq, "head", R=R); lemon(s, T + R @ V(.085, .050, .108), .046, "head", ye, lf, V(.3, .9, .2)); [s.ball(T + R @ V(.085 + .05 * k, .035, .115 - .02 * abs(k)), V(.052, .008, .024), lf, "head", .002, rot(Z, 40 * k)) for k in (-1, 1)]
+    hs = s.mat((.92, .78, .46), WOOD, rough=.8); s.ball(c + V(-.036, .016, 0), V(.112, .096, .110), hr, "head", .03); [s.limb(c + V(.02, .03, .100 * z), c + V(.042, -.070, .098 * z), .034, .020, hr, "head", .02, flat=(1, 1, 2.3)) for z in (1, -1)]; [s.ball(c + V(.088 - .10 * abs(t) ** 1.7, .066 + .010 * np.cos(9 * t), .092 * t), V(.026, .024, .024), hr, "head", .008) for t in np.linspace(-.95, .95, 8)]; fr = s.mat((.52, .27, .16), SKIN); [s.ball(s.touch(m["skin"], s.fc + V(.16, y, w * z) * s.fk, (-1, 0, -.12 * z)), .0030 * s.fk, fr, "head", .001) for z in (1, -1) for y, w in ((-.018, .040), (-.026, .054), (-.033, .043), (-.014, .058))]; R = rot(Z, 9); T = c + V(-.014, .074, 0); s.lathe(T, [(-.010, .215), (.008, .205)], hs, "head", R=R); s.lathe(T, [(0, .128), (.075, .118), (.105, .095), (.115, .05)], hs, "head", R=R, k=.02); s.lathe(T, [(.006, .134), (.042, .130)], aq, "head", R=R); lemon(s, T + R @ V(.085, .050, .108), .046, "head", ye, lf, V(.3, .9, .2)); [s.ball(T + R @ V(.085 + .05 * k, .035, .115 - .02 * abs(k)), V(.052, .008, .024), lf, "head", .002, rot(Z, 40 * k)) for k in (-1, 1)]
     # the barrel: ice, water, and more lemons than is reasonable
     b = J["chest"] + V(-.33, -.10, 0); s.lathe(b + V(0, -.24, 0), [(0, .188), (.12, .216), (.25, .224), (.38, .212), (.48, .190)], wd, "chest"); [s.ring(b + V(0, y, 0), r, .013, gd, "chest") for y, r in ((-.20, .196), (-.09, .219), (.10, .218), (.21, .197))]; [s.limb(b + V(.218 * np.cos(a), -.09, .218 * np.sin(a)), b + V(.219 * np.cos(a), .10, .219 * np.sin(a)), .006, .006, ir, "chest", 0) for a in np.arange(0, 6.2, .52)]
     [s.slab(b + V(x, .25 + y, z), V(.045, .045, .045), ice, "chest", R=rot((1, 1, 0), a), bevel=.010) for x, y, z, a in ((.09, .01, -.06, 20), (-.09, .02, .02, 50), (.02, .03, -.11, 35), (.03, .0, .10, 70))]; [lemon(s, b + V(x, .275 + y, z), r, "chest", ye, lf if i % 2 else None, t / np.linalg.norm(t)) for i, (x, y, z, r, t) in enumerate(((-.02, .02, 0, .082, V(.3, .8, .4)), (-.10, .0, -.10, .066, V(-.5, .5, -.5)), (.09, .0, .07, .068, V(.6, .4, .5)), (-.08, .0, .12, .062, V(-.4, .6, .6))))]; s.limb(b + V(-.20, -.12, 0), b + V(-.275, -.12, 0), .016, .014, gd, "chest"); s.limb(b + V(-.262, -.12, 0), b + V(-.262, -.17, 0), .013, .015, gd, "chest"); s.limb(b + V(-.24, -.10, -.03), b + V(-.24, -.10, .03), .010, .010, gd, "chest")

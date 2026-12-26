@@ -129,13 +129,26 @@ class Sculpt:
             if upper: s.limb(a, e, r[0] * t, r[1] * t, m, "arm_" + q, .035)          # leave it out under a long sleeve
             s.limb(e, e + (w - e) * to, r[2] * t, (r[2] + (r[3] - r[2]) * to) * t, m, "fore_" + q, .035); s.ball(e + (w - e) * .28, V(.046, .07, .046) * t, m, "fore_" + q, .04)
             if to >= 1 and upper: s.ball(a + (e - a) * .42, V(.060, .10, .062) * t, m, "arm_" + q, .04)
-    def hand(s, q, m, grip=True):
-        w, e = s.joints["hand_" + q], s.joints["fore_" + q]; d = (w - e) / np.linalg.norm(w - e); z = 1 if q == "r" else -1; k = s.k * (s.ta * .5 + .5); u = V(1, 0, 0) - d * d[0]; u /= np.linalg.norm(u); v = np.cross(d, u); B = "hand_" + q
-        s.ball(w + d * .050 * k, V(.040, .048, .024) * k, m, B, .02, np.stack([u, d, v], 1))
+    # how far each finger is bent at its root and in the middle, in degrees, and how far it stands off to the side; then the thumb: out, across, bend
+    HANDS = dict(grip=None, fist=([(74, 172, 0)] * 4, (.25, 1.0, 1.6)), flat=([(4, 8, .16), (2, 6, .04), (4, 10, -.06), (8, 16, -.20)], (1.0, .15, .1)), easy=([(12, 34, .06), (20, 50, 0), (28, 62, 0), (34, 70, -.05)], (.7, .6, .6)),
+        point=([(2, 4, .05), (78, 176, 0), (82, 178, 0), (86, 180, 0)], (.2, 1.1, 1.7)), horns=([(2, 6, .12), (80, 176, 0), (80, 176, 0), (4, 8, -.30)], (.1, 1.2, 1.7)), thumb=([(76, 174, 0)] * 4, (1.9, -.25, -.6)),
+        dainty=([(46, 92, 0), (30, 66, 0), (12, 34, -.05), (-8, 4, -.26)], (.5, 1.1, 1.0)), spread=([(6, 14, .34), (4, 10, .10), (6, 14, -.14), (10, 20, -.42)], (1.7, .1, 0)), cup=([(34, 62, .10), (36, 64, .03), (38, 66, -.04), (42, 72, -.12)], (1.0, .7, .7)))
+    def hand(s, q, m, grip="grip", big=1.0, slim=1.0):
+        """grip: one of HANDS, or pinch: all finger tips together, the way Naples asks what on earth you want. big: the whole hand. slim: thickness of the fingers."""
+        w, e = s.joints["hand_" + q], s.joints["fore_" + q]; d = (w - e) / np.linalg.norm(w - e); z = 1 if q == "r" else -1; k = s.k * (s.ta * .5 + .5) * big; u = V(1, 0, 0) - d * d[0]; u /= np.linalg.norm(u); v = np.cross(d, u); B = "hand_" + q; f = slim
+        s.ball(w + d * .050 * k, V(.040, .048, .024) * k, m, B, .02, np.stack([u, d, v], 1)); pose = s.HANDS.get(grip); c = -v * z
         for i in range(4):
-            o = w + d * .088 * k + u * (.030 - i * .020) * k; L = (.046, .052, .048, .038)[i] * k; c = -v * z if grip else V(0, 0, 0)
-            p1 = o + (d + c * .5) * L * .8; p2 = p1 + (d * (.1 if grip else .9) + c * 1.0) * L * .7; s.limb(o, p1, .0125 * k, .0115 * k, m, B, .008); s.limb(p1, p2, .0115 * k, .0095 * k, m, B, .008)
-        t0 = w + (d * .03 + u * .036) * k; t1 = t0 + (d * .035 + u * .020 - v * z * .012) * k; s.limb(t0, t1, .0150 * k, .0130 * k, m, B, .012); s.limb(t1, t1 + (d * .024 - v * z * .016) * k, .0130 * k, .0105 * k, m, B, .01)
+            o = w + d * .088 * k + u * (.030 - i * .020) * k; L = (.046, .052, .048, .038)[i] * k
+            if grip == "pinch": tip = w + d * .172 * k + c * .034 * k + u * (.008 - i * .005) * k; p2 = tip; p1 = (o + tip) / 2 - c * .014 * k + u * (.010 - i * .007) * k
+            elif pose is None: p1 = o + (d + c * .5) * L * .8; p2 = p1 + (d * .1 + c * 1.0) * L * .7
+            else:
+                a, b, off = pose[0][i]; a, b = np.radians(a), np.radians(b); p1 = o + (d * np.cos(a) + c * np.sin(a) + u * off) * L * .86; p2 = p1 + (d * np.cos(b) + c * np.sin(b) + u * off) * L * .78
+            s.limb(o, p1, .0125 * k * f, .0115 * k * f, m, B, .008 if pose is None else .005); s.limb(p1, p2, .0115 * k * f, .0095 * k * f, m, B, .008 if pose is None else .005)
+        t0 = w + (d * .03 + u * .036) * k
+        if grip == "pinch": t1 = w + (d * .100 + u * .030 + c * .034) * k; t2 = w + (d * .166 + u * .012 + c * .046) * k
+        elif pose is None: t1 = t0 + (d * .035 + u * .020 - v * z * .012) * k; t2 = t1 + (d * .024 - v * z * .016) * k
+        else: a, b, g = pose[1]; t1 = t0 + (d * .034 + u * .020 * a + c * .018 * b) * k; t2 = t1 + (d * .024 * (1 - g * .4) + u * (.012 * a - .016 * g) + c * .020 * b) * k
+        s.limb(t0, t1, .0150 * k * f, .0130 * k * f, m, B, .012); s.limb(t1, t2, .0130 * k * f, .0105 * k * f, m, B, .01)
     def legs(s, m, r=(.092, .062, .058, .038)):
         for q in "rl":
             a, n, f = (s.joints[x + "_" + q] for x in ("leg", "shin", "foot")); t = s.tl * s.k; s.limb(a, n, r[0] * t, r[1] * t, m, "leg_" + q, .05); s.limb(n, f, r[2] * t, r[3] * t, m, "shin_" + q, .04); s.ball(n + (f - n) * .28 - V(.018, 0, 0) * t, V(.055, .10, .052) * t, m, "shin_" + q, .04)
@@ -151,48 +164,63 @@ class Sculpt:
         J, k = s.joints, s.k; s.ball(J["chest"] + V(.005, .04, 0) * k, V(*chest) * k, m, "chest", .06); s.ball(J["spine"] + V(.0, .03, 0) * k, V(*waist) * k, m, "spine", .07); s.ball(J["hips"] + V(0, .01, 0) * k, V(*hips) * k, m, "hips", .06)
         s.limb(J["arm_r"] + V(0, .02, -.03) * k, J["arm_l"] + V(0, .02, .03) * k, .062 * k, .062 * k, m, "chest", .06)
         if belly: s.ball(J["spine"] + V(.05, .0, 0) * k, V(.13, .15, .16) * k * belly, m, "spine", .08)
-    def grin(s, m, lp, c, k, g):
+    def grin(s, m, lp, c, k, g, skew=0.0, S=None, wide=1.0):
         """A laughing mouth: the corners go out and up, the teeth show, and the cheeks have to make room."""
-        S = lambda *a: V(*a) * k; B = "head"; w, up, op = .030 + .009 * g, -.064 + .013 * g, .0050 + .0065 * g; dark, tooth = s.mat((.20, .05, .05), LEATHER, rough=.6), s.mat((.97, .95, .90), LEATHER, rough=.28)
+        S = S or (lambda *a: V(*a) * k); B = "head"; w, up, op = (.030 + .009 * g) * wide, -.064 + .013 * g, .0050 + .0065 * g; dark, tooth = s.mat((.20, .05, .05), LEATHER, rough=.6), s.mat((.97, .95, .90), LEATHER, rough=.28)
         def line(y, x, rad, mt, kk, cut=False, bow=.30):          # from the middle to the corner in three stretches; bow: how early it turns upwards
-            q = [S(x + .1000, y, 0), S(x + .0975, y + (up - y) * bow * .25, w * .34), S(x + .0905, y + (up - y) * bow * 1.5, w * .70), S(x + .0790, up, w)]
-            [s.limb(c + q[i] * V(1, 1, z), c + q[i + 1] * V(1, 1, z), rad[i] * k, rad[i + 1] * k, mt, B, kk, cut=cut) for i in range(3) for z in (1, -1)]
+            Q = {}
+            for z in (1, -1): u = up + .0085 * skew * z; v = w * (1 + .16 * skew * z); Q[z] = [S(x + .1000, y, 0), S(x + .0975, y + (u - y) * bow * .25, v * .34), S(x + .0905, y + (u - y) * bow * 1.5, v * .70), S(x + .0790, u, v)]
+            [s.limb(c + Q[z][i] * V(1, 1, z), c + Q[z][i + 1] * V(1, 1, z), rad[i] * k, rad[i + 1] * k, mt, B, kk, cut=cut) for i in range(3) for z in (1, -1)]
         for z in (1, -1): s.ball(c + S(.076, -.036 + .006 * g, .050 * z), S(.027, .021, .023), m, B, .022); s.limb(c + S(.100, -.034, .030 * z), c + S(.085, up + .004, (w + .009) * z), .0036 * k, .0030 * k, m, B, .008, cut=True)
         line(-.0715, .004, (op * 1.25, op * 1.2, op * .9, .0030), m, .004, True); line(-.0735, -.0065, (op * 1.05, op, op * .75, .0024), dark, .003)
         line(-.0672, .0010, (op * .66, op * .64, op * .50, .0014), tooth, .0015, bow=.42)
         line(-.0715 + op * 1.05, .0015, (.0044, .0048, .0040, .0022), lp, .004, bow=.42); line(-.0715 - op * 1.15, .0002, (.0064, .0060, .0048, .0022), lp, .005, bow=.24)
 
-    def face(s, m, iris=(.25, .16, .08), nose=1.0, jaw=1.0, brow=1.0, lips=None, old=0.0, ears=True, eye=1.0, brows=None, lash=False, smile=.5, arch=.5, grin=0.0):
-        """eye: size. brows: hair colour of thin eyebrows (leave out when the hero gets bushy ones). lash: painted lids. smile: -1 to 1, lips closed. grin: 0 to 1, teeth and all. arch: how high the brows go."""
-        H = s.joints["head"]; k = s.k * s.hd; c = H + V(.012, .115, 0) * k; B = "head"; s.fc, s.fk = c, k; S = lambda *a: V(*a) * k
+    def face(s, m, iris=(.25, .16, .08), nose=1.0, jaw=1.0, brow=1.0, lips=None, old=0.0, ears=True, eye=1.0, brows=None, lash=False, smile=.5, arch=.5, grin=0.0,
+             wide=1.0, long=1.0, chin=1.0, cheek=1.0, hollow=0.0, kind="straight", gap=1.0, lid=(1.0, 0.0, 0.0), skew=0.0, mouth=1.0, quirk=0.0, knit=0.0, bags=0.0, fold=0.0, stick=1.0):
+        """eye: size. brows: hair colour of thin eyebrows (leave out when the hero gets bushy ones). lash: painted lids. smile: -1 to 1, lips closed. grin: 0 to 1, teeth and all. arch: how high the brows go.
+        wide, long: the face below the eyes. chin, cheek: size. hollow: sunken cheeks. kind: of nose (straight, hook, bulb, button, broad, long). gap: between the eyes. lid: opening of the eyes, how far the outer
+        corners rise in degrees, how far the lid hangs. skew: one corner of the mouth higher (+ right). mouth: width. quirk: one brow higher (+ right). knit: brows drawn together. bags: under the eyes. fold: a double chin. stick: how far the ears stand off."""
+        H = s.joints["head"]; k = s.k * s.hd; c = H + V(.012, .115, 0) * k; B = "head"; s.fc, s.fk = c, k; S = lambda x, y, z: V(x, y * long if y < 0 else y, z * wide if y < -.02 else z) * k
         s.limb(s.joints["neck"] - V(0, .03, 0) * s.k, H + S(-.004, .045, 0), .052 * s.k, .050 * k, m, "neck", .03)
-        s.ball(c + S(-.018, .030, 0), S(.106, .108, .088), m, B, .04); s.ball(c + S(.026, -.030, 0), S(.074, .092, .070), m, B, .04)                      # skull, face
+        s.ball(c + S(-.018, .030, 0), V(.106, .108, .088) * k, m, B, .04); s.ball(c + S(.026, -.030, 0), V(.074, .092 * long, .070 * wide) * k, m, B, .04)                      # skull, face
         s.limb(c + S(-.005, -.070, .048 * jaw), c + S(.062, -.108, .012), .026 * k * jaw, .024 * k, m, B, .035); s.limb(c + S(-.005, -.070, -.048 * jaw), c + S(.062, -.108, -.012), .026 * k * jaw, .024 * k, m, B, .035)
-        s.ball(c + S(.074, -.114, 0), S(.024, .020, .026 * jaw), m, B, .025)                                                                                 # chin
+        s.ball(c + S(.074, -.114, 0), V(.024, .020, .026 * jaw) * k * chin, m, B, .025)                                                                                 # chin
         E = .0225 * eye                                                                                                                                       # eyes a third too big, so they can be read from the street
         for z in (1, -1):
-            s.ball(c + S(.066, -.036, .046 * z), S(.030, .025, .026), m, B, .03); s.limb(c + S(.088, .037, .014 * z), c + S(.068, .041, .060 * z), .0125 * k * brow, .0095 * k * brow, m, B, .016)
-            s.ball(c + S(.106, .004, .035 * z), S(.020, .019 * eye, .028 * eye), m, B, .018, cut=True)                                                       # eye sockets
-            if ears: s.ball(c + S(-.012, -.006, .090 * z), S(.026, .036, .011), m, B, .012, rot((0, 1, 0), 24 * z)); s.ball(c + S(-.006, -.004, .099 * z), S(.013, .020, .007), m, B, .006, rot((0, 1, 0), 24 * z), cut=True)
-        s.limb(c + S(.096, .022, 0), c + S(.118 + .012 * nose, -.024, 0), .0090 * k, .0135 * k * nose, m, B, .014); s.ball(c + S(.108, -.029, .012), S(.011, .009, .009) * nose, m, B, .009); s.ball(c + S(.108, -.029, -.012), S(.011, .009, .009) * nose, m, B, .009)
+            s.ball(c + S(.066, -.036, .046 * z), V(.030, .025, .026) * k * cheek, m, B, .03); s.limb(c + S(.088, .037 - .007 * knit + .004 * quirk * z, .014 * z), c + S(.068, .041 + .004 * knit + .008 * quirk * z, .060 * z), .0125 * k * brow, .0095 * k * brow, m, B, .016)
+            s.ball(c + S(.106, .004, .035 * z * gap), V(.020, .019 * eye, .028 * eye) * k, m, B, .018, cut=True)                                                       # eye sockets
+            if ears: o = .008 * (stick - 1) * z; s.ball(c + S(-.012, -.006, .090 * z + o), V(.026, .036, .011) * k * (stick * .4 + .6), m, B, .012, rot((0, 1, 0), 24 * z * stick)); s.ball(c + S(-.006, -.004, .099 * z + o), V(.013, .020, .007) * k * (stick * .4 + .6), m, B, .006, rot((0, 1, 0), 24 * z * stick), cut=True)
+            if hollow: s.ball(c + S(.070, -.068, .066 * z), V(.026, .026, .017) * k * hollow, m, B, .02, cut=True); s.limb(c + S(.078, -.030, .050 * z), c + S(.030, -.022, .080 * z), .013 * k, .010 * k, m, B, .02)
+            if bags: s.limb(c + S(.092, -.022, .022 * z * gap), c + S(.084, -.024, .050 * z * gap), .0070 * k * bags, .0055 * k * bags, m, B, .006)
+        if fold: s.ball(c + S(.036, -.122, 0), V(.050, .024, .050) * k * fold, m, B, .02)
+        n0, n1, r0, r1, wing = dict(straight=((.096, .022), (.118 + .012 * nose, -.024), .0090, .0135 * nose, .012), hook=((.100, .020), (.119 + .012 * nose, -.036), .0085, .0110 * nose, .011), bulb=((.096, .014), (.112 + .008 * nose, -.020), .0085, .0120 * nose, .014),
+            button=((.092, .012), (.112 + .006 * nose, -.017), .0075, .0118 * nose, .009), broad=((.096, .018), (.112 + .010 * nose, -.024), .0110, .0140 * nose, .020), long=((.096, .024), (.124 + .016 * nose, -.034), .0075, .0095 * nose, .009))[kind]
+        s.limb(c + S(*n0, 0), c + S(*n1, 0), r0 * k, r1 * k, m, B, .014)
+        if kind == "hook": s.limb(c + S(.106, .012, 0), c + S(.116 + .010 * nose, -.006, 0), .0085 * k, .0095 * k * nose, m, B, .010)
+        if kind == "bulb": s.ball(c + S(.114 + .008 * nose, -.024, 0), V(.0155, .0150, .0170) * k * nose, m, B, .006)
+        for z in (1, -1): s.ball(c + S(.108, -.029 if kind != "button" else -.022, wing * z), V(.011, .009, .009) * k * (nose if kind != "button" else .85), m, B, .009)
         if old:
-            for z in (1, -1): s.limb(c + S(.100, -.030, .026 * z), c + S(.088, -.066, .040 * z), .004 * k, .003 * k, m, B, .01, cut=True)
+            for z in (1, -1): s.limb(c + S(.100, -.030, .026 * z), c + S(.088, -.066, .040 * z), .004 * k * old, .003 * k * old, m, B, .01, cut=True)
         # mouth: an upper lip with two peaks, a fuller lower one, and the line between them, whose corners say how things are going
         lp = s.mat(lips, SKIN, rough=.42) if lips is not None else m
-        if grin: s.grin(m, lp, c, k, grin)
+        if grin: s.grin(m, lp, c, k, grin, skew, S, mouth)
         else:
-            up, wd = .0085 * smile, 1 + .10 * max(smile, 0)
+            S0 = S; S = lambda x, y, z: S0(x, y, z * mouth); Up = lambda z: .0085 * (smile + skew * z * .8)
             for z in (1, -1):
+                up = Up(z)
                 s.limb(c + S(.1010, -.0605, .0015 * z), c + S(.1020, -.0580, .0075 * z), .0055 * k, .0062 * k, lp, B, .004); s.limb(c + S(.1020, -.0580, .0075 * z), c + S(.0860, -.0635 + up, .0290 * z), .0062 * k, .0022 * k, lp, B, .004)
                 s.limb(c + S(.1000, -.0735, 0), c + S(.0870, -.0660 + up, .0265 * z), .0092 * k, .0024 * k, lp, B, .005)
-            for z in (1, -1): s.limb(c + S(.1100, -.0665, 0), c + S(.0985, -.0665 + up * .5, .0175 * z), .0020 * k, .0020 * k, lp, B, .003, cut=True); s.limb(c + S(.0985, -.0665 + up * .5, .0175 * z), c + S(.0890, -.0650 + up * 1.2, .0315 * z), .0020 * k, .0016 * k, lp, B, .003, cut=True)
-        s.iris = np.array(iris, float); s.eyes = [c + S(.0690, .004, .0345), c + S(.0690, .004, -.0345)]; s.eye_r = E * k
+            for z in (1, -1): up = Up(z); s.limb(c + S(.1100, -.0665, 0), c + S(.0985, -.0665 + up * .5, .0175 * z), .0020 * k, .0020 * k, lp, B, .003, cut=True); s.limb(c + S(.0985, -.0665 + up * .5, .0175 * z), c + S(.0890, -.0650 + up * 1.2, .0315 * z), .0020 * k, .0016 * k, lp, B, .003, cut=True)
+            S = S0
+        s.iris = np.array(iris, float); s.eyes = [c + S(.0690, .004, .0345 * gap), c + S(.0690, .004, -.0345 * gap)]; s.eye_r = E * k
         if brows is not None or lash: hr = s.mat(brows if brows is not None else (.06, .035, .03), HAIR)
+        F = lambda *a: V(*a) * k
         for e, z in zip(s.eyes, (1, -1)):
-            s.ball(e, s.eye_r + .0036 * k, m, B, .007); s.ball(e + S(.90 * E, -.05 * E, .0012 * z), S(.76 * E, .50 * E, .83 * E), m, B, .0022, rot((1, 0, 0), -7 * z), cut=True)          # lids, then the opening
-            s.limb(e + S(.80 * E, .62 * E, -.62 * E * z), e + S(.58 * E, .60 * E, .80 * E * z), .0026 * k, .0022 * k, m, B, .003)                                                        # lid crease
-            if lash: P = [e + S(.86 * E, .34 * E, -.66 * E * z), e + S(1.06 * E, .52 * E, 0), e + S(.74 * E, .40 * E, .84 * E * z), e + S(.36 * E, .62 * E, 1.28 * E * z)]; [s.limb(P[i], P[i + 1], (.0019, .0032, .0030)[i] * k, (.0032, .0030, .0008)[i] * k, hr, B, .002) for i in range(3)]
-            if brows is not None: y = .0385 + .006 * arch; P = [c + S(.1050, y - .004 * arch + .0075 * smile, .0165 * z), c + S(.1000, y + .006 * arch, .040 * z), c + S(.0905, y + .004 * arch, .058 * z), c + S(.0740, y - .004, .076 * z)]; [s.limb(P[i], P[i + 1], (.0058, .0056, .0046)[i] * k, (.0056, .0046, .0018)[i] * k, hr, B, .003) for i in range(3)]
+            s.ball(e, s.eye_r + .0036 * k, m, B, .007); s.ball(e + V(.90 * E, (-.05 - lid[2]) * E, .0012 * z) * k, V(.76 * E, .50 * E * lid[0], .83 * E) * k, m, B, .0022, rot((1, 0, 0), -(7 + lid[1]) * z), cut=True)          # lids, then the opening
+            s.limb(e + F(.80 * E, .62 * E, -.62 * E * z), e + F(.58 * E, .60 * E, .80 * E * z), .0026 * k, .0022 * k, m, B, .003)                                                        # lid crease
+            if lash: P = [e + F(.86 * E, .34 * E, -.66 * E * z), e + F(1.06 * E, .52 * E, 0), e + F(.74 * E, .40 * E, .84 * E * z), e + F(.36 * E, .62 * E, 1.28 * E * z)]; [s.limb(P[i], P[i + 1], (.0019, .0032, .0030)[i] * k, (.0032, .0030, .0008)[i] * k, hr, B, .002) for i in range(3)]
+            if brows is not None: y = .0385 + .006 * arch + .0065 * quirk * z; P = [c + S(.1050, y - .004 * arch + .0075 * smile - .009 * knit, .0165 * z), c + S(.1000, y + .006 * arch, .040 * z), c + S(.0905, y + .004 * arch, .058 * z), c + S(.0740, y - .004, .076 * z)]; [s.limb(P[i], P[i + 1], (.0058, .0056, .0046)[i] * k, (.0056, .0046, .0018)[i] * k, hr, B, .003) for i in range(3)]
     # ---- mesh
     def fields(s, lo, hi, voxel):
         n = np.ceil((hi - lo) / voxel).astype(int) + 1; F = np.full((len(s.mats), *n), 1.0, np.float32)

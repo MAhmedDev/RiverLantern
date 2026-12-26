@@ -23,6 +23,25 @@ const STYLE := {
 	"sasa": {"hold": "staff", "carry": "lamp", "stride": 2.15, "duty": 0.46, "bounce": 0.048, "sway": 0.040, "lean": 9.0, "twist": 10.0, "lift": 0.24, "wide": 1.10, "toe": 18.0, "front": 0.10, "back": -0.10, "crouch": 0.03, "fall": "sit", "dash": "glide"},
 }
 
+## How each hero stands when nothing calls: what the free hand is doing and how the body goes with it. l, r: [bone, where the palm is from it in metres
+## (forward, up, right), which way the elbow points, how the wrist is bent]. wag: how far that hand moves to and fro, beat: how fast, rest: share of the
+## time it is still. tw: chest turned, fold: bent forward, side: leaning over, nod: chin down, tilt: head to one side, hip: weight on the right (+) or left leg.
+const IDLE := {
+	"gennaro": {"l": ["hips", Vector3(0.06, 0.13, -0.30), Vector3(-0.35, 0.10, -1.0), Vector3(0, 0, 30)], "tw": -8.0, "fold": -7.0, "nod": 4.0, "tilt": 0.0, "hip": 0.03},
+	"concetta": {"l": ["chest", Vector3(0.31, 0.13, -0.17), Vector3(0.0, -1.0, -0.35), Vector3(0, 0, 10)], "wag": Vector3(0.0, 0.0, 0.045), "beat": 9.0, "rest": 0.45, "tw": 10.0, "fold": 9.0, "nod": 6.0, "tilt": -4.0, "hip": -0.02},
+	"totonno": {"l": ["chest", Vector3(0.33, -0.04, -0.26), Vector3(-0.1, -1.0, -0.6), Vector3(0, 0, 0)], "wag": Vector3(0.02, 0.03, 0.0), "beat": 4.0, "rest": 0.6, "tw": -6.0, "fold": -5.0, "nod": -5.0, "tilt": 5.0, "hip": 0.02},
+	"nunzia": {"l": ["hips", Vector3(0.16, 0.14, -0.23), Vector3(-0.6, 0.0, -1.0), Vector3(0, 0, 10)], "tw": 14.0, "fold": 12.0, "side": 3.0, "nod": -4.0, "tilt": -7.0, "hip": 0.045},
+	"fiammetta": {"l": ["chest", Vector3(0.165, 0.10, -0.06), Vector3(-0.1, -0.7, -1.0), Vector3(0, 0, 18)], "tw": -16.0, "fold": -7.0, "side": -3.0, "nod": -9.0, "tilt": 6.0, "hip": -0.02},
+	"pasquale": {"l": ["hips", Vector3(-0.17, 0.12, -0.03), Vector3(-0.7, 0.0, -1.0), Vector3(0, 0, 0)], "tw": 7.0, "fold": 6.0, "nod": 11.0, "tilt": 3.0, "hip": 0.0},
+	"assunta": {"l": ["hips", Vector3(0.36, 0.08, -0.22), Vector3(-0.4, 0.2, -1.0), Vector3(0, 0, -20)], "wag": Vector3(0.0, 0.035, 0.0), "beat": 7.0, "rest": 0.55, "tw": -12.0, "fold": 9.0, "side": -3.0, "nod": -6.0, "tilt": 9.0, "hip": 0.03},
+	"carmela": {"l": ["hips", Vector3(0.03, 0.12, -0.19), Vector3(-0.35, 0.15, -1.0), Vector3(0, 0, 35)], "r": ["hips", Vector3(0.03, 0.12, 0.19), Vector3(-0.35, 0.15, 1.0), Vector3(0, 0, 35)], "tw": -5.0, "fold": -6.0, "nod": -3.0, "tilt": 0.0, "hip": 0.04},
+	"gaetano": {"tw": -10.0, "fold": -9.0, "side": 2.0, "nod": 5.0, "tilt": -6.0, "hip": -0.03},
+	"rosaria": {"l": ["hips", Vector3(0.05, 0.13, -0.18), Vector3(-0.5, 0.0, -1.0), Vector3(0, 0, 35)], "tw": 8.0, "fold": -3.0, "side": -5.0, "nod": 0.0, "tilt": 11.0, "hip": -0.055},
+	"pulcinella": {"l": ["chest", Vector3(0.36, -0.03, -0.20), Vector3(-0.1, -1.0, -0.7), Vector3(0, 0, 45)], "wag": Vector3(0.03, 0.055, 0.0), "beat": 11.0, "rest": 0.4, "tw": -4.0, "fold": 12.0, "nod": -14.0, "tilt": -8.0, "hip": 0.0},
+	"mimi": {"tw": 12.0, "fold": -9.0, "side": 4.0, "nod": 2.0, "tilt": -9.0, "hip": 0.05},
+	"sasa": {"l": ["head", Vector3(0.17, -0.01, -0.155), Vector3(-0.1, -0.7, -1.0), Vector3(0, 0, 0)], "wag": Vector3(0.012, 0.0, 0.0), "beat": 6.0, "rest": 0.5, "tw": -18.0, "fold": 5.0, "side": -4.0, "nod": -12.0, "tilt": -5.0, "hip": 0.03},
+}
+
 ## One pose of the upper body. Arms: x closes the arm to the body, z swings it forward, e bends the elbow (r right, l left).
 ## pz, py: weapon pitch and heading. tw: torso turn (+ right shoulder forward). fold: torso bend. side: torso tilt.
 ## px: weight forward. drop: knees. step: how far the leading foot steps in.
