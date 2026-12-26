@@ -252,6 +252,20 @@ const DB := {
 			{"name": "You There", "kind": "blast", "desc": "Point. The one pointed at has to pull over: pushed aside and slowed.", "range": 9, "radius": 1.5, "delay": 0.55, "cast": 0.2, "cd": [12, -1.0], "mana": [60, 5], "dmg": [70, 42], "ap": 0.6, "type": "magic", "push": [1.6, 0.3], "slow": [0.35, 1.25]},
 			{"name": "Everybody Stop", "kind": "nova", "desc": "Both hands up, all lights red. The whole crossing stands still.", "radius": 6.5, "delay": 0.45, "cast": 0.2, "cd": [120, -15], "mana": [100, 0], "dmg": [180, 105], "ap": 0.75, "type": "magic", "stun": 1.4},
 		]},
+	"ngubu": {
+		"name": "Ngubu", "city": "kinshasa", "title": "Last Ferry", "role": "support", "style": "tank",
+		"blurb": "He crosses the river when he feels like it, with whoever is standing on him. Tickets are checked by the bird.",
+		"color": Color(0.42, 0.82, 0.78), "accent": Color(1.0, 0.80, 0.26),
+		"hp": [680, 108], "mana": [310, 40], "ad": [58, 3.2], "armor": [35, 4.5], "mr": [31, 1.8], "aspd": [0.56, 0.015],
+		"ms": 3.25, "range": 1.9, "hreg": 1.9, "mreg": 1.8,
+		"trick": "Swallow your friend before the ultimate lands, not after. He gives everything back.",
+		"passive": {"id": "ferry", "name": "River Has Right of Way", "desc": "The river does not slow him or allies close to him. They walk 15% faster in it."},
+		"abilities": [
+			{"name": "Mind the Gap", "kind": "cone", "desc": "A yawn that closes. Holds everybody in front of him.", "range": 3.6, "angle": 70, "cast": 0.35, "cd": [14, -1.1], "mana": [55, 0], "dmg": [70, 42], "hp": 0.02, "type": "magic", "root": 1.0},
+			{"name": "Step Inside", "kind": "ally", "desc": "Takes an ally into his mouth, where nothing can reach them. Then he puts them down in front of him, with a shield. Whoever wants out sooner stops (S).", "range": 3.5, "cast": 0.1, "cd": [22, -2.0], "mana": [70, 0], "shield": [60, 35], "ap": 0.3, "dur": 2.5, "carry": 2.0},
+			{"name": "Fenders Out", "kind": "dash", "desc": "Belly first. Whoever is hit bounces off the tyres.", "range": 5.0, "speed": 12, "width": 1.2, "cd": [15, -1.1], "mana": [55, 0], "dmg": [55, 34], "hp": 0.02, "type": "magic", "push": [2.2, 0.35]},
+			{"name": "High Water", "kind": "line", "desc": "A wave runs ahead of him and knocks over everybody it meets.", "range": 13, "width": 2.6, "speed": 11, "pierce": true, "cast": 0.5, "cd": [115, -15], "mana": [100, 0], "dmg": [160, 95], "hp": 0.03, "type": "magic", "stun": 1.2},
+		]},
 }
 
 const BLINK := {"name": "Shortcut", "kind": "blink", "desc": "There is a door here if you know the family. Instantly appear a short distance away, even in the middle of a cast.", "anytime": true, "range": 4.2, "cd": [240, 0], "mana": [0, 0]}

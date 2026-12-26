@@ -138,6 +138,10 @@ var party := 0:                # after the last oven goes out: 1 celebrates, -1 
 		ending = "won" if v > 0 else ("lost" if v < 0 else ending)
 var ending := ""              # "won" or "lost" once the match is over
 var end_w := 0.0
+var full := false               # somebody is in there
+var cheeks := 0.0
+var gape := 0.0                 # how far the mouth is open, 0 to 1
+var gulp := 9.0                 # seconds since a mouth took somebody in or let them out
 var face: Dictionary = {"jaw": 0.0, "brow": 0.0, "sad": 0.0, "lid": 0.0}
 var blink_at := 2.0
 var dart := Vector2.ZERO      # small restless movements of the eyes
@@ -1531,7 +1535,16 @@ func _face_and_eyes(dt: float) -> void:
 	var k := 1.0 - exp(-dt * 26.0)
 	for n: String in goal:
 		face[n] = lerpf(face[n], goal[n], k)
-	_turn("jaw", _euler(0, 0, -clampf(face.jaw, 0.0, 26.0)))
+	if key == "ngubu":               # a yawn as wide as a car door, and a mouth that is sometimes full
+		gulp += dt
+		var yawn := cst_w * _ease(0.0, cast_len * 0.7, cast_t) * (1.0 - _ease(cast_len, cast_len + 0.09, cast_t)) if cast_slot == 0 else 0.0
+		var wide := maxf(yawn, _ease(0.0, 0.07, gulp) * (1.0 - _ease(0.15, 0.28, gulp)))
+		gape = lerpf(gape, wide, 1.0 - exp(-dt * 30.0))
+		face.jaw = maxf(face.jaw, 46.0 * gape)              # there is a belly under it: the jaw stays level and the head goes back
+		_face("head", (turned.get("head", Quaternion.IDENTITY) as Quaternion) * _euler(0, 0, 40.0 * gape))
+		cheeks = lerpf(cheeks, 1.0 if full else 0.0, 1.0 - exp(-dt * 14.0))
+		sk.set_bone_pose_scale(id.jaw, Vector3(1.0 + 0.05 * cheeks, 1.0 + 0.30 * cheeks, 1.0 + 0.22 * cheeks))
+	_turn("jaw", _euler(0, 0, -clampf(face.jaw, 0.0, 50.0 if key == "ngubu" else 26.0)))
 	var side_look := clampf(rad_to_deg(look - head_yaw) + dart.x, -30.0, 30.0) * (1.0 - dead)
 	var up_look := clampf(rad_to_deg(look_up) + dart.y, -24.0, 18.0) * (1.0 - dead)
 	var shut := maxf(face.lid, 48.0 * (1.0 - absf(blink_at + 0.065) / 0.065) if blink_at < 0.0 else 0.0)

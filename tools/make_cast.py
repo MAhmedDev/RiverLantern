@@ -354,7 +354,7 @@ TRADE = dict(steps="Top", alleys="Alleys", mid="Middle", carry="Carry", support=
 def page(out):
     """docs/cast/README.md from data/cast.json, so that the words are written down in one place only."""
     import json
-    d = json.load(open("data/cast.json")); t = ["# Fourteen heroes to come", "", "Drawings and abilities only, no models yet. Signal, the traffic robot, was the fifteenth: he can be played ([drawing](signal.jpg), `tools/make_robot.py`). Together with the sixteen there are now, every place in a team would have six.",
+    d = json.load(open("data/cast.json")); t = ["# Thirteen heroes to come", "", "Drawings and abilities only, no models yet. Two of the fifteen can be played already: Signal, the traffic robot ([drawing](signal.jpg), `tools/make_robot.py`), and Ngubu, the hippo ([drawing](ngubu.jpg), `tools/blender/ngubu.py`). Together with the seventeen there are now, every place in a team would have six.",
         "Names, stories and numbers live in `data/cast.json`, in the same words as `data/heroes.gd`, so that a hero can be moved over as it is. **New** marks what the rules cannot do yet.",
         "The numbers are first guesses taken from heroes of the same kind; nothing has been played. The drawings come from `tools/make_cast.sh`.", ""]
     for city, where in CITY.items():

@@ -16,7 +16,7 @@ const LEVELS := {
 const SKILL_ORDER := {
 	"gennaro": [0, 1, 2], "concetta": [0, 1, 2], "nunzia": [0, 2, 1], "ciuccio": [0, 1, 2], "fiammetta": [0, 1, 2],
 	"pasquale": [0, 1, 2], "carmela": [0, 1, 2], "gaetano": [0, 2, 1], "rosaria": [1, 2, 0], "pulcinella": [0, 1, 2],
-	"totonno": [0, 1, 2], "munaciello": [0, 2, 1], "assunta": [0, 1, 2], "mimi": [0, 1, 2], "sasa": [1, 0, 2], "signal": [0, 2, 1]}
+	"totonno": [0, 1, 2], "munaciello": [0, 2, 1], "assunta": [0, 1, 2], "mimi": [0, 1, 2], "sasa": [1, 0, 2], "signal": [0, 2, 1], "ngubu": [0, 1, 2]}
 
 var brain: TeamBrain
 var world: World
@@ -97,6 +97,8 @@ func think() -> void:
 		_check_shots_out()
 		if _catch_hit() or _dodge():
 			return
+	if me.inside != null:
+		return
 	if me.dash_left > 0.0:
 		_during_dash()
 		return
@@ -114,6 +116,9 @@ func think() -> void:
 	if me.stunned(t) or me.casting() or me.dash_left > 0.0:
 		return
 	_perceive()
+	if me.holds != null and not foes.is_empty():      # a friend in the mouth: carry them out of it
+		_go(_safe_spot())
+		return
 	_support_allies()
 	if me.windup_target != null:
 		if mode == "fight" and me.windup_target.kind == Unit.Kind.HERO and rng.randf() < skill.slip:
@@ -816,7 +821,7 @@ func _support_allies() -> void:
 		var best: Unit = null
 		var bs := 0.0
 		for h in friends:
-			if h.pos.distance_to(me.pos) > a.range:
+			if h.pos.distance_to(me.pos) > a.range or (a.has("carry") and (h == me or h.hp_frac() > 0.5 or me.hp_frac() < 0.25)):
 				continue
 			var hot := t - h.last_hurt < 1.0 and h.last_combat > t - 1.5
 			var s := 0.0

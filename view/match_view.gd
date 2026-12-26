@@ -347,7 +347,7 @@ func unit_under(screen: Vector2, want_enemy := true) -> Unit:
 	var here := ground_at(screen)
 	for l: Array in [world.heroes, world.monsters, world.minions, world.structures]:
 		for u: Unit in l:
-			if not u.alive or not shown(u) or (want_enemy and u.team == my_team) or u == me:
+			if not u.alive or u.inside != null or not shown(u) or (want_enemy and u.team == my_team) or u == me:
 				continue
 			var tall := 1.9 if u.kind == Unit.Kind.HERO else (3.6 if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE or u.radius > 1.4 else 0.9)
 			var at := drawn_at(u)
@@ -379,7 +379,7 @@ func _sync_units(alpha: float, dt: float) -> void:
 					v.bake(bakery.mouth(u.team, u.lane))
 			v.stun = u.stunned(world.t) and not over
 			v.party = 0 if world.winner < 0 or not over or u.kind == Unit.Kind.MONSTER else (1 if u.team == world.winner else -1)
-			v.sync(alpha, dt, touring or shown(u) and u.pos.distance_squared_to(focus) < reach)
+			v.sync(alpha, dt, touring or shown(u) and u.inside == null and u.pos.distance_squared_to(focus) < reach)
 			if u.kind != Unit.Kind.TOWER and u.kind != Unit.Kind.CORE and v.visible:
 				var step := scenery.foot_y(u.pos)
 				if u.vel != Vector2.ZERO:                      # a foot goes up before the step, not on it
@@ -430,7 +430,7 @@ func _sync_shots(alpha: float) -> void:
 
 ## What each hero's straight shots look like: a sculpted object inside a streaming glow.
 const SHOT_LOOK := {"concetta": "p_cheese", "nunzia": "p_cutter", "carmela": "p_ball", "gaetano": "p_rocket", "fiammetta": "p_shard", "pasquale": "p_writ",
-	"munaciello": "p_keys", "assunta": "p_card", "mimi": "p_note", "sasa": "p_lemon", "signal": "p_whistle"}
+	"munaciello": "p_keys", "assunta": "p_card", "mimi": "p_note", "sasa": "p_lemon", "signal": "p_whistle", "ngubu": "p_wave"}
 
 func _make_shot(s: Shot) -> Node3D:
 	var n := Node3D.new()
@@ -445,7 +445,9 @@ func _make_shot(s: Shot) -> Node3D:
 		if look != "":
 			var m := Creatures.spawn(look, true)
 			m.name = "thing"
-			m.scale = Vector3.ONE * (w if look == "p_cheese" else (1.25 if look == "brick" else clampf(w * 1.5, 0.75, 1.9)))
+			m.scale = Vector3.ONE * (w if look == "p_cheese" else 1.0 if look == "p_wave" else (1.25 if look == "brick" else clampf(w * 1.5, 0.75, 1.9)))
+			if look == "p_wave":
+				m.position.y = -1.0
 			if look == "p_cheese":
 				m.position.y = w - 1.0
 			n.add_child(m)
@@ -702,6 +704,16 @@ func _consume_events() -> void:
 				if shown(e.v):
 					fx.ring(e.v.pos, 1.7, Heroes.DB[e.u.key].color)
 					fx.sparks(e.v.pos, Heroes.DB[e.u.key].color, 8, 2.5)
+			"swallow", "spat":
+				if views.has(e.u.id) and views[e.u.id].rig:
+					views[e.u.id].rig.gulp = 0.0
+				if shown(e.u):
+					fx.ring(e.u.pos if e.t == "swallow" else e.v.pos, 1.5, Heroes.DB[e.u.key].color, 0.35)
+					if e.t == "spat":
+						sfx.at("ngubu_w_hit", e.v.pos)
+						fx.sparks(e.v.pos, Heroes.DB[e.u.key].color, 12, 3.5)
+				if e.v == me and e.t == "swallow":
+					hud.note("Inside %s. S lets you out." % e.u.name, Color(0.75, 1.0, 0.95), 2.0)
 			"burst":
 				if _seen(e.pos):
 					fx.burst(e.pos, e.r, Heroes.DB[e.u.key].color)
@@ -1120,7 +1132,10 @@ func _cast(slot: int) -> void:
 		var u := unit_under(mp, false)
 		if u and u.team == me.team and u.kind == Unit.Kind.HERO:
 			tgt = u
-	elif me.ability(slot).kind == "smite":
+	if me.ability(slot).has("carry") and me.ready(slot, world.t) and world._passenger(me, aim_at(mp), tgt, me.ability(slot).range) == null:
+		hud.note("No friend within reach", Color(1, 0.8, 0.6), 0.8)
+		return
+	if me.ability(slot).kind == "smite":
 		tgt = unit_under(mp)
 		if world.t >= me.cd[slot] and world.smite_target(me, aim_at(mp), tgt) == null:
 			hud.note("No animal within reach", Color(1, 0.8, 0.6), 0.8)

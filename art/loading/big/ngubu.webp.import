@@ -2,22 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djjry2pggg72s"
-path="res://.godot/imported/ngubu.webp-831bcee691e9879291911248673ac380.ctex"
+uid="uid://ccje2418pg03k"
+path.bptc="res://.godot/imported/ngubu.webp-ed37d362683abfd4aaceca570c722b39.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://art/cast/ngubu.webp"
-dest_files=["res://.godot/imported/ngubu.webp-831bcee691e9879291911248673ac380.ctex"]
+source_file="res://art/loading/big/ngubu.webp"
+dest_files=["res://.godot/imported/ngubu.webp-ed37d362683abfd4aaceca570c722b39.bptc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=true
-compress/lossy_quality=0.95
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

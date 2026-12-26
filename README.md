@@ -8,6 +8,7 @@ A single-player, offline 5v5 lane battle for Linux, inspired by the genre League
 
 The 3D models are not kept in git. Build them once after cloning, and again whenever a generator changes:
 
+    tools/get_blender.sh          # once, for the heroes sculpted in Blender
     tools/build_models.sh
 
 This needs [uv](https://docs.astral.sh/uv/) and Python 3. It fetches fixed versions of its packages, refuses any whose hash is not in `tools/build_models.txt`, builds 130 `.bin` files into `art/`, and checks them. Without the models the game does not work.
@@ -100,6 +101,8 @@ If it hangs or stutters: http://localhost:8060/diag.html?cold=1 is the same game
     tools/build_models.sh                          # every model, then the check
     tools/build_models.sh heroes [key ...]         # fifteen heroes: match model and close-up model
     tools/build_models.sh robot                    # the sixteenth: Signal
+    tools/get_blender.sh                           # Blender into build/blender, once: 400 MB, nothing is installed on the system
+    tools/build_models.sh sculpted                 # the seventeenth, made in Blender: Ngubu (tools/blender/)
     tools/build_models.sh creatures [key ...]      # kitchen hands, animals, bosses, ovens, coffee bar, lottery table, scooter, things thrown
     tools/build_models.sh landmarks [key ...]      # eleven corners of the city, gates, walls, bridges, boss scenery
     python3 tools/check_models.py                  # only the check: nothing missing, sizes and numbers make sense

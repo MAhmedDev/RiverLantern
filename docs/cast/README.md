@@ -1,6 +1,6 @@
-# Fourteen heroes to come
+# Thirteen heroes to come
 
-Drawings and abilities only, no models yet. Signal, the traffic robot, was the fifteenth: he can be played ([drawing](signal.jpg), `tools/make_robot.py`). Together with the sixteen there are now, every place in a team would have six.
+Drawings and abilities only, no models yet. Two of the fifteen can be played already: Signal, the traffic robot ([drawing](signal.jpg), `tools/make_robot.py`), and Ngubu, the hippo ([drawing](ngubu.jpg), `tools/blender/ngubu.py`). Together with the seventeen there are now, every place in a team would have six.
 Names, stories and numbers live in `data/cast.json`, in the same words as `data/heroes.gd`, so that a hero can be moved over as it is. **New** marks what the rules cannot do yet.
 The numbers are first guesses taken from heroes of the same kind; nothing has been played. The drawings come from `tools/make_cast.sh`.
 
@@ -243,23 +243,5 @@ The orchestra had forty players and no double bass, so he looked at a picture of
 - **R, Beethoven, More or Less**: Four notes. Everybody knows them. Heals allies, stuns enemies on the last one. *damage 130/210/290, heals allies 140/220/300, ready after 120/105/90 s.*
 
 Worth knowing: Keep the beat: use an ability every four seconds and the whole team plays along.
-
-<br clear="right">
-
-### Ngubu, Last Ferry
-
-<img src="ngubu.jpg" width="260" align="right" alt="Ngubu">
-
-*Support, tank*
-
-He crosses the river when he feels like it, with whoever is standing on him. Tickets are checked by the bird.
-
-- **River Has Right of Way** (always): He and allies close to him are not slowed by the river and walk 15% faster in it. **New.**
-- **Q, Mind the Gap**: A yawn that closes. Holds everybody in front of him. *damage 70/112/154/196/238, ready after 14/12.9/11.8/10.7/9.6 s.*
-- **W, Step Inside**: Takes an ally into his mouth for up to 2s. Nothing can reach them there. Then he puts them down where he stands. *shield 60/95/130/165/200, ready after 22/20/18/16/14 s.* **New:** carries an ally safely.
-- **E, Fenders Out**: Belly first. Whoever is hit bounces off the tyres. *damage 55/89/123/157/191, ready after 15/13.9/12.8/11.7/10.6 s.*
-- **R, High Water**: He comes up from below. A wave runs ahead of him and lifts everybody it meets. *damage 160/255/350, ready after 115/100/85 s.*
-
-Worth knowing: Swallow your friend before the ultimate lands, not after. He gives everything back.
 
 <br clear="right">

@@ -374,6 +374,7 @@ static func ability_text(hero: String, slot: int, u: Unit = null) -> String:
 	if a.has("stun"): bits.append("Stun: %.1fs" % a.stun)
 	if a.has("root"): bits.append("Root: %.1fs" % a.root)
 	if a.has("haste"): bits.append("Speed: +%d%% for %.1fs" % [roundi(a.haste[0] * 100), a.haste[1]])
+	if a.has("carry"): bits.append("Out of reach for up to %s s" % String.num(a.carry, 1))
 	if a.has("ally_haste"): bits.append("Allies on it: +%d%% speed" % roundi(a.ally_haste * 100))
 	if a.has("aspd"): bits.append("Attack speed: +%d%%" % roundi(Heroes.val(a.aspd, rk) * 100))
 	if not bits.is_empty():

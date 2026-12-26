@@ -23,6 +23,7 @@ func _init() -> void:
 	_mountain()
 	_area()
 	_crossing()
+	_ferry()
 	_steps()
 	_taxi()
 	_wade()
@@ -385,6 +386,62 @@ func _area() -> void:
 			var want: float = w._ability_power(u, slot, "dps") * a.dur
 			ok("%s's area deals its damage per second for its whole time" % key, absf(sum / want - 1.0) < 0.05, "%.0f of %.0f" % [sum, want])
 			w.dispose()
+
+## Ngubu: the river does not slow him or friends beside him; and a friend in his mouth cannot be seen, hit, stunned or pushed.
+func _ferry() -> void:
+	var w := World.new(7)
+	var me := w.add_hero("ngubu", 0)
+	var friend := w.add_hero("carmela", 0)
+	var foe := w.add_hero("gennaro", 1)
+	w.next_wave = INF
+	w.t = 100.0
+	var wet := Vector2.INF
+	for x in range(10, 150):
+		for y in range(10, 90):
+			if wet == Vector2.INF and w.map.wading(Vector2(x, y)):
+				wet = Vector2(x, y)
+	var pace := func(u: Unit, away: float) -> float:
+		friend.pos = wet
+		foe.pos = wet
+		me.pos = wet + Vector2(away, 0)
+		w._status(u)
+		return u.ms_now / u.ms
+	ok("the river: with him, without him, and a foe", [roundi(pace.call(friend, 2.0) * 100.0), roundi(pace.call(friend, 12.0) * 100.0), roundi(pace.call(foe, 2.0) * 100.0)] == [115, 75, 75], str([pace.call(friend, 2.0), pace.call(friend, 12.0), pace.call(foe, 2.0)]))
+	var p := w.map.landing(Vector2(80, 50), Vector2.RIGHT, 0.5)
+	me.pos = p
+	friend.pos = p + Vector2(2, 0)
+	foe.pos = p + Vector2(3, 0)
+	me.ranks[1] = 1
+	me.mana = me.max_mana
+	foe.hp = foe.max_hp
+	friend.hp = 200.0
+	friend.vis_mask = 3
+	ok("he does not swallow himself", w._passenger(me, me.pos, me, 3.5) == friend, "")
+	ok("he takes a friend", w.cast(me, 1, friend.pos, friend), "")
+	for i in 6:
+		w._update_hero(me)
+		w.t += World.DT
+	w._update_mouths()
+	ok("in the mouth", friend.inside == me and me.holds == friend and friend.pos == me.pos, "")
+	w.damage(foe, friend, 5000.0, "true", {})
+	w.add_effect(friend, Unit.Fx.STUN, 2.0, 1.0, foe)
+	w.shove(friend, Vector2(5, 0))
+	ok("nothing reaches them there", friend.hp == 200.0 and not friend.stunned(w.t) and not w.can_target(foe, friend) and not w._hittable(1, me.pos, 5.0).has(friend) and not w.shoved.has(friend), "health %.0f" % friend.hp)
+	ok("and they can do nothing", not w.can_act(friend) and not w.cast(friend, 4, foe.pos), "")
+	var since := w.t
+	while friend.inside != null and w.t < since + 5.0:
+		w._update_mouths()
+		w.t += World.DT
+	ok("out again after two seconds, with a shield", absf(w.t - since - float(me.ability(1).carry)) < 0.2 and friend.effects.any(func(x: Unit.Effect) -> bool: return x.kind == Unit.Fx.SHIELD) and me.holds == null and friend.pos.distance_to(me.pos) < 2.5, "after %.2f s" % (w.t - since))
+	friend.is_player = true
+	w._swallow(me, friend, 1)
+	w.cmd_stop(friend)
+	ok("S lets a player out at once", friend.inside == null and me.holds == null, "")
+	w._swallow(me, friend, 1)
+	w.damage(foe, me, 99999.0, "true", {})
+	w._update_mouths()
+	ok("when he falls, his guest is free", friend.inside == null and friend.alive, "")
+	w.dispose()
 
 ## Signal: mana by day, by night and by the lamp of a coffee bar; and a crossing that stops everybody once and hurries friends along.
 func _crossing() -> void:

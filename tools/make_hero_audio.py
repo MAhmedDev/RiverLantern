@@ -29,7 +29,28 @@ def pulled_over(): return mix((0, thump(92, .3, .07) * 1.1), (0, noise(.10, 300,
 def all_red(): x = t(.62); return mix((0, relay(.8)), (.03, lp(np.tanh(3 * np.sin(2 * np.pi * np.cumsum(100 + 120 * (x / .62) ** 2) / SR)), 1500) * (x / .62) ** 1.4 * .7), (.02, lamp(554, .14) * .6), (.30, lamp(554, .14) * .8))
 def stop(): return mix((0, thump(52, .6, .16) * 1.5), (0, iron(110, .9, .0016, .007, 22) * .7), (.004, relay(.7)), (.02, pea(.74, 2690, 38) * .42), (.05, skid(.62) * .50), (.13, skid(.50) * .32), (.02, lamp(220, .60) * .55), (.02, lamp(277, .60) * .40))
 
-ALL = {f"atk_signal_{i + 1}": shot(k) for i, k in enumerate((1.0, .94, 1.07))} | {f"hit_signal_{i + 1}": struck(k) for i, k in enumerate((1.0, .92, 1.08))} | {
+# ---------------------------------------------------------------- Ngubu: a belly, a wooden pole, three tyres and a great deal of water
+def belly(f=70, d=.4): return mix((0, thump(f, d, .10) * 1.2), (0, sweep(f * 2.1, f * 1.2, d * .7, .07) * .4), (0, noise(.06, 120, 900, .02) * .4))
+def wood(f=310, d=.16): return mix((0, iron(f, d, .0009, .03, 7) * .7), (0, noise(.02, 900, 4200, .005) * .5))
+def rubber(f=120, d=.34): x = t(d); return np.sin(2 * np.pi * np.cumsum(f * (1 + .9 * np.exp(-x / .035) + .10 * np.sin(2 * np.pi * 13 * x))) / SR) * np.exp(-x / .10) * np.minimum(1, x / .002)
+def voice(d, f0, f1, mouth):
+    """A very large throat: a rough low tone through a mouth that opens and shuts (0 to 1 along the way)"""
+    x = t(d); f = np.interp(x / d, np.linspace(0, 1, len(f0)), f0) if f1 is None else np.linspace(f0, f1, len(x)); p = np.cumsum(f * (1 + .035 * np.sin(2 * np.pi * 27 * x) + .01 * lp(S.rng.standard_normal(len(x)), 40) * 20)) / SR; y = 2 * (p % 1) - 1 + .4 * np.sin(np.pi * p * 2 * .5); m = np.interp(x / d, np.linspace(0, 1, len(mouth)), mouth)
+    return unit(bp(y, 130, 420) * (.5 + .5 * m) + bp(y, 500, 1100) * m * .8 + bp(y, 1500, 2600) * m * .18) * np.minimum(1, x / .05) * np.minimum(1, (d - x) / .04)
+def bubble(f=320, d=.09): x = t(d); return np.sin(2 * np.pi * np.cumsum(f * (1 + 1.1 * (x / d) ** 2)) / SR) * np.sin(np.pi * x / d) ** .7
+def splash(d=.7, k=.18): return mix((0, noise(d, 500, 7500, k) * .8), (0, noise(d, 120, 900, k * .8) * .7), *[(u(.05, d * .6), bubble(u(380, 900), u(.03, .07)) * u(.10, .28)) for _ in range(9)])
+def poke(k): return lambda: mix((0, noise(.12, 500, 2600, .035) * .45), (.02, sweep(420 * k, 210 * k, .10, .04) * .25), (.05, wood(330 * k) * .5))
+def bonk(k): return lambda: mix((0, wood(260 * k, .2) * .9), (.002, thump(105 * k, .2, .05)), (.01, rubber(150 * k, .16) * .3))
+def yawn(): return mix((0, voice(.40, 92, 148, [.1, .7, 1, 1]) * .8), (.385, thump(84, .22, .05) * 1.3), (.385, wood(190, .14) * .8), (.39, noise(.05, 300, 2600, .012) * .6))
+def swallow(): return mix((0, voice(.16, 120, 90, [.6, 1, .2]) * .4), (.10, sweep(300, 88, .16, .09) * .9), (.12, bubble(210, .13) * .5), (.24, thump(66, .26, .07)), (.27, bubble(150, .10) * .35))
+def spit(): return mix((0, noise(.07, 700, 4200, .018) * .7), (0, sweep(130, 420, .11, .06) * .8), (.03, bubble(520, .08) * .5), (.05, splash(.32, .07) * .35))
+def charge(): return mix((0, voice(.24, 105, 80, [.8, .5, .2]) * .5), (0, noise(.36, 200, 1500, .16) * .4), (.05, belly(62, .3) * .5))
+def bounce(): return mix((0, belly(78, .34)), (.004, rubber(118, .36) * .9), (.11, rubber(150, .22) * .35))
+def flood(): d = 1.05; x = t(d); w = (x / d) ** 1.6; return mix((0, noise(d, 90, 700)[:len(x)] * w * .8), (0, noise(d, 500, 5200)[:len(x)] * w ** 2 * .6), (.02, voice(.6, 74, 110, [.3, .9, 1, .6]) * .55), (.45, thump(48, .5, .16) * 1.1))
+def crash(): return mix((0, thump(50, .6, .15) * 1.4), (0, splash(1.0, .26)), (.05, noise(.8, 60, 380, .22) * .6))
+
+ALL = {f"atk_ngubu_{i + 1}": poke(k) for i, k in enumerate((1.0, .93, 1.08))} | {f"hit_ngubu_{i + 1}": bonk(k) for i, k in enumerate((1.0, .92, 1.09))} | {
+    "ngubu_q": yawn, "ngubu_w": swallow, "ngubu_w_hit": spit, "ngubu_e": charge, "ngubu_e_hit": bounce, "ngubu_r": flood, "ngubu_r_hit": crash} | {f"atk_signal_{i + 1}": shot(k) for i, k in enumerate((1.0, .94, 1.07))} | {f"hit_signal_{i + 1}": struck(k) for i, k in enumerate((1.0, .92, 1.08))} | {
     "signal_q": whistle, "signal_w": crossing, "signal_e_hit": pulled_over, "signal_r": all_red, "signal_r_hit": stop}
 
 if __name__ == "__main__":

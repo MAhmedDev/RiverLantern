@@ -108,8 +108,9 @@ The river runs along the lanes. Bosses: Mokele, who stops the river, and Old Num
 
 - **Music and sounds of Iquitos and Kinshasa: nobody has heard them.** They were only measured. To go back: delete `audio/*_iquitos.ogg` and `audio/*_kinshasa.ogg`.
 - **People and folklore of two real cities**, made without anybody from there: names, clothes, jokes, Yacumama and Mokele. Somebody who knows Iquitos or Kinshasa should look at them before this is published.
+- **Ngubu** (`ngubu.jpg`), the hippo ferry, the first hero sculpted in Blender: his sheet (`review/reference/ngubu/sheet.jpg`), his look, his jokes, and whether being carried in his mouth is fun or annoying (S gets you out).
 - **Signal** (`signal.jpg`), the first of the fifteen new heroes who can be played: look, abilities, jokes. His sounds were only measured, nobody has heard them. 57% won in 63 matches between computer players.
-- The numbers of the other fourteen are guesses. Nobody can play them yet.
+- The numbers of the other thirteen are guesses. Nobody can play them yet.
 - Speed on a real graphics card in the new cities. Here it could only be measured without one.
 
 ## Known to be weaker

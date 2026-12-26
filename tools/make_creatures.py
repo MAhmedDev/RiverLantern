@@ -634,6 +634,14 @@ def p_keys(_=0):
     s = Creature({}, floor=-9); i, g = s.mat((.62, .58, .54), METAL, rough=.25, glow=.25), s.mat((.98, .76, .30), METAL, rough=.2, glow=.3); s.ring(V(-.12, 0, 0), .17, .028, i, "root")
     for k, m in ((-1, g), (0, i), (1, g)): R = rot(Y, 24 * k); d = R @ V(1, 0, 0); w = R @ V(0, 0, 1); a = V(-.12, .02 * k, 0) + d * .17; s.ring(a + d * .07, .065, .022, m, "root"); s.limb(a + d * .12, a + d * .44, .024, .022, m, "root", 0); [s.slab(a + d * (.36 + .07 * j) + w * .06, V(.022, .018, .055), m, "root", R=R, bevel=.004) for j in (0, 1)]
     return s, dict(voxel=.010, faces=1600)
+def p_wave(_=0):
+    """High water: a wall of river that leans over its own feet. Soles at 0, as wide as the ability strikes."""
+    s = Creature({}, floor=-9); deep, mid, foam = s.mat((.10, .42, .50), LEATHER, rough=.10, glow=.10), s.mat((.24, .66, .70), LEATHER, rough=.08, glow=.22), s.mat((.95, .99, 1.0), CLOTH, rough=.7, glow=.35); Q = np.linspace(-2.45, 2.45, 13); up = lambda z: (1 - abs(z / 2.75) ** 3.2) * (1 + .07 * np.sin(z * 4.1))
+    for m, (x, y, r) in ((deep, (-.62, .16, .30)), (deep, (-.28, .32, .40)), (deep, (-.12, .74, .34)), (mid, (.02, 1.10, .26)), (mid, (.26, 1.38, .17)), (mid, (.52, 1.42, .11))):
+        for a, b in zip(Q[:-1], Q[1:]): s.limb(V(x - .10 * abs(a), y * up(a), a), V(x - .10 * abs(b), y * up(b), b), r * (.45 + .55 * up(a)), r * (.45 + .55 * up(b)), m, "root", .16)
+    for i, z in enumerate(np.linspace(-2.4, 2.4, 25)): h = up(z); w = .5 + .5 * np.sin(i * 2.4); s.ball(V(.60 - .10 * abs(z) + .07 * w, (1.38 - .10 * w) * h, z), V(.13, .11, .13) * (.65 + .55 * w), foam, "root", .04)
+    for i, z in enumerate(np.linspace(-2.3, 2.3, 19)): w = .5 + .5 * np.sin(i * 1.9 + 1); s.ball(V(.34 + .16 * w - .12 * abs(z), .10, z), V(.20, .13, .17) * (.6 + .5 * w), foam, "root", .05)
+    return s, dict(voxel=.034, faces=3600)
 def p_card(_=0):
     s = Creature({}, floor=-9); p, r, g = s.mat((.98, .95, .84), CLOTH, glow=.45), s.mat((.88, .10, .10), LEATHER, glow=.7), s.mat((.95, .70, .22), METAL, glow=.5); s.slab(V(0, 0, 0), V(.30, .016, .20), p, "root", bevel=.010); [s.ball(V(0, .016 * k, 0), V(.105, .012, .105), g, "root", .001) or s.ball(V(0, .024 * k, 0), V(.055, .012, .055), r, "root", .001) or [s.ball(V(x, .016 * k, z), V(.035, .010, .026), r, "root", .001) for x in (-.21, .21) for z in (-.12, .12)] for k in (1, -1)]; return s, dict(voxel=.010, faces=1000)
 def p_note(_=0):
@@ -785,7 +793,7 @@ ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mo
 ALL.update({f"{f.__name__}{t}{x}": (lambda t, f=f, who=who: f(t, who), t) for f, x, who in ((melee, "b", "zia"), (melee, "c", "nonno"), (ranged, "b", "ninnella"), (ranged, "c", "spilungone")) for t in (0, 1)})
 PAINTS = {"": (.05, .62, .58), "_r": (.80, .06, .05), "_y": (.97, .70, .16)}
 def parked(paint): s, o = scooter(paint=paint, lit=False); return s, dict(voxel=.0135, faces=1500)       # the same one, seen from further away and never close
-ALL.update({f.__name__: (f, None) for f in (lights, zebra, glove, p_whistle)}); ALL.update({"lamp_" + c: (lambda i=i: lamp(i), None) for i, c in enumerate("rag")})
+ALL.update({f.__name__: (f, None) for f in (lights, zebra, glove, p_whistle, p_wave)}); ALL.update({"lamp_" + c: (lambda i=i: lamp(i), None) for i, c in enumerate("rag")})
 ALL.update({"kid_" + w: (lambda w=w: kid(w), None) for w in "ab"})
 ALL.update({"parked" + k: (lambda p=p: parked(p), None) for k, p in PAINTS.items()})
 ALL.update(scooter_r=(lambda: scooter(paint=PAINTS["_r"]), None), scooter_y=(lambda: scooter(paint=PAINTS["_y"]), None))

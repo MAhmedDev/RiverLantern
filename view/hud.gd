@@ -801,7 +801,7 @@ func _minimap() -> void:
 			draw_rect(Rect2(p - Vector2(z, z), Vector2(z, z) * 2.0), Color(0, 0, 0, 0.8))
 			draw_rect(Rect2(p - Vector2(z - 1, z - 1), Vector2(z - 1, z - 1) * 2.0), _hue(s))
 	for h in w.heroes:
-		if h.alive and game.shown(h):
+		if h.alive and h.inside == null and game.shown(h):
 			var p := map_rect.position + h.pos * k
 			_face(Rect2(p - Vector2(8, 8), Vector2(16, 16)), h)
 	for g in pings:

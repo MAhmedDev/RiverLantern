@@ -241,16 +241,16 @@ def _(s): s.put(path("M 12 50 C 8 28 30 12 50 18 C 72 8 94 30 88 52 C 94 76 66 9
 def _(s):
     for x, y, k, d in ((36, 40, .84, -14), (58, 58, 1.0, 8)): T = lambda p: turn(p * k, d, (0, 0), 1, (x, y)); s.put(T(path("M -34 -22 C -14 -34 14 -34 34 -22 L 2 42 L -2 42 L -34 -22")), "ffc84a", fat=5, low="f0a030"); s.put(T(path("M -38 -20 C -16 -36 16 -36 38 -20 C 38 -10 30 -10 28 -14 C 12 -22 -12 -22 -28 -14 C -30 -10 -38 -10 -38 -20")), CRUST, fat=6); [s.put(T(oval(a, b, 7)), RED, fat=4, ink=1.4, drop=False) for a, b in ((-12, -6), (12, -4), (0, 14))]
     s.put(oval(84, 18, 15), RED, fat=6); s.put(path("M 76 13 C 78 5 92 6 91 15 C 91 20 85 22 83 25 L 92 25 L 92 30 L 75 30 L 75 25 C 78 20 85 18 85 14 C 85 11 81 12 81 15 L 76 13"), "ffffff", ink=0, fat=2)
-HEROES = "gennaro concetta nunzia ciuccio fiammetta pasquale carmela gaetano rosaria pulcinella totonno munaciello assunta mimi sasa signal".split()          # in the order of Heroes.DB
+HEROES = "gennaro concetta nunzia ciuccio fiammetta pasquale carmela gaetano rosaria pulcinella totonno munaciello assunta mimi sasa signal ngubu".split()          # in the order of Heroes.DB
 def one(k):
     if k[0] == "item": from icon_items import I; f, bg, how, at = I[k[1]]; n = len(k[1])
     elif k[0] == "cast": from icon_cast import CAST; f, bg, how, at = CAST[k[1:]]; n = k[2]
-    elif k[0] == "signal": from icon_cast import CAST; f, bg, how, at = CAST[k]; n = k[1]
+    elif k[0] in ("signal", "ngubu"): from icon_cast import CAST; f, bg, how, at = CAST[k]; n = k[1]
     else: f, how, at = D[k]; bg = C[k[0]]; n = k[1]
     s = Icon(*bg, how, at, seed=sum(map(ord, k[1] if k[0] == "cast" else k[0])) + n); f(s); return k, s.done()
 def main(out):
     items = re.findall(r'^\t"(\w+)": \{"name"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../data/items.gd")).read(), re.M)
-    cast = [("cast", k, n) for k in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../data/cast.json"))) for n in range(4)]; todo = list(D) + [("signal", n) for n in range(4)] + [("item", i) for i in items] + cast
+    cast = [("cast", k, n) for k in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../data/cast.json"))) for n in range(4)]; todo = list(D) + [(h, n) for h in ("signal", "ngubu") for n in range(4)] + [("item", i) for i in items] + cast
     with ProcessPoolExecutor(6) as ex: P = dict(ex.map(one, todo, chunksize=2))
     def sheet(name, keys, kind="png"):
         im = np.zeros(((len(keys) + 7) // 8 * N, 8 * N, 3), np.uint8)
