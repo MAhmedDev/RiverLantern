@@ -3,22 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2jldj2vowd5u"
-path.bptc="res://.godot/imported/iq_malecon_far.webp-fb328cef595a9d0a7aa92ba545c2fb6c.bptc.ctex"
+path="res://.godot/imported/iq_malecon_far.webp-fb328cef595a9d0a7aa92ba545c2fb6c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/loading/big/iq_malecon_far.webp"
-dest_files=["res://.godot/imported/iq_malecon_far.webp-fb328cef595a9d0a7aa92ba545c2fb6c.bptc.ctex"]
+dest_files=["res://.godot/imported/iq_malecon_far.webp-fb328cef595a9d0a7aa92ba545c2fb6c.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=true
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

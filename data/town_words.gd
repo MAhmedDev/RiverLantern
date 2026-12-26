@@ -103,3 +103,17 @@ static func say(town: String, key: String) -> Variant:
 ## The sculpture for an animal or a boss of the rules.
 static func model(town: String, key: String) -> String:
 	return OF[town].model.get(key, key)
+
+## The sculptures only other cities use: a match here need not load them.
+static func models_elsewhere(town: String) -> Dictionary:
+	var out := {}
+	for own in [false, true]:
+		for t: String in OF:
+			if (t == town) == own:
+				var w: Dictionary = OF[t]
+				for k: String in w.model.values() + w.traffic + w.riders + w.parked + (["gatto", "gabbiano", "granchio", "siren", "mountain"] if w.model.is_empty() else []):
+					if own:
+						out.erase(k)
+					else:
+						out[k] = true
+	return out

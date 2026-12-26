@@ -3,22 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cubmc14llf18w"
-path.bptc="res://.godot/imported/iquitos.webp-4d01c178dad096fbb20da713b8f6597f.bptc.ctex"
+path="res://.godot/imported/iquitos.webp-4d01c178dad096fbb20da713b8f6597f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/towns/iquitos.webp"
-dest_files=["res://.godot/imported/iquitos.webp-4d01c178dad096fbb20da713b8f6597f.bptc.ctex"]
+dest_files=["res://.godot/imported/iquitos.webp-4d01c178dad096fbb20da713b8f6597f.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=true
-compress/lossy_quality=0.7
+compress/lossy_quality=0.95
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

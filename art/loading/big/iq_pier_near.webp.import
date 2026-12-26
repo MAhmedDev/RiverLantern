@@ -3,22 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://lu78m8vrnqop"
-path.bptc="res://.godot/imported/iq_pier_near.webp-bf86f331a2bc7fdf8c1f9bc8916b9b6c.bptc.ctex"
+path="res://.godot/imported/iq_pier_near.webp-bf86f331a2bc7fdf8c1f9bc8916b9b6c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/loading/big/iq_pier_near.webp"
-dest_files=["res://.godot/imported/iq_pier_near.webp-bf86f331a2bc7fdf8c1f9bc8916b9b6c.bptc.ctex"]
+dest_files=["res://.godot/imported/iq_pier_near.webp-bf86f331a2bc7fdf8c1f9bc8916b9b6c.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=true
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

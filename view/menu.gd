@@ -35,14 +35,14 @@ func _process(dt: float) -> void:
 	queue_redraw()
 	if going >= 0:
 		wall.progress = maxf(wall.progress, minf(Warmup.done() * 0.85 + main.faces * 0.15, 1.0 if City.ready_for(main.town()) else 0.9))
-		if (wall.shown >= 1.0 and wall.t > 2.4) or Time.get_ticks_msec() > patience:
+		if (wall.shown >= 1.0 and wall.t > 2.4) or (Time.get_ticks_msec() > patience and (main.arrived or main.town() == "naples")):
 			main.start(going == 1)
 
 ## The city that is picked gets built meanwhile. A browser has no other core for that: there it waits until the loading screen hides it.
 func _prepare() -> void:
 	var t: String = main.town()
 	Warmup.town(main, t)
-	if OS.has_feature("web") and (going < 0 or wall.t < 1.3):
+	if OS.has_feature("web") and (going < 0 or wall.t < 1.3 or not (main.arrived or t == "naples")):
 		return
 	if due != t:
 		due = t

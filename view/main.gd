@@ -47,6 +47,8 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		_fetch_later()
 	if opts.has("hero") or opts.has("watch"):
+		while town() != "naples" and not arrived:
+			await get_tree().process_frame
 		await _make_portraits()
 		settings.merge({"hero": opts.get("hero", "carmela"), "enemy": opts.get("enemy", "hard"), "ally": opts.get("ally", "hard")}, true)
 		start(opts.has("watch"))
@@ -73,6 +75,9 @@ func _ready() -> void:
 			await _snap(opts.shot)
 			get_tree().quit()
 
+var arrived := not OS.has_feature("web")      # everything is there, the other two cities as well
+var lost := false                             # in a browser: the second part never came, so there is only Naples
+
 ## The browser version comes in two parts, so that the title is there sooner: the second holds most of the music and the city's sounds.
 func _fetch_later() -> void:
 	var web := HTTPRequest.new()
@@ -82,12 +87,14 @@ func _fetch_later() -> void:
 	var got: Array = await web.request_completed      # result, status, headers, body
 	web.queue_free()
 	if got[0] != HTTPRequest.RESULT_SUCCESS or got[1] != 200:
+		lost = true
 		push_warning("The second part did not arrive (%d, %d): the game goes on without most of its music." % [got[0], got[1]])
 		return
 	var f := FileAccess.open("/tmp/later.pck", FileAccess.WRITE)      # in memory, not among the player's saved files
 	f.store_buffer(got[3])
 	f.close()
 	if ProjectSettings.load_resource_pack("/tmp/later.pck", false):
+		arrived = true
 		if sfx:
 			sfx.arrived()
 		print("The second part has arrived.")
@@ -333,6 +340,8 @@ var lot: String = Towns.ORDER[randi() % Towns.ORDER.size()]      # where "surpri
 
 ## Where the next match is played: what the options say, or what was picked. A match started by the options alone is in Naples.
 func town() -> String:
+	if lost:
+		return "naples"
 	var t := str(opts.get("town", "naples" if opts.has("hero") or opts.has("watch") else settings.town))
 	return t if Towns.DB.has(t) else lot if t == "any" else "naples"
 

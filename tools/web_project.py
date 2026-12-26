@@ -2,7 +2,7 @@
 Usage: python3 tools/web_project.py <folder>
 - models: 16-bit numbers instead of 32-bit ones (Sculpts.floats reads both), and none of the fine models for close-ups
 - textures: bump and roughness maps at half the size, and without the four that nothing in a browser reads
-- LATER: sounds and the large prints of the loading screen, which go into a second pack, which the game fetches while the title is already on the screen
+- LATER: sounds, the large prints of the loading screen and what only the other two cities need, which go into a second pack, which the game fetches while the title is already on the screen
 Files that have not changed are left alone, so that Godot does not import them again."""
 import array, fnmatch, json, os, re, shutil, struct, sys
 
@@ -10,6 +10,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.abspath(sys.argv[1])
 FOLDERS = ("ai", "art", "audio", "data", "sim", "view")
 LATER = ["audio/music_*.ogg", "audio/amb_*.ogg", "audio/rain.ogg", "audio/zampogna.*", "audio/organetto.*", "art/loading/big/*", "art/loading/iq_*", "art/loading/ki_*"]
+# models only Iquitos and Kinshasa need: a match there waits for the second pack (Main.arrived)
+LATER += ["art/creatures/%s.bin" % n for n in "*-iquitos *-kinshasa tigrillo lobo motelo yacumama isla aboard_* mototaxi* motopark* goat shoebill pangolin mokele engine minibus* buspark* busload_*".split()]
+LATER += ["art/landmarks/%s.bin" % n for n in "boa? lilies? hyac? rocks? signal? tower robot shoe station bandstand hippo watertower barge ironhouse lupuna lancha maloca juane paiche lookout".split()]
 FIRST = ["audio/music_menu.ogg", "audio/amb_waves.ogg", "audio/amb_sea.ogg"]          # these two and the piece play behind the title
 SMALL = ["art/*_normal.png", "art/*_orm.png"]
 LEFT_OUT = ["art/heroes/*_hi.bin", "art/rock_orm.png*", "art/cloth_albedo.png*", "art/cloth_orm.png*", "art/metal_albedo.png*", "audio/voice/*", "audio/originals/*"]
@@ -74,7 +77,7 @@ if not os.path.isdir(os.path.join(OUT, ".godot")) and os.path.isdir(os.path.join
 
 with open(os.path.join(ROOT, "export_presets.cfg")) as f: presets = f.read()
 web = presets[presets.index("[preset.1]"):]
-names = "PackedStringArray(" + ", ".join('"res://%s"' % p for p in sorted(later)) + ")"
+names = "PackedStringArray(" + ", ".join('"res://%s"' % p for p in sorted(later) if not p.endswith(".bin")) + ")"
 first = re.sub(r'exclude_filter="([^"]*)"', lambda m: 'exclude_filter="%s, %s"' % (m[1], ", ".join(later)), web).replace("preset.1", "preset.0")
-second = web.replace('name="Web"', 'name="WebLater"').replace('export_filter="all_resources"', 'export_filter="resources"\nexport_files=' + names).replace('include_filter="*.bin, data/*.json"', 'include_filter=""')
+second = web.replace('name="Web"', 'name="WebLater"').replace('export_filter="all_resources"', 'export_filter="resources"\nexport_files=' + names).replace('include_filter="*.bin, data/*.json"', 'include_filter="%s"' % ", ".join(p for p in later if p.endswith(".bin")))
 put("export_presets.cfg", (first + "\n" + second).encode())

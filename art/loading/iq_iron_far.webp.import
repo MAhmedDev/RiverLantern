@@ -3,22 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpwpxfhm0qjy6"
-path.bptc="res://.godot/imported/iq_iron_far.webp-0a929c650745eaddb6015fedfc64552b.bptc.ctex"
+path="res://.godot/imported/iq_iron_far.webp-0a929c650745eaddb6015fedfc64552b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/loading/iq_iron_far.webp"
-dest_files=["res://.godot/imported/iq_iron_far.webp-0a929c650745eaddb6015fedfc64552b.bptc.ctex"]
+dest_files=["res://.godot/imported/iq_iron_far.webp-0a929c650745eaddb6015fedfc64552b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=true
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -3,22 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wthmr0bst8qa"
-path.bptc="res://.godot/imported/ki_hippo_near.webp-d1b83a160f5baac4d02c9ea068c23fb2.bptc.ctex"
+path="res://.godot/imported/ki_hippo_near.webp-d1b83a160f5baac4d02c9ea068c23fb2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/loading/ki_hippo_near.webp"
-dest_files=["res://.godot/imported/ki_hippo_near.webp-d1b83a160f5baac4d02c9ea068c23fb2.bptc.ctex"]
+dest_files=["res://.godot/imported/ki_hippo_near.webp-d1b83a160f5baac4d02c9ea068c23fb2.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=true
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -3,22 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ke5y87kkt106"
-path.bptc="res://.godot/imported/iq_malecon_near.webp-f61fae51b9a468b44b97a5e88eb91e60.bptc.ctex"
+path="res://.godot/imported/iq_malecon_near.webp-f61fae51b9a468b44b97a5e88eb91e60.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/loading/big/iq_malecon_near.webp"
-dest_files=["res://.godot/imported/iq_malecon_near.webp-f61fae51b9a468b44b97a5e88eb91e60.bptc.ctex"]
+dest_files=["res://.godot/imported/iq_malecon_near.webp-f61fae51b9a468b44b97a5e88eb91e60.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=true
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

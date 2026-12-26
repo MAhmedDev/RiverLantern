@@ -3,22 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbcqad0x04n2h"
-path.bptc="res://.godot/imported/iq_hut_far.webp-bb8a4cca0c036a2ec4e2fc75e82c549b.bptc.ctex"
+path="res://.godot/imported/iq_hut_far.webp-bb8a4cca0c036a2ec4e2fc75e82c549b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/loading/big/iq_hut_far.webp"
-dest_files=["res://.godot/imported/iq_hut_far.webp-bb8a4cca0c036a2ec4e2fc75e82c549b.bptc.ctex"]
+dest_files=["res://.godot/imported/iq_hut_far.webp-bb8a4cca0c036a2ec4e2fc75e82c549b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=true
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

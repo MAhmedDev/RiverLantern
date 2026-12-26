@@ -27,8 +27,9 @@ static func exists(key: String) -> bool:
 
 ## Reads every model once (a tenth of a second), so that no first wave or boss makes a match stutter.
 static func warm() -> void:
+	var foreign := TownWords.models_elsewhere(town)
 	for f: String in DirAccess.get_files_at("res://art/creatures"):
-		if f.ends_with(".bin") and (not f.contains("-") or f.ends_with("-%s.bin" % town)):
+		if f.ends_with(".bin") and (not f.contains("-") or f.ends_with("-%s.bin" % town)) and not foreign.has(f.trim_suffix(".bin")):
 			_load(f.trim_suffix(".bin"))
 
 ## Every model that warm() has read.

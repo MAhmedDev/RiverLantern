@@ -3,22 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://deuhas3cq8pv"
-path.bptc="res://.godot/imported/logo.webp-ca3700aa9832aaf25bfec53f71f74766.bptc.ctex"
+path="res://.godot/imported/logo.webp-ca3700aa9832aaf25bfec53f71f74766.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/logo.webp"
-dest_files=["res://.godot/imported/logo.webp-ca3700aa9832aaf25bfec53f71f74766.bptc.ctex"]
+dest_files=["res://.godot/imported/logo.webp-ca3700aa9832aaf25bfec53f71f74766.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=true
-compress/lossy_quality=0.7
+compress/lossy_quality=0.95
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

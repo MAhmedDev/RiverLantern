@@ -3,22 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://qlt657h5l46x"
-path.bptc="res://.godot/imported/iq_iron_near.webp-9c255ffb5f80ddb6e7e5a6547e171792.bptc.ctex"
+path="res://.godot/imported/iq_iron_near.webp-9c255ffb5f80ddb6e7e5a6547e171792.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://art/loading/iq_iron_near.webp"
-dest_files=["res://.godot/imported/iq_iron_near.webp-9c255ffb5f80ddb6e7e5a6547e171792.bptc.ctex"]
+dest_files=["res://.godot/imported/iq_iron_near.webp-9c255ffb5f80ddb6e7e5a6547e171792.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=true
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
