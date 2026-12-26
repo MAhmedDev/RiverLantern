@@ -733,7 +733,7 @@ func _consume_events() -> void:
 			"trick":
 				if shown(e.v) and (me == null or e.u == me or e.v == me):
 					fx.ring(e.v.pos, 1.8, Color(1.0, 0.82, 0.35), 0.35)
-					hud.numbers.append({"pos": e.v.pos, "s": e.word, "c": Color(1.0, 0.86, 0.45), "t": -0.15, "z": 17, "dx": 0.0})
+					hud.numbers.append({"pos": e.v.pos, "s": e.word, "c": Color(1.0, 0.86, 0.45), "t": -0.15, "z": 17, "dx": 0.0, "word": true})
 			"step":
 				if e.u == me:
 					fx.ring(e.u.pos, 0.9, Color(1.0, 0.85, 0.5), 0.25)
@@ -743,7 +743,7 @@ func _consume_events() -> void:
 					fx.pillar(e.v.pos, gold, 7.0, 0.45)
 					fx.burst(e.v.pos, 1.5, gold)
 					fx.sparks(e.v.pos, gold, 16, 5.0, 1.2)
-					hud.numbers.append({"pos": e.v.pos, "s": "SMACK!", "c": gold, "t": -0.25, "z": 24, "dx": 0.0})
+					hud.numbers.append({"pos": e.v.pos, "s": "SMACK!", "c": gold, "t": -0.25, "z": 24, "dx": 0.0, "word": true})
 			"refract":
 				if _seen(e.pos):
 					fx.ring(e.pos, 2.2, Heroes.DB[e.u.key].accent, 0.4)

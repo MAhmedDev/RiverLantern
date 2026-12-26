@@ -81,7 +81,7 @@ func number(e: Dictionary) -> void:
 		return
 	if e.has("heal"):
 		if e.v == me or e.u == me:
-			numbers.append({"pos": e.v.pos, "s": "+%d" % e.amount, "c": Color(0.5, 1.0, 0.55), "t": 0.0, "z": 15, "dx": randf_range(-14, 14)})
+			numbers.append({"v": e.v, "pos": e.v.pos, "s": "+%d" % e.amount, "c": Color(0.5, 1.0, 0.55), "t": 0.0, "z": 15, "dx": randf_range(-14, 14)})
 		return
 	if me != null and e.v != me and e.u != me:
 		return

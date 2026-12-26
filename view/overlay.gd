@@ -20,8 +20,14 @@ func _draw() -> void:
 	_coat()
 	_bars()
 	for n in hud.numbers:
-		var p: Vector2 = hud.game.screen_of(n.pos, 1.8) + Vector2(n.dx, -46.0 * n.t - 8.0)
-		txt(p, n.s, n.z, Color(n.c.r, n.c.g, n.c.b, clampf(2.2 - n.t * 2.3, 0, 1)), 1)
+		var p: Vector2 = hud.game.screen_of(n.pos, 1.8)
+		if n.has("word"):                                            # beside whoever it is about, clear of name, bar and figures
+			p += Vector2(56.0, -8.0 - 30.0 * n.t)
+		elif n.get("v") and n.v.kind == Unit.Kind.HERO:              # stays below the bar: that is where one looks to see who is nearly down
+			p += Vector2(n.dx, 16.0 - 32.0 * n.t)
+		else:
+			p += Vector2(n.dx, -46.0 * n.t - 8.0)
+		txt(p, n.s, n.z, Color(n.c.r, n.c.g, n.c.b, clampf(2.2 - n.t * 2.3, 0, 1)), 0 if n.has("word") else 1)
 	hud.game.lap["bars"] = Time.get_ticks_usec() - t0
 	hud.game.cost["bars"] = lerpf(hud.game.cost.get("bars", 0.0), Time.get_ticks_usec() - t0, 0.05)
 
@@ -88,7 +94,7 @@ func _lift_bars() -> void:
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y > b[0].y)
 	var taken: Array[Rect2] = []
 	for e: Array in list:
-		var r := Rect2(e[0] - Vector2(54, 28), Vector2(108, 32))
+		var r := Rect2(e[0] - Vector2(54, 28), Vector2(108, 38))      # with the lights under the bar
 		var y0 := r.position.y
 		for i in 5:
 			var hit := false
