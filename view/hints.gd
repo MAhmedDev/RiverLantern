@@ -15,6 +15,7 @@ const TEXT := {
 	"lotto": ["Numbers are being called", "Win the draw by standing at the table, on the bridge that is marked, with no rival beside you. Every number means something."],
 	"order": ["Somebody is hungry", "Pass your own Great Oven (B takes you home) and you carry a hot pizza. Bring it to the boat before they do. Fall, and they eat it."],
 	"food": ["Stolen goods", "The animals took food from the kitchens. It helps you while you carry it. Three pieces brought to your Great Oven (B takes you home) make a pizza that strengthens the whole team. If you fall, you drop them."],
+	"up": ["Rings round their feet", "Pale arcs are a shield: the shorter, the less is left of it. Orange thorns mean the next blow will be heavier. It pays to step back until they are gone."],
 	"coat": ["The man with the coat", "He sells one thing for 30% less than the shop, wherever you are, to whoever comes first. Stand in front of him and press T. He is on the small map while he is here, and he is not always honest."],}
 const SHOW := 9.0
 
@@ -58,6 +59,9 @@ func tick(dt: float) -> void:
 	if w.t > 100.0 and w.t - u.last_combat > 5.0: tell("hands")
 	if u.picks > 0: tell("topping")
 	if w.t > 30.0 and u.points > 0: tell("points")
+	for h in w.heroes:
+		if h.team != u.team and h.alive and h.pos.distance_squared_to(u.pos) < 144.0 and game.views.has(h.id) and game.views[h.id].visible and game.views[h.id].has_up.visible:
+			tell("up")
 	if w.map.reed_at(u.pos) > 0: tell("washing")
 	for s in w.structures:
 		if s.alive and s.team != u.team and s.pos.distance_to(u.pos) < 12.0: tell("tower")
