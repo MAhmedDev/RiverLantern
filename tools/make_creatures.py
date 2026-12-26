@@ -62,8 +62,17 @@ X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 def out(a, b): return rot(Y, -np.degrees(np.arctan2(b, a)))
 
 # ---------------------------------------------------------------- the kitchen staff
+# Who lives there instead, in the other cities: the same trades, other people. Skin, hair, scarf, coat.
+LOCAL = {"iquitos": dict(sweeper=((.58, .37, .24), (.50, .48, .47), (.94, .50, .16), (.12, .46, .44)), signora=((.54, .33, .21), (.60, .58, .57), (.96, .74, .20), (.20, .44, .66)), player=((.52, .32, .20), (.34, .32, .31), (.10, .44, .30), (.95, .90, .76)),
+        musician=((.60, .39, .26), (.05, .04, .04), (.86, .20, .30), (.93, .62, .18)), supporter=((.56, .35, .23), (.05, .04, .04), (.88, .16, .10), (.95, .93, .88)), strillone=((.62, .41, .27), (.06, .05, .04), (.16, .50, .34), (.96, .84, .50)),
+        kid_a=((.55, .34, .22), (.05, .04, .04), (.95, .93, .86), None), kid_b=((.62, .41, .28), (.06, .05, .04), (.95, .93, .86), None), taxi=((.50, .31, .20), (.06, .05, .04), (.90, .30, .16), None), customer=((.60, .38, .26), (.06, .05, .04), (.95, .93, .86), None)),
+    "kinshasa": dict(sweeper=((.36, .215, .14), (.46, .45, .45), (.96, .62, .12), (.16, .30, .62)), signora=((.40, .245, .16), (.52, .51, .50), (.20, .60, .52), (.88, .36, .12)), player=((.31, .185, .12), (.42, .41, .41), (.92, .66, .16), (.90, .92, .95)),
+        musician=((.38, .23, .15), (.035, .03, .03), (.96, .76, .16), (.44, .16, .46)), supporter=((.33, .195, .125), (.035, .03, .03), (.92, .74, .14), (.14, .48, .78)), strillone=((.42, .26, .17), (.035, .03, .03), (.86, .22, .14), (.30, .62, .52)),
+        kid_a=((.34, .20, .13), (.035, .03, .03), (.95, .93, .86), None), kid_b=((.41, .25, .165), (.04, .03, .03), (.95, .93, .86), None), taxi=((.32, .19, .125), (.035, .03, .03), (.16, .46, .70), None), customer=((.39, .235, .155), (.035, .03, .03), (.95, .93, .86), None))}
+HERE = None          # the row of LOCAL that is being made
 def cook(s, t, y0, h, r, hr=.150, bone="chest", mous=True, seed=0, coat=CREAM, kind=0.0):
     """A small round cook: jacket, neckerchief, a head too big for the body. mous: moustache, False a plain mouth, None nothing (see lips). kind lifts the brows. Returns the head's centre."""
+    if HERE: t = {**t, "skin": HERE[0], "hair": HERE[1], "cloth": HERE[2]}; coat = HERE[3] or coat
     ja, sk, ha, cl, ey, bt = s.mat(coat, CLOTH), s.mat(t["skin"], SKIN), s.mat(t["hair"], HAIR), s.mat(t["cloth"], CLOTH), s.mat((.03, .02, .02), LEATHER, rough=.15), s.mat(t["metal"], METAL)
     s.lathe(V(0, y0, 0), [(-.02, r * .55), (h * .06, r * .92), (h * .32, r * 1.06), (h * .72, r * .88), (h, r * .50)], ja, bone, .02); [s.ball(V(r * (1.02 - .06 * i), y0 + h * (.40 + .17 * i), z * .042), .012, bt, bone, .002) for i in range(3) for z in (1, -1)]
     s.lathe(V(0, y0 + h * .90, 0), [(-.035, r * .80), (.0, r * .80), (.045, r * .52)], cl, bone, thick=.014, folds=6, amp=.008); s.limb(V(r * .72, y0 + h * .88, 0), V(r * 1.02, y0 + h * .60, .03), .034, .010, cl, bone, .01); s.limb(V(r * .72, y0 + h * .88, 0), V(r * 1.00, y0 + h * .66, -.05), .030, .010, cl, bone, .01)
@@ -360,6 +369,7 @@ def lotto(_=0):
 # ---------------------------------------------------------------- the neighbours. They take no part, but they live here
 def lips(s, c, k, wide=.030, col=(.70, .24, .20), shout=0.0):
     """A mouth for somebody in the street. shout opens it."""
+    if HERE and sum(HERE[0]) < 1.0: col = (.46, .20, .17)
     if shout: s.ball(c + V(.132, -.082, 0) * k, V(.020, .016 + .020 * shout, .034) * k, s.mat((.20, .04, .04), LEATHER, rough=.6), "head", .002); s.ball(c + V(.146, -.066, 0) * k, V(.008, .006, .024) * k, s.mat((.97, .95, .90), LEATHER, rough=.3), "head", .001); s.ball(c + V(.142, -.100, 0) * k, V(.010, .008, .018) * k, s.mat((.82, .30, .28), SKIN, rough=.4), "head", .002)
     else: m = s.mat(col, SKIN, rough=.4); s.limb(c + V(.147, -.080, .4 * wide) * k, c + V(.147, -.080, -.4 * wide) * k, .0095 * k, .0095 * k, m, "head", .004); [s.limb(c + V(.147, -.080, .4 * wide * z) * k, c + V(.136, -.070, 1.25 * wide * z) * k, .0090 * k, .0045 * k, m, "head", .004) for z in (1, -1)]
 def flat_cap(s, c, m, k): s.ball(c + V(-.022, .100, 0) * k, V(.168, .072, .166) * k, m, "head", .02); s.ball(c + V(.125, .072, 0) * k, V(.080, .016, .104) * k, m, "head", .02); s.ball(c + V(-.02, .172, 0) * k, V(.018, .010, .018) * k, m, "head", .004)
@@ -758,6 +768,12 @@ ALL.update(scooter_r=(lambda: scooter(paint=PAINTS["_r"]), None), scooter_y=(lam
 import creatures_iquitos, creatures_kinshasa
 ALL.update(creatures_iquitos.use(sys.modules[__name__]))
 ALL.update(creatures_kinshasa.use(sys.modules[__name__]))
+def native(who, town):
+    global HERE
+    HERE = LOCAL[town][who]
+    try: return ALL[who][0]()
+    finally: HERE = None
+ALL.update({f"{w}-{t}": (lambda w=w, t=t: native(w, t), None) for t in LOCAL for w in LOCAL[t]})
 def job(k):
     f, t = ALL[k]; s, o = f() if t is None else f(t); o["voxel"] *= float(os.environ.get("COARSE", "1")); return k, s.build(f"{OUT}/{k}.bin", hi=False, **o)
 if __name__ == "__main__":

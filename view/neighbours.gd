@@ -17,7 +17,7 @@ func _ready() -> void:
 		if i % 2 == 0 and _in_town(p):
 			for side: float in [-1.0, 1.0]:
 				_add("player", p + Vector2(0.62 * side, 0), PI if side > 0.0 else 0.0)
-	var stands := ["sweeper", "strillone", "zampognaro" if City.natale() else "musician", "tourist", "supporter"]      # the bagpipers come down from the hills for Christmas
+	var stands := ["sweeper", "strillone", "zampognaro" if City.natale() and Creatures.town == "naples" else "musician", "tourist", "supporter"]      # the bagpipers come down from the hills for Christmas
 	var n := 0
 	var room := city.bare.filter(func(p: Vector2) -> bool:   # when the corners run out: any empty bit of pavement, clear of what stands about
 		return city.busy.all(func(b: Vector3) -> bool: return Vector2(b.x, b.y).distance_to(p) > b.z + 0.45) and city.parked.all(func(s: Array) -> bool: return s[0].distance_to(p) > 1.25))

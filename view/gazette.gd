@@ -9,18 +9,6 @@ const FAINT := Color(0.36, 0.32, 0.29)
 const SIDE := [Color(0.10, 0.44, 0.28), Color(0.76, 0.22, 0.10)]
 const SIZE := Vector2(800, 800)
 const EVERY := 15.0                       # seconds between two looks at the purses
-const SMALL_ADS := [
-	"LOST: one shoe, by the scooters. Please return the other foot as well.",
-	"FOR SALE: umbrella, used once. Reason for sale: it was August.",
-	"WANTED: somebody to tell my neighbour that nine is too early for the mandolin.",
-	"TO LET: balcony with a view of another balcony. Conversation included.",
-	"FOUND: a cat. It has found us, rather. It says it is staying.",
-	"LESSONS in speaking with the hands. No talking, please.",
-	"SWAP: eleven lemons for one aunt's recipe. The aunt must not know.",
-	"NOTICE: the basket is for bread. Will whoever sent up the tortoise please collect it.",
-	"APOLOGY: yesterday we printed that pineapple is a topping. The writer has been spoken to.",
-	"WANTED: quiet flat above a pizzeria. We know. We are asking anyway."]
-
 var purse: Array[float] = [0.0]           # how much further ahead Margherita's purses are, every EVERY seconds
 var cold: Array[Dictionary] = []          # ovens put out: {t, team: who lost it, name}
 var songs := [0, 0]
@@ -134,7 +122,7 @@ func write(w: World) -> Dictionary:
 	if not cold.is_empty():
 		lead += "\n\nThe trouble began at %s, when %s's %s was put out." % [clock(cold[0].t), Game.TEAM[cold[0].team], cold[0].name]
 	lead += "\n\n" + ["Asked for a comment, %s's cook moved one hand up and down for some time.", "%s blame the wood, the wind and the referee. There is no referee.", "%s will light it again in the morning. They always do."][(luck >> 6) % 3] % lost
-	page = {"head": head, "sub": sub, "lead": lead, "caption": "The scene at %s. %s are the ones dancing." % [clock(w.t), won], "ad": SMALL_ADS[luck % SMALL_ADS.size()], "stories": _stories(w, luck), "end": w.t}
+	page = {"head": head, "sub": sub, "lead": lead, "caption": "The scene at %s. %s are the ones dancing." % [clock(w.t), won], "town": Towns.DB[w.map.town].name, "ad": TownWords.say(w.map.town, "ads")[luck % 10], "stories": _stories(w, luck), "end": w.t}
 	return page
 
 ## Three short ones: about this evening if anything happened, the usual only when there is nothing else.
@@ -194,7 +182,7 @@ func draw(ui: Ui, p: Vector2, number: int, late: String) -> void:
 	ui.txt(p + Vector2(776, 50), "No. %d" % number, 11, FAINT, 2, null, 0)
 	_rule(ui, p, 76, 2.5)
 	var d := Time.get_date_dict_from_system()
-	ui.txt(p + Vector2(400, 92), "Naples, %s %d %s" % [["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.weekday], d.day, ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d.month - 1]], 12, FAINT, 1, null, 0)
+	ui.txt(p + Vector2(400, 92), "%s, %s %d %s" % [page.town, ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.weekday], d.day, ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d.month - 1]], 12, FAINT, 1, null, 0)
 	_rule(ui, p, 99, 1.5)
 	ui.txt(p + Vector2(400, 150), page.head, _fit(ui, page.head, 752, 48, ui.press), INK, 1, ui.press, 0)
 	ui.txt(p + Vector2(400, 178), page.sub, _fit(ui, page.sub, 752, 16, ui.font), FAINT, 1, null, 0)

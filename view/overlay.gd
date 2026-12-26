@@ -173,10 +173,11 @@ func _bubble(u: Unit, p: Vector2) -> void:
 	if b.is_empty():
 		return
 	var age: float = hud.game.world.t - b.t
-	if age > 2.6:
+	var stay := 2.6 + 0.05 * maxf(0.0, str(b.s).length() - 24)      # long enough to be read
+	if age > stay:
 		hud.game.bubbles.erase(u.id)
 		return
-	var a := clampf(age * 8.0, 0.0, 1.0) * clampf((2.6 - age) * 4.0, 0.0, 1.0)
+	var a := clampf(age * 8.0, 0.0, 1.0) * clampf((stay - age) * 4.0, 0.0, 1.0)
 	var w := font.get_string_size(b.s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 18.0
 	var tall := 74.0 if b.has("hand") else 22.0
 	var r := Rect2(p - Vector2(w * 0.5, tall + 2.0 + 4.0 * a), Vector2(w, tall))

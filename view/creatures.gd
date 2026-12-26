@@ -1,5 +1,8 @@
 class_name Creatures extends RefCounted
 ## Loads what tools/make_creatures.py sculpts: kitchen hands, street animals, bosses, oven towers, the Great Ovens, coffee bars, the scooter.
+## People who look different in every city: name-iquitos is who does that in Iquitos.
+const NATIVES := ["sweeper", "signora", "player", "musician", "supporter", "strillone", "kid_a", "kid_b", "taxi", "customer"]
+static var town := "naples"
 static var _mesh: Dictionary = {}
 static var _mat: Dictionary = {}
 
@@ -25,7 +28,7 @@ static func exists(key: String) -> bool:
 ## Reads every model once (a tenth of a second), so that no first wave or boss makes a match stutter.
 static func warm() -> void:
 	for f: String in DirAccess.get_files_at("res://art/creatures"):
-		if f.ends_with(".bin"):
+		if f.ends_with(".bin") and (not f.contains("-") or f.ends_with("-%s.bin" % town)):
 			_load(f.trim_suffix(".bin"))
 
 ## Every model that warm() has read.
@@ -69,6 +72,7 @@ static func still(key: String) -> ShaderMaterial:
 	return _still[own]
 
 static func material(key: String) -> ShaderMaterial:
+	key = key.get_slice("-", 0)
 	var base := key.get_slice("_", 0) if key.begins_with("riders_") or key.begins_with("scooter_") or key.begins_with("kid_") or key.begins_with("parked") or key.begins_with("mototaxi") or key.begins_with("motopark") or key.begins_with("aboard_") or key.begins_with("minibus") or key.begins_with("buspark") or key.begins_with("busload_") else key.rstrip("bc").rstrip("01") if key.begins_with("melee") or key.begins_with("ranged") else key.trim_suffix("0").trim_suffix("1")
 	if not _mat.has(base):
 		var sm := ShaderMaterial.new()
@@ -89,7 +93,7 @@ static func material(key: String) -> ShaderMaterial:
 
 static func spawn(key: String, never_moves := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = _load(key).mesh
+	mi.mesh = _load(key + "-" + town if town != "naples" and key in NATIVES else key).mesh
 	mi.material_override = still(key) if never_moves else material(key)
 	return mi
 

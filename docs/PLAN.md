@@ -68,6 +68,9 @@ Choices made on the way:
 - **Choosing the city** (`review/three/cities.jpg`): three pictures under the heroes, taken in the game with the match camera (`tools/make_posters.sh`), and "Surprise me", which draws a new city for every match. Pointing at one tells its lanes, its river and
   its bosses. The heroes hang under a tab for their city. Today's fifteen are from Naples and play everywhere; the fifteen drawings hang under Iquitos and Kinshasa, marked "Still to come", with all they will be able to do. They cannot be played.
   Their words moved to `data/cast.json`, since the game reads them now. The city that is picked is built while the title is up; whoever presses Play before it is ready sees the loading screen, on the desktop too. The title itself stays in Naples.
+- **People and paper of each city:** the neighbours, the boatmen and the customer in the rowing boat have faces and clothes of their own in Iquitos and Kinshasa (`LOCAL` in `tools/make_creatures.py`: same trades, same movements, other people). The bagpipers
+  stay in Naples at Christmas. The Evening Crust has the city in its date line and ten small ads for each. Nobody chalks a volcano outside Naples. In a foreign city three of our team say what they think of it when the match starts (`Lines.AWAY`).
+- **Loading screen:** hangs streets of the city that was picked, five each for Iquitos and Kinshasa, printed in their own colours. `/loading` alone tours all three. In a browser these pictures come with the second pack; until they are there, Naples hangs.
 - A boss on an island has only one way in: computer players waited for each other on the wrong bank and never took it. Now each map works out where a side gathers (`GameMap.gather`). Eight matches: one boss each, 17 to 22 minutes, wins 4 to 4.
 - `tools/look_menu.gd keep=<folder>` shows the title in 4 s, `tools/look_wall.gd` the loading screen. Before and after pictures of this branch: `review/three/`.
 

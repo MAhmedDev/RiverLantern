@@ -19,6 +19,17 @@ const SAY := {
 	"sasa": {"kill": ["Squeezed!", "Sour?", "Fresh today!"], "coffee": ["Try it with lemon. No?"], "paid": ["I owe somebody a lemonade."], "bonk": ["My lemons!"], "ult": ["First prize!", "Look at the size of it!"], "back": ["Ice is still cold."], "lotto": ["Lemonade for everyone. Paid."], "oven": ["Now, something cold?"], "order": ["Squeeze of lemon on it?"]},
 }
 
+## The first thing somebody says in a city that is not theirs: Iquitos, Kinshasa.
+const AWAY := {
+	"gennaro": ["Thirty-four degrees. The oven feels at home.", "Good charcoal here. Very good charcoal."], "concetta": ["Who hung this hammock? I will show you a knot.", "Look at those pressed trousers. Look, and learn."],
+	"nunzia": ["Three wheels? That is cheating.", "Twenty-two people in one minibus. Respect."], "ciuccio": ["(looks at the river) No.", "(has met the goat) (they are friends)"],
+	"fiammetta": ["An iron house! What acoustics!", "Finally, a city that dresses for me."], "pasquale": ["No road out? My client cannot be served here.", "The traffic robot has a stronger case than any of us."],
+	"carmela": ["Barefoot, on clay? Now we play.", "They play on that pitch until dark. So do I."], "gaetano": ["That is no fish. That is a taxi.", "And I thought the sea was wide."],
+	"rosaria": ["Coffee grows here? Next door? Nobody told me!", "Strong coffee, loud music. I may stay."], "pulcinella": ["That island just blinked at me!", "A hippo in a suit. At last, competition."],
+	"totonno": ["Everything goes up the bank by hand. My kind of town.", "I moved a piano once. They moved an engine."], "munaciello": ["Houses on poles. Nowhere to hide under.", "New city, new pockets."],
+	"assunta": ["The cards came out damp. A good sign.", "Two rivers in the cards. I see only one. Hm."], "mimi": ["The frogs are in tune. I am not.", "They have guitars here. Real ones. Help."],
+	"sasa": ["What do you call this fruit? And this one? And this one?", "Ice! Lemons! ...Is anybody else already selling this?"]}
+
 ## The four hands on keys 1 to 4 (art/hands.png), and what somebody standing by answers: their own side, the other side.
 const HANDS := ["What do you want?!", "Perfect!", "Bad luck, stay away!", "Come here!"]
 const ANSWERS := [[0, 0], [1, 0], [2, 2], [1, 0]]

@@ -15,7 +15,7 @@ func build(s: Scenery) -> void:
 	if s.map.town == "naples":      # the other two have no drains to cover
 		_scatter(26, 0.52, 0.9, 13.0, [8, 9, 8, 9, 11], true)
 		_scatter(20, 0.46, 0.55, 12.0, [10], true)
-	_scatter(24, 1.15, 1.5, 11.0, [0, 1, 2, 3, 4, 5, 6, 7], false)
+	_scatter(24, 1.15, 1.5, 11.0, [0, 1, 2, 3, 4, 5, 6, 7] if s.map.town == "naples" else [0, 1, 2, 3, 4, 5, 6], false)      # the last one is the volcano
 	mesh = st.commit()
 	material_override = Fx.shader_mat("paving")
 	(material_override as ShaderMaterial).set_shader_parameter("sheet", preload("res://art/chalk.png"))

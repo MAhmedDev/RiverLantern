@@ -3,6 +3,17 @@ class_name TownWords
 ## Keys that never change (gatto, siren, ...) are what the rules know them by; model is the sculpture that stands there.
 const OF := {
 	"naples": {
+		"vehicles": "scooters", "ads": [
+			"LOST: one shoe, by the scooters. Please return the other foot as well.",
+			"FOR SALE: umbrella, used once. Reason for sale: it was August.",
+			"WANTED: somebody to tell my neighbour that nine is too early for the mandolin.",
+			"TO LET: balcony with a view of another balcony. Conversation included.",
+			"FOUND: a cat. It has found us, rather. It says it is staying.",
+			"LESSONS in speaking with the hands. No talking, please.",
+			"SWAP: eleven lemons for one aunt's recipe. The aunt must not know.",
+			"NOTICE: the basket is for bread. Will whoever sent up the tortoise please collect it.",
+			"APOLOGY: yesterday we printed that pineapple is a topping. The writer has been spoken to.",
+			"WANTED: quiet flat above a pizzeria. We know. We are asking anyway."],
 		"layout": "A channel down the middle, a bridge for every lane. Open sea in the south.",
 		"natale": "Buon Natale! The whole city has dressed up for it", "midnight": "Midnight! Auguri!",
 		"tagline": "Two pizzerias. One Naples. Put out their oven before they put out yours.",
@@ -23,6 +34,17 @@ const OF := {
 		"news_mountain": ["Mountain sent home", "%s asked it to leave. It left, but the plates went on shaking for a while.", "%s climbed all over it until it lay down again. It may be back."],
 		"news_siren": ["Song in the harbour", "%s sang for %s %s. Fishermen report very calm fish.", "%s sang for %s %s. Windows were opened, for once without shouting."]},
 	"iquitos": {
+		"vehicles": "mototaxis", "ads": [
+			"LOST: one sandal, by the mototaxis. It was last seen going north.",
+			"FOR SALE: umbrella. Used daily. Reason for sale: it has given up.",
+			"TO LET: house on poles, dry until February. After that, bring a boat.",
+			"FOUND: a tortoise. It was not lost, it says, only early.",
+			"LESSONS in crossing the street. First lesson: do not stop.",
+			"SWAP: one outboard motor, loud, for two quiet ones.",
+			"NOTICE: the parrot at number nine repeats everything. Kindly gossip elsewhere.",
+			"WANTED: hammock for two people who are not speaking.",
+			"APOLOGY: yesterday we printed that the boat leaves at eight. It leaves when it is full.",
+			"LOST: an island. Large, green, last seen north of the middle. Answers to Grandfather."],
 		"layout": "The river splits round an island: whoever fights in the middle has water behind them. Four boats, a lagoon in the south.",
 		"natale": "¡Feliz Navidad! The whole river has dressed up for it", "midnight": "Midnight! ¡Feliz año!",
 		"tagline": "Two pizzerias on tour. No road leads here, so nobody can leave either.",
@@ -43,6 +65,17 @@ const OF := {
 		"news_mountain": ["Island back in its place", "%s asked it to lie down. The family on top slept through all of it.", "%s sent it back to being an island. The postman has been told."],
 		"news_siren": ["Seen in the lagoon", "%s took the side of %s %s. Fishermen report very polite fish.", "%s rose for %s %s. Those who waved say she nodded."]},
 	"kinshasa": {
+		"vehicles": "minibuses", "ads": [
+			"LOST: one two-tone shoe, by the minibuses. Its brother is taking it badly.",
+			"FOR SALE: place in the minibus queue. Good position. Some history.",
+			"WANTED: tailor who can keep a secret and a deadline. One of the two will do.",
+			"TO LET: balcony over the rehearsal room. Tenants must like the bass.",
+			"FOUND: a goat, with half a poster. We would like to know how the poster ended.",
+			"LESSONS in ironing a crease that will hold until Sunday.",
+			"SWAP: three neckties for one that goes with everything. Three will not do.",
+			"NOTICE: the hippo in the suit is a monument. It cannot recommend you a tailor.",
+			"APOLOGY: yesterday we printed that the concert ended at two. It has not ended.",
+			"LOST: one steam engine. Heavy, retired, answers to Seven."],
 		"layout": "The river runs along the lanes, not across them. The top lane crosses it and goes on along the far bank; boats only go down to the rapids.",
 		"natale": "Joyeux Noël! Both banks have dressed up for it", "midnight": "Midnight! Bonne année!",
 		"tagline": "Two pizzerias on tour. One river, one boulevard, and music until the ovens go out.",

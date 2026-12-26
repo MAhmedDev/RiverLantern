@@ -67,6 +67,7 @@ func setup(world_: World, me_: Unit, settings_: Dictionary, sfx_: Sfx) -> void:
 	sfx = sfx_
 
 func _ready() -> void:
+	Creatures.town = world.map.town
 	Creatures.warm()
 	_terrain()
 	fx = Fx.new()
@@ -221,6 +222,7 @@ func _process(dt: float) -> void:
 	_sync_shots(alpha)
 	_sync_zones()
 	_sync_cafes(dt)
+	_arrive()
 	_answer()
 	_sync_threads()
 	_lap("fx")
@@ -885,6 +887,27 @@ func gesture(u: Unit, n: int, answer := true) -> void:
 	for i in mini(2, near.size()):
 		if randf() < 0.75 - 0.35 * i:
 			_answers.append({"u": near[i], "n": Lines.ANSWERS[n][0 if near[i].team == u.team else 1], "at": world.t + randf_range(0.6, 1.3) + 0.5 * i})
+
+## Three of our own say what they think of a city that is not theirs, one after the other, before anybody has gone anywhere.
+var _tourists: Array[Unit] = []
+var _next_word := -1.0
+
+func _arrive() -> void:
+	if _next_word < 0.0:
+		_next_word = 3.5
+		if world.map.town != "naples" and world.t < 3.0:
+			_tourists = world.heroes.filter(func(h: Unit) -> bool: return h.team == my_team)
+			_tourists.shuffle()
+			_tourists.resize(3)
+			if me:                         # whoever is being played speaks first, where the camera is
+				_tourists.erase(me)
+				_tourists.append(me)
+	if world.t >= _next_word and not _tourists.is_empty():
+		_next_word += 3.2
+		var u: Unit = _tourists.pop_back()
+		if u.alive:
+			bubbles[u.id] = {"s": Lines.AWAY[u.key][0 if world.map.town == "iquitos" else 1], "t": world.t}
+			_said[u.id] = world.t + 14.0
 
 func _answer() -> void:
 	for a in _answers:
