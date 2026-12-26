@@ -125,6 +125,7 @@ Music, hero sounds and city ambience were generated with OpenAI's Sound tool fro
 This also needs `xvfb` and `xauth` (on Ubuntu: `sudo apt install xvfb xauth`). Build the models first.
 
     tools/test.sh [output-dir]
+    tools/test_quick.sh [output-dir]     # the part that needs no models and no screen; GitHub runs it for every pull request
 
 Runs the error check, 39 control tests, five bot matches, a drawing test and a check that the same seed always gives the same match, all at once, in about a minute. It works without a graphics card.
 
