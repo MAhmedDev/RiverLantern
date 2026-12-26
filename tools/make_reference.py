@@ -1,0 +1,83 @@
+"""Reference pictures from which a hero is modelled (CLAUDE.md, "Reference pictures"): review/reference/<hero>/front.png, side.png, back.png, and one picture for
+each thing the hero holds. Flat views at one scale, soles on one line, hands empty, on one colour the hero does not wear. In side.png the hero faces right.
+uv run --with numpy --with opencv-python-headless python tools/make_reference.py [hero ...]"""
+import os, sys
+import cast_lib, icon_lib as L
+from cast_lib import *
+W, H, TALL = (1200, 1500, 1.25) if "DRAFT" not in os.environ else (400, 500, 1.25)            # the same frame for every view: 100 units wide, 125 high, soles at y = 118
+VIEWS, GROUND = {}, dict(ngubu="58b46e")
+def view(hero, name):
+    def deco(f): VIEWS.setdefault(hero, {})[name] = f; return f
+    return deco
+class Plain(Icon):
+    def __init__(s, c): super().__init__(c, c, "plain"); s.c = np.broadcast_to(rgb(c), s.c.shape).copy()
+    def put(s, *a, **k): k["drop"] = False; k.setdefault("shine", .15); return super().put(*a, **k)       # nothing casts a shadow here
+    def done(s): return (cv2.resize(np.clip(s.c, 0, 1), (W, H), interpolation=cv2.INTER_AREA) * 255 + .5).astype(np.uint8)
+
+# ---------------------------------------------------------------- Ngubu, who is his own ferry: a hippo with a captain's cap and tyres for fenders
+HIDE, LO, PALE_, PK, NAIL, ROPE, HOLE, GOLD = "8a86a8", "6a6890", "b8a8bc", "f0a0a8", "f0e4d8", "e8c890", "3a3458", "ffc93c"
+def tyre_(s, x, y, a=10.4):
+    b = 10.4; s.put(oval(x, y, a, b), "2c2c40", fat=4.4 * a / b, cut=oval(x, y, 4.8 * a / b, 4.8), shine=.4)
+    [s.flat(tape(pts(*[(x + a / b * r * np.cos(t), y + r * np.sin(t)) for r in (8.6, 10)]), 1), "5a5a78", .9) for t in np.arange(0, 6.2, .52)]; s.put(limb((x, y - 9), (x, y - 13.5), w=(3 * max(a / b, .6),) * 3), ROPE, fat=1.4, ink=1)
+def rope(s, x0, x1, dip):
+    n = np.linspace(0, 1, 9); up = smooth(*[(x0 + (x1 - x0) * t, 78 + dip * np.sin(np.pi * t)) for t in n], closed=False); s.put(np.vstack([up, up[::-1] + (0, 4.6)]), ROPE, fat=2.2, ink=1.2)
+    [s.flat(tape(pts((x, 78.4 + dip * np.sin(np.pi * (x - x0) / (x1 - x0))), (x + 2.2, 82.2 + dip * np.sin(np.pi * (x + 2.2 - x0) / (x1 - x0)))), .8), "8a6a34", .8) for x in np.arange(x0 + 3, x1 - 3, 5)]
+def foot(s, x, wide, nails): s.put(smooth((x - wide, 100), (x + wide, 100), (x + wide * 1.06, 114), (x + wide * .9, 118), (x - wide * .9, 118), (x - wide * 1.06, 114)), HIDE, fat=7, low=LO); [s.put(oval(x + d, 115.6, 2.9, 2.4), NAIL, fat=2, ink=1) for d in nails]
+def arm(s, k, nails=True, thumb=1):
+    """k: 1 for the arm on the right of the picture. Straight, 40 degrees off the body, palm to the thigh."""
+    X = lambda x: 50 + k * (x - 50); s.put(limb((X(69), 63), (X(83), 77), (X(91), 88), w=(18, 15.5, 13)), HIDE, fat=7, low=LO); s.put(smooth((X(86), 84), (X(94), 80), (X(99), 88), (X(98), 97), (X(91), 98.5), (X(86), 92)), HIDE, fat=5, low=LO, ink=1.3)
+    s.put(limb((X(88), 86), (X(85.4), 91), (X(86.4), 95), w=(4.4, 4.2, 3.6)), HIDE, fat=2, ink=1)
+    if nails: [s.put(oval(X(91.4 + 2.9 * i), 97.6 - .5 * i, 1.7, 1.9), NAIL, fat=1.4, ink=.8) for i in range(3)]
+def cap(s, x, w, badge=None, peak=0):
+    """w: half its width; peak: how far the visor stands out to the right"""
+    s.put(smooth((x - w * .86, 17), (x - w, 10), (x - w * .5, 7), (x, 6.4), (x + w * .5, 7), (x + w, 10), (x + w * .86, 17), (x, 19)), "fffaf0", fat=5, low="e4e0ee"); s.put(smooth((x - w * .92, 15.6), (x, 17.4), (x + w * .92, 15.6), (x + w * .94, 20.4), (x, 22.6), (x - w * .94, 20.4)), "24407a", fat=2.4, ink=1.1)
+    if peak: s.put(smooth((x + w * .70, 18.6), (x + w + peak, 21.6), (x + w + peak * .9, 23.4), (x + w * .66, 22.6)), "1a2c58", fat=1.6, ink=1.1)
+    if badge is not None: s.put(oval(badge, 18.6, 2.5), GOLD, fat=2, ink=.8)
+
+@view("ngubu", "front")
+def _(s):
+    [foot(s, x, 9.6, (-6, 0, 6)) for x in (35, 65)]; [arm(s, k) for k in (-1, 1)]
+    s.put(smooth((27, 58), (50, 52), (73, 58), (83, 76), (82, 95), (68, 106), (50, 108), (32, 106), (18, 95), (17, 76)), HIDE, fat=24, low=LO); s.flat(smooth((34, 72), (50, 69), (66, 72), (71, 90), (60, 103.5), (40, 103.5), (29, 90)), PALE_, .8, s.last)
+    rope(s, 17.4, 82.6, 6); tyre_(s, 24.5, 94, 7.4); tyre_(s, 75.5, 94, 7.4); tyre_(s, 50, 97)
+    [s.put(oval(x, 21, 5, 5.4), HIDE, fat=4) or s.flat(oval(x, 21.4, 2.6, 3), PK) for x in (29.5, 70.5)]; s.put(smooth((29, 34), (34, 22), (50, 18), (66, 22), (71, 34), (74, 46), (26, 46)), HIDE, fat=12)
+    s.put(smooth((23, 56), (24, 49), (50, 48), (76, 49), (77, 56), (68, 65), (50, 67.5), (32, 65)), HIDE, fat=8, low=LO)      # the lower jaw, shut
+    s.put(smooth((18, 47), (25, 39), (37, 37), (50, 39.5), (63, 37), (75, 39), (82, 47), (80, 56), (68, 58.4), (50, 56), (32, 58.4), (20, 56)), HIDE, fat=9)
+    [s.put(oval(x, 44, 3.6, 2.6, d), HOLE, fat=2, ink=.9, shine=0) for x, d in ((34, -16), (66, 16))]; [s.flat(oval(x, y, .8), LO) for x, y in ((26, 50), (29, 52.4), (24, 47), (74, 50), (71, 52.4), (76, 47))]; [s.put(smooth((x - 1.6, 55.6), (x + 1.6, 55.6), (x + 1.2, 61), (x - 1.2, 61)), "fff6e0", fat=2, ink=1) for x in (37, 63)]
+    [lids(s, eye(s, x, 30, 3.8, (0, .3), iris="6a3a1c"), x, 30, 3.8, HIDE, .28, 0, t) for x, t in ((40, 10), (60, -10))]; cap(s, 50, 15, 50)
+    s.put(smooth((35.4, 20.2), (50, 22.4), (64.6, 20.2), (66, 23.4), (50, 26), (34, 23.4)), "1a2c58", fat=1.6, ink=1.1)
+
+@view("ngubu", "side")
+def _(s):
+    s.put(limb((25, 84), (19.6, 88), (19.4, 93), w=(3.6, 3, 2.4)), HIDE, fat=1.6, ink=1.2); s.put(oval(19.4, 94.4, 2.3, 2.8), LO, fat=1.6, ink=1)      # the tail
+    foot(s, 50, 10.4, (3.4, 8.6)); s.put(smooth((32, 60), (48, 54), (63, 58), (75, 72), (78, 88), (70, 103), (52, 107), (34, 104), (24, 92), (24, 74)), HIDE, fat=24, low=LO); s.flat(smooth((69, 66), (90, 66), (90, 104), (64, 104), (71, 90)), PALE_, .8, s.last)
+    rope(s, 23.6, 77.4, 3); s.put(box(77.4, 86.6, 84.4, 107.4, 3.2), "2c2c40", fat=3); [s.flat(box(78.2, y, 83.6, y + .9, .3), "5a5a78", .9) for y in np.arange(89, 106, 2.6)]; s.put(limb((80, 88), (77.4, 81.6), w=(3, 3, 3)), ROPE, fat=1.4, ink=1); tyre_(s, 64.5, 94, 7.4)
+    s.put(oval(40.5, 21, 3.6, 5.4, -14), HIDE, fat=4) or s.flat(oval(41.2, 21.4, 1.9, 3.2, -14), PK)
+    s.put(smooth((36, 58), (33, 44), (35, 28), (44, 19.6), (56, 19), (66, 27), (72, 40), (70, 58), (54, 62)), HIDE, fat=12)
+    s.put(smooth((50, 54), (66, 50), (88, 50), (91.4, 56), (84, 65), (66, 67.5), (48, 63)), HIDE, fat=8, low=LO); s.put(smooth((58, 46), (66, 39), (80, 37), (91, 40), (96, 48), (93, 56), (82, 58.4), (66, 57), (56, 54)), HIDE, fat=9)
+    s.put(oval(86, 42.6, 3.4, 2.2, 24), HOLE, fat=2, ink=.9, shine=0); [s.flat(oval(x, y, .8), LO) for x, y in ((85, 51), (88.6, 49), (81.6, 52.6))]; s.put(smooth((84.4, 56.6), (87.6, 56), (87, 61.4), (84.8, 61.4)), "fff6e0", fat=2, ink=1)
+    lids(s, eye(s, 61, 30, 3.3, (.5, .3), iris="6a3a1c"), 61, 30, 3.3, HIDE, .28, 0, 8); cap(s, 51, 14, None, 8); s.put(oval(64.4, 18.4, 1.2, 2.5), GOLD, fat=1.4, ink=.8)
+    s.put(limb((46, 64), (45.4, 78), (47, 90), w=(18, 15.5, 13)), HIDE, fat=7, low=LO); s.put(smooth((40.6, 86), (53, 86), (54.6, 94), (51, 99), (43, 99), (39.6, 94)), HIDE, fat=5, low=LO, ink=1.3); s.put(limb((51, 88), (55, 92), (54.6, 96), w=(4.4, 4.2, 3.6)), HIDE, fat=2, ink=1); [s.put(oval(x, 98, 1.9, 1.8), NAIL, fat=1.4, ink=.8) for x in (43.4, 47, 50.6)]
+
+@view("ngubu", "back")
+def _(s):
+    [tyre_(s, x, 94, 5.0) for x in (18.6, 81.4)]; [foot(s, x, 9.6, ()) for x in (35, 65)]; [arm(s, k) for k in (-1, 1)]
+    s.put(smooth((27, 58), (50, 52), (73, 58), (83, 76), (82, 95), (68, 106), (50, 108), (32, 106), (18, 95), (17, 76)), HIDE, fat=24, low=LO); rope(s, 17.4, 82.6, 6); s.put([oval(50, 85.6, 3.4, 3), limb((50, 85), (45, 91), w=(3, 3, 2.4)), limb((50, 85), (55.4, 90), w=(3, 3, 2.4))], ROPE, fat=1.6, ink=1.1)
+    s.put(limb((50, 89), (50.6, 95), (49.6, 100), w=(3.8, 3.2, 2.4)), HIDE, fat=1.6, ink=1.2); s.put(oval(49.6, 101.4, 2.6, 2.9), LO, fat=1.6, ink=1); [s.flat(tape(d, .4, 1.1, .4), LO, .8) for d in ("M 36 68 C 44 72 56 72 64 68", "M 40 62 C 46 65 54 65 60 62")]
+    s.put(smooth((18, 47), (25, 40), (75, 40), (82, 47), (80, 56), (66, 60), (34, 60), (20, 56)), HIDE, fat=9, low=LO)      # the muzzle is wider than the head and shows from behind
+    [s.put(oval(x, 21, 5, 5.4), HIDE, fat=4) for x in (29.5, 70.5)]; s.put(smooth((29, 34), (34, 22), (50, 18), (66, 22), (71, 34), (73, 50), (64, 61), (36, 61), (27, 50)), HIDE, fat=14, low=LO); cap(s, 50, 15)
+
+@view("ngubu", "bird")
+def _(s):
+    s.put(smooth((24, 58), (34, 40), (52, 36), (62, 50), (82, 58), (64, 70), (38, 74)), "ffd24a", fat=12, low="f0a030"); s.put(smooth((44, 54), (60, 56), (74, 62), (58, 68), (44, 64)), "f0a030", fat=5, ink=1.4); s.put(pts((25, 46), (25, 57), (6, 53)), "f0442e", fat=5); s.put(oval(36, 49, 3), "140a10", ink=.6, fat=1); s.flat(oval(35.2, 48, 1), "ffffff")
+    [s.put(limb((x, 73), (x - 1, 86), w=(2.2, 2.2, 2.2)), "8a4a20", ink=1.2, fat=1) or [s.put(limb((x - 1, 86), (x + d, 90), w=(1.8, 1.8, 1.5)), "8a4a20", ink=1, fat=1) for d in (-6, -1, 4)] for x in (45, 55)]
+@view("ngubu", "pole")
+def _(s): s.put(limb((50, 6), (50, 60), (50, 118), w=(3.8, 3.8, 3.6)), "e8b468", fat=1.8, ink=1.2); s.put(limb((50, 100), (50, 118), w=(4.8, 4.8, 4.6)), "b8bccc", fat=2, ink=1.2); [s.flat(tape(pts((49.2, y), (49.6, y + 9)), .5), "a87434", .7) for y in (14, 33, 52, 74)]
+@view("ngubu", "ticket")
+def _(s): s.put(box(16, 44, 84, 80, 4), "ffd84a", fat=3, cut=[oval(16, 62, 5), oval(84, 62, 5)]); [s.put(box(28, y, x, y + 4.4, 2), "a8541a", ink=0, fat=1) for y, x in ((53, 72), (62, 60), (71, 66))]
+
+def one(hero, out):
+    canvas(W, TALL, 2); L.EDGE = 1.5; L.FIT = (.92, 4.0, 9.4); [m.__dict__.update({v: getattr(L, v) for v in ("N", "SS", "S", "T", "U", "yy", "xx", "EDGE", "FIT")}) for m in (cast_lib, sys.modules[__name__])]
+    os.makedirs(f"{out}/{hero}", exist_ok=True); ims = {}
+    for name, f in VIEWS[hero].items(): s = Plain(GROUND[hero]); f(s); ims[name] = s.done(); cv2.imwrite(f"{out}/{hero}/{name}.png", ims[name])
+    cv2.imwrite(f"{out}/{hero}/sheet.jpg", np.hstack([cv2.resize(i, (400, 500), interpolation=cv2.INTER_AREA) for i in ims.values()]), [cv2.IMWRITE_JPEG_QUALITY, 90]); print(hero, *ims)
+if __name__ == "__main__": [one(h, "review/reference") for h in sys.argv[1:] or VIEWS]
