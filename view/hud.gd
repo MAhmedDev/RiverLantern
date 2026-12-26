@@ -74,8 +74,84 @@ func escape() -> void:
 		menu_open = not menu_open
 		game.paused = menu_open
 
+## What has hurt the player lately: [when, hero key or "", kind of unit, ability slot or -1, how much]. Read once they have fallen.
+const LATELY := 12.0
+var hurts: Array = []
+var fell := {}
+
+func _hurt(e: Dictionary) -> void:
+	var from: Unit = e.u
+	hurts.append([game.world.t, from.key if from and from.kind == Unit.Kind.HERO else "", from.kind if from else -1, e.slot, float(e.amount)])
+	while hurts[0][0] < game.world.t - LATELY:
+		hurts.pop_front()
+
+## Puts the blows together by who and with what, the heaviest first.
+func _sum_up(by: Unit) -> void:
+	var sums := {}
+	var all := 0.0
+	var first: float = game.world.t
+	for h: Array in hurts:
+		if h[0] < game.world.t - LATELY:
+			continue
+		var k := [h[1], h[2] if h[1] == "" else 0, h[3]]
+		sums[k] = sums.get(k, 0.0) + h[4]
+		all += h[4]
+		first = minf(first, h[0])
+	var list: Array = sums.keys()
+	list.sort_custom(func(a: Array, b: Array) -> bool: return sums[a] > sums[b])
+	fell = {"by": by.key if by and by.kind == Unit.Kind.HERO else "", "name": by.name if by and by.kind == Unit.Kind.HERO else ("An oven" if by and by.kind == Unit.Kind.TOWER else "The city"),
+		"all": all, "time": game.world.t - first, "wait": maxf(1.0, game.me.respawn_at - game.world.t), "list": list.slice(0, 4).map(func(k: Array) -> Array: return [k[0], k[1], k[2], sums[k]])}
+	hurts.clear()
+
+## While the player waits to come back: who it was, with what, and how long it takes. One strip, so that the fight can still be watched.
+func _fallen() -> void:
+	var r := Rect2(size.x * 0.5 - 300, 122, 600, 92)
+	panels.append(r)
+	slab(r, Color(0.05, 0.08, 0.17, 0.93), Color(0.62, 0.26, 0.24), 1.5, 12.0)
+	var left := maxf(0.0, game.me.respawn_at - game.world.t)
+	var o := Vector2(r.end.x - 48, r.get_center().y)
+	draw_arc(o, 31.0, 0.0, TAU, 48, Color(0.16, 0.21, 0.38), 5.0, true)
+	draw_arc(o, 31.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - clampf(left / fell.get("wait", 1.0), 0.0, 1.0)), 48, Color(0.45, 0.90, 0.52), 5.0, true)
+	txt(o + Vector2(0, 9), str(ceili(left)), 25, PAPER, 1, serif, 0)
+	button(Rect2(r.end.x - 176, r.position.y + 29, 82, 34), "Shop (P)", toggle_shop, false, 14)
+	if fell.is_empty():
+		return
+	var x := r.position.x + 48
+	if fell.by != "":
+		round_face(Vector2(x, r.get_center().y), 31.0, portraits.get(fell.by), Heroes.DB[fell.by].color.darkened(0.45), Color(0.95, 0.28, 0.24))
+		x += 44.0
+	else:
+		x -= 28.0
+	txt(Vector2(x, r.position.y + 27), "Felled by", 12, SOFT_, 0, null, 0)
+	txt_fit(Vector2(x, r.position.y + 51), fell.name, 132.0, 19, PAPER, serif)
+	txt(Vector2(x, r.position.y + 73), "%d in %d s" % [int(fell.all), maxi(1, ceili(fell.time))], 13, Color(1.0, 0.62, 0.52), 0, null, 0)
+	x = r.position.x + 230
+	for h: Array in fell.list:
+		var box := Rect2(x, r.position.y + 13, 42, 42)
+		var what := "Blows"
+		if h[0] == "" or h[2] == 6:
+			what = "Brick" if h[2] == 6 else {Unit.Kind.TOWER: "Oven", Unit.Kind.CORE: "Oven", Unit.Kind.MINION: "Hands", Unit.Kind.MONSTER: "Animal"}.get(h[1], "Street")
+			slab(box, Color(0.20, 0.13, 0.16), Color(0.55, 0.36, 0.32), 1.0, 7.0)
+			txt(box.get_center() + Vector2(0, 4), what, 11, PAPER, 1, null, 0)
+		else:
+			if h[2] >= 0:
+				ability_icon(box, h[0], h[2], Color.WHITE)
+				what = Heroes.DB[h[0]].abilities[h[2]].name if h[2] < 4 else "Slipper"
+			else:
+				slab(box, Color(0.20, 0.13, 0.16), Color(0.55, 0.36, 0.32), 1.0, 7.0)
+				sign_(box.grow(-8), "ad")
+			if h[0] != fell.by:                                  # somebody helped
+				round_face(box.end - Vector2(4, 4), 9.0, portraits.get(h[0]), Heroes.DB[h[0]].color.darkened(0.45), Color(0.95, 0.28, 0.24))
+		txt(Vector2(box.get_center().x, r.position.y + 76), str(int(h[3])), 13, Color(1.0, 0.82, 0.45), 1, null, 0)
+		if box.has_point(get_local_mouse_position()):
+			var who: String = Heroes.DB[h[0]].name + ": " if h[0] != "" else ""
+			tip = {"title": who + what, "body": "%d of the %d damage you took in your last %d seconds." % [int(h[3]), int(fell.all), maxi(1, ceili(fell.time))], "pos": Vector2(box.get_center().x, r.end.y - 14)}
+		x += 47.0
+
 func number(e: Dictionary) -> void:
 	var me := game.me
+	if me != null and e.get("v") == me and e.has("type"):
+		_hurt(e)
 	if e.has("gold"):
 		numbers.append({"gold": true, "pos": e.pos, "s": "+%d" % e.amount, "c": Color(1.0, 0.90, 0.30), "t": 0.0, "z": 16, "dx": 0.0})
 		return
@@ -106,6 +182,7 @@ func feed_kill(e: Dictionary) -> void:
 	if feed.size() > 6:
 		feed.pop_front()
 	if e.v == game.me:
+		_sum_up(e.u if e.u else e.by)
 		announce("You have fallen", Color(1, 0.45, 0.4))
 	elif e.u == game.me:
 		announce("You took down %s" % e.v.name, Color(0.6, 1.0, 0.65), 1.8)
@@ -231,9 +308,8 @@ func _draw() -> void:
 	_minimap()
 	_chat()
 	_news()
-	if game.me and not game.me.alive and result < 0:
-		txt(Vector2(size.x * 0.5, size.y * 0.33), "Back in %d" % ceili(game.me.respawn_at - game.world.t), 26, Color(1, 0.8, 0.7), 1, serif, 6)
-		txt(Vector2(size.x * 0.5, size.y * 0.33 + 26), "You can shop while you wait (P)", 14, DIM, 1)
+	if game.me and not game.me.alive and result < 0 and not modal() and not show_board:
+		_fallen()
 	if game.me and game.me.recall_end > 0.0:
 		var f := 1.0 - (game.me.recall_end - game.world.t) / World.RECALL_TIME
 		var r := Rect2(size.x * 0.5 - 130, size.y - (190 if game.me.picks <= 0 else 316), 260, 12)

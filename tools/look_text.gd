@@ -120,6 +120,15 @@ func _initialize() -> void:
 				for q: Dictionary in hud.buttons.duplicate():
 					await _look(hud, "shop %d, pointing" % t, q.rect.get_center())
 		hud.shop_open = false
+		u.alive = false                                  # the card for somebody who has fallen: the longest names, and everything that can hurt
+		u.respawn_at = v.world.t + 58.0
+		for one: Array in [["", -1, 1, 3021.0], [k, 0, 3, 2875.0], ["pasquale", 0, 1, 1204.0], ["concetta", 0, -1, 1100.0], ["", 0, -1, 40.0]]:
+			hud.hurts.append([v.world.t, one[0], one[1], one[2], one[3]])
+		var foe: Unit = v.world.heroes.filter(func(x: Unit) -> bool: return x.team != u.team)[0]
+		hud._sum_up(foe)
+		await _look(hud, "fallen, " + k)
+		await _look(hud, "fallen, pointing, " + k, Vector2(hud.size.x * 0.5 - 40, 155))
+		u.alive = true
 		hud.show_board = true
 		await _look(hud, "scores, " + k)
 		hud.show_board = false

@@ -68,6 +68,10 @@ Team timers on small cards, gold no longer on top of the damage (left before, ri
 
 ![Timers](timers.jpg)
 
+Whoever falls sees who and what it was (above before, below after):
+
+![Fallen](fallen.jpg)
+
 Lamps and parasols thin out over heroes (left before, right after):
 
 ![In the way](in_the_way.jpg)
