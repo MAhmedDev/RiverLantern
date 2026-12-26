@@ -377,6 +377,7 @@ func _jump(dt: float, high: float) -> float:
 	return up
 
 const FLY := 0.62
+var lift := 0.0                  # metres above the street (Pelejo, between two branches)
 var baked := INF                 # seconds since it came out of the oven; negative: still inside
 var oven := Vector2.ZERO
 

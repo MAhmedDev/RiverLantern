@@ -138,6 +138,7 @@ var party := 0:                # after the last oven goes out: 1 celebrates, -1 
 		ending = "won" if v > 0 else ("lost" if v < 0 else ending)
 var ending := ""              # "won" or "lost" once the match is over
 var end_w := 0.0
+var reaching := false           # the left arm is somewhere else, and very long (view/long_arm.gd)
 var full := false               # somebody is in there
 var cheeks := 0.0
 var gape := 0.0                 # how far the mouth is open, 0 to 1
@@ -1189,6 +1190,11 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 			re = lerpf(58.0, 50.0, go)
 			l = Vector3(lerpf(34.0, 24.0, go), 0, lerpf(8.0, swing * 0.8, go))
 			le = lerpf(82.0, 96.0, go)
+		"parcel":                                        # a parcel hangs from the right hand, the left one is in no hurry either
+			r = Vector3(16.0, 0, lerpf(20.0, 24.0, go) - swing * 0.35)
+			re = lerpf(46.0, 54.0, go)
+			l = Vector3(14.0, 0, swing * 0.9)
+			le = lerpf(16.0, 30.0, go)
 		"lamp":
 			r = Vector3(17.0, 0, lerpf(34.0, 46.0, go) - swing * 0.22)
 			re = lerpf(58.0, 48.0, go)
@@ -1425,6 +1431,7 @@ func _weapon(dt: float) -> void:
 		"cane": e = Vector3(sway * 0.6, 0, -4.0 + sin(phase * TAU) * 14.0 * go + sway * 0.5)
 		"lamp": e = Vector3(sway * 0.6, 0, lerpf(-4.0, -16.0, go) + sway)
 		"trail": e = Vector3(0, 0, lerpf(-8.0, 60.0, go) + sway)
+		"parcel": e = Vector3(sin(clock * 1.3) * 2.0, 0, sin(phase * TAU - 0.9) * 20.0 * go + sway * 0.6 - 10.0 * go)      # it swings after him
 		"gun":
 			var low := 1.0 - _aiming()
 			e = Vector3(0, lerpf(0.0, 24.0 + sin(phase * TAU) * 7.0 * go, low), lerpf(0.0, -20.0 + sway, low) + _recoil() * 24.0 + 34.0 * cst_lob())
@@ -1535,6 +1542,8 @@ func _face_and_eyes(dt: float) -> void:
 	var k := 1.0 - exp(-dt * 26.0)
 	for n: String in goal:
 		face[n] = lerpf(face[n], goal[n], k)
+	if key == "pelejo":
+		sk.set_bone_pose_scale(id.fore_l, Vector3.ONE * (0.02 if reaching else 1.0))
 	if key == "ngubu":               # a yawn as wide as a car door, and a mouth that is sometimes full
 		gulp += dt
 		var yawn := cst_w * _ease(0.0, cast_len * 0.7, cast_t) * (1.0 - _ease(cast_len, cast_len + 0.09, cast_t)) if cast_slot == 0 else 0.0

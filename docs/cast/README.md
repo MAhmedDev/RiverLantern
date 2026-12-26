@@ -1,6 +1,6 @@
-# Thirteen heroes to come
+# Twelve heroes to come
 
-Drawings and abilities only, no models yet. Two of the fifteen can be played already: Signal, the traffic robot ([drawing](signal.jpg), `tools/make_robot.py`), and Ngubu, the hippo ([drawing](ngubu.jpg), `tools/blender/ngubu.py`). Together with the seventeen there are now, every place in a team would have six.
+Drawings and abilities only, no models yet. Three of the fifteen can be played already: Signal, the traffic robot ([drawing](signal.jpg), `tools/make_robot.py`), Ngubu, the hippo ([drawing](ngubu.jpg), `tools/blender/ngubu.py`), and Pelejo, the sloth ([drawing](pelejo.jpg), `tools/blender/pelejo.py`). Together with the eighteen there are now, every place in a team would have six.
 Names, stories and numbers live in `data/cast.json`, in the same words as `data/heroes.gd`, so that a hero can be moved over as it is. **New** marks what the rules cannot do yet.
 The numbers are first guesses taken from heroes of the same kind; nothing has been played. The drawings come from `tools/make_cast.sh`.
 
@@ -41,24 +41,6 @@ Fastest river taxi between the market and anywhere. The boat gave up in August. 
 - **R, Bow Wave**: Hold the propeller into the river, or the street, and send a wall of water down it. *damage 170/275/380, ready after 105/91/77 s.*
 
 Worth knowing: Pull the Cord before you go in, not once you are there. The motor needs a moment to get angry.
-
-<br clear="right">
-
-### Pelejo, Express Delivery
-
-<img src="pelejo.jpg" width="260" align="right" alt="Pelejo">
-
-*Alleys, tank*
-
-Every parcel arrives. Nobody has seen him run, nobody has seen him arrive, and nobody has ever complained, because by then they have forgotten what they ordered.
-
-- **In No Hurry** (always): Slows do nothing to him: he had not noticed. Out of sight of enemies he moves 20% faster. **New.**
-- **Q, Sign Here**: Reach out, very far, and pull the first enemy close for a signature. *damage 70/110/150/190/230, ready after 15/13.8/12.6/11.4/10.2 s.*
-- **W, Moss**: Sit in the shade a moment. A shield that grows with his health. *shield 70/110/150/190/230, ready after 13/12/11/10/9 s.*
-- **E, Fragile**: Set down a parcel. It ticks, it opens, everybody near it is slowed. *damage 75/120/165/210/255, ready after 10/9.2/8.4/7.6/6.8 s.*
-- **R, Straight From the Branch**: Let go. He lands somewhere else, on top of whoever is there. *damage 170/270/370, ready after 120/105/90 s.* **New:** carries him to the spot.
-
-Worth knowing: Nobody looks at a sloth who stands still. Wait in the washing until they walk past.
 
 <br clear="right">
 

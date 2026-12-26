@@ -16,7 +16,7 @@ const LEVELS := {
 const SKILL_ORDER := {
 	"gennaro": [0, 1, 2], "concetta": [0, 1, 2], "nunzia": [0, 2, 1], "ciuccio": [0, 1, 2], "fiammetta": [0, 1, 2],
 	"pasquale": [0, 1, 2], "carmela": [0, 1, 2], "gaetano": [0, 2, 1], "rosaria": [1, 2, 0], "pulcinella": [0, 1, 2],
-	"totonno": [0, 1, 2], "munaciello": [0, 2, 1], "assunta": [0, 1, 2], "mimi": [0, 1, 2], "sasa": [1, 0, 2], "signal": [0, 2, 1], "ngubu": [0, 1, 2]}
+	"totonno": [0, 1, 2], "munaciello": [0, 2, 1], "assunta": [0, 1, 2], "mimi": [0, 1, 2], "sasa": [1, 0, 2], "signal": [0, 2, 1], "ngubu": [0, 1, 2], "pelejo": [2, 0, 1]}
 
 var brain: TeamBrain
 var world: World
@@ -448,7 +448,11 @@ func _use_abilities(target: Unit, d: float) -> bool:
 			continue
 		match a.kind:
 			"line", "blast":
-				if _try_skillshot(slot, target):
+				if a.get("drop", false):          # he lands where he strikes: only on somebody worth it, and not under their tower
+					var tw := _enemy_tower_at(target.pos)
+					if (tw == null or kill > 0.7) and d > 3.0 and (margin > -0.1 or kill > 0.5) and _try_skillshot(slot, target, 0.28):
+						return true
+				elif _try_skillshot(slot, target):
 					return true
 			"nova":
 				var n := 0
@@ -866,6 +870,9 @@ func _retreat() -> void:
 				world.cast(me, slot, me.pos)
 			elif a.kind in ["line", "blast"] and slot != 3 and cd > 2.5 and (a.has("slow") or a.has("stun") or a.has("root")):
 				if _try_skillshot(slot, chaser, 0.5):
+					return
+			elif a.get("drop", false) and me.hp_frac() < 0.35 and cd > 2.0:              # over the rooftops and gone
+				if world.cast(me, slot, me.pos + run * a.range):
 					return
 			elif a.kind == "zone" and a.range > 0.0 and a.has("root") and cd > 1.5:      # stops whoever follows
 				if world.cast(me, slot, _predict(chaser, a.cast + 0.2)):

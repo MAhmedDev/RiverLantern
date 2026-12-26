@@ -5,7 +5,7 @@ import os, sys
 import cast_lib, icon_lib as L
 from cast_lib import *
 W, H, TALL = (1200, 1500, 1.25) if "DRAFT" not in os.environ else (400, 500, 1.25)            # the same frame for every view: 100 units wide, 125 high, soles at y = 118
-VIEWS, GROUND = {}, dict(ngubu="58b46e")
+VIEWS, GROUND = {}, dict(ngubu="58b46e", pelejo="6aa8e8")
 def view(hero, name):
     def deco(f): VIEWS.setdefault(hero, {})[name] = f; return f
     return deco
@@ -74,6 +74,44 @@ def _(s):
 def _(s): s.put(limb((50, 6), (50, 60), (50, 118), w=(3.8, 3.8, 3.6)), "e8b468", fat=1.8, ink=1.2); s.put(limb((50, 100), (50, 118), w=(4.8, 4.8, 4.6)), "b8bccc", fat=2, ink=1.2); [s.flat(tape(pts((49.2, y), (49.6, y + 9)), .5), "a87434", .7) for y in (14, 33, 52, 74)]
 @view("ngubu", "ticket")
 def _(s): s.put(box(16, 44, 84, 80, 4), "ffd84a", fat=3, cut=[oval(16, 62, 5), oval(84, 62, 5)]); [s.put(box(28, y, x, y + 4.4, 2), "a8541a", ink=0, fat=1) for y, x in ((53, 72), (62, 60), (71, 66))]
+
+# ---------------------------------------------------------------- Pelejo, who delivers: a sloth with a crash helmet and a box on his back. Arms down to his knees, legs like an afterthought
+FUR, FLO, PALEF, CLAW, HELM, BOX_, BUCK, RED = "a88662", "6a4e42", "f0dcb8", "fff0d0", "ffd62e", "f0442e", "39405a", "f03a2a"
+def paw(s, x, k, side=False):
+    """k: which way his toes point in the picture; seen from the side they all point to the right"""
+    s.put(smooth((x - 7, 100), (x + 7, 100), (x + 8, 111), (x + 7, 117), (x - 7, 117), (x - 8, 111)), FUR, fat=6, low=FLO)
+    [s.put(limb((x + d, y), (x + d * 1.16 + (3 if side else 0), y + 1.8), (x + d * 1.2 + (5.4 if side else 0), 118), w=(4, 3.2, 1.6)), CLAW, fat=1.6, ink=1) for d, y in (((6.4, 112.6), (2, 114.6)) if side else ((-5, 114.4), (0, 114.4), (5, 114.4)))]
+def longarm(s, k, claws=True):
+    X = lambda x: 50 + k * (x - 50); s.put(limb((X(66), 58), (X(80), 72), (X(87), 88), w=(15, 13.5, 11.5)), FUR, fat=6.5, low=FLO)
+    [s.put(limb((X(84.4 + 3.6 * i), 92), (X(85.4 + 3.8 * i), 98.4), (X(84.6 + 3.5 * i), 104), w=(3.6, 3, 1.4)), CLAW, fat=1.6, ink=1) for i in range(3)]; s.put(oval(X(87.8), 90, 6.2, 5.6), FUR, fat=5, low=FLO, ink=1.2)
+def moss(s, spots): [s.flat(smooth(*[(x + r * np.cos(a) * (1 + .2 * np.sin(3 * a)), y + r * .8 * np.sin(a)) for a in np.linspace(0, 6.0, 9)]), "7aa84a", .85, s.last) for x, y, r in spots]
+def tufts(s, seed, x0, x1, y0, y1, n=60):
+    g = np.random.default_rng(seed); [s.flat(tape(pts((x, y), (x + dx, y + 3.8)), .3, 1.0, .2), c, .5, s.last) for x, y, dx, c in zip(g.uniform(x0, x1, n), g.uniform(y0, y1, n), g.uniform(-1.4, 1.4, n), g.choice(["5a4038", "d0b088"], n))]
+@view("pelejo", "front")
+def _(s):
+    s.put(box(25, 40, 75, 84, 4), BOX_, fat=5, low="a01c24"); [paw(s, x, 0) for x in (39, 61)]; [longarm(s, k) for k in (-1, 1)]
+    s.put(smooth((32, 54), (50, 48), (68, 54), (75, 72), (72, 92), (60, 104), (40, 104), (28, 92), (25, 72)), FUR, fat=20, low=FLO); s.flat(smooth((39, 60), (50, 57), (61, 60), (65, 77), (59, 96), (50, 99), (41, 96), (35, 77)), PALEF, .9, s.last); tufts(s, 2, 27, 73, 54, 100); moss(s, ((30, 88, 3.4), (69, 92, 2.6)))
+    [s.put(tape(d, 4.6), "ffd24a", fat=2, ink=1.1) for d in ("M 35 53 C 37 66 35 80 30 92", "M 65 53 C 63 66 65 80 70 92")]; [s.put(box(x - 3.6, 69, x + 3.6, 74.4, 1), BUCK, fat=1.4, ink=.8) for x in (36.4, 63.6)]
+    s.put(smooth((26, 35), (31, 19), (50, 13), (69, 19), (74, 35), (67, 49), (50, 55), (33, 49)), FUR, fat=14, low=FLO); f = s.put(smooth((32, 35), (38, 27), (50, 29), (62, 27), (68, 35), (63, 46), (50, 51), (37, 46)), PALEF, fat=8, ink=.8, low="d8b890")
+    [s.flat(smooth((50 + k * 5, 34), (50 + k * 11, 31), (50 + k * 18, 37), (50 + k * 18, 42), (50 + k * 12, 40)), "6a4438", .95, f) for k in (-1, 1)]; [lids(s, eye(s, x, 35.4, 3.6, (0, .3), iris="3a2214"), x, 35.4, 3.6, "8a5e4a", .5, 0, t) for x, t in ((40.4, 6), (59.6, -6))]
+    s.put(smooth((45, 37), (50, 35.6), (55, 37), (54, 41), (50, 42.6), (46, 41)), "3a2430", fat=2.6, ink=.6, shine=.9); s.flat(tape("M 38 43 C 43 47.6 57 47.6 62 43", .8, 1.4, .8), "4a2428")
+    s.put(smooth((25, 28), (30, 13), (50, 6.4), (70, 13), (75, 28), (62, 24), (50, 23), (38, 24)), HELM, fat=9, low="e08a14"); s.put(smooth((46, 6.8), (54, 6.8), (54.6, 23), (45.4, 23)), RED, fat=3, ink=.8); [s.put(limb((50 + k * 23.4, 28), (50 + k * 22, 43), (50 + k * 10, 53.6), w=(2, 2, 2)), BUCK, fat=1, ink=.7) for k in (-1, 1)]; s.put(box(44.6, 51.6, 55.4, 56, 1.6), BUCK, fat=1.6, ink=.8)
+@view("pelejo", "side")
+def _(s):
+    s.put(box(8, 40, 32, 84, 4), BOX_, fat=5, low="a01c24"); s.put(box(10.4, 36.6, 30, 41.4, 1.6), "fffaf0", fat=2, ink=1); paw(s, 48, 1, True)
+    s.put(smooth((36, 54), (49, 49), (60, 54), (68, 72), (68, 90), (60, 103), (42, 104), (32, 92), (30, 72)), FUR, fat=20, low=FLO); s.flat(smooth((61, 58), (80, 58), (80, 100), (58, 100), (63, 82)), PALEF, .9, s.last); tufts(s, 3, 32, 62, 54, 100); moss(s, ((40, 92, 3.2),))
+    s.put(tape("M 35 54 C 46 47 59 51 60 64 C 60 78 48 86 33 84", 4.6), "ffd24a", fat=2, ink=1.1)
+    s.put(smooth((29, 35), (32, 20), (47, 13), (61, 19), (67, 33), (69, 42), (62, 50), (46, 54), (33, 48)), FUR, fat=14, low=FLO); f = s.put(smooth((54, 28), (64, 28), (68, 34), (74, 39), (74, 45), (66, 50), (56, 49), (51, 40)), PALEF, fat=7, ink=.8, low="d8b890")
+    s.flat(smooth((62, 32), (58, 31), (51, 38), (51, 43), (56, 41)), "6a4438", .95, f); lids(s, eye(s, 61, 35.4, 3.3, (.5, .3), iris="3a2214"), 61, 35.4, 3.3, "8a5e4a", .5, 0, 5); s.put(smooth((71, 36.4), (75.4, 37.4), (75.6, 41), (72, 42)), "3a2430", fat=2, ink=.6, shine=.9); s.flat(tape("M 73 45 C 69 47.6 65 47 62.6 44.6", .8, 1.2, .8), "4a2428")
+    s.put(smooth((27, 30), (30, 14), (47, 6.4), (63, 12), (69, 27), (56, 26), (50, 32), (38, 34)), HELM, fat=9, low="e08a14"); s.put(tape("M 30 15 C 37 7.4 58 5.4 66 18", 3), RED, fat=2, ink=.8); s.put(limb((49, 31), (52, 44), (60, 53), w=(2, 2, 2)), BUCK, fat=1, ink=.7)
+    s.put(limb((47, 59), (47, 74), (49, 89), w=(15, 13.5, 11.5)), FUR, fat=6.5, low=FLO); [s.put(limb((45.4 + 3.6 * i, 92), (47.4 + 3.6 * i, 98.4), (48 + 3.6 * i, 104), w=(3.6, 3, 1.4)), CLAW, fat=1.6, ink=1) for i in range(3)]; s.put(oval(49, 90, 6.4, 5.6), FUR, fat=5, low=FLO, ink=1.2)
+@view("pelejo", "back")
+def _(s):
+    [paw(s, x, 0) for x in (39, 61)]; [longarm(s, k) for k in (-1, 1)]; s.put(smooth((32, 54), (50, 48), (68, 54), (75, 72), (72, 92), (60, 104), (40, 104), (28, 92), (25, 72)), FUR, fat=20, low=FLO); tufts(s, 4, 27, 73, 84, 101, 40); moss(s, ((34, 94, 3.6), (62, 97, 3), (70, 88, 2.4)))
+    s.put(smooth((26, 35), (31, 19), (50, 13), (69, 19), (74, 35), (67, 49), (50, 55), (33, 49)), FUR, fat=14, low=FLO); s.put(smooth((25, 30), (30, 13), (50, 6.4), (70, 13), (75, 30), (68, 40), (50, 43), (32, 40)), HELM, fat=9, low="e08a14"); s.put(smooth((46, 6.8), (54, 6.8), (54.6, 42.4), (45.4, 42.4)), RED, fat=3, ink=.8)
+    s.put(box(25, 40, 75, 84, 4), BOX_, fat=5, low="a01c24"); s.put(box(26.4, 36.8, 73.6, 43, 1.6), "fffaf0", fat=2, ink=1); s.put(oval(50, 63, 12), "fffaf0", fat=2, ink=1.2); s.flat([tape("M 50 63 L 50 54.6", 1.8), tape("M 50 63 L 55.6 65.6", 1.8)], "2a2030"); [s.flat(oval(50 + 9.6 * np.cos(a), 63 + 9.6 * np.sin(a), .8), "2a2030") for a in np.arange(0, 6.2, np.pi / 2)]
+@view("pelejo", "parcel")
+def _(s): s.put(box(14, 34, 86, 90, 3), "e0a860", fat=5, low="a8703a"); s.put(box(42, 34, 58, 90, 0), "fff0c8", fat=1, ink=.8); s.put(box(14, 54, 86, 64, 0), "f03a2a", fat=1, ink=.8); s.put(box(20, 70, 38, 84, 1), "fffaf0", fat=1, ink=.8); [s.flat(tape(pts((22.6, y), (x, y)), .8), "2a2030") for y, x in ((74, 35), (77.4, 32), (80.6, 34))]
 
 def one(hero, out):
     canvas(W, TALL, 2); L.EDGE = 1.5; L.FIT = (.92, 4.0, 9.4); [m.__dict__.update({v: getattr(L, v) for v in ("N", "SS", "S", "T", "U", "yy", "xx", "EDGE", "FIT")}) for m in (cast_lib, sys.modules[__name__])]

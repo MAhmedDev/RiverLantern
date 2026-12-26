@@ -476,7 +476,7 @@ func cmd_stop(u: Unit) -> void:
 	u.hail = -1
 	if u.boat >= 0:
 		_leave_taxi(taxis[u.boat], true)      # over the side
-	if u.inside != null and u.is_player:
+	if u.inside != null and u.inside != u and u.is_player:
 		_let_out(u)                           # nobody is kept in there against their will
 	u.recall_end = -1.0
 	u.next_slot = -1
@@ -715,6 +715,13 @@ func _swallow(u: Unit, v: Unit, slot: int) -> void:
 func _let_out(v: Unit) -> void:
 	var u := v.inside
 	v.inside = null
+	if u == v:                                # down from the branch
+		v.pos = v.drop_to
+		v.prev = v.pos
+		v.path.clear()
+		if v.order in [Unit.Order.MOVE, Unit.Order.AMOVE] and v.goal.distance_to(v.pos) > 0.5:
+			_path_to(v, v.goal, false)
+		return
 	u.holds = null
 	if not v.alive:
 		return
@@ -727,9 +734,25 @@ func _let_out(v: Unit) -> void:
 	add_effect(v, Unit.Fx.SHIELD, a.dur, _ability_power(u, v.inside_slot, "shield") * (1.2 if u.has_unique("healpower") else 1.0), u)
 	emit({"t": "spat", "u": u, "v": v})
 
+## Up into the branches and down again somewhere else: until then nobody sees him, nothing reaches him, and he can do nothing.
+func _climb(u: Unit, to: Vector2, dur: float) -> void:
+	u.drop_from = u.pos
+	u.drop_to = to
+	u.drop_since = t
+	u.inside = u
+	u.inside_until = t + dur
+	u.push = Vector2.ZERO
+	shoved.erase(u)
+	emit({"t": "climb", "u": u, "to": to})
+
 func _update_mouths() -> void:
 	for v in heroes:
-		if v.inside != null:
+		if v.inside == v:                     # through the treetops, from one branch to the other
+			v.prev = v.pos
+			v.pos = v.drop_from.lerp(v.drop_to, smoothstep(0.22, 0.70, (t - v.drop_since) / (v.inside_until - v.drop_since)))
+			if t >= v.inside_until:           # the same instant his blow lands (_update_zones comes first)
+				_let_out(v)
+		elif v.inside != null:
 			v.pos = v.inside.pos
 			v.prev = v.inside.prev
 			if t >= v.inside_until or not v.inside.alive or not v.alive:
@@ -838,8 +861,13 @@ func _status(u: Unit) -> void:
 		u.shield = 0.0
 	if t < u.tempo_until:
 		asp += 0.04 * u.tempo
+	var calm := u.kind == Unit.Kind.HERO and u.passive() == "unhurried"
+	if calm:
+		slow = 0.0                            # he had not noticed
+		if (u.vis_mask >> (1 - u.team)) & 1 == 0:
+			haste += UNSEEN
 	u.ms_now = u.ms * (1.0 + haste) * (1.0 - slow)
-	if u.kind == Unit.Kind.HERO and map.wading(u.pos):
+	if u.kind == Unit.Kind.HERO and map.wading(u.pos) and (not calm or _ferried(u)):
 		u.ms_now *= 1.15 if _ferried(u) else GameMap.WADE
 	if u.kind == Unit.Kind.HERO and not u.uniques.is_empty():
 		if u.has_unique("doorstep") and t - u.last_combat > 5.0:
@@ -859,6 +887,8 @@ func _status(u: Unit) -> void:
 ## The sun is down from here on (view/scenery.gd dims the light round the same time; on the last night of the year main.gd sets it to 0).
 var sunset := 700.0
 const LAMPLIGHT := 7.0             # how near a coffee bar has to be to charge somebody who runs on light
+
+const UNSEEN := 0.20              # how much faster a sloth is while nobody is looking
 
 ## The river does not slow a hippo, nor whoever wades beside him.
 const FERRY := 6.0
@@ -1242,6 +1272,9 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			var p := aim
 			if p.distance_to(u.pos) > a.range:
 				p = u.pos + dir * float(a.range)
+			if a.get("drop", false):
+				p = map.settle(p)
+				_climb(u, p, float(a.delay))
 			_add_zone(u, slot, p, a.radius, t + float(a.delay), true, false)
 			if u.toppings[slot].has("seconds"):
 				_add_zone(u, slot, p, a.radius, t + float(a.delay) + 0.7, true, false).share = 0.4

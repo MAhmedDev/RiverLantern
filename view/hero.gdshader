@@ -58,6 +58,11 @@ void fragment() {
 		float far = clamp(fwidth(across) * 60.0, 0.0, 1.0); strand = mix(strand, 0.5, far * 0.7);
 		c *= 0.50 + 1.05 * strand; c += vec3(0.10, 0.075, 0.055) * smoothstep(0.52, 0.80, strand) * (1.0 - rough) * 1.8 * (0.3 + dot(c, vec3(0.6))); rough = clamp(rough + (0.5 - strand) * 0.6, 0.26, 0.95); d = vec3((fine_ - 0.5) * 2.2, 0.0, 0.0); k = 0.8;
 	}
+	else if (kind == 10.0) {         // fur: short strands that run downhill and wander; print_ says how much this spot looks forwards or back instead of sideways
+		float turn = smoothstep(0.30, 0.70, print_); float wander = (texture(noise_tex, rest.zy * 1.1 + rest.x * 0.7).r - 0.5) * 0.10; vec2 a = vec2(rest.z + wander, rest.y), b = vec2(rest.x + wander + 0.37, rest.y);
+		float fine_ = mix(texture(noise_tex, b * vec2(7.5, 1.7)).g, texture(noise_tex, a * vec2(7.5, 1.7)).g, turn); float lock_ = mix(texture(noise_tex, b * vec2(2.4, 0.8)).r, texture(noise_tex, a * vec2(2.4, 0.8)).r, turn);
+		float far = clamp(fwidth(rest.y) * 60.0, 0.0, 1.0); float strand = mix(fine_ * 0.6 + lock_ * 0.4, 0.5, far * 0.6); c *= 0.56 + 0.92 * strand; rough = clamp(rough + (0.5 - strand) * 0.4, 0.5, 0.98); d = vec3((fine_ - 0.5) * 1.8, 0.0, 0.0); k = 0.7;
+	}
 	else if (kind == 0.0) { SSS_STRENGTH = 0.35; rough = clamp(rough + (nz - 0.5) * 0.12, 0.3, 0.8); c *= 0.95 + 0.10 * nz; }
 	if (!(dot(NORMAL, NORMAL) > 0.5)) { NORMAL = vec3(0.0, 0.0, 1.0); }   // a broken normal would bloom into a white blob
 	NORMAL = normalize(NORMAL + d * vec3(1.0, 1.0, 0.0) * k * 0.5);

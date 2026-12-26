@@ -787,13 +787,28 @@ def p_whistle(_=0):
     s = Creature({}, floor=-9); m = [s.mat(c, GLOW, glow=g) for c, g in (((1.0, .96, .80), 1.6), ((1.0, .80, .36), 1.3), ((1.0, .62, .16), 1.0))]
     for i, (x, r, w) in enumerate(((.02, .46, .052), (-.20, .37, .044), (-.40, .28, .036))): A = np.radians(np.linspace(-62, 62, 11)); P = [V(x + r * (np.cos(a) - .75), 0, r * np.sin(a)) for a in A]; [s.limb(P[j], P[j + 1], w * (.35 + .65 * np.cos(A[j])), w * (.35 + .65 * np.cos(A[j + 1])), m[i], "root", .004) for j in range(10)]
     return s, dict(voxel=.012, faces=1800)
+def p_parcel(_=0):
+    """One of Pelejo's parcels, on its own for once. Stands on 0."""
+    s = Creature({}, floor=-9); cd, tp, rd, wh, st = s.mat((.80, .58, .32), CLOTH, rough=.85), s.mat((.95, .90, .74), CLOTH, rough=.5), s.mat((.88, .20, .14), CLOTH, rough=.5), s.mat((.97, .96, .92), CLOTH, rough=.7), s.mat((.62, .48, .28), CLOTH)
+    s.slab(V(0, .15, 0), V(.21, .145, .17), cd, "root", bevel=.018); s.slab(V(0, .15, 0), V(.213, .149, .034), tp, "root", bevel=.006); s.slab(V(0, .15, 0), V(.034, .150, .173), rd, "root", bevel=.006); s.slab(V(.13, .20, .171), V(.055, .038, .004), wh, "root", bevel=.003)
+    A = np.linspace(0, np.pi, 9); [s.limb(V(.045 * np.cos(a), .295 + .075 * np.sin(a), 0), V(.045 * np.cos(b), .295 + .075 * np.sin(b), 0), .009, .009, st, "root") for a, b in zip(A[:-1], A[1:])]; return s, dict(voxel=.0085, faces=2200)
+def p_paw(_=0):
+    """A sloth's hand that has come a long way: the wrist at the origin, three claws forward."""
+    s = Creature({}, floor=-9); fur, dk, cl = s.mat((.56, .42, .29), CLOTH, rough=.9), s.mat((.40, .29, .20), CLOTH, rough=.9), s.mat((.96, .90, .76), LEATHER, rough=.3); s.ball(V(.02, 0, 0), V(.17, .125, .15), fur, "root", .05); s.limb(V(-.14, 0, 0), V(.02, 0, 0), .115, .125, fur, "root", .05)
+    for i, z in enumerate((-.085, 0, .085)):
+        P = [V(.10, .01, z), V(.24, .045, z * 1.25), V(.37, .015, z * 1.35), V(.45, -.07, z * 1.3)]; [s.limb(P[j], P[j + 1], (.045, .042, .032)[j], (.042, .032, .012)[j], cl, "root", .004) for j in range(3)]; s.ball(V(.12, .03, z), V(.06, .055, .05), dk, "root", .03)
+    return s, dict(voxel=.012, faces=2400)
+def p_reach(_=0):
+    """One metre of arm, to be drawn out as long as it takes."""
+    s = Creature({}, floor=-9); fur, dk = s.mat((.56, .42, .29), CLOTH, rough=.9), s.mat((.46, .34, .23), CLOTH, rough=.9); X = np.linspace(-.02, 1.0, 12); [s.limb(V(a, 0, 0), V(b, 0, 0), .098 + .010 * np.sin(a * 21), .098 + .010 * np.sin(b * 21), fur, "root", .03) for a, b in zip(X[:-1], X[1:])]
+    g = np.random.default_rng(3); [s.ball(V(x, .075 * np.cos(t), .075 * np.sin(t)), V(.045, .034, .034), dk if i % 3 == 0 else fur, "root", .02) for i, (x, t) in enumerate(zip(g.uniform(.05, .95, 34), g.uniform(0, 6.28, 34)))]; return s, dict(voxel=.013, faces=1800)
 
 ALL = {f"{f.__name__}{t}": (f, t) for f in (melee, ranged, siege, tower, core, baker) for t in (0, 1)}
 ALL.update({f.__name__: (f, None) for f in (gatto, gabbiano, granchio, siren, mountain, post, lotto, sweeper, signora, panaro, player, musician, zampognaro, supporter, strillone, taxi, tourist, chandelier, drum, hoof, scooter, riders_couple, riders_boxes, riders_family, riders_nonna, p_cheese, p_ball, p_tomato, p_calzone, p_cutter, p_rocket, p_shard, p_writ, p_keys, p_card, p_note, p_lemon, p_mozzarella, p_anchovies, p_clams, coatman, brick, p_box, customer, piano, horn, haunt, pot)})
 ALL.update({f"{f.__name__}{t}{x}": (lambda t, f=f, who=who: f(t, who), t) for f, x, who in ((melee, "b", "zia"), (melee, "c", "nonno"), (ranged, "b", "ninnella"), (ranged, "c", "spilungone")) for t in (0, 1)})
 PAINTS = {"": (.05, .62, .58), "_r": (.80, .06, .05), "_y": (.97, .70, .16)}
 def parked(paint): s, o = scooter(paint=paint, lit=False); return s, dict(voxel=.0135, faces=1500)       # the same one, seen from further away and never close
-ALL.update({f.__name__: (f, None) for f in (lights, zebra, glove, p_whistle, p_wave)}); ALL.update({"lamp_" + c: (lambda i=i: lamp(i), None) for i, c in enumerate("rag")})
+ALL.update({f.__name__: (f, None) for f in (lights, zebra, glove, p_whistle, p_wave, p_parcel, p_paw, p_reach)}); ALL.update({"lamp_" + c: (lambda i=i: lamp(i), None) for i, c in enumerate("rag")})
 ALL.update({"kid_" + w: (lambda w=w: kid(w), None) for w in "ab"})
 ALL.update({"parked" + k: (lambda p=p: parked(p), None) for k, p in PAINTS.items()})
 ALL.update(scooter_r=(lambda: scooter(paint=PAINTS["_r"]), None), scooter_y=(lambda: scooter(paint=PAINTS["_y"]), None))

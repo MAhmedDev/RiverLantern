@@ -10,7 +10,7 @@ V = lambda *a: np.array(a, float)
 PARENT = dict(root=None, hips="root", spine="hips", chest="spine", neck="chest", head="neck", arm_r="chest", fore_r="arm_r", hand_r="fore_r",
               arm_l="chest", fore_l="arm_l", hand_l="fore_l", leg_r="hips", shin_r="leg_r", foot_r="shin_r", leg_l="hips", shin_l="leg_l", foot_l="shin_l",
               cape1="chest", cape2="cape1", cape3="cape2", skirt_f="hips", skirt_b="hips", hair="head", prop="hand_r", float="root")
-SKIN, CLOTH, LEATHER, METAL, HAIR, STONE, GLOW, WOOD, GLASS, EYE = range(10)
+SKIN, CLOTH, LEATHER, METAL, HAIR, STONE, GLOW, WOOD, GLASS, EYE, COAT = range(11)          # COAT: fur
 
 def rot(axis, deg):
     a = np.radians(deg); c, s = np.cos(a), np.sin(a); x, y, z = np.array(axis, float) / np.linalg.norm(axis)
@@ -117,18 +117,18 @@ class Figure:
         tree = lambda Q: BVHTree.FromPolygons(*(a.tolist() for a in join([(p["P"], p["T"]) for p in Q]))); whole, still = tree(s.parts), tree([p for p in s.parts if not p["moves"]])
         fixed = sum(len(p["T"]) for p in s.parts if p["fixed"]); size = lambda p: np.linalg.norm(np.cross(p["P"][p["T"][:, 1]] - p["P"][p["T"][:, 0]], p["P"][p["T"][:, 2]] - p["P"][p["T"][:, 0]]), axis=1).sum() ** .75 * p["share"]; total = sum(size(p) for p in s.parts if not p["fixed"]); done = []
         for name, budget in zip(("", "_hi"), budgets):
-            G = [[] for _ in range(8)]; base = 0
+            G = [[] for _ in range(9)]; base = 0
             for p in s.parts:
                 want = (budget - fixed) * size(p) / total / len(p["T"]); P, N, T = _worked(p["P"], p["T"], *([] if p["fixed"] or want >= 1 else [("DECIMATE", dict(ratio=want))]))
                 if len(P) != len(p["P"]) and p["fixed"]: raise SystemExit("a fixed part lost points")
                 flat = np.linalg.norm(N, axis=1) < .5; N[flat] = (0, 1, 0); n = len(P); c = p["color"](P, N) if callable(p["color"]) else np.tile(np.array(p["color"], float), (n, 1))
                 ao = 1 - p["shade"] * (1 - s._shadow(P, N, whole if p["moves"] else still)); W = np.zeros((n, len(s.bones)))
                 for b, w in (p["bone"](P) if callable(p["bone"]) else {p["bone"]: np.ones(n)}).items(): W[:, s.bones.index(b)] += w
-                tone = 1 + .05 * noise(P, 7, 3) + .03 * noise(P, 23, 5) if p["kind"] != EYE else np.ones(n); G[0].append(P); G[1].append(N); G[2].append(np.concatenate([np.clip(c * tone[:, None], 0, 1) ** 2.2, np.clip(ao, .12, 1)[:, None]], 1))
+                tone = 1 + .05 * noise(P, 7, 3) + .03 * noise(P, 23, 5) if p["kind"] != EYE else np.ones(n); G[0].append(P); G[8].append((np.abs(N[:, 0]) / (np.abs(N[:, 0]) + np.abs(N[:, 2]) + 1e-6) if p["kind"] == COAT else np.zeros(n))[:, None]); G[1].append(N); G[2].append(np.concatenate([np.clip(c * tone[:, None], 0, 1) ** 2.2, np.clip(ao, .12, 1)[:, None]], 1))
                 G[3].append(np.tile([p["rough"], p["metal"]], (n, 1))); G[4].append(np.tile([float(p["kind"]), p["glow"]], (n, 1))); top = np.argsort(-W, 1)[:, :4]; tw = np.take_along_axis(W, top, 1); G[5].append(top); G[6].append(tw / tw.sum(1, keepdims=True)); G[7].append(T[:, ::-1] + base); base += n
-            P, N, C, SF, KG, top, tw, T = (np.concatenate(g) for g in G); head = json.dumps(dict(bones=[dict(name=b, parent=s.bones.index(s.parent[b]) if s.parent[b] else -1, at=[round(float(x), 5) for x in s.joints[b]]) for b in s.bones], verts=len(P), tris=len(T))).encode()
+            P, N, C, SF, KG, top, tw, T, way = (np.concatenate(g) for g in G); head = json.dumps(dict(bones=[dict(name=b, parent=s.bones.index(s.parent[b]) if s.parent[b] else -1, at=[round(float(x), 5) for x in s.joints[b]]) for b in s.bones], verts=len(P), tris=len(T))).encode()
             with open(path.replace(".bin", name + ".bin"), "wb") as f:
                 f.write(struct.pack("<I", len(head))); f.write(head)
-                for a, ty in ((P, "<f4"), (N, "<f4"), (C, "<f4"), (SF, "<f4"), (KG, "<f4"), (np.concatenate([P, np.zeros((len(P), 1))], 1), "<f4"), (top, "<i4"), (tw, "<f4"), (T, "<i4")): f.write(np.ascontiguousarray(a).astype(ty).tobytes())
+                for a, ty in ((P, "<f4"), (N, "<f4"), (C, "<f4"), (SF, "<f4"), (KG, "<f4"), (np.concatenate([P, way], 1), "<f4"), (top, "<i4"), (tw, "<f4"), (T, "<i4")): f.write(np.ascontiguousarray(a).astype(ty).tobytes())
             done.append((len(P), len(T)))
         return done

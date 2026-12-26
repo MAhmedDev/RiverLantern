@@ -266,6 +266,20 @@ const DB := {
 			{"name": "Fenders Out", "kind": "dash", "desc": "Belly first. Whoever is hit bounces off the tyres.", "range": 5.0, "speed": 12, "width": 1.2, "cd": [15, -1.1], "mana": [55, 0], "dmg": [55, 34], "hp": 0.02, "type": "magic", "push": [2.2, 0.35]},
 			{"name": "High Water", "kind": "line", "desc": "A wave runs ahead of him and knocks over everybody it meets.", "range": 13, "width": 2.6, "speed": 11, "pierce": true, "cast": 0.5, "cd": [115, -15], "mana": [100, 0], "dmg": [160, 95], "hp": 0.03, "type": "magic", "stun": 1.2},
 		]},
+	"pelejo": {
+		"name": "Pelejo", "city": "iquitos", "title": "Express Delivery", "role": "alleys", "style": "tank",
+		"blurb": "Every parcel arrives. Nobody has seen him run, nobody has seen him arrive, and nobody has ever complained, because by then they have forgotten what they ordered.",
+		"color": Color(0.66, 0.85, 0.42), "accent": Color(1.0, 0.84, 0.18),
+		"hp": [690, 108], "mana": [270, 34], "ad": [64, 3.4], "armor": [35, 4.4], "mr": [33, 2.0], "aspd": [0.63, 0.021],
+		"ms": 3.35, "range": 2.2, "hreg": 2.0, "mreg": 1.5,
+		"trick": "Nobody looks at a sloth who stands still. Wait in the washing until they walk past.",
+		"passive": {"id": "unhurried", "name": "In No Hurry", "desc": "Slows do nothing to him, and neither does the river: he had not noticed. While no enemy sees him he walks 20% faster."},
+		"abilities": [
+			{"name": "Sign Here", "kind": "line", "desc": "Reach out, very far, and pull the first enemy close for a signature.", "range": 8.0, "width": 0.7, "speed": 14, "cast": 0.35, "cd": [15, -1.2], "mana": [55, 0], "dmg": [80, 45], "hp": 0.03, "ad": 0.6, "type": "magic", "push": [-7.0, 0.35], "stun": 0.6},
+			{"name": "Moss", "kind": "buff", "desc": "Sit in the shade a moment. A shield that grows with his health.", "cast": 0.0, "cd": [13, -1.0], "mana": [45, 0], "shield": [70, 40], "shield_hp": 0.08, "dur": 4.0},
+			{"name": "Fragile", "kind": "blast", "desc": "Set down a parcel. It ticks, it opens, everybody near it is slowed.", "range": 7, "radius": 2.4, "delay": 0.9, "cast": 0.25, "cd": [8, -0.6], "mana": [42, 3], "dmg": [85, 45], "hp": 0.03, "ad": 0.6, "type": "magic", "slow": [0.4, 2.0]},
+			{"name": "Straight From the Branch", "kind": "blast", "desc": "Up into the trees, where nobody can reach him, and down somewhere else, on top of whoever is there.", "range": 16, "radius": 3.2, "delay": 1.0, "cast": 0.4, "cd": [120, -15], "mana": [100, 0], "dmg": [180, 105], "hp": 0.05, "ad": 0.5, "type": "magic", "stun": 1.25, "drop": true},
+		]},
 }
 
 const BLINK := {"name": "Shortcut", "kind": "blink", "desc": "There is a door here if you know the family. Instantly appear a short distance away, even in the middle of a cast.", "anytime": true, "range": 4.2, "cd": [240, 0], "mana": [0, 0]}

@@ -49,7 +49,23 @@ def bounce(): return mix((0, belly(78, .34)), (.004, rubber(118, .36) * .9), (.1
 def flood(): d = 1.05; x = t(d); w = (x / d) ** 1.6; return mix((0, noise(d, 90, 700)[:len(x)] * w * .8), (0, noise(d, 500, 5200)[:len(x)] * w ** 2 * .6), (.02, voice(.6, 74, 110, [.3, .9, 1, .6]) * .55), (.45, thump(48, .5, .16) * 1.1))
 def crash(): return mix((0, thump(50, .6, .15) * 1.4), (0, splash(1.0, .26)), (.05, noise(.8, 60, 380, .22) * .6))
 
-ALL = {f"atk_ngubu_{i + 1}": poke(k) for i, k in enumerate((1.0, .93, 1.08))} | {f"hit_ngubu_{i + 1}": bonk(k) for i, k in enumerate((1.0, .92, 1.09))} | {
+# ---------------------------------------------------------------- Pelejo: cardboard, string, leaves, three claws, and all the time in the world
+def card(f=170, d=.16): return mix((0, noise(d, 260, 2100, d * .28) * .9), (0, thump(f, d, .035) * .8), (.006, noise(.03, 1800, 5200, .008) * .35))
+def leaves(d=.5, k=.2, n=16): return mix((0, noise(d, 2600, 9000, k) * .16), *[(u(0, d * .8), noise(u(.02, .06), u(1800, 3200), u(5200, 9500), .014) * u(.25, .7)) for _ in range(n)])
+def twine(d=.22, f=240): x = t(d); return np.sin(2 * np.pi * np.cumsum(f * (1 + .5 * x / d + .05 * np.sin(2 * np.pi * 31 * x))) / SR) * np.sin(np.pi * x / d) ** 1.4 * (.6 + .4 * np.sign(np.sin(2 * np.pi * 44 * x)))
+def tick(f=1500): return mix((0, iron(f, .05, .0006, .008, 5) * .8), (0, noise(.006, 2500, 8000, .002) * .5))
+def lob(k): return lambda: mix((0, noise(.18, 350, 1900, .07) * .45), (.0, twine(.12, 210 * k) * .16), (.03, sweep(260 * k, 380 * k, .10, .05) * .12))
+def parcel(k): return lambda: mix((0, card(165 * k, .17)), (.004, thump(92 * k, .18, .05) * .8), (.035, tick(1250 * k) * .22))
+def reach(): d = .46; x = t(d); return mix((0, noise(d, 300, 2400)[:len(x)] * np.sin(np.pi * x / d) ** 2 * .5), (0, twine(d, 130) * .38), (.05, sweep(110, 250, .34, .2) * .35))
+def signed(): return mix((0, card(210, .10) * .7), (0, noise(.05, 900, 5200, .012) * .8), (.03, twine(.20, 330)[::-1] * .35), (.05, sweep(420, 130, .22, .1) * .5), (.24, noise(.10, 2600, 7000, .04) * .4))
+def moss(): return mix((0, leaves(.55, .22, 20)), (.04, voice(.42, 96, 78, [.2, .5, .15]) * .30), (.10, thump(70, .22, .06) * .5))
+def fragile(): return mix((0, card(150, .14) * .9), *[(.30 + q, tick(f) * g) for q, f, g in ((0, 1300, .5), (.20, 1300, .55), (.37, 1360, .6), (.51, 1420, .7), (.62, 1500, .8), (.71, 1580, .9), (.78, 1680, 1.0))])
+def opened(): return mix((0, card(120, .26) * 1.3), (0, thump(74, .3, .08)), (.01, sweep(620, 190, .13, .05) * .5), *[(u(.03, .30), noise(u(.02, .05), 900, 5200, .014) * u(.2, .5)) for _ in range(9)])
+def climb(): return mix((.0, twine(.5, 95) * .30), (.10, voice(.40, 84, 118, [.1, .6, .3]) * .34), (.42, leaves(.62, .25, 26) * 1.2), (.50, sweep(150, 520, .30, .16) * .32))
+def landed(): return mix((0, thump(46, .55, .15) * 1.5), (0, belly(60, .4) * .8), (.01, card(100, .3) * .7), (.05, leaves(.8, .3, 30)), (.10, tick(1100) * .3))
+
+ALL = {f"atk_pelejo_{i + 1}": lob(k) for i, k in enumerate((1.0, .93, 1.08))} | {f"hit_pelejo_{i + 1}": parcel(k) for i, k in enumerate((1.0, .91, 1.10))} | {
+    "pelejo_q": reach, "pelejo_q_hit": signed, "pelejo_w": moss, "pelejo_e": fragile, "pelejo_e_hit": opened, "pelejo_r": climb, "pelejo_r_hit": landed} | {f"atk_ngubu_{i + 1}": poke(k) for i, k in enumerate((1.0, .93, 1.08))} | {f"hit_ngubu_{i + 1}": bonk(k) for i, k in enumerate((1.0, .92, 1.09))} | {
     "ngubu_q": yawn, "ngubu_w": swallow, "ngubu_w_hit": spit, "ngubu_e": charge, "ngubu_e_hit": bounce, "ngubu_r": flood, "ngubu_r_hit": crash} | {f"atk_signal_{i + 1}": shot(k) for i, k in enumerate((1.0, .94, 1.07))} | {f"hit_signal_{i + 1}": struck(k) for i, k in enumerate((1.0, .92, 1.08))} | {
     "signal_q": whistle, "signal_w": crossing, "signal_e_hit": pulled_over, "signal_r": all_red, "signal_r_hit": stop}
 

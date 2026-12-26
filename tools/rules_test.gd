@@ -24,6 +24,7 @@ func _init() -> void:
 	_area()
 	_crossing()
 	_ferry()
+	_branch()
 	_steps()
 	_taxi()
 	_wade()
@@ -386,6 +387,56 @@ func _area() -> void:
 			var want: float = w._ability_power(u, slot, "dps") * a.dur
 			ok("%s's area deals its damage per second for its whole time" % key, absf(sum / want - 1.0) < 0.05, "%.0f of %.0f" % [sum, want])
 			w.dispose()
+
+## Pelejo: slows and the river do nothing to him, he is faster unseen, and between two branches nothing reaches him.
+func _branch() -> void:
+	var w := World.new(7)
+	var me := w.add_hero("pelejo", 0)
+	var foe := w.add_hero("gennaro", 1)
+	w.next_wave = INF
+	w.t = 100.0
+	var p := w.map.landing(Vector2(80, 50), Vector2.RIGHT, 0.5)
+	me.pos = p
+	w.add_effect(me, Unit.Fx.SLOW, 2.0, 0.5, foe)
+	me.vis_mask = 3
+	w._status(me)
+	var seen := me.ms_now / me.ms
+	me.vis_mask = 1
+	w._status(me)
+	ok("slowed by half: seen, and unseen", is_equal_approx(seen, 1.0) and is_equal_approx(me.ms_now / me.ms, 1.2), str([seen, me.ms_now / me.ms]))
+	foe.pos = p + Vector2(6, 0)
+	me.ranks[0] = 1
+	me.ranks[3] = 1
+	me.mana = me.max_mana
+	w._fire(me, 0, foe.pos, null)
+	for i in 40:
+		w._update_shots()
+		w._step_shoves()
+		w.t += World.DT
+	ok("signed for: pulled close, not past him", foe.pos.distance_to(me.pos) < 2.4 and foe.pos.x > me.pos.x, "%.2f m" % foe.pos.distance_to(me.pos))
+	foe.hp = foe.max_hp
+	foe.pos = w.map.settle(p + Vector2(12, 2))
+	var hp := me.hp
+	w._fire(me, 3, foe.pos, null)
+	w.damage(foe, me, 500.0, "true", {})
+	w.add_effect(me, Unit.Fx.STUN, 2.0, 1.0, foe)
+	me.is_player = true
+	w.cmd_stop(me)
+	me.vis_mask = 3
+	ok("in the trees nothing reaches him", me.inside == me and me.hp == hp and not me.stunned(w.t) and not w.can_target(foe, me) and not w.sees(1, me) and not w.can_act(me), "")
+	var since := w.t
+	while me.inside != null and w.t < since + 5.0:
+		w._update_zones()
+		w._update_mouths()
+		w.t += World.DT
+	ok("down after a second, on top of them", absf(w.t - since - float(me.ability(3).delay)) < 0.1 and me.pos.distance_to(foe.pos) < 0.5 and foe.stunned(w.t) and foe.hp < foe.max_hp and w.map.walkable(me.pos), "after %.2f s, %.2f m away" % [w.t - since, me.pos.distance_to(foe.pos)])
+	me.mana = me.max_mana
+	w._fire(me, 3, Vector2(-40, 50), null)
+	while me.inside != null:
+		w._update_mouths()
+		w.t += World.DT
+	ok("aimed outside the city he still lands in it", w.map.walkable(me.pos), str(me.pos))
+	w.dispose()
 
 ## Ngubu: the river does not slow him or friends beside him; and a friend in his mouth cannot be seen, hit, stunned or pushed.
 func _ferry() -> void:
