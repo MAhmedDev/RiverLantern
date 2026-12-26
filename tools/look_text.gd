@@ -90,6 +90,19 @@ func _initialize() -> void:
 			v.world.mad_until[team] = v.world.t + 45.0
 			v.world.fear_until[team] = v.world.t + 45.0
 		await _look(hud, "late, " + k)
+		if k == Heroes.DB.keys()[0]:                     # what hangs over the street is only drawn where it is on the screen
+			var w := v.world
+			w.lotto.merge({"lane": 1, "n": 22, "open": true, "by": 0, "progress": 1.0}, true)
+			w.order.merge({"spot": 0, "until": w.t + 60.0}, true)
+			w.cafes[0].merge({"team": 0, "paid": 0, "cups": 1}, true)
+			for at: Vector2 in [w.map.lotto_spots[1], w.map.order_spots[0], w.cafes[0].pos, w.coat_pos(), v.dens.list[0].at]:
+				v.locked = false
+				v.focus = at + Vector2(1.5, 0.5)
+				for i in 3:
+					await process_frame
+				if not Rect2(Vector2.ZERO, hud.size).has_point(v.screen_of(at)):
+					_fault("not on the screen", str(at), "", "over the street")
+			v.locked = true
 		hud.shop_open = true
 		for t in 6:                                      # the first page, everything, and four of the signs
 			hud.shop_tab = mini(t, 1)
