@@ -39,9 +39,9 @@ rules that do not change from task to task. **When the user corrects something, 
 ## Which way to make a model
 
 - Could you measure it with a ruler (ovens, houses, stalls, props)? Build it in code.
-- Would you have to sculpt it (people, animals)? Reference sheet, then a generator, then Blender. No new people in `tools/make_heroes.py`.
+- Would you have to sculpt it (people, animals)? Reference sheet, then sculpted by script in Blender. No AI model generator (the user, 26 December). No new people in `tools/make_heroes.py`.
 - One hero at a time, seen by the user before the next one starts.
-- Generators can cost money: ask first, with the price.
+- Anything that costs money: ask first, with the price.
 
 ## Reference pictures
 
