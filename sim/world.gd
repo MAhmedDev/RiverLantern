@@ -791,11 +791,15 @@ func _status(u: Unit) -> void:
 		if u.hp < u.max_hp and u.hreg > 0.0:
 			u.hp = minf(u.max_hp, u.hp + u.hreg * 0.5)
 		if u.mana < u.max_mana:
-			u.mana = minf(u.max_mana, u.mana + u.mreg * 0.5 * (_sunshine(u) if u.passive() == "solar" else 1.0))
+			u.mana = minf(u.max_mana, u.mana + mana_back(u) * 0.5)
 
 ## The sun is down from here on (view/scenery.gd dims the light round the same time; on the last night of the year main.gd sets it to 0).
 var sunset := 700.0
 const LAMPLIGHT := 7.0             # how near a coffee bar has to be to charge somebody who runs on light
+
+## Mana a second, as things stand.
+func mana_back(u: Unit) -> float:
+	return u.mreg * (_sunshine(u) if u.passive() == "solar" else 1.0)
 
 func _sunshine(u: Unit) -> float:
 	if t < sunset:

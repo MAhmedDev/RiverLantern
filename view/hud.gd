@@ -593,7 +593,9 @@ func _dock() -> void:
 	skin("tube", mb.grow(2))
 	txt(mb.get_center() + Vector2(0, 4), "%d / %d" % [u.mana, u.max_mana], 11, Color.WHITE, 1, serif, 3)
 	if u.mana < u.max_mana and u.alive:
-		txt(Vector2(mb.end.x - 5, mb.end.y - 2), "+%.1f" % u.mreg, 10, Color(0.80, 0.90, 1.0, 0.9), 2)
+		txt(Vector2(mb.end.x - 5, mb.end.y - 2), "+%.1f" % w.mana_back(u), 10, Color(0.80, 0.90, 1.0, 0.9), 2)
+		if u.passive() == "solar" and w.mana_back(u) > u.mreg:
+			txt(Vector2(mb.position.x + 6, mb.end.y - 2), "Sun x2" if w.t < w.sunset else "Lamp x3", 10, Color(1.0, 0.86, 0.40), 0)
 	# items and gold
 	for i in 6:
 		@warning_ignore("integer_division")
