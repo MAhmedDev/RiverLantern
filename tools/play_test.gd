@@ -46,6 +46,20 @@ func mouse(p: Vector2, button := 0, alt := false) -> void:
 			await process_frame
 			await process_frame
 
+## Clicks a button of a page by what is written on it, with the mouse; n: which one, if several say the same.
+func _press(ui: Ui, label: String, n := 0) -> void:
+	Ui.spying = true
+	ui.queue_redraw()
+	await process_frame
+	await process_frame
+	Ui.spying = false
+	var found := Ui.noted.filter(func(t: Array) -> bool: return t[0] == ui and t[2] == label)
+	if n < found.size():
+		await mouse(found[n][1].get_center(), 1)
+		await process_frame
+	else:
+		print("no button says ", label)
+
 func key(k: Key, ctrl := false, hold := 0.0) -> void:
 	for down: bool in [true, false]:
 		var e := InputEventKey.new()
@@ -321,16 +335,35 @@ func _run() -> void:
 	check("Esc pauses", g.paused and is_equal_approx(w.t, t0))
 	var env: Environment = g.scenery.get_node("Env").environment
 	var was := int(g.settings.get("quality", 1))
-	hud._graphics()
+	await _press(hud, "Screen")
+	await _press(hud, ">", 0)
 	var stepped := int(g.settings.quality) == (was + 1) % 3 and env.ssao_enabled == (int(g.settings.quality) == 2)
-	hud._graphics()
-	hud._graphics()
-	check("graphics preset changes mid-match", stepped and int(g.settings.quality) == was and env.ssao_enabled == (was == 2))
+	await _press(hud, ">", 0)
+	await _press(hud, ">", 0)
+	check("graphics change on the settings page", stepped and int(g.settings.quality) == was and env.ssao_enabled == (was == 2))
+	await _press(hud, "Game")
+	var size0 := SettingsPage.panel_size(g.settings)
+	await _press(hud, ">", 0)
+	check("the panels change size", SettingsPage.panel_size(g.settings) != size0 and size0 == 80, "%d, was %d" % [SettingsPage.panel_size(g.settings), size0])
+	await _press(hud, "<", 0)
 	await key(KEY_ESCAPE)
 	await wait(0.2)
 	check("Esc resumes", not g.paused and w.t > t0)
 	me.pos = Vector2(40, 50)
 	me.prev = me.pos
+	await key(KEY_S)
+	await key(KEY_B)
+	for z: int in SettingsPage.SIZES:           # the small map and the shop button answer where they are drawn, in every size
+		g.settings["hud"] = z
+		await wait(0.2)
+		g.focus = Vector2(40, 50)
+		await mouse(hud.map_rect.position + hud.map_rect.size * Vector2(0.75, 0.5), 1)
+		var there := g.focus.distance_to(Vector2(GameMap.W * 0.75, GameMap.H * 0.5)) < 2.0
+		await _press(hud, "%d gold" % int(me.gold))
+		check("small map and shop button at %d%%" % z, there and hud.shop_open, "camera at %s, shop %s" % [g.focus, hud.shop_open])
+		hud.shop_open = false
+	g.settings.erase("hud")
+	g.locked = true
 	await key(KEY_S)
 	await key(KEY_B)
 	check("B starts returning home", me.recall_end > 0.0)

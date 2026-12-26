@@ -14,6 +14,7 @@ rules that do not change from task to task. **When the user corrects something, 
 - Loading screen: the parallax is a slow, steady glide (one way across in 20 s). Nothing in it follows the mouse.
 - Report what is still wrong. No praise, no score from whoever built it.
 - Several sessions may be open. If someone else is working in this folder, use your own branch and worktree.
+- Players know League of Legends: keep its keys and habits, and do not label on the screen what they already know ("Home B", user). Every key is listed under Settings, Controls.
 
 ## How a piece of work goes
 

@@ -68,7 +68,12 @@ def g_ms(s): s.flat(soft(poly((-.46, .80), (.10, .80), (.12, .0), (.72, -.24), (
 def g_haste(s): s.flat(ring(0, 0, .74, .12), W1); s.flat(rod(0, 0, 0, .46, .09), W1); s.flat(rod(0, 0, .32, -.16, .09), W1)
 def g_ls(s): s.flat(np.maximum(heart(0, -.02, 1.55), -any_(box(0, .02, .12, .38, .02), box(0, .02, .38, .12, .02))), W1)
 def g_pen(s): s.flat(np.maximum(shield_(.86), -rod(-1, -1, 1, 1, .17)), W1); s.flat(rod(-.86, -.86, .62, .62, .07), W1); s.flat(poly((.92, .92), (.36, .74), (.74, .36)), W1)
-SIGNS = [g_ad, g_ap, g_aspd, g_crit, g_armor, g_mr, g_hp, g_mana, g_ms, g_haste, g_ls, g_pen]
+# for the scoreboard: ovens, the boss in the water, the boss in the middle, gold
+def g_oven(s): s.flat(both(any_(ball(0, .02, .80), box(0, -.42, .80, .44, .06)), -both(any_(ball(0, -.22, .44), box(0, -.54, .44, .33, .02)), -.80 - y)), W1); s.flat(box(.36, .80, .13, .18, .03), W1); s.flat(any_(ball(0, -.48, .19), poly((-.17, -.42), (.03, .06), (.18, -.42))), W1)
+def g_song(s): [s.flat(curve([(a, b + .13 * np.sin(a * 6.4)) for a in np.linspace(-.84, .84, 22)], [.085] * 22), W1) for b in (-.70, -.34)]; s.flat(any_(rod(.0, -.20, .0, .34, .17, .09), poly((0, .20), (-.74, .88), (-.60, .36)), poly((0, .20), (.74, .88), (.60, .36)), poly((-.16, .26), (-.70, .84), (0, .56), (.70, .84), (.16, .26))), W1)
+def g_mountain(s): s.flat(soft(poly((-.90, -.74), (-.26, .30), (-.10, .16), (.08, .32), (.24, .18), (.90, -.74)), .05), W1); s.flat(any_(ball(-.04, .58, .15), ball(.20, .74, .19), ball(.46, .84, .11)), W1)
+def g_coin(s): s.flat(both(ball(0, 0, .86), -ring(0, 0, .62, .05), -box(0, 0, .11, .32, .04)), W1)
+SIGNS = [g_ad, g_ap, g_aspd, g_crit, g_armor, g_mr, g_hp, g_mana, g_ms, g_haste, g_ls, g_pen, g_oven, g_song, g_mountain, g_coin]
 HANDS = [pinched, perfect, horns_down, beckon]
 def paint(name, icons):
     sheet = Image.new("RGBA", (COLS * SIZE, -(-len(icons) // COLS) * SIZE))

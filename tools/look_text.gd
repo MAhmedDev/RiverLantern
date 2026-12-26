@@ -40,6 +40,12 @@ func _initialize() -> void:
 		main.settings.town = t
 		await _look(menu, "menu, in " + t)
 	main.settings.town = "naples"
+	menu.setting = true
+	for i in SettingsPage.TABS.size():
+		SettingsPage.tab = i
+		await _look(menu, "menu, settings %d" % i)
+	SettingsPage.tab = 0
+	menu.setting = false
 	for level: String in Menu.LEVELS:
 		main.settings.enemy = level
 		await _look(menu, "menu, enemies " + level)
@@ -67,6 +73,10 @@ func _initialize() -> void:
 		await _look(hud, "match, " + k)
 		for q: Dictionary in hud.buttons.duplicate():
 			await _look(hud, "match, %s, pointing" % k, q.rect.get_center())
+		for z: int in SettingsPage.SIZES:                 # the panels at the edges in every size
+			main.settings.hud = z
+			await _look(hud, "match, %s, panels %d" % [k, z])
+		main.settings.erase("hud")
 		u.ranks = [5, 5, 5, 3]
 		u.level = 18
 		u.gold = 12345.0
@@ -142,7 +152,10 @@ func _initialize() -> void:
 		await _look(hud, "scores, " + k)
 		hud.show_board = false
 		hud.escape()
-		await _look(hud, "paused, " + k)
+		for i in SettingsPage.TABS.size():
+			SettingsPage.tab = i
+			await _look(hud, "settings %d, %s" % [i, k])
+		SettingsPage.tab = 0
 		hud.escape()
 		for won: bool in [true, false]:
 			v.world.winner = 0 if won else 1

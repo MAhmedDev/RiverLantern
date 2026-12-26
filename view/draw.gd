@@ -49,7 +49,35 @@ func begin() -> void:
 	tip = {}
 
 func mouse() -> Vector2:
-	return get_viewport().get_mouse_position() if finger == Vector2.INF else finger
+	return (get_viewport().get_mouse_position() if finger == Vector2.INF else finger) / unit
+
+## Between shrink() and unshrink() everything is drawn smaller: a page of the size `page` that covers the whole screen. What can be
+## clicked, the tip and the notes for tools/look_text.gd are turned into places on the screen at the end.
+var unit := 1.0
+var page := Vector2.ZERO
+var _from := [0, 0, 0]
+
+func shrink(k: float) -> void:
+	unit = k
+	page = size / k
+	_from = [buttons.size(), panels.size(), frames.size()]
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * k)
+
+func unshrink() -> void:
+	for i in range(_from[0], buttons.size()):
+		buttons[i].rect = _on_screen(buttons[i].rect)
+	for i in range(_from[1], panels.size()):
+		panels[i] = _on_screen(panels[i])
+	for i in range(_from[2], frames.size()):
+		frames[i] = _on_screen(frames[i])
+	if not tip.is_empty():
+		tip.pos *= unit
+	unit = 1.0
+	page = size
+	draw_set_transform(Vector2.ZERO)
+
+func _on_screen(r: Rect2) -> Rect2:
+	return Rect2(r.position * unit, r.size * unit)
 
 func txt(p: Vector2, s: String, size_ := 14, c := PAPER, align := 0, f: Font = null, outline := 3) -> void:
 	var fo := f if f else font
@@ -79,7 +107,7 @@ func _note(r: Rect2, s: String) -> void:
 	for q in frames:
 		if q.has_point(r.position + Vector2(1, minf(r.size.y * 0.5, 8.0))):
 			inside = q
-	noted.append([self, r, s, inside])
+	noted.append([self, _on_screen(r), s, _on_screen(inside)])
 
 ## Draws an icon function's result as a picture made once: stamp(r, "ability_icon", [ability, colour, true]).
 ## Use it for anything built from circles, arcs or polygons, which are slow to redraw (see Stamps).
@@ -123,9 +151,9 @@ func skin(n: String, r: Rect2, tint := Color.WHITE, fine := 1.0) -> void:
 	if box.modulate_color != tint:
 		box = box.duplicate()
 		box.modulate_color = tint
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 0.5 * fine)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 0.5 * fine * unit)
 	draw_style_box(box, Rect2(r.position * 2.0 / fine, r.size * 2.0 / fine))
-	draw_set_transform(Vector2.ZERO)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * unit)
 
 ## A plain box with round corners.
 func slab(r: Rect2, c: Color, line := Color.TRANSPARENT, wide := 0.0, round_ := 7.0) -> void:
@@ -135,9 +163,9 @@ func slab(r: Rect2, c: Color, line := Color.TRANSPARENT, wide := 0.0, round_ := 
 		if _boxes.size() > 600:
 			_boxes.clear()
 		_boxes[key] = _round_box(c, line, ceilf(wide), round_)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 0.5)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 0.5 * unit)
 	draw_style_box(_boxes[key], Rect2(r.position * 2.0, r.size * 2.0))
-	draw_set_transform(Vector2.ZERO)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * unit)
 
 ## As a small picture whose middle is stretched, twice as fine as the screen: a StyleBoxFlat would get a new graphics buffer at every redraw (see Stamps).
 static func _round_box(c: Color, line: Color, wide: float, round_: float) -> StyleBoxTexture:
@@ -167,7 +195,7 @@ func panel(r: Rect2, c := INK, _border := BRASS, block := true) -> void:
 		frames.append(r)
 	if spying and c.a > 0.6:                 # hides what was written there before
 		var me := self
-		noted.assign(noted.filter(func(t: Array) -> bool: return t[0] != me or not r.grow(2).encloses(t[1])))
+		noted.assign(noted.filter(func(t: Array) -> bool: return t[0] != me or not _on_screen(r.grow(2)).encloses(t[1])))
 	skin("panel" if minf(r.size.x, r.size.y) > 170.0 else "tip", r, Color(1, 1, 1, clampf(c.a * 1.25, 0.0, 1.0)))
 	if block:
 		panels.append(r)
@@ -300,6 +328,13 @@ const SIGNS := preload("res://art/signs.png")
 ## stat -> [place on the sheet, colour, how its number is written]
 const SIGN := {"ad": [0, Color(1.0, 0.56, 0.34), "%d"], "ap": [1, Color(0.80, 0.62, 1.0), "%d"], "aspd": [2, Color(1.0, 0.86, 0.36), "%d%%"], "crit": [3, Color(1.0, 0.44, 0.38), "%d%%"], "armor": [4, Color(0.95, 0.80, 0.50), "%d"], "mr": [5, Color(0.42, 0.90, 0.94), "%d"],
 	"hp": [6, Color(0.46, 0.92, 0.48), "%d"], "mana": [7, Color(0.44, 0.68, 1.0), "%d"], "ms": [8, Color(0.92, 0.92, 0.96), "%d%%"], "haste": [9, Color(0.72, 0.84, 1.0), "%d"], "ls": [10, Color(1.0, 0.48, 0.56), "%d%%"], "apen": [11, Color(1.0, 0.66, 0.40), "%d%%"], "mpen": [11, Color(0.80, 0.62, 1.0), "%d%%"]}
+## The rest of the sheet, for the scoreboard: ovens, the two bosses, gold.
+const MARK := {"sword": 0, "oven": 12, "song": 13, "mountain": 14, "coin": 15}
+
+func mark(r: Rect2, what: String, tint: Color) -> void:
+	var n: int = MARK[what]
+	@warning_ignore("integer_division")
+	draw_texture_rect_region(SIGNS, r, Rect2(n % 8 * 96, n / 8 * 96, 96, 96), tint)
 
 func sign_(r: Rect2, stat: String, tint := Color.TRANSPARENT) -> void:
 	var n: int = SIGN[stat][0]
@@ -340,6 +375,9 @@ func pizza(p: Vector2, r: float) -> void:
 		var q := Vector2.from_angle(i * 1.257 + 0.3)
 		draw_circle(p + q * r * 0.45, r * 0.19, Color(0.99, 0.95, 0.84))
 		draw_circle(p + q.rotated(0.63) * r * 0.55, r * 0.11, Color(0.16, 0.50, 0.16))
+
+func crest(r: Rect2) -> void:
+	pizza(r.get_center(), r.size.x * 0.5 - 1.5)
 
 func item_icon(r: Rect2, id: String, lit := true) -> void:
 	_picture(r, ITEMS, Items.DB.keys().find(id), lit)

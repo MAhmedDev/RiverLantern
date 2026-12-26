@@ -82,8 +82,11 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_LEFT and click_at(e.position):
 			get_viewport().set_input_as_handled()
-		elif e.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP] and not stalling:
+		elif e.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP] and not stalling and not setting:
 			_step_hero(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+	elif e is InputEventKey and e.pressed and setting:
+		if e.keycode == KEY_ESCAPE:
+			_settings(false)
 	elif e is InputEventKey and e.pressed and not stalling:
 		match e.keycode:
 			KEY_RIGHT: _walk_grid(Vector2i(1, 0))
@@ -94,6 +97,12 @@ func _input(e: InputEvent) -> void:
 				if not e.alt_pressed and not e.echo:
 					_go(0)
 
+var setting := false          # the settings are open
+
+func _settings(on: bool) -> void:
+	setting = on
+	main.sfx.play("click")
+
 const LOGO := preload("res://art/logo.webp")
 const SOFT := Color(0.76, 0.82, 0.95)      # quieter than PAPER but still clear over scenery
 
@@ -103,6 +112,9 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.09, smoothstep(0.0, 1.0, scene.veil)))
 	if stalling:
 		_stall()
+		return
+	if setting:
+		SettingsPage.draw(self, main, _settings.bind(false))
 		return
 	var s: Dictionary = main.settings
 	_shade()
@@ -128,9 +140,9 @@ func _draw() -> void:
 	draw_tip()
 
 ## The side things, small, along the top right.
-func _corner(s: Dictionary) -> void:
+func _corner(_s: Dictionary) -> void:
 	var row: Array = [["The stall", _visit.bind(true), "A figure of everybody you have won with."], ["Watch bots", _go.bind(1), "Ten computer players, and you in the stands."],
-		["Graphics: " + GRAPHICS[int(s.get("quality", 2))], func() -> void: _graphics((int(s.get("quality", 2)) + 1) % 3), "Low, High or Ultra. Click for the next one."]]
+		["Settings", _settings.bind(true), "Graphics, sound, keys and the size of the panels."]]
 	if not OS.has_feature("web"):      # a browser tab closes itself
 		row.append(["Quit", func() -> void: get_tree().quit(), ""])
 	var x := size.x - 36.0

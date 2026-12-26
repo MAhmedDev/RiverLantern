@@ -286,6 +286,10 @@ func _process(dt: float) -> void:
 
 # ---------------------------------------------------------------- drawing
 
+## How large the panels at the edges are drawn, chosen in the settings.
+func scale_of() -> float:
+	return SettingsPage.panel_size(game.settings) / 100.0
+
 func _draw() -> void:
 	if game == null or game.cam == null:
 		return
@@ -295,26 +299,32 @@ func _draw() -> void:
 	if result >= 0 and Time.get_ticks_msec() * 0.001 >= curtain and not scores and not show_board and not menu_open:
 		_paper()
 		return
+	shrink(scale_of())                       # what is always there; pages one opens to read keep their size
 	_top()
 	_feed()
 	if game.me:
 		_team()
+		_dock()
+		if game.me.recall_end > 0.0:
+			var f := 1.0 - (game.me.recall_end - game.world.t) / World.RECALL_TIME
+			var r := Rect2(page.x * 0.5 - 130, page.y - (190.0 if game.me.picks <= 0 else 166.0 + 150.0 / unit), 260, 12)
+			bar(r, f, Color(0.95, 0.80, 0.45))
+			txt(r.position + Vector2(130, -6), "Returning home", 14, PAPER, 1)
+	_minimap()
+	unshrink()
+	map_rect = Rect2(map_rect.position * scale_of(), map_rect.size * scale_of())
+	if game.me:
+		if game.me.picks > 0 and result < 0 and not shop_open:
+			_choice(game.me)
 		if game.world.yard and not modal():
 			_yard(game.world.yard)
-	if game.me:
-		_dock()
 	else:
 		txt(Vector2(size.x * 0.5, size.y - 20), "Watching bots   -   speed x%s   (+ and - to change, arrow keys to look around, Tab for scores)" % str(game.speed), 15, PAPER, 1)
-	_minimap()
 	_chat()
-	_news()
+	if result < 0 or Time.get_ticks_msec() * 0.001 < curtain:      # the final board has its own headline there
+		_news()
 	if game.me and not game.me.alive and result < 0 and not modal() and not show_board:
 		_fallen()
-	if game.me and game.me.recall_end > 0.0:
-		var f := 1.0 - (game.me.recall_end - game.world.t) / World.RECALL_TIME
-		var r := Rect2(size.x * 0.5 - 130, size.y - (190 if game.me.picks <= 0 else 316), 260, 12)
-		bar(r, f, Color(0.95, 0.80, 0.45))
-		txt(r.position + Vector2(130, -6), "Returning home", 14, PAPER, 1)
 	if result >= 0 and Time.get_ticks_msec() * 0.001 < curtain and not show_board:
 		txt(Vector2(size.x * 0.5, size.y * 0.26), _verdict(), 76, _verdict_hue(), 1, serif, 14)
 		txt(Vector2(size.x * 0.5, size.y * 0.26 + 38), "%s's Great Oven has gone cold" % Game.TEAM[1 - game.world.winner], 20, PAPER, 1, serif, 6)
@@ -378,7 +388,7 @@ func _hue(u: Unit) -> Color:
 
 func _top() -> void:
 	var w := game.world
-	var c := size.x * 0.5
+	var c := page.x * 0.5
 	panels.append(Rect2(c - 210, 0, 420, 78))
 	skin("top", Rect2(c - 210, -12, 420, 78))
 	txt(Vector2(c - 72, 25), str(w.team_kills[0]), 29, Color.WHITE, 1, serif, 5)
@@ -482,10 +492,10 @@ func _face(r: Rect2, u: Unit, gray := false) -> void:
 	round_face(r.get_center(), r.size.x * 0.5, portraits.get(u.key), Heroes.DB[u.key].color.darkened(0.45), _hue(u), Color(0.66, 0.66, 0.72) if gray else Color.WHITE)
 
 func _feed() -> void:
-	var y := 58.0 if not shop_open else 122.0          # the news moves over beside the shop, to where this list begins
+	var y := 58.0 if not shop_open else 122.0 / unit          # the news moves over beside the shop, to where this list begins
 	for f in feed:
 		var a := clampf(7.0 - f.t, 0, 1)
-		var x := size.x - 190.0
+		var x := page.x - 190.0
 		slab(Rect2(x, y, 180, 32), Color(0.05, 0.08, 0.17, snappedf(0.88 * a, 0.05)), Color(Color(0.42, 0.52, 0.80), snappedf(0.6 * a, 0.05)), 1.0, 10.0)
 		if f.u:
 			_face(Rect2(x + 4, y + 2, 28, 28), f.u)
@@ -509,13 +519,13 @@ func _chat() -> void:
 func _dock() -> void:
 	var u := game.me
 	var w := game.world
-	var c := size.x * 0.5
-	var whole := Rect2(c - 430, size.y - 136, 860, 136)
+	var c := page.x * 0.5
+	var whole := Rect2(c - 388, page.y - 136, 776, 136)
 	panels.append(whole)
 	if spying:
 		frames.append(whole)
-	skin("dock", Rect2(whole.position, Vector2(860, 150)))
-	var r := Rect2(whole.position + Vector2(28, 19), Vector2(800, 118))
+	skin("dock", Rect2(whole.position, Vector2(776, 150)))
+	var r := Rect2(whole.position + Vector2(28, 19), Vector2(716, 118))
 	var hc: Color = Heroes.DB[u.key].color
 	# portrait on its plate, level, experience round the rim
 	var pc := whole.position + Vector2(62, 60)
@@ -606,20 +616,16 @@ func _dock() -> void:
 		else:
 			skin("empty", ir.grow(1))
 	var can := w.can_shop(u)
-	button(Rect2(r.position + Vector2(613, 96), Vector2(124, 20)), "%d gold  (P)" % int(u.gold), toggle_shop, shop_open or (can and int(clock * 2) % 2 == 0 and u.gold > 900), 13)
+	button(Rect2(r.position + Vector2(613, 96), Vector2(124, 20)), "%d gold" % int(u.gold), toggle_shop, shop_open or (can and int(clock * 2) % 2 == 0 and u.gold > 900), 13)
 	var pd: Dictionary = Heroes.DB[u.key].passive
 	if pr.has_point(mouse()):
 		tip = {"title": pd.name + "  (passive)", "body": pd.desc + "\n\nPractice: " + Heroes.DB[u.key].trick, "pos": Vector2(pr.get_center().x + 90, whole.position.y - 12)}
-	txt(r.position + Vector2(783, 34), "Home", 12, PAPER, 1)
-	button(Rect2(r.position + Vector2(758, 42), Vector2(50, 36)), "B", func() -> void: w.cmd_recall(u), u.recall_end > 0.0)
 	if not shop_open:
-		_next_up(Rect2(whole.position + Vector2(640, -37), Vector2(200, 34)), u)
-		_basket(Rect2(whole.position + Vector2(640, -76), Vector2(200, 36)), u)
+		_next_up(Rect2(whole.position + Vector2(570, -37), Vector2(200, 34)), u)
+		_basket(Rect2(whole.position + Vector2(570, -76), Vector2(200, 36)), u)
 		_deal(u)
-		if u.picks > 0 and result < 0:
-			_choice(u, whole)
 		if u.brick:
-			_brick(Rect2(whole.position + Vector2(732, -115), Vector2(108, 36)))
+			_brick(Rect2(whole.position + Vector2(662, -115), Vector2(108, 36)))
 
 func _small_topping(r: Rect2, id: String) -> void:
 	draw_rect(r.grow(1.5), Color(0.03, 0.04, 0.09))
@@ -627,13 +633,15 @@ func _small_topping(r: Rect2, id: String) -> void:
 
 ## Levels 4, 8 and 12: one of three toppings for an ability. The cards wait as long as they have to; keys 1 to 3 or a click.
 var _choosing := 0.0
-func _choice(u: Unit, whole: Rect2) -> void:
+func _choice(u: Unit) -> void:
+	var k := scale_of()                      # full size, for there is something to read; they stand on the dock, left of the basket
+	var whole := Vector2(size.x * 0.5 + 182.0 * k - 640.0, size.y - 136.0 * k)
 	var out := 1.0 - pow(1.0 - clampf((clock - _choosing) * 4.0, 0.0, 1.0), 3.0)
 	for i in u.offered.size():
 		var id: String = u.offered[i][0]
 		var slot: int = u.offered[i][1]
 		var t: Dictionary = Toppings.DB[id]
-		var r := Rect2(whole.position + Vector2(i * 211.0, -150.0 + (1.0 - out) * 60.0), Vector2(205, 116))
+		var r := Rect2(whole + Vector2(i * 211.0, -150.0 + (1.0 - out) * 60.0), Vector2(205, 116))
 		var over := r.has_point(mouse())
 		if over:
 			r.position.y -= 3.0
@@ -695,7 +703,7 @@ func _deal(u: Unit) -> void:
 		return
 	var id: String = w.coat.item
 	var no := w.coat_no(u)
-	var r := Rect2(size.x * 0.5 - 190, size.y - (306 if u.picks <= 0 else 386), 380, 78)
+	var r := Rect2(page.x * 0.5 - 190, page.y - (306.0 if u.picks <= 0 else 236.0 + 150.0 / unit), 380, 78)
 	panels.append(r)
 	panel(r, Color(0.07, 0.07, 0.1, 0.97))
 	item_icon(Rect2(r.position + Vector2(15, 15), Vector2(48, 48)), id)
@@ -738,7 +746,7 @@ func _sweep(r: Rect2, f: float) -> void:
 func _minimap() -> void:
 	var w := game.world
 	var ms := Vector2(304, 190)
-	map_rect = Rect2(size - ms - Vector2(16, 16), ms)
+	map_rect = Rect2(page - ms - Vector2(16, 16), ms)
 	panels.append(map_rect.grow(12))
 	draw_rect(map_rect, Color(0.04, 0.10, 0.22))
 	draw_texture_rect(map_tex, map_rect, false)
@@ -843,52 +851,134 @@ func _paper() -> void:
 	button(Rect2(p + Vector2(190, 818), Vector2(200, 34)), "The scores", func() -> void: scores = true)
 	button(Rect2(p + Vector2(410, 818), Vector2(200, 34)), "Back to menu", func() -> void: leave.emit(), true)
 
+const BOARD_W := 1120.0
+const BOARD_ROW := 58.0
+
+## Both sides face to face, whoever has the same place in the team on the same row. Held with Tab, and at the end of the match.
 func _board() -> void:
 	var w := game.world
-	var r := Rect2(size.x * 0.5 - 430, size.y * 0.5 - 235 - (30 if result >= 0 else 0), 860, 456 if result < 0 else 536)
+	var sides: Array[Array] = [[], []]
+	for h in w.heroes:
+		if h.team < 2:
+			sides[h.team].append(h)
+	for side in sides:
+		side.sort_custom(func(a: Unit, b: Unit) -> bool: return Heroes.ROLES.find(a.role) < Heroes.ROLES.find(b.role))
+	var rows := maxi(sides[0].size(), sides[1].size())
+	var tall := 104.0 + rows * BOARD_ROW + (122.0 if result >= 0 else 0.0)
+	var r := Rect2(roundf(size.x * 0.5 - BOARD_W * 0.5), roundf(maxf(150.0, size.y * 0.5 - 310.0)) + (14.0 if result >= 0 else 0.0), BOARD_W, tall)
+	var c := r.get_center().x
 	panel(r, Color(0.06, 0.06, 0.1, 0.96))
 	if result >= 0:
-		txt(r.position + Vector2(430, -24), _verdict(), 58, _verdict_hue(), 1, serif, 10)
+		txt(Vector2(c, r.position.y - 40), _verdict(), 58, _verdict_hue(), 1, serif, 10)
 	for team in 2:
-		var y := r.position.y + 28 + team * 200
-		txt(Vector2(r.position.x + 20, y), Game.TEAM[team], 18, Game.TEAM_COLOR[team], 0, serif)
-		for i in 5:
-			txt(Vector2(r.position.x + [330, 420, 490, 570, 660][i], y), ["K / D / A", "Minions", "Gold", "Damage", "Items"][i], 12, DIM, 1 if i < 4 else 0)
-		txt(Vector2(r.position.x + 238, y), "Toppings", 12, DIM)
-		y += 12
-		for h in w.heroes:
-			if h.team != team:
-				continue
-			if h == game.me:
-				draw_rect(Rect2(r.position.x + 12, y, 836, 32), Color(1, 1, 1, 0.07))
-			_face(Rect2(r.position.x + 18, y + 2, 28, 28), h, not h.alive)
-			txt(Vector2(r.position.x + 56, y + 21), "%d" % h.level, 14, BRASS)
-			txt(Vector2(r.position.x + 82, y + 21), h.name + ("" if h.alive else "   (%d)" % ceili(h.respawn_at - w.t)), 15, PAPER if h.alive else DIM)
-			var had := 0
-			for on: Array in h.toppings:
-				for id: String in on:
-					topping_icon(Rect2(r.position.x + 238 + had * 21, y + 7, 19, 19), id)
-					had += 1
-			txt(Vector2(r.position.x + 330, y + 21), "%d / %d / %d" % [h.kills, h.deaths, h.assists], 14, PAPER, 1)
-			txt(Vector2(r.position.x + 420, y + 21), str(h.cs), 14, PAPER, 1)
-			txt(Vector2(r.position.x + 490, y + 21), str(int(h.gold_earned)) if game.me == null or team == game.my_team or result >= 0 else "-", 14, PAPER, 1)
-			txt(Vector2(r.position.x + 570, y + 21), str(int(h.dmg_heroes)), 14, PAPER, 1)
-			for i in h.items.size():
-				item_icon(Rect2(r.position.x + 660 + i * 31, y + 2, 28, 28), h.items[i])
-			y += 33
-	if result >= 0:
-		if prizes.is_empty():
-			prizes = _prizes()
-		for i in prizes.size():
-			var q := r.position + Vector2(20 + i * 276.0, 414)
-			card(Rect2(q, Vector2(268, 60)))
-			_face(Rect2(q + Vector2(6, 6), Vector2(48, 48)), prizes[i].u, false)
-			txt_fit(q + Vector2(64, 25), prizes[i].title, 196, 15, Color(1.0, 0.85, 0.45), serif)
-			txt_fit(q + Vector2(64, 46), prizes[i].why, 198, 12)
-		if painted:
-			txt(r.position + Vector2(20, 511), "New on the stall: %s, painted" % game.me.name, 15, Color(1.0, 0.85, 0.45), 0, serif)
-		button(Rect2(r.position + Vector2(330, 490), Vector2(200, 32)), "Back to menu", func() -> void: leave.emit(), true)
-		button(Rect2(r.position + Vector2(640, 490), Vector2(200, 32)), "Tomorrow's paper", func() -> void: scores = false)
+		_board_head(Rect2(r.position.x if team == 0 else c, r.position.y, BOARD_W * 0.5, 74), team, sides[team])
+		var y := r.position.y + 96.0
+		for h: Unit in sides[team]:
+			_board_row(Rect2(r.position.x + 8.0 if team == 0 else c + 3.0, y, BOARD_W * 0.5 - 11.0, BOARD_ROW - 3.0), h)
+			y += BOARD_ROW
+	mark(Rect2(c - 11, r.position.y + 34, 22, 22), "sword", Color(PAPER, 0.75))
+	draw_line(Vector2(c, r.position.y + 70), Vector2(c, r.position.y + 92 + rows * BOARD_ROW), Color(0.36, 0.45, 0.74, 0.55), 1.0)
+	if result < 0:
+		skin("medal", Rect2(c - 31, r.position.y - 33, 62, 62))
+		stamp(Rect2(c - 22, r.position.y - 24, 44, 44), "crest", [])
+		return
+	if prizes.is_empty():
+		prizes = _prizes()
+	var foot := r.position.y + 104.0 + rows * BOARD_ROW
+	for i in prizes.size():
+		var q := Vector2(r.position.x + 20 + i * 364.0, foot)
+		card(Rect2(q, Vector2(352, 60)))
+		_face(Rect2(q + Vector2(6, 6), Vector2(48, 48)), prizes[i].u, false)
+		txt_fit(q + Vector2(66, 25), prizes[i].title, 278, 15, Color(1.0, 0.85, 0.45), serif)
+		txt_fit(q + Vector2(66, 46), prizes[i].why, 278, 12)
+	if painted:
+		txt(Vector2(r.position.x + 20, foot + 97), "New on the stall: %s, painted" % game.me.name, 15, Color(1.0, 0.85, 0.45), 0, serif)
+	button(Rect2(c - 100, foot + 76, 200, 32), "Back to menu", func() -> void: leave.emit(), true)
+	button(Rect2(r.end.x - 220, foot + 76, 200, 32), "Tomorrow's paper", func() -> void: scores = false)
+
+## What nobody may know during a match: how rich the others are.
+func _open_books(team: int) -> bool:
+	return game.me == null or team == game.my_team or result >= 0
+
+static func _short(n: float) -> String:
+	return str(int(n)) if n < 9999.5 else "%.1fk" % (n / 1000.0)
+
+## One side's half of the head: its name on the outside, what it has done together, its kills in the middle.
+func _board_head(a: Rect2, team: int, side: Array) -> void:
+	var w := game.world
+	var s := 1.0 if team == 0 else -1.0                  # from the outside inwards
+	var out := a.position.x if team == 0 else a.end.x
+	var hue: Color = Game.TEAM_COLOR[team]
+	var y := a.position.y
+	var wash := Color(hue, 0.20)
+	var none := Color(hue, 0.0)
+	draw_polygon(PackedVector2Array([Vector2(out + s * 5, y + 5), Vector2(out + s * 420, y + 5), Vector2(out + s * 420, y + 73), Vector2(out + s * 5, y + 73)]), PackedColorArray([wash, none, none, wash]))
+	draw_line(Vector2(out + s * 6, y + 73), Vector2(out + s * 557, y + 73), Color(hue, 0.55), 1.5)
+	_beside(Vector2(out + s * 20, y + (35 if _open_books(team) else 45)), Game.TEAM[team], 23, hue.lightened(0.1), -s, serif)
+	if _open_books(team):
+		var all := 0.0
+		for h: Unit in side:
+			all += h.gold_earned
+		_beside(Vector2(out + s * 20, y + 56), "%s gold" % _short(all), 13, GOLD, -s, font)
+	var town: String = w.map.town
+	var did := [["oven", w.towers_down[1 - team], "Ovens out"], ["song", w.siren_stacks[team], TownWords.say(town, "song")], ["mountain", game.paper.mountains[team], TownWords.say(town, "lava")]]
+	for i in 3:
+		var x := out + s * (228.0 + i * 88.0)
+		var lit: bool = did[i][1] > 0
+		mark(Rect2(x - 25, y + 17, 22, 22), did[i][0], hue.lightened(0.35) if lit else Color(0.42, 0.49, 0.68))
+		txt(Vector2(x + 3, y + 36), str(did[i][1]), 21, PAPER if lit else DIM, 0, serif)
+		txt(Vector2(x, y + 57), did[i][2], 11, DIM, 1, null, 0)
+	txt(Vector2(out + s * 510.0, y + 58), str(w.team_kills[team]), 38, hue.lightened(0.12), 1, serif, 5)
+	var l := a.position.x + (8.0 if team == 0 else 3.0)
+	for k: Array in [[230.0, "K / D / A"], [314.0, "Minions"], [447.0, "Items"]]:
+		txt(Vector2(l + k[0], y + 90), k[1], 11, DIM, 1, null, 0)
+
+func _board_row(a: Rect2, h: Unit) -> void:
+	var w := game.world
+	var p := a.position
+	var mine := h == game.me
+	var back := Color(0.20, 0.28, 0.50) if mine else (Color(0.13, 0.18, 0.33) if h.alive else Color(0.03, 0.04, 0.09))
+	slab(a, Color(back.lerp(Game.TEAM_COLOR[h.team], 0.10 if h.alive else 0.04), 0.75), BRASS if mine else Color.TRANSPARENT, 1.5 if mine else 0.0, 7.0)
+	var ink := PAPER if h.alive else DIM
+	# who, and how long until they are back
+	var face := Rect2(p + Vector2(8, 5), Vector2(44, 44))
+	_face(face, h, not h.alive)
+	if not h.alive:
+		dot(face.get_center(), 22.0, Color(0.02, 0.03, 0.08, 0.55))
+		txt(face.get_center() + Vector2(0, 7), str(maxi(0, ceili(h.respawn_at - w.t))), 21, Color(1.0, 0.72, 0.60), 1, serif, 5)
+	dot(p + Vector2(50, 44), 10.5, Color(0.03, 0.05, 0.11))
+	dot(p + Vector2(50, 44), 9.0, Color(0.20, 0.27, 0.48))
+	txt(p + Vector2(50, 48), str(h.level), 12, PAPER, 1, serif, 0)
+	if h.team == game.my_team and game.me and h.alive and h.rank(3) > 0 and h.cd[3] <= w.t:      # their fourth ability is ready
+		dot(p + Vector2(11, 12), 6.5, Color(0.03, 0.05, 0.11))
+		dot(p + Vector2(11, 12), 4.8, Color(1.0, 0.82, 0.42))
+	txt_fit(p + Vector2(68, 24), h.name, 116, 16, (Color(1.0, 0.88, 0.55) if mine else PAPER) if h.alive else DIM, serif)
+	var x := p.x + 68.0
+	for on: Array in h.toppings:
+		for id: String in on:
+			var t := Rect2(x, p.y + 31, 18, 18)
+			topping_icon(t, id)
+			if t.has_point(mouse()):
+				tip = {"title": Toppings.DB[id].name, "body": Toppings.DB[id].desc, "pos": Vector2(t.get_center().x, t.position.y)}
+			x += 21.0
+	# how it goes
+	if h.streak >= 2 and result < 0:                    # what ending their run pays, as in World
+		var pay := str(int(300.0 + minf(h.streak, 7) * 90.0))
+		mark(Rect2(p + Vector2(209, 3), Vector2(12, 12)), "coin", GOLD)
+		txt(p + Vector2(224, 13), pay, 11, GOLD, 0, null, 0)
+	txt(p + Vector2(230, 32), "%d / %d / %d" % [h.kills, h.deaths, h.assists], 17, ink, 1, serif)
+	txt(p + Vector2(230, 48), "%s damage" % _short(h.dmg_heroes), 12, SOFT_ if h.alive else DIM, 1, null, 0)
+	txt(p + Vector2(314, 32), str(h.cs), 17, ink, 1, serif)
+	if _open_books(h.team):
+		txt(p + Vector2(314, 48), "%s gold" % _short(h.gold_earned), 12, Color(GOLD, 0.95 if h.alive else 0.6), 1, null, 0)
+	for i in 6:
+		var q := Rect2(p + Vector2(351 + i * 32.5, 12), Vector2(30, 30))
+		if i >= h.items.size():
+			slab(q, Color(0.03, 0.05, 0.12, 0.75), Color(0.22, 0.29, 0.50, 0.55), 1.0, 5.0)
+			continue
+		item_icon(q, h.items[i], h.alive)
+		if q.has_point(mouse()):
+			tip = {"title": Items.DB[h.items[i]].name, "body": Items.describe(h.items[i]), "pos": Vector2(q.get_center().x, q.position.y)}
 
 var prizes: Array[Dictionary] = []
 var painted := false          # first win with this hero: their figure on the stall gets its paint
@@ -935,7 +1025,7 @@ func _shop() -> void:
 	button(Rect2(r.position + Vector2(256, 38), Vector2(150, 28)), "%s's build" % u.name if u.name.length() < 13 else "Your build", _tab.bind(0), shop_tab == 0, 14)
 	button(Rect2(r.position + Vector2(412, 38), Vector2(110, 28)), "All items", _tab.bind(1), shop_tab == 1, 14)
 	if not can:
-		txt(Vector2(r.position.x + 330, r.end.y - 32), "Go home to buy (B)", 14, Color(1, 0.6, 0.5))
+		txt(Vector2(r.position.x + 330, r.end.y - 32), "Go home to buy", 14, Color(1, 0.6, 0.5))
 	var left := Rect2(r.position + Vector2(18, 78), Vector2(SHOP_W - 36 if shop_tab == 0 else 566.0, r.size.y - 78 - 76))
 	if shop_tab == 0:
 		_build_tree(left, u, build, goal, can)
@@ -1096,7 +1186,7 @@ func _next_up(at: Rect2, u: Unit) -> void:
 	txt(at.position + Vector2(at.size.y + 3, 14), words, z, PAPER)
 	var cost := Items.price(id, u.items)
 	if ready_:
-		txt(at.position + Vector2(at.size.y + 3, 28), "%d: buy it now" % cost if game.world.can_shop(u) else "%d: go home (B)" % cost, 11, GOLD)
+		txt(at.position + Vector2(at.size.y + 3, 28), "%d: buy it now" % cost if game.world.can_shop(u) else "%d: go home" % cost, 11, GOLD)
 	else:
 		bar(Rect2(at.position + Vector2(at.size.y + 3, 21), Vector2(at.size.x - at.size.y - 12, 7)), u.gold / maxf(1.0, cost), GOLD)
 	if at.has_point(mouse()):
@@ -1278,54 +1368,4 @@ func _sell(i: int) -> void:
 		game.sfx.play("gold")
 
 func _menu() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5))
-	var r := Rect2(size.x * 0.5 - 360, size.y * 0.5 - 260, 720, 520)
-	panel(r, Color(0.07, 0.07, 0.1, 0.98))
-	awning(r)
-	txt(r.position + Vector2(360, 58), "Paused", 28, BRASS, 1, serif)
-	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], [TabGuard.learn + " + Q W E R", "learn an ability"], ["D / F", "shortcut / espresso or slipper"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["T", "buy from the coat / throw a brick"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
-	for i in keys.size():
-		txt(r.position + Vector2(40, 94 + i * 21), keys[i][0], 14, BRASS)
-		txt(r.position + Vector2(180, 94 + i * 21), keys[i][1], 14)
-	var x := r.position.x + 434
-	var s := game.settings
-	button(Rect2(x, r.position.y + 86, 246, 34), "Resume", escape, true)
-	button(Rect2(x, r.position.y + 130, 246, 30), "Cast on: %s" % ("key release" if s.get("cast_on_release", false) else "key press"), _flip.bind("cast_on_release"), false, 13)
-	button(Rect2(x, r.position.y + 166, 246, 30), "Edge scrolling: %s" % ("on" if s.get("edge_pan", true) else "off"), _flip.bind("edge_pan"), false, 13)
-	button(Rect2(x, r.position.y + 202, 246, 30), "Sound: %d%%" % roundi(s.get("sound", 0.8) * 100), _step.bind("sound"), false, 13)
-	button(Rect2(x, r.position.y + 238, 246, 30), "Music: %d%%" % roundi(s.get("music", 0.4) * 100), _step.bind("music"), false, 13)
-	button(Rect2(x, r.position.y + 274, 246, 30), "Graphics: %s" % Menu.GRAPHICS[int(s.get("quality", 1))], _graphics, false, 13)
-	button(Rect2(x, r.position.y + 346, 246, 30), "Hints: %s" % ("on" if s.get("hints", true) else "off"), _hints, false, 13)
-	button(Rect2(x, r.position.y + 310, 246, 30), "Camera kick on hits: %s" % ("on" if s.get("camera_kick", true) else "off"), _flip.bind("camera_kick"), false, 13)
-	button(Rect2(x, r.position.y + 382, 246, 30), "Frame counter: %s" % ("on" if s.get("fps", true) else "off"), _flip.bind("fps"), false, 13)
-	button(Rect2(x, r.position.y + 418, 246, 30), "You, friend, foe: %s" % ("yellow, blue, red" if Game.apart else "green, blue, red"), _apart, false, 13)
-	button(Rect2(x, r.position.y + 458, 246, 34), "Leave match", func() -> void: leave.emit())
-
-## Off, or on and told from the beginning again.
-func _hints() -> void:
-	game.settings["hints"] = not game.settings.get("hints", true)
-	game.settings["seen"] = []
-	hints.now = ""
-	game.sfx.play("click")
-
-## Colours that players with any kind of colour blindness can tell apart.
-func _apart() -> void:
-	Game.apart = not Game.apart
-	game.settings["apart"] = Game.apart
-	for v: UnitView in game.views.values():
-		v.mark(game.my_team)
-	game.sfx.play("click")
-
-func _graphics() -> void:
-	game.settings.quality = (int(game.settings.get("quality", 1)) + 1) % 3
-	game.scenery.restyle(game.settings.quality)
-	game.sfx.play("click")
-
-func _flip(k: String) -> void:
-	game.settings[k] = not game.settings.get(k, k in ["edge_pan", "camera_kick", "fps"])
-	game.sfx.play("click")
-
-func _step(k: String) -> void:
-	game.settings[k] = fposmod(snappedf(game.settings.get(k, 0.8 if k == "sound" else 0.4) + 0.2, 0.2), 1.2)
-	game.sfx.set_levels(game.settings.get("sound", 0.8), game.settings.get("music", 0.4))
-	game.sfx.play("click")
+	SettingsPage.draw(self, game.get_parent(), escape, self)
