@@ -77,7 +77,7 @@ func wrap_text(p: Vector2, s: String, width: float, size_ := 13, c := PAPER) -> 
 func _note(r: Rect2, s: String) -> void:
 	var inside := Rect2()
 	for q in frames:
-		if q.has_point(r.position + Vector2(1, r.size.y * 0.5)):
+		if q.has_point(r.position + Vector2(1, minf(r.size.y * 0.5, 8.0))):
 			inside = q
 	noted.append([self, r, s, inside])
 

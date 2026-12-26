@@ -78,7 +78,9 @@ func _initialize() -> void:
 			v.world.siren_stacks[team] = 4
 			u.toppings.assign([["mozzarella", "truffle"], ["chilli"], [], []])
 			u.picks = 1
-			u.offered = [["seconds", 0], ["mozzarella", 1], ["garlic", 3]]
+			var longest: Array = Toppings.DB.keys()
+			longest.sort_custom(func(a: String, b: String) -> bool: return Toppings.DB[a].desc.length() > Toppings.DB[b].desc.length())
+			u.offered = [[longest[0], 0], [longest[1], 1], [longest[2], 3]]
 			v.world.coat.merge({"spot": 0, "item": "long_peel", "until": v.world.t + 60.0}, true)
 			u.pos = v.world.coat_pos()
 			u.brick = true
@@ -188,6 +190,8 @@ func _look(ui: Ui, page: String, at := Vector2(-50, -50)) -> void:
 		var inside: Rect2 = mine[i][3]
 		if inside.size.x > 0.0 and r.end.x > inside.end.x + 1.0:
 			_fault("runs out of its panel by %d" % int(r.end.x - inside.end.x), mine[i][2], "", page)
+		if inside.size.y > 0.0 and r.end.y > inside.end.y + 1.0:
+			_fault("runs out of its panel at the bottom by %d" % int(r.end.y - inside.end.y), mine[i][2], "", page)
 		for j in range(i + 1, mine.size()):
 			var o: Rect2 = r.intersection(mine[j][1])
 			if o.get_area() > 0.10 * minf(r.get_area(), mine[j][1].get_area()) and (mine[i][2] != mine[j][2] or r.position.distance_to(mine[j][1].position) > 3.0):

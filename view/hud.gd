@@ -147,7 +147,7 @@ func _news() -> void:
 			big -= 1
 		txt(Vector2(x, 105), n.s, big, Color(n.c, a), 1, serif, 6)
 	if not quick.is_empty():
-		txt(Vector2(x, size.y - (222 if game.me == null or game.me.picks <= 0 or shop_open else 284)), quick.s, 18, Color(quick.c, clampf((quick.dur - quick.t) * 5.0, 0, 1)), 1, font, 5)
+		txt(Vector2(x, size.y - (222 if game.me == null or game.me.picks <= 0 or shop_open else 300)), quick.s, 18, Color(quick.c, clampf((quick.dur - quick.t) * 5.0, 0, 1)), 1, font, 5)
 
 func chat(u: Unit, s: String) -> void:
 	chat_lines.append({"name": u.name if u else "", "s": s, "t": 0.0, "me": u == game.me})
@@ -494,7 +494,7 @@ func _dock() -> void:
 		_next_up(Rect2(whole.position + Vector2(640, -37), Vector2(200, 34)), u)
 		_basket(Rect2(whole.position + Vector2(640, -76), Vector2(200, 36)), u)
 		_deal(u)
-		if u.picks > 0:
+		if u.picks > 0 and result < 0:
 			_choice(u, whole)
 		if u.brick:
 			_brick(Rect2(whole.position + Vector2(732, -115), Vector2(108, 36)))
@@ -511,7 +511,7 @@ func _choice(u: Unit, whole: Rect2) -> void:
 		var id: String = u.offered[i][0]
 		var slot: int = u.offered[i][1]
 		var t: Dictionary = Toppings.DB[id]
-		var r := Rect2(whole.position + Vector2(i * 211.0, -134.0 + (1.0 - out) * 60.0), Vector2(205, 100))
+		var r := Rect2(whole.position + Vector2(i * 211.0, -150.0 + (1.0 - out) * 60.0), Vector2(205, 116))
 		var over := r.has_point(mouse())
 		if over:
 			r.position.y -= 3.0
