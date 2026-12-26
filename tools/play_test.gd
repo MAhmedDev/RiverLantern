@@ -210,6 +210,51 @@ func _hands(g: MatchView, me: Unit, w: World) -> void:
 	w.recalc(foe)
 	foe.hp = foe.max_hp
 
+## The water taxi with the mouse alone, and with a finger that is slow to let go.
+func _boat(g: MatchView, me: Unit, w: World) -> void:
+	var was := me.pos
+	var x: Dictionary = w.taxis[1]
+	while w.t < World.TAXI_FIRST + 1.0:
+		w.step()
+	w.events.clear()
+	x.rider = null
+	x.pos = x.home
+	x.way = PackedVector2Array()
+	me.last_hurt = -9.0
+	me.hp = me.max_hp
+	me.pos = w.map.settle(x.home + Vector2(1.5, -3.5))
+	me.prev = me.pos
+	g.locked = true
+	await wait(0.4)
+	await slow_click(g.screen_of(x.pos, 0.5))
+	check("a slow right click on the boat gets in", await until(func() -> bool: return me.boat == 1, 3.0), "hail %d, %.1f from it" % [me.hail, me.pos.distance_to(x.pos)])
+	await wait(0.2)
+	await slow_click(g.screen_of(x.home + Vector2(0.4, 3.6)))
+	await wait(1.2)
+	check("a click on the water steers it", me.boat == 1 and me.pos.y > x.home.y + 2.0, str(me.pos))
+	var shore := w.map.settle(Vector2(74, 63))
+	await slow_click(g.screen_of(shore))
+	check("a click on land gets out and walks on", await until(func() -> bool: return me.boat < 0 and me.pos.distance_to(shore) < 1.2, 5.0), "boat %d, at %s, wanted %s" % [me.boat, me.pos, shore])
+	me.pos = was
+	me.prev = was
+	await key(KEY_S)
+	await wait(0.2)
+
+## Down, a quarter of a second, up.
+func slow_click(p: Vector2) -> void:
+	await mouse(p)
+	for down: bool in [true, false]:
+		var b := InputEventMouseButton.new()
+		b.button_index = MOUSE_BUTTON_RIGHT
+		b.button_mask = MOUSE_BUTTON_MASK_RIGHT if down else 0 as MouseButtonMask
+		b.pressed = down
+		b.position = p
+		b.global_position = p
+		Input.parse_input_event(b)
+		if down:
+			await wait(0.25)
+	await process_frame
+
 func _run() -> void:
 	root.disable_3d = not "draw=1" in OS.get_cmdline_user_args()      # these check input and rules; draw=1 brings the picture back
 	while main.match_view == null or main.match_view.hud == null or main.match_view.cam == null:
@@ -316,6 +361,7 @@ func _run() -> void:
 	me.items.assign(kept[2])
 	w.recalc(me)
 	await wait(0.2)
+	await _boat(g, me, w)
 	# Rally allies
 	await mouse(g.screen_of(me.pos + Vector2(-2, 0)))
 	await key(KEY_G)

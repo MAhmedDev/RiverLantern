@@ -12,7 +12,7 @@ const TEXT := {
 	"cafe": ["Coffee bar", "Stand by it for two seconds and it opens for your side. It shows you the streets around it and brews coffee."],
 	"cup": ["A cup is waiting", "Hurt or tired? Walk up to your coffee bar and drink: some health, some mana and quick feet."],
 	"paid": ["One for a stranger", "You left a paid coffee at the bar for 15 gold. Whoever drinks there next gets a better one, friend or rival, and you get 35 gold in thanks."],
-	"taxi": ["Water taxi", "Right-click the yellow boat by the middle bridge and step in: it takes you to the Hundred Steps or the Seafront three times as fast as walking, and wading is slower still. You can use abilities on board. S jumps off, and a knock throws you into the water."],
+	"taxi": ["Water taxi", "Right-click the yellow boat to get in. Then move as always: click on the water and it goes there, click on land and it lets you out and you walk on. Abilities work on board. A knock throws you into the water."],
 	"basket": ["A basket on a rope", "A grandmother has let something warm down from her balcony. Stand under it: health, mana and a little gold for whoever comes first. There is one on their half too."],
 	"hands": ["Speak with your hands", "Keys 1 to 4: what do you want, perfect, against bad luck, come here. It changes nothing, and it matters a great deal. Somebody may answer."],
 	"horn": ["Mind the scooters", "That horn means scooters in three seconds, along the dashed lines. They knock everyone aside. Step off, or dash over them."],
@@ -73,7 +73,8 @@ func tick(dt: float) -> void:
 		var d: float = u.pos.distance_to(c.pos)
 		if c.team != u.team and d < 9.0: tell("cafe")
 		if c.team == u.team and c.cups > 0 and d < 18.0 and (u.hp_frac() < 0.7 or u.mana < u.max_mana * 0.35): tell("cup")
-	if w.t > World.TAXI_FIRST and u.pos.distance_to(Vector2(80, 50)) < 9.0: tell("taxi")
+	for x in w.taxis:
+		if w.t > World.TAXI_FIRST and x.rider == null and u.pos.distance_to(x.pos) < 12.0: tell("taxi")
 	for m in w.monsters:
 		if m.alive and (m.key == "siren" or m.key == "mountain"): tell(m.key)
 	if u.gold >= 1100.0 and not w.can_shop(u): tell("gold")

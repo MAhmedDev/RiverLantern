@@ -46,7 +46,7 @@ func _initialize() -> void:
 							worst = [g.scenery.height_at(q), q]
 				print("taxi %d: highest ground under the boat %.2f at %s (water stands at %.2f)" % [l, worst[0], worst[1], River.WATER_Y])
 			g.zoom = 25.0
-			u.pos = w.map.settle(w.map.taxi_stop(line, 0))
+			u.pos = w.map.settle(w.taxis[line].pos + Vector2(0, 4.0 if line == 0 else -4.0))
 			u.prev = u.pos
 			g.focus = u.pos
 			w.cmd_board(u, line)
@@ -55,7 +55,9 @@ func _initialize() -> void:
 				var until: float = [7.0, 16.0, 27.0][i]
 				Engine.time_scale = 1.0
 				RenderingServer.render_loop_enabled = false
-				while w.taxis[line].s < until and w.taxis[line].end != 1:
+				w.cmd_move(u, w.map.taxi_ways[line].sample_baked(until))
+				var by := w.t + 8.0
+				while w.t < by and (u.boat < 0 or w.taxis[line].pos.distance_to(w.map.taxi_ways[line].sample_baked(until)) > 1.5):
 					g.focus = u.pos
 					await process_frame
 				await _on(0.0, "%s/taxi%d_%d.png" % [o.out, line, i + 1])

@@ -12,6 +12,8 @@ rules that do not change from task to task. **When the user corrects something, 
 
 - Never stop a player at something they cannot see. Pavement is walked on; only houses, gardens, stalls and water block the way.
 
+- Whatever one rides is entered with one right-click and steered with the usual move click, no rules to read first (user, about the boats). Test clicks with a button held for 0.25 s, as a hand does: the old boat dropped every real click.
+
 ## How a piece of work goes
 
 - One small piece to a high standard first (one hero, one oven, one stretch of street). It spreads to the rest when the user says it is good.

@@ -55,6 +55,7 @@ Graphics (Low, High, Ultra) is on the title screen and in the pause menu. High i
   (75 gold each), 52 the mother (health and mana for all), 90 the fear (the other side's kitchen hands do little harm for a minute).
 - **Deliveries.** Every two and a half minutes, from 4:45, a man in a rowing boat on the channel orders a pizza. Pass your own Great Oven while he waits and
   you carry a hot one. The first side to bring it to him gets a tip (110 gold for whoever ran, 30 for the others). Fall on the way and whoever beat you eats it.
+- **Water taxis.** Two yellow boats wait at the middle bridge, one for the northern half of the channel and one for the southern. Right-click one to get in. From then on your usual move clicks steer it: on the water it goes where you click, and a click on land takes you to the best bank, lets you out and walks you on. It is more than twice as fast as walking, slower for a second after you are hit, and a knock throws you into the water. Abilities and blows work on board.
 - **Washing lines.** Stand among the sheets and nobody outside them sees you, unless they come very close.
 - **Parthenope** sings in the harbour from minute 5; winning her over makes your side stronger for good. **The Mountain** wakes at minute 13; beat it and your side hits harder for two and a half minutes.
 - **Tomorrow's paper.** When an oven has gone cold, *The Evening Crust* prints a front page about your match: a headline, a photograph, three short stories and how the evening went.
