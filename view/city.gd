@@ -68,6 +68,7 @@ var trees: Array = []                  # [place, kind]: planted by Scenery
 static var _kept := {}                  # the finished cities, dressed for Christmas or not: they are the same in every match
 static var _early := -1                 # the task that builds one while the title is on the screen
 var town := "naples"
+var park: Array[float] = [0.72, 0.26]    # half the length and width of what stands at the kerb
 var cloths: Array = WASH                # what hangs in the hiding places
 
 static func _name(town_: String) -> String:
@@ -680,6 +681,57 @@ func _street() -> void:
 func _furnish(_p: Vector2, _g: float, _kept: bool, _tall: bool, _t: float, _d: float) -> float:
 	return 0.0
 
+## Two slopes and their gables. half: the walls under them.
+func _gable(c: Vector2, e: Vector2, y: float, up: float, kind: int, col: Color, wide: bool, wall: Color, half: Vector2) -> void:
+	var p := func(x: float, z: float, h: float) -> Vector3: return Vector3(c.x + x, y + h, c.y + z)
+	var rnd := rng.randf()
+	var thick := 0.13 if kind == THATCH else 0.03
+	if wide:
+		var w := Vector2(e.y, up).length()
+		for s: float in [1.0, -1.0]:
+			_quad(p.call(-e.x * s, e.y * s, 0.0), p.call(e.x * s, e.y * s, 0.0), p.call(e.x * s, 0.0, up), p.call(-e.x * s, 0.0, up), col, kind, rnd, e.x * 2.0, w)
+			_quad(p.call(s * half.x, half.y * s, 0.0), p.call(s * half.x, -half.y * s, 0.0), p.call(s * half.x, 0.0, up * 0.92), p.call(s * half.x, 0.0, up * 0.92), wall, PLAIN)
+		_quad(p.call(-e.x, e.y, -thick), p.call(e.x, e.y, -thick), p.call(e.x, e.y, 0.0), p.call(-e.x, e.y, 0.0), col.darkened(0.35), kind, rnd, e.x * 2.0, thick)
+		for s: float in [1.0, -1.0]:
+			for t: float in [1.0, -1.0]:
+				_quad(p.call(e.x * s, e.y * s * t, -thick), p.call(e.x * s, 0.0, up - thick), p.call(e.x * s, 0.0, up), p.call(e.x * s, e.y * s * t, 0.0), col.darkened(0.30), kind, rnd, w, thick)
+		_cap(p.call(-e.x, 0.0, up), p.call(e.x, 0.0, up), kind, col)
+	else:
+		var w := Vector2(e.x, up).length()
+		for s: float in [1.0, -1.0]:
+			_quad(p.call(e.x * s, e.y * s, 0.0), p.call(e.x * s, -e.y * s, 0.0), p.call(0.0, -e.y * s, up), p.call(0.0, e.y * s, up), col, kind, rnd, e.y * 2.0, w)
+			_quad(p.call(e.x * s, e.y, -thick), p.call(0.0, e.y, up - thick), p.call(0.0, e.y, up), p.call(e.x * s, e.y, 0.0), col.darkened(0.30), kind, rnd, w, thick)
+		_quad(p.call(-half.x, half.y, 0.0), p.call(half.x, half.y, 0.0), p.call(0.0, half.y, up * 0.92), p.call(0.0, half.y, up * 0.92), wall, PLAIN)
+		_cap(p.call(0.0, -e.y, up), p.call(0.0, e.y, up), kind, col)
+
+func _cap(a: Vector3, b: Vector3, kind: int, col: Color) -> void:
+	if kind == TIN:
+		_bar(a, b, 0.05, col.darkened(0.18), PLAIN)
+		return
+	var many := maxi(3, int(a.distance_to(b) / 0.42))
+	for i in many:                                # bundles of palm leaf folded over the ridge
+		var p := a.lerp(b, (i + 0.5) / many) + Vector3(0, 0.018 * (i % 2), 0)
+		var along := (b - a).normalized() * 0.23
+		var side := along.cross(Vector3.UP).normalized() * 0.26
+		var tone := col.lightened(0.10 if i % 2 else 0.02)
+		for s: float in [1.0, -1.0]:
+			_quad(p - along * s + side * s - Vector3(0, 0.15, 0), p + along * s + side * s - Vector3(0, 0.15, 0), p + along * s + Vector3(0, 0.055, 0), p - along * s + Vector3(0, 0.055, 0), tone, THATCH, 0.3, 0.46, 0.3)
+
+## How high something may be here without hiding the street behind it.
+func _cap_at(p: Vector2) -> float:
+	return cap[floori(p.y + M) * gw + floori(p.x + M)]
+
+## Green bananas by the stem, leaning on each other, as they come off the boat.
+func _bananas(p: Vector2, g: float) -> void:
+	for k in 4:
+		var a := k * 1.57 + p.x
+		var foot := p + Vector2.from_angle(a) * 0.20
+		var col: Color = [Color(0.42, 0.56, 0.14), Color(0.56, 0.62, 0.16), Color(0.86, 0.70, 0.14)][k % 3]
+		_bar(Vector3(foot.x, g, foot.y), Vector3(p.x, g + 0.62, p.y), 0.022, Color(0.40, 0.44, 0.18))
+		for row in 5:
+			var q := Vector3(foot.x, g + 0.08, foot.y).lerp(Vector3(p.x, g + 0.62, p.y), row / 5.0)
+			_turned(Vector2(q.x, q.z), q.y, [[0.0, 0.05], [0.05, 0.125 - row * 0.012], [0.10, 0.045]], 7, col.darkened(0.06 * (row % 2)))
+
 func in_den(p: Vector2) -> bool:
 	if scn.map.coat_spots.any(func(c: Vector2) -> bool: return minf(p.distance_to(c), p.distance_to(GameMap.mirror(c))) < 3.4):      # nor where the man with the coat turns up
 		return true
@@ -720,21 +772,23 @@ func _park() -> void:
 			continue
 		out = out.normalized()
 		var way := out.orthogonal() * (1.0 if _luck(p, 2.0) < 0.5 else -1.0)
-		var at := p + out * (0.80 - scn.dist_at(p))
+		var at := p + out * (0.54 + park[1] - scn.dist_at(p))
 		for n in 1 + int(_luck(p, 3.0) * (2.6 if town == "naples" else 1.6)):         # where one stands, another follows
-			var q := at + way * (n * 1.62)
+			var q := at + way * (n * (park[0] * 2.0 + 0.18))
 			var turn := way.rotated((_luck(q, 4.0) - 0.5) * 0.30)
 			if not _fits(q, turn):
 				break
 			parked.append([q, -turn.angle(), int(_luck(q, 5.0) * 3.0)])
 			busy.append(Vector3(q.x, q.y, 0.55))
+			if park[0] > 0.8:
+				busy.append_array([Vector3(q.x + way.x * 0.6, q.y + way.y * 0.6, 0.5), Vector3(q.x - way.x * 0.6, q.y - way.y * 0.6, 0.5)])
 
 func _luck(p: Vector2, n: float) -> float:
 	return fposmod(sin(p.x * 12.9898 + p.y * 78.233 + n * 37.719) * 43758.5453, 1.0)
 
 func _fits(q: Vector2, way: Vector2) -> bool:
-	for along: float in [-0.72, 0.0, 0.72]:
-		for side: float in [-0.26, 0.26]:
+	for along: float in [-park[0], 0.0, park[0]]:
+		for side: float in [-park[1], park[1]]:
 			var c := q + way * along + way.orthogonal() * side
 			var d := scn.dist_at(c)
 			var x := floori(c.x + M)
@@ -745,7 +799,7 @@ func _fits(q: Vector2, way: Vector2) -> bool:
 				return false
 	for b in busy:
 		var rel := Vector2(b.x, b.y) - q
-		if (rel - way * clampf(rel.dot(way), -0.72, 0.72)).length() < b.z + 0.30:
+		if (rel - way * clampf(rel.dot(way), -park[0], park[0])).length() < b.z + park[1] + 0.04:
 			return false
 	return true
 

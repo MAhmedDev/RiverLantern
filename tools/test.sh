@@ -17,7 +17,7 @@ timeout 200 $G --headless --path . -s tools/soak.gd -- view=1 seed=2 speed=8 sec
 timeout 200 $G --headless --path . -s tools/look_text.gd > "$out/text.log" 2>&1 &
 for shape in 2100x900 1600x1200; do timeout 200 $G --headless --path . -s tools/look_text.gd -- shape=$shape > "$out/text_$shape.log" 2>&1 & done          # ultrawide and 4:3
 timeout 200 $G --headless --path . -s tools/rules_test.gd > "$out/rules.log" 2>&1 &
-for t in naples iquitos; do timeout 200 $G --headless --path . -s tools/overlap_test.gd -- town=$t > "$out/overlap_$t.log" 2>&1 & done
+for t in naples iquitos kinshasa; do timeout 200 $G --headless --path . -s tools/overlap_test.gd -- town=$t > "$out/overlap_$t.log" 2>&1 & done
 timeout 200 $G --headless --path . -s tools/town_test.gd > "$out/towns.log" 2>&1 &
 for t in iquitos kinshasa; do timeout 200 $G --headless --path . -s tools/soak.gd -- n=1 seed=3 town=$t > "$out/match_$t.log" 2>&1 & done
 timeout 200 $G --headless --path . -s tools/power_table.gd > "$out/power.log" 2>&1 &
@@ -35,7 +35,7 @@ grep -q '^MATCH' "$out/wild.log" || { bad=1; echo "the match with random players
 grep -hE 'SAME|DIFF' "$out/same.log" | tail -1; grep -q 'SAME' "$out/same.log" || bad=1
 for f in "$out"/text.log "$out"/text_2100x900.log "$out"/text_1600x1200.log; do grep -h '^TEXT' "$f"; grep -q '^TEXT good' "$f" || { bad=1; echo "texts overlap or stick out: $f"; }; done
 grep -h '^FAIL' "$out/rules.log" && bad=1; echo "rules: $(grep -c '^PASS' "$out/rules.log") pass"; [ "$(grep -c '^PASS' "$out/rules.log")" -ge 40 ] || bad=1
-for t in naples iquitos; do grep -hE '^(PASS|FAIL)' "$out/overlap_$t.log" | sed "s/^/$t: /"; grep -q '^PASS' "$out/overlap_$t.log" || bad=1; done
+for t in naples iquitos kinshasa; do grep -hE '^(PASS|FAIL)' "$out/overlap_$t.log" | sed "s/^/$t: /"; grep -q '^PASS' "$out/overlap_$t.log" || bad=1; done
 grep -hE '^(PASS|FAIL|     )' "$out/towns.log"; [ "$(grep -c '^PASS' "$out/towns.log")" = 3 ] || bad=1
 grep -h '^BAD' "$out/power.log" && { bad=1; echo "a price or an upgrade in the shop makes no sense"; }; grep -q 'thermos' "$out/power.log" || bad=1
 if grep -lE 'SCRIPT ERROR|SHADER ERROR|Parse Error' "$out"/*.log; then grep -hE -A4 'SCRIPT ERROR|SHADER ERROR|Parse Error' "$out"/*.log | sort | uniq -c | sort -rn | head -20; bad=1; fi

@@ -27,7 +27,15 @@ const PLACES := {
 		"court": [["boa1", Vector2(72.6, 33), -40.0], ["boa1", Vector2(87.6, 33), -140.0]],
 		"garden": [["boa0", Vector2(72.6, 75), -50.0], ["boa0", Vector2(87.6, 75), -130.0], ["boa1", Vector2(75, 62), -75.0], ["boa1", Vector2(85.2, 62), -105.0]],
 		"moored": [["lancha", Vector2(66, 97.5), -92.0], ["lancha", Vector2(103, 99), -86.0], ["lilies0", Vector2(78, 95), 20.0], ["lilies1", Vector2(86, 96.5), 140.0], ["lilies0", Vector2(52, 96.5), 70.0], ["lilies1", Vector2(117, 95.5), 10.0], ["boat0", Vector2(38, 99.5), -78.0], ["boat1", Vector2(126, 99.2), -100.0]]},
-	"kinshasa": {"homes": [], "court": [], "garden": [], "moored": []},
+	"kinshasa": {
+		"homes": [
+			["tower", Vector2(68, 43.6), -84.0, 3.6], ["shoe", Vector2(92, 43.6), -96.0, 3.4], ["robot", Vector2(63, 48.2), -70.0, 1.6], ["robot", Vector2(97, 48.2), -112.0, 1.6],
+			["station", Vector2(60, 76), -88.0, 4.4], ["watertower", Vector2(71, 64), -80.0, 2.9], ["station", Vector2(100, 76), -92.0, 4.4], ["bandstand", Vector2(89, 64), -100.0, 3.2],
+			["bandstand", Vector2(62, 21), -80.0, 3.4], ["hippo", Vector2(98, 21), -98.0, 2.8], ["shoe", Vector2(44, 21.6), -80.0, 3.2], ["tower", Vector2(116, 21.6), -96.0, 3.6],
+			["hippo", Vector2(76, 19), -84.0, 2.4], ["robot", Vector2(84, 18.6), -96.0, 1.8], ["watertower", Vector2(18, 85), -70.0, 3.4], ["bandstand", Vector2(142, 85), -110.0, 3.6]],
+		"court": [["rocks0", Vector2(70.4, 37.6), 20.0], ["rocks1", Vector2(74.6, 41.0), 130.0], ["rocks0", Vector2(89.6, 26.4), 200.0], ["rocks1", Vector2(73.0, 24.8), 60.0], ["rocks1", Vector2(89.4, 37.6), -60.0]],
+		"garden": [["signal0", Vector2(74.0, 65.2), -84.0], ["signal0", Vector2(86.0, 65.2), -96.0], ["signal1", Vector2(74.2, 79.2), -70.0], ["signal1", Vector2(85.8, 79.2), -110.0]],
+		"moored": [["barge", Vector2(6.5, 25.4), -96.0], ["barge", Vector2(154, 25.4), -84.0], ["hyac0", Vector2(14.5, 27.6), 20.0], ["hyac1", Vector2(12.5, 23.8), 140.0], ["hyac1", Vector2(146, 27.4), 70.0], ["hyac0", Vector2(148, 23.6), 10.0]]},
 }
 const SOURCE := Vector2(80, 5.4)       # Naples: the aqueduct the channel falls from
 

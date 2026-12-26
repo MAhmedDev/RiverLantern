@@ -29,7 +29,7 @@ func _process(dt: float) -> void:
 	if not struck and t >= midnight:
 		struck = true
 		wait = 0.0
-		game.hud.announce("Midnight! Auguri!", Color(1.0, 0.84, 0.45), 4.0)
+		game.hud.announce(TownWords.say(game.world.map.town, "midnight"), Color(1.0, 0.84, 0.45), 4.0)
 	wait -= dt
 	if wait > 0.0:
 		return

@@ -154,7 +154,7 @@ func _ready() -> void:
 		botti.game = self
 		add_child(botti)
 	elif City.natale() and world.t < 1.0:
-		hud.announce("Buon Natale! The whole city has dressed up for it", Color(1.0, 0.84, 0.45), 4.0)
+		hud.announce(TownWords.say(world.map.town, "natale"), Color(1.0, 0.84, 0.45), 4.0)
 	sfx.begin(self)
 	if Scenery.plain and DisplayServer.get_name() != "headless":
 		add_child(Tour.new(self))

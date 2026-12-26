@@ -77,6 +77,14 @@ void fragment() {
 	ca = mix(vec3(0.225, 0.128, 0.070), vec3(0.150, 0.098, 0.062), smoothstep(0.38, 0.66, mid.g * 0.6 + fine.r * 0.4)) * (0.74 + 0.34 * fine.g + 0.22 * grit.r); cn = vec3(0.5 + (fine.r - 0.5) * 0.35, 0.5 + (fine.b - 0.5) * 0.35, 1.0); co = vec3(1.0, 0.86 - 0.25 * smoothstep(0.55, 0.7, mid.b), 0.55);
 	float weeds = smoothstep(0.50, 0.66, fine.b * 0.55 + grit.g * 0.25 + mid.r * 0.30); ca = mix(ca, vec3(0.070, 0.110, 0.030) * (0.6 + 0.9 * grit.g), weeds * 0.75);
 #endif
+#ifdef TOWN_KINSHASA
+	// Laterite: red earth swept every morning, with the marks of the broom still in it
+	vec3 fine = texture(noise_tex, p / 3.1).rgb; vec3 grit = texture(noise_tex, p / 0.83).rgb;
+	ca = mix(vec3(0.250, 0.128, 0.068), vec3(0.176, 0.100, 0.060), smoothstep(0.36, 0.66, mid.g * 0.6 + fine.r * 0.4)) * (0.76 + 0.32 * fine.g + 0.18 * grit.r);
+	float br = length(fract(p / 3.4 + mid.rg * 0.5) - vec2(0.5, 1.1)); float px_ = fwidth(br * 30.0); ca *= 1.0 - 0.13 * smoothstep(0.35, 0.9, sin(br * 30.0 * 6.2832 * 0.5)) * smoothstep(1.2, 0.3, px_) * smoothstep(0.42, 0.56, fine.b);
+	cn = vec3(0.5 + (fine.r - 0.5) * 0.30, 0.5 + (fine.b - 0.5) * 0.30, 1.0); co = vec3(1.0, 0.92, 0.55);
+	ca = mix(ca, vec3(0.105, 0.108, 0.036) * (0.6 + 0.9 * grit.g), smoothstep(0.56, 0.70, fine.b * 0.55 + grit.g * 0.25 + mid.r * 0.30) * 0.55);
+#endif
 
 	// Where people walk, the litter is trodden flat: quieter colour, so characters stand out from the ground
 	float trod = clamp(m.r * 1.6 - 0.3, 0.0, 1.0);
@@ -107,6 +115,23 @@ void fragment() {
 			vec3 grain = texture(noise_tex, vec2(t * 0.16 + h_ * 3.0, k_ * 0.55)).rgb; ra = mix(vec3(0.245, 0.170, 0.105), vec3(0.205, 0.178, 0.145), h_) * (0.66 + 0.42 * mix(0.5, hash(vec2(id, 4.0 + half_)), soft)) * (0.66 + 0.62 * grain.g);
 			float seam_ = smoothstep(0.085, 0.0, min(fract(k_), 1.0 - fract(k_))) * soft + smoothstep(0.03, 0.01, abs(t - cut_)) * soft; ra = mix(ra, vec3(0.030, 0.022, 0.016), clamp(seam_, 0.0, 1.0) * 0.85); float beam = smoothstep(2.98, 3.02, abs(t)); ra = mix(ra, vec3(0.190, 0.125, 0.075) * (0.7 + 0.6 * texture(noise_tex, vec2(t, s * 0.12)).g), beam);
 			float nail = smoothstep(0.055, 0.035, length(vec2(abs(abs(t) - 2.72), (fract(k_) - 0.5) * 0.46))); ra = mix(ra, vec3(0.05), nail * 0.8 * soft); ro = vec3(1.0, 0.78, 0.5); firm = 0.6;
+		}
+#elif defined(TOWN_KINSHASA)
+		vec3 pit_ = texture(noise_tex, vec2(t, s) / 2.7).rgb; road = edge; rn = vec3(0.5, 0.5, 1.0); ro = vec3(1.0, 0.85, 0.5); vec3 dust = vec3(0.215, 0.118, 0.068) * (0.75 + 0.5 * pit_.g);
+		if (zone < 30.0) {         // the Far Bank: six-sided concrete pavers, half of them back under the earth
+			vec2 g_ = vec2(t, s) / 0.50; vec2 r_ = vec2(1.0, 1.7320508); vec2 h_ = r_ * 0.5; vec2 a_ = mod(g_, r_) - h_; vec2 b_ = mod(g_ - h_, r_) - h_; vec2 k_ = dot(a_, a_) < dot(b_, b_) ? a_ : b_; vec2 id = g_ - k_; vec2 ab = abs(k_); float rim_ = max(ab.x, dot(ab, vec2(0.5, 0.8660254))); float px = max(fwidth(g_.x), fwidth(g_.y)); float soft = smoothstep(0.8, 0.2, px);
+			ra = vec3(0.190, 0.160, 0.128) * (0.72 + 0.34 * pit_.g + 0.24 * mix(0.5, hash(floor(id * 4.0 + 0.5)), soft)); ra = mix(ra, vec3(0.070, 0.045, 0.030), smoothstep(0.40, 0.49, rim_) * soft * 0.75); ra = mix(ra, dust, smoothstep(0.44, 0.62, pit_.b * 0.45 + mid.b * 0.55) * 0.88);
+			float curb = smoothstep(2.94, 2.98, abs(t)); ra = mix(ra, vec3(0.215, 0.195, 0.160) * (0.75 + 0.35 * hash(vec2(floor(s / 0.9), 3.0))), curb * 0.8); firm = 0.7;
+		} else if (zone < 71.0) {  // the Boulevard: asphalt mended with asphalt, a worn dashed line, kerbstones painted for a visit years ago
+			float tar = smoothstep(0.52, 0.56, texture(noise_tex, vec2(floor(s / 3.1) * 0.37, floor(t / 1.7) * 0.61 + 0.2)).g); ra = mix(vec3(0.104, 0.103, 0.104), vec3(0.060, 0.062, 0.068), tar * 0.75) * (0.74 + 0.38 * pit_.g + 0.20 * texture(noise_tex, vec2(t, s) / 0.5).r);
+			float crack = smoothstep(0.022, 0.004, abs(pit_.r - 0.5)) * smoothstep(0.45, 0.6, mid.g); ra = mix(ra, vec3(0.030, 0.026, 0.024), crack * 0.6); ra = mix(ra, dust * 0.85, smoothstep(0.54, 0.74, pit_.b * 0.5 + mid.b * 0.5) * 0.45); ra = mix(ra, dust, smoothstep(2.3, 3.2, abs(t) + (pit_.r - 0.5) * 1.6) * 0.55);
+			float worn = smoothstep(0.62, 0.42, texture(noise_tex, vec2(t, s) / 1.3).b); float aa = fwidth(t); float line = smoothstep(0.075 + aa, 0.075 - aa, abs(t)) * smoothstep(0.42, 0.40, abs(fract(s / 2.6) - 0.5)); ra = mix(ra, vec3(0.330, 0.310, 0.260), line * worn * 0.60);
+			float curb = smoothstep(3.02 - aa, 3.02 + aa, abs(t)); vec3 stone_ = mix(vec3(0.300, 0.280, 0.230), vec3(0.330, 0.215, 0.060), step(0.5, fract(s / 2.4))) * (0.62 + 0.5 * pit_.g); ra = mix(ra, stone_, curb * 0.85); firm = 0.7;
+		} else {                   // the Old Railway: sleepers and rails sunk level with the ground, so feet and wheels can use it too
+			ra = mix(vec3(0.150, 0.112, 0.082), dust, 0.45 + 0.4 * smoothstep(0.4, 0.6, mid.b)) * (0.66 + 0.50 * texture(noise_tex, vec2(t, s) / 0.42).r + 0.18 * pit_.g); float aa = fwidth(t);
+			float k_ = s / 0.74; float id = floor(k_); float px = fwidth(k_); float soft = smoothstep(0.7, 0.2, px); float lng = 1.18 + 0.14 * hash(vec2(id, 5.0)); float tie = smoothstep(0.21 + px, 0.21 - px, abs(fract(k_) - 0.5)) * smoothstep(lng + aa, lng - aa, abs(t)); vec3 beam = vec3(0.118, 0.080, 0.054) * (0.66 + 0.6 * mix(0.5, hash(vec2(id, 1.0)), soft)) * (0.7 + 0.6 * texture(noise_tex, vec2(t * 0.3, k_ * 1.5)).g);
+			ra = mix(ra, beam, tie * (1.0 - 0.75 * smoothstep(0.50, 0.66, pit_.b * 0.6 + mid.r * 0.4))); float at = abs(abs(t) - 0.74); ra = mix(ra, vec3(0.050, 0.036, 0.028), smoothstep(0.115 + aa, 0.115 - aa, at) * 0.8); float rail = smoothstep(0.050 + aa, 0.050 - aa, at); ra = mix(ra, vec3(0.270, 0.235, 0.200), rail); ro = mix(ro, vec3(1.0, 0.38, 0.5), rail);
+			float curb = smoothstep(3.02 - aa, 3.02 + aa, abs(t)); ra = mix(ra, vec3(0.170, 0.128, 0.090) * (0.7 + 0.5 * hash(vec2(floor(s / 1.9), 2.0))), curb * 0.8); firm = 0.7;
 		}
 #else
 		if (zone < 37.0) {
@@ -154,18 +179,35 @@ void fragment() {
 		float sun = max(smoothstep(0.05, -0.05, da - 0.42 * (6.6 - kr) / 3.6) * step(3.0, kr), smoothstep(0.24, 0.16, abs(kr - 2.65))); vec3 pv = vec3(0.036, 0.042, 0.054) * (0.62 + 0.5 * st.y) * (0.75 + 0.45 * mid.g); pv = mix(pv, vec3(0.010, 0.011, 0.016), sun * 0.85); pv = mix(pv, vec3(0.008, 0.009, 0.013), smoothstep(2.45, 2.35, kr) * 0.8); pv = mix(vec3(0.014, 0.018, 0.020), pv, st.x);
 		ra = mix(ra, pv * 1.7, kept); road = max(road, kept); glow += vec3(1.0, 0.075, 0.004) * kept * (sun * 2.2 + (1.0 - st.x) * 1.1) * (0.65 + 0.35 * sin(TIME * 0.9 + kr * 1.7 + mid.r * 6.0)) * mix(0.75, 1.2, dusk); rn = mix(rn, vec3(0.5, 0.5, 1.0), kept); ro = mix(ro, vec3(1.0, 0.7, 0.6), kept);
 	}
+#ifdef TOWN_KINSHASA
+	// Where Old Number Seven sleeps: the turntable, which it turns itself
+	vec2 tq = p - vec2(80.0, 72.0); float tr = length(tq);
+	if (tr < 9.5) {
+		float aa = fwidth(tr) + 0.01; vec2 ta = vec2(0.8776, 0.4794); float al = dot(tq, ta); float ac = dot(tq, vec2(-ta.y, ta.x)); vec3 pn = texture(noise_tex, p / 2.3).rgb; vec3 tt = vec3(0.140, 0.098, 0.070) * (0.70 + 0.55 * pn.g) * (0.8 + 0.4 * pn.r);      // cinders
+		tt = mix(tt, vec3(0.190, 0.168, 0.140) * (0.68 + 0.5 * pn.g) * (0.86 + 0.22 * hash(vec2(floor(atan(tq.y, tq.x) / 0.196), 4.0))), smoothstep(5.05 - aa, 5.05, tr) * smoothstep(5.75, 5.75 - aa, tr));      // the stone ring
+		tt = mix(tt, vec3(0.045, 0.036, 0.030), smoothstep(0.10 + aa, 0.10, abs(tr - 5.0)) * 0.8); tt = mix(tt, vec3(0.255, 0.225, 0.190), smoothstep(0.055 + aa, 0.055 - aa * 0.5, abs(tr - 4.45)));      // and the rail it turns on
+		float k_ = al / 0.62; float px = fwidth(k_); float deck = smoothstep(1.42 + aa, 1.42 - aa, abs(ac)) * smoothstep(5.0 + aa, 5.0 - aa, tr); vec3 plank_ = vec3(0.150, 0.100, 0.064) * (0.66 + 0.6 * hash(vec2(floor(k_), 9.0))) * (0.72 + 0.55 * texture(noise_tex, vec2(ac * 0.3, k_ * 1.4)).g); plank_ *= 1.0 - 0.6 * smoothstep(0.08, 0.0, min(fract(k_), 1.0 - fract(k_))) * smoothstep(0.7, 0.2, px); tt = mix(tt, plank_, deck);
+		float rl = smoothstep(0.055 + aa, 0.055 - aa * 0.5, abs(abs(ac) - 0.74)) * smoothstep(7.4, 7.2, tr); tt = mix(tt, vec3(0.045, 0.034, 0.028), smoothstep(0.13 + aa, 0.13 - aa, abs(abs(ac) - 0.74)) * smoothstep(7.4, 7.2, tr) * 0.7); tt = mix(tt, vec3(0.285, 0.250, 0.210), rl);
+		float stay = smoothstep(7.6, 6.2, tr + (mid.r - 0.5) * 2.0); stay = max(stay, rl); stay *= smoothstep(0.30, 0.15, land); ra = mix(ra, tt, stay); road = max(road, stay); rn = mix(rn, vec3(0.5, 0.5, 1.0), stay); ro = mix(ro, vec3(1.0, 0.8, 0.5), stay);
+	}
+#endif
 	// Four quarters: honey litter in the west, plum in the east
 	float east = smoothstep(56.0, 104.0, p.x + (big.g - 0.5) * 26.0); ca *= mix(vec3(0.98, 1.02, 0.97), vec3(1.06, 0.98, 0.93), east);
 	// Nobody walks here: thickets are darker and mossier than the paths, with a shadow along the foot of the bank
 	// Off the streets: a pale kerb, then terracotta laid in herringbone, so you can see where nobody can walk
 	float yard = smoothstep(0.52, 0.60, land) * inside; vec2 hq = p / 0.62; float hb = step(0.5, fract((floor(hq.x) + floor(hq.y)) * 0.5)); vec2 hc = hb > 0.5 ? vec2(hq.x, hq.y * 2.0) : vec2(hq.x * 2.0, hq.y); vec2 hf = abs(fract(hc) - 0.5); float hp = max(fwidth(hc.x), fwidth(hc.y)); float gap = smoothstep(0.44 - hp, 0.49, max(hf.x, hf.y)) * smoothstep(0.8, 0.2, hp);
 	vec3 brick = vec3(0.300, 0.150, 0.085) * (0.72 + 0.50 * hash(floor(hc))) * (0.70 + 0.55 * mid.g); brick = mix(brick, vec3(0.105, 0.080, 0.058), gap * 0.8);
+#ifdef TOWN_KINSHASA
+	brick = mix(vec3(0.128, 0.122, 0.038), vec3(0.088, 0.106, 0.030), fine.g) * (0.55 + 0.85 * grit.g); brick = mix(brick, vec3(0.215, 0.132, 0.076) * (0.8 + 0.3 * grit.r), smoothstep(0.44, 0.60, mid.r * 0.6 + fine.b * 0.4) * 0.8);
+#endif
 #ifdef TOWN_IQUITOS
 	brick = mix(vec3(0.062, 0.098, 0.026), vec3(0.110, 0.140, 0.040), fine.g) * (0.55 + 0.85 * grit.g) ; brick = mix(brick, vec3(0.165, 0.098, 0.056), smoothstep(0.56, 0.68, mid.r * 0.6 + fine.b * 0.4) * 0.7);
 #endif
 	ca = mix(ca, brick, yard); cn = mix(cn, vec3(0.5, 0.5, 1.0), yard * 0.7);
 	float kerb_ = smoothstep(0.30, 0.36, land) * (1.0 - yard) * inside; 
-#ifdef TOWN_IQUITOS
+#ifdef TOWN_KINSHASA
+	vec3 rim = vec3(0.255, 0.225, 0.185) * (0.66 + 0.5 * mid.r) * (0.85 + 0.3 * grit.g);      // the edge of a concrete drain
+#elif defined(TOWN_IQUITOS)
 	vec3 rim = mix(vec3(0.205, 0.145, 0.092), vec3(0.260, 0.190, 0.120), mid.r) * (0.70 + 0.6 * grit.g);      // a bank of trodden earth
 #else
 	vec3 rim = vec3(0.300, 0.275, 0.235) * (0.75 + 0.5 * mid.r);
@@ -192,7 +234,7 @@ void fragment() {
 		vec3 kn = normalize(n0 + vec3(0.0, dx.y, dx.x) * w.x * 0.9 + vec3(dz.x, dz.y, 0.0) * w.z * 0.9);
 		ka *= mix(vec3(1.18, 1.0, 0.84), vec3(0.78, 0.92, 0.88), south);
 #if defined(TOWN_IQUITOS) || defined(TOWN_KINSHASA)
-		ka = mix(ka, vec3(0.165, 0.092, 0.050) * (0.5 + 1.6 * dot(ka, vec3(0.333))), 0.80);
+		ka = mix(ka, vec3(0.175, 0.092, 0.050) * (0.5 + 1.6 * dot(ka, vec3(0.333))), 0.80);
 #endif
 		a = mix(a, ka, cliff); o = mix(o, ko, cliff); n = normalize(mix(n, kn, cliff));
 	}

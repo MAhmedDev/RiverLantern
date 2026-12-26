@@ -74,7 +74,19 @@ void fragment() {
 		vec2 g = u / 0.34; vec2 q = abs(fract(g) - 0.5); float px = max(fwidth(g.x), fwidth(g.y)); float joint = smoothstep(0.5 - 0.05 - px, 0.5, max(q.x, q.y)) * smoothstep(0.7, 0.2, px); c *= (0.80 + 0.26 * hash(floor(g) + f.y)) * (0.68 + 0.55 * nz.r); c = mix(c, c * 0.55, joint); vec2 edge = min(u, vec2(f.z, f.w) - u); ao = 0.55 + 0.45 * smoothstep(0.0, 0.7, min(edge.x, edge.y));
 	} else if (kind == 3) { c *= 0.84 + 0.28 * fine.r;
 	} else if (kind == 4 || kind == 9) {   // washing: hems, stripes on some, light coming through
+#ifdef TOWN_KINSHASA
+		// Printed cotton: every length its own pattern, in the cloth's colour, a second one and cream
+		float wax = floor(fract(f.y * 7.0) * 5.0); vec3 other = vec3(1.0) - paint; other = mix(vec3(0.030, 0.040, 0.075), clamp(paint.brg * 1.1, 0.0, 1.0), step(0.5, fract(f.y * 31.0))); vec3 cream = vec3(0.86, 0.78, 0.60); float px_ = max(fwidth(u.x), fwidth(u.y)) * 3.4; float near_ = smoothstep(0.9, 0.3, px_);
+		vec2 w = u * 3.4; w.x += 0.5 * mod(floor(w.y), 2.0); vec2 o = fract(w) - 0.5; float l = length(o); float an = atan(o.y, o.x); vec3 pat = c;
+		if (wax < 1.0) { pat = mix(c, other, step(0.5, fract(l * 5.0)) * step(l, 0.48)); pat = mix(pat, cream, step(l, 0.10)); }
+		else if (wax < 2.0) { pat = mix(c, other, step(l, 0.26 + 0.16 * cos(an * 5.0))); pat = mix(pat, cream, step(abs(l - 0.12), 0.045)); }
+		else if (wax < 3.0) { float z = abs(fract(u.x * 3.0) - 0.5) * 0.5 + u.y * 2.4; pat = mix(c, other, step(0.55, fract(z * 1.5))); pat = mix(pat, cream, step(0.86, fract(z * 1.5))); }
+		else if (wax < 4.0) { vec2 h = u * vec2(2.2, 1.7); h.y += 0.5 * mod(floor(h.x), 2.0); vec2 q_ = fract(h) - 0.5; float leaf_ = abs(q_.x) - 0.42 * cos(clamp(q_.y * 3.1416, -1.57, 1.57)) * 0.8; pat = mix(c, other, step(leaf_, 0.0) * step(0.22, abs(fract(q_.y * 7.0 + abs(q_.x) * 5.0) - 0.5) * 2.0)); pat = mix(pat, cream, step(abs(q_.x), 0.030)); }
+		else { pat = mix(c, cream, step(0.72, fract(u.y * 4.0)) * 0.9); pat = mix(pat, other, step(0.86, fract(u.y * 4.0))); }
+		c = mix(mix(c, other, 0.34), pat, near_);
+#else
 		float st = fract(f.y * 7.0); if (st < 0.30) { float s = step(0.5, fract(u.x * (3.0 + st * 14.0))); c = mix(c, vec3(0.95, 0.93, 0.88), s * 0.75); } else if (st < 0.42) { vec2 d = fract(u * 6.0) - 0.5; c = mix(c, vec3(0.86, 0.24, 0.22), smoothstep(0.22, 0.18, length(d)) * 0.8); }
+#endif
 		c *= 0.86 + 0.20 * sin(u.x * 24.0 + f.y * 20.0 + u.y * 2.0) * (1.0 - u.y / max(f.w, 0.1)) + 0.06; BACKLIGHT = c * 0.40; rough = 0.95;
 		if (kind == 9) { float gr = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))); if (near * 0.72 > gr) { discard; } }
 	} else if (kind == 5) {   // glazed tiles on a dome, in a pattern of two colours
@@ -117,6 +129,45 @@ void fragment() {
 				else { float slat = 0.6 + 0.5 * step(0.35, abs(fract(q.y * 15.0) - 0.5) * 2.0); float open = step(0.45, id); c = mix(wood * slat * 1.4, vec3(0.05, 0.05, 0.05), open * step(abs(q.x), 0.12)); e = vec3(1.0, 0.62, 0.28) * open * step(abs(q.x), 0.12) * mix(0.10, 1.6, dusk) * step(0.3, hash(vec2(id, 4.0))); } rough = 0.8; }
 		}
 		c = mix(c, stone * 0.95, smoothstep(0.05, 0.03, abs(q.y - 1.22)) * step(0.0, u.y - 0.5)); ao = 0.74 + 0.26 * smoothstep(0.0, 1.0, u.y);
+	}
+#endif
+#ifdef TOWN_KINSHASA
+	else if (kind == 16) {        // painted plaster, a second colour up to the knee, red dust thrown up by the rain
+		float bays = max(1.0, floor(f.z / 1.10)); float bay = f.z / bays; float b = floor(u.x / bay); vec2 q = vec2((u.x / bay - b - 0.5) * bay, u.y); float id = hash(vec2(b + f.y * 17.0, f.y * 31.0)); float who = hash(vec2(f.y, 4.0));
+		c *= 0.82 + 0.32 * nz.r; c = mix(c, c * 1.15 + 0.03, smoothstep(0.55, 0.75, fine.g) * 0.4); vec3 dado = who < 0.30 ? vec3(0.030, 0.135, 0.300) : (who < 0.55 ? vec3(0.300, 0.060, 0.035) : (who < 0.78 ? vec3(0.045, 0.190, 0.130) : vec3(0.150, 0.105, 0.070)));
+		c = mix(c, dado * (0.75 + 0.45 * fine.r), smoothstep(0.42, 0.41, u.y)); c = mix(c, vec3(0.80, 0.74, 0.60), smoothstep(0.018, 0.012, abs(q.y - 0.44)) * 0.8); c = mix(c, vec3(0.260, 0.120, 0.060), smoothstep(0.42 * (0.4 + nz.b), 0.0, u.y) * 0.65);
+		if (f.w > 0.9) {
+			bool door = id < 0.46; float hw = door ? 0.21 : 0.24; float lo = door ? 0.0 : 0.46; float hi = door ? 0.94 : 0.90; vec3 iron = hash(vec2(id, 2.0)) < 0.5 ? vec3(0.040, 0.200, 0.290) : vec3(0.330, 0.085, 0.045); float trim = step(abs(q.x), hw + 0.05) * step(lo - 0.05, q.y) * step(q.y, hi + 0.05); float hole = step(abs(q.x), hw) * step(lo, q.y) * step(q.y, hi);
+			c = mix(c, vec3(0.78, 0.72, 0.58) * (0.85 + 0.3 * fine.r), trim);
+			if (hole > 0.5) {
+				float open = step(0.52, hash(vec2(id, 3.0))); vec3 room = vec3(0.040, 0.030, 0.026); float lit = step(hash(vec2(id, 5.0)), mix(0.10, 0.75, dusk));
+				if (door) { float panel = step(abs(abs(q.x) - hw * 0.5), hw * 0.34) * step(0.10, fract(q.y / 0.47)) * step(fract(q.y / 0.47), 0.90); c = mix(iron * (1.15 - 0.30 * panel), room, open * step(-hw * 0.55, q.x)); e = vec3(1.0, 0.62, 0.28) * open * step(-hw * 0.55, q.x) * lit * mix(0.25, 1.5, dusk); }
+				else { vec2 g = vec2(q.x + 0.5, q.y) / 0.115; vec2 t = abs(fract(g) - 0.5); float bars = who < 0.5 ? step(0.38, max(t.x, t.y)) : step(abs(t.x - t.y), 0.10); c = mix(room, vec3(0.70, 0.66, 0.55), bars); e = vec3(1.0, 0.62, 0.28) * (1.0 - bars) * lit * mix(0.30, 1.8, dusk) * (0.6 + 0.6 * fine.r); }
+			} else if (trim < 0.5 && bay > 0.95 && hash(vec2(id, 9.0)) < 0.45) {      // what they sell, painted beside the door: fish, a comb, a bottle, a slice
+				vec2 o = vec2(abs(q.x) - (hw + 0.05 + (bay * 0.5 - hw - 0.05) * 0.5), q.y - 0.68) / 0.13; float w_ = floor(hash(vec2(id, 10.0)) * 4.0); float m = 0.0; vec3 ink = vec3(0.060, 0.160, 0.260);
+				if (w_ < 1.0) { m = max(step(length(o * vec2(1.0, 1.8)), 0.75), step(abs(o.y), (o.x - 0.55) * 1.2) * step(o.x, 1.1)); } else if (w_ < 2.0) { m = step(max(abs(o.x), abs(o.y - 0.45)), 0.75) * step(-0.30, o.y - 0.45 + 0.2) + step(abs(fract(o.x * 3.0) - 0.5), 0.25) * step(abs(o.x), 0.75) * step(abs(o.y + 0.2), 0.55); ink = vec3(0.080, 0.050, 0.040); } else if (w_ < 3.0) { m = step(abs(o.x), o.y < 0.3 ? 0.36 : 0.15) * step(abs(o.y), 1.0); ink = vec3(0.060, 0.240, 0.100); } else { m = step(abs(o.x), (0.9 - o.y) * 0.42) * step(-0.7, o.y) * step(o.y, 0.9); ink = o.y < -0.45 ? vec3(0.40, 0.20, 0.06) : vec3(0.52, 0.12, 0.05); }
+				c = mix(c, ink, clamp(m, 0.0, 1.0) * 0.85);
+			}
+		}
+		ao = 0.74 + 0.26 * smoothstep(0.0, 0.9, u.y); rough = 0.90;
+	} else if (kind == 15) {      // concrete from the sixties: screens against the sun in every storey, shops below
+		float bays = max(1.0, floor(f.z / 1.15)); float bay = f.z / bays; float b = floor(u.x / bay); float lv = floor(u.y / 1.3); vec2 q = vec2((u.x / bay - b - 0.5) * bay, u.y - lv * 1.3); float id = hash(vec2(b + f.y * 17.0, lv + f.y * 31.0)); float sty = floor(hash(vec2(f.y, 8.0)) * 3.0);
+		vec3 wall = c * (0.80 + 0.34 * nz.r); wall *= 1.0 - 0.32 * smoothstep(0.50, 0.72, texture(noise_tex, vec2(u.x * 0.9 + f.y * 3.0, u.y * 0.10)).g) * step(0.3, u.y); c = wall; float grey = step(abs(q.y - 1.24), 0.055); c = mix(c, vec3(0.44, 0.41, 0.35) * (0.8 + 0.4 * fine.r), grey);
+		float lit = step(hash(vec2(id, 5.0)), mix(0.10, 0.72, dusk)); vec3 lamp = vec3(1.0, 0.62, 0.28);
+		if (f.w > 0.9 && f.z > 0.9) {
+			if (lv < 0.5) {
+				float hw = min(0.42, bay * 0.39); float hole = step(abs(q.x), hw) * step(q.y, 0.88); c = mix(c, vec3(0.260, 0.120, 0.060), smoothstep(0.30, 0.0, u.y) * 0.5);
+				if (hole > 0.5) { float open = step(0.45, id); float row = q.y * 5.0; vec2 cell = vec2(floor(q.x * 15.0), floor(row)); vec3 g = 0.5 + 0.5 * cos(6.2832 * (hash(cell + id * 9.0) + vec3(0.0, 0.36, 0.70))); float item = step(abs(fract(q.x * 15.0) - 0.5), 0.38) * step(fract(row), 0.70); vec3 shut = (id < 0.2 ? vec3(0.05, 0.18, 0.28) : vec3(0.07, 0.20, 0.12)) * (0.75 + 0.45 * step(0.5, fract(q.y * 14.0)));
+					c = mix(shut, mix(vec3(0.050, 0.035, 0.028), g * vec3(0.36, 0.28, 0.18), item), open); e = lamp * open * (0.10 + 0.5 * q.y) * mix(0.5, 1.5, dusk) * mix(vec3(1.0), 0.25 + g, item); if (q.y < 0.28 && open > 0.5) { c = vec3(0.24, 0.13, 0.07); e = vec3(0.0); } }
+			} else if (sty < 0.5) {   // boxes of concrete, one for each pane
+				vec2 g = vec2(q.x / 0.24 + 0.5, (q.y - 0.12) / 0.265); vec2 t = fract(g); float in_ = step(abs(q.x), bay * 0.5 - 0.07) * step(0.12, q.y) * step(q.y, 1.18); float rib = 1.0 - step(0.13, t.x) * step(t.x, 0.87) * step(0.13, t.y) * step(t.y, 0.87); vec3 deep_ = mix(vec3(0.050, 0.062, 0.066), paint * 0.42, step(0.62, t.y)); c = mix(c, mix(deep_, vec3(0.62, 0.58, 0.48) * (0.85 + 0.3 * fine.r), rib), in_); e = lamp * in_ * (1.0 - rib) * lit * mix(0.20, 1.5, dusk);
+			} else if (sty < 1.5) {   // upright fins, glass slats between them
+				float in_ = step(abs(q.x), bay * 0.5 - 0.06) * step(0.32, q.y) * step(q.y, 1.12); float fin = step(0.32, abs(fract(q.x / 0.20) - 0.5) * 2.0 - 0.36); float slat = 0.7 + 0.5 * step(0.4, fract(q.y / 0.075)); vec3 glass = vec3(0.100, 0.135, 0.130) * slat; c = mix(c, mix(glass, vec3(0.62, 0.58, 0.48), fin), in_); e = lamp * in_ * (1.0 - fin) * lit * mix(0.22, 1.5, dusk) * slat;
+			} else {                  // a loggia: a parapet in another colour, the door behind it, and shade
+				float in_ = step(abs(q.x), bay * 0.5 - 0.07) * step(0.06, q.y) * step(q.y, 1.14); float low = step(q.y, 0.42); vec3 pa = hash(vec2(f.y, 6.0)) < 0.5 ? vec3(0.42, 0.20, 0.06) : vec3(0.06, 0.24, 0.28); vec2 h = fract(vec2(q.x, q.y) / 0.14) - 0.5; float holes = step(length(h), 0.30); vec3 back = mix(paint * 0.36, vec3(0.045, 0.040, 0.036), step(abs(q.x + 0.12), 0.15) * step(q.y, 0.98)); c = mix(c, mix(back, mix(pa, vec3(0.05), holes * 0.8), low), in_); e = lamp * in_ * (1.0 - low) * lit * step(abs(q.x + 0.12), 0.15) * step(q.y, 0.98) * mix(0.22, 1.6, dusk);
+			}
+		}
+		ao = 0.72 + 0.28 * smoothstep(0.0, 1.0, u.y); rough = 0.90;
 	}
 #endif
 	if (kind == 3 || kind == 4 || kind == 9) { c = deep(c); }

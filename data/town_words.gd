@@ -3,6 +3,7 @@ class_name TownWords
 ## Keys that never change (gatto, siren, ...) are what the rules know them by; model is the sculpture that stands there.
 const OF := {
 	"naples": {
+		"natale": "Buon Natale! The whole city has dressed up for it", "midnight": "Midnight! Auguri!",
 		"tagline": "Two pizzerias. One Naples. Put out their oven before they put out yours.",
 		"model": {}, "sign": [0, 1, 2],
 		"siren": "Parthenope", "mountain": "The Mountain",
@@ -21,6 +22,7 @@ const OF := {
 		"news_mountain": ["Mountain sent home", "%s asked it to leave. It left, but the plates went on shaking for a while.", "%s climbed all over it until it lay down again. It may be back."],
 		"news_siren": ["Song in the harbour", "%s sang for %s %s. Fishermen report very calm fish.", "%s sang for %s %s. Windows were opened, for once without shouting."]},
 	"iquitos": {
+		"natale": "¡Feliz Navidad! The whole river has dressed up for it", "midnight": "Midnight! ¡Feliz año!",
 		"tagline": "Two pizzerias on tour. No road leads here, so nobody can leave either.",
 		"model": {"gatto": "tigrillo", "gabbiano": "lobo", "granchio": "motelo", "siren": "yacumama", "mountain": "isla"}, "sign": [0, 1, 3],
 		"siren": "Yacumama", "mountain": "Grandfather Island",
@@ -39,6 +41,7 @@ const OF := {
 		"news_mountain": ["Island back in its place", "%s asked it to lie down. The family on top slept through all of it.", "%s sent it back to being an island. The postman has been told."],
 		"news_siren": ["Seen in the lagoon", "%s took the side of %s %s. Fishermen report very polite fish.", "%s rose for %s %s. Those who waved say she nodded."]},
 	"kinshasa": {
+		"natale": "Joyeux Noël! Both banks have dressed up for it", "midnight": "Midnight! Bonne année!",
 		"tagline": "Two pizzerias on tour. One river, one boulevard, and music until the ovens go out.",
 		"model": {"gatto": "goat", "gabbiano": "shoebill", "granchio": "pangolin", "siren": "mokele", "mountain": "engine"}, "sign": [4, 1, 5],
 		"siren": "Mokele", "mountain": "Old Number Seven",

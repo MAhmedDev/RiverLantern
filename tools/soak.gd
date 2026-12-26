@@ -146,7 +146,8 @@ func check(w: World, s: int) -> void:
 				if w.tick % 30 == 0 and u.target.hp <= 0.0 and u.windup_target == null and u.target.respawn_at > 0.0 and w.t > u.target.respawn_at - 1.0:
 					note("aims at the dead", who)
 	for h in w.heroes:
-		if h.alive and w.t >= w.mountain_until[h.team] and w.tick % 90 == h.id % 90:
+		var eaten: float = w.t - w.kitchens[h.team].until      # a team pizza is cleared away on every third step, so it may last two longer
+		if h.alive and w.t >= w.mountain_until[h.team] and w.tick % 90 == h.id % 90 and (eaten < 0.0 or eaten > World.DT * 3.0):
 			var had := h.ad
 			var hp := h.hp
 			var mana := h.mana

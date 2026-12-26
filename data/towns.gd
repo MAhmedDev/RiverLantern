@@ -126,7 +126,7 @@ const DB := {
 			[Vector2(131.2, 29.4), Vector2(126, 30.6), Vector2(118, 32), Vector2(108, 32.6), Vector2(100, 32.8), Vector2(93.5, 31.4), Vector2(91, 29.4)]],
 		"stops": [[Vector2(-1, 0), Vector2(0, -1.4)], [Vector2(1, 0), Vector2(0, -1.4)]], "stop_names": [["bridge", "far bank"], ["bridge", "far bank"]],
 		"lotto": [Vector2(80, 10.5), Vector2(80, 55), Vector2(80, 87)],
-		"baskets": [],
+		"baskets": [[Vector2(73.5, 48.7), Vector2(87, 48.7)], [Vector2(64, 3.75), Vector2(97, 3.73)], [Vector2(51, 63.7), Vector2(107, 63.7)], [Vector2(54.5, 80.7), Vector2(105.5, 80.8)], [Vector2(58.5, 26.7), Vector2(98.5, 26.7)]],
 		"coats": [Vector2(41, 43.5), Vector2(53, 67.5), Vector2(37, 23), Vector2(56, 70)],
 		"orders": [Vector2(80, 28), Vector2(80, 38.5)]},
 }

@@ -755,8 +755,9 @@ def parked(paint): s, o = scooter(paint=paint, lit=False); return s, dict(voxel=
 ALL.update({"kid_" + w: (lambda w=w: kid(w), None) for w in "ab"})
 ALL.update({"parked" + k: (lambda p=p: parked(p), None) for k, p in PAINTS.items()})
 ALL.update(scooter_r=(lambda: scooter(paint=PAINTS["_r"]), None), scooter_y=(lambda: scooter(paint=PAINTS["_y"]), None))
-import creatures_iquitos
+import creatures_iquitos, creatures_kinshasa
 ALL.update(creatures_iquitos.use(sys.modules[__name__]))
+ALL.update(creatures_kinshasa.use(sys.modules[__name__]))
 def job(k):
     f, t = ALL[k]; s, o = f() if t is None else f(t); o["voxel"] *= float(os.environ.get("COARSE", "1")); return k, s.build(f"{OUT}/{k}.bin", hi=False, **o)
 if __name__ == "__main__":

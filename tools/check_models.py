@@ -15,9 +15,9 @@ EXPECTED = {
     "heroes": {h + x for h in "gennaro concetta nunzia ciuccio fiammetta pasquale carmela gaetano rosaria pulcinella totonno munaciello assunta mimi sasa".split() for x in ("", "_hi")},
     "creatures": {c + t for c in "melee ranged siege tower core".split() for t in TEAMS}
         | {c + t + x for c in ("melee", "ranged") for t in TEAMS for x in "bc"}
-        | {n + x for n in ("mototaxi", "motopark") for x in ("", "_r", "_y")} | set("tigrillo lobo motelo yacumama isla aboard_bananas aboard_abuela aboard_school".split())
+        | {n + x for n in ("mototaxi", "motopark", "minibus", "buspark") for x in ("", "_r", "_y")} | set("goat shoebill pangolin mokele engine busload_market busload_band busload_mattress tigrillo lobo motelo yacumama isla aboard_bananas aboard_abuela aboard_school".split())
         | set("gatto gabbiano granchio siren mountain post lotto sweeper signora panaro player musician zampognaro supporter strillone baker0 baker1 taxi tourist chandelier drum hoof kid_a kid_b parked parked_r parked_y scooter scooter_r scooter_y riders_couple riders_boxes riders_family riders_nonna p_cheese p_ball p_tomato p_calzone p_cutter p_rocket p_shard p_writ p_keys p_card p_note p_lemon p_mozzarella p_anchovies p_clams coatman brick p_box customer piano horn haunt pot".split()),
-    "landmarks": {n + t for n in ("boa", "lilies") for t in TEAMS} | set("ironhouse lupuna lancha maloca juane paiche lookout".split()) | {n + t for n in ("gate", "wall", "boat", "quay", "ruin") for t in TEAMS} | {"lava0", "lava1", "lava2"}
+    "landmarks": {n + t for n in ("boa", "lilies", "hyac", "rocks", "signal") for t in TEAMS} | set("tower robot shoe station bandstand hippo watertower barge ironhouse lupuna lancha maloca juane paiche lookout".split()) | {n + t for n in ("gate", "wall", "boat", "quay", "ruin") for t in TEAMS} | {"lava0", "lava1", "lava2"}
         | set("funicular friggitoria majolica limonata castle campanile lighthouse cornicello presepe albero source kerb".split()),
 }
 

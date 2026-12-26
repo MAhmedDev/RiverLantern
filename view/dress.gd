@@ -30,7 +30,10 @@ static func shader(file: String, town: String) -> Shader:
 	return _shaders[key]
 
 static func city(town: String) -> City:
-	return CityIquitos.new() if town == "iquitos" else City.new()
+	match town:
+		"iquitos": return CityIquitos.new()
+		"kinshasa": return CityKinshasa.new()
+	return City.new()
 
 ## The trees that grow there: name -> [the tree, its shadow, its colour]. bark, leaf and the leaf for shadows come from Scenery.
 static func plants(town: String, bark: Material, leaf: Material, shade: Material) -> Dictionary:
@@ -47,10 +50,11 @@ static func plants(town: String, bark: Material, leaf: Material, shade: Material
 		return out
 	out["palm"] = [Plants.palm(5, 4.3, 1.75, bark, leaf), Plants.palm(5, 4.3, 1.75, bark, shade, true), Color(0.11, 0.30, 0.045)]
 	out["banana"] = [Plants.banana(7, 1.7, bark, leaf), Plants.banana(7, 1.7, bark, shade), Color(0.17, 0.41, 0.050)]
+	out["flame"] = [Scenery.umbrella_mesh(6, 3.5, 1.75, bark, leaf), Scenery.umbrella_mesh(6, 3.5, 1.75, bark, shade), Color(0.74, 0.17, 0.035)]
 	out["crown"] = [Plants.crown(11, 3.1, bark, leaf), Plants.crown(11, 3.1, bark, shade, true), Color(0.15, 0.33, 0.09)]
 	out["mango"] = [Scenery.tree_mesh(9, 3.7, 1.75, bark, leaf), Scenery.tree_mesh(9, 3.7, 1.75, bark, shade, true), Color(0.17, 0.36, 0.11)]
 	return out
 
 ## Colours laid over the sun and over the light from the sky.
 static func light(town: String) -> Array:
-	return {"naples": [Color.WHITE, Color.WHITE], "iquitos": [Color(1.0, 1.02, 0.88), Color(0.98, 1.10, 0.86)], "kinshasa": [Color(1.04, 0.96, 0.80), Color(1.16, 1.0, 0.86)]}[town]
+	return {"naples": [Color.WHITE, Color.WHITE], "iquitos": [Color(1.0, 1.02, 0.88), Color(0.98, 1.10, 0.86)], "kinshasa": [Color(1.02, 0.99, 0.90), Color(0.98, 1.04, 1.02)]}[town]

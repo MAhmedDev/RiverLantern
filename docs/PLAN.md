@@ -33,7 +33,7 @@ The user's list, worked through on its own in a loop. They let me decide looks, 
 - [x] 4. Skills, items, progression reworked; ability icons modern and better
 - [x] 5. Movement that feels like steering a character: quick to answer, crisp, with weight
 - [x] 6. Iquitos (Peru), a map with its own lanes, river and shortcuts (`town=iquitos` until the map can be chosen in the menu)
-- [ ] 7. Kinshasa (DRC, on the Congo River), the same
+- [x] 7. Kinshasa (DRC, on the Congo River), the same (`town=kinshasa`)
 - [ ] 8. Heroes belong to a city, everybody can play everywhere; the map is chosen before the match
 - [ ] 9. Own ideas
 
@@ -60,6 +60,11 @@ Choices made on the way:
   glazed tiles, floating houses. Landmarks are our own takes: an iron house from a catalogue, a kapok tree with a swing, a round palm-leaf hall, a juane you can eat in, a fountain with a paiche, a lookout, the night boat.
   Animals: ocelot, giant otter, tortoise with a potted plant (they keep the colours and the ingredients of cat, gull and crab). Bosses: Yacumama, a river snake with a family living on her third coil; Grandfather Island, a caiman that was
   taken for an island until somebody lit a cooking fire on it. Mototaxis instead of scooters. Yacumama is folklore, treated with respect: she nods, she is won over, not killed.
+- **Kinshasa, the look:** swept red earth, low painted houses with a second colour up to the knee and rusty roofs, concrete of the sixties with screens against the sun along the Boulevard, printed cotton in the hiding places, mango and
+  flame trees, yellow cans, parasols, loudspeakers. The Far Bank has six-sided pavers, the Boulevard is mended asphalt, the Old Railway still has its rails, level with the ground. Landmarks are cousins, not copies: a tower of four concrete
+  petals with a restaurant that never opened, a traffic robot in sunglasses, a monument to a two-tone shoe, a hippo in a checked suit (for the love of dressing well), a bandstand, a station, a water tower, a river barge.
+  Animals: goat, shoebill, pangolin on its hind legs. Bosses: Mokele, the one who stops the river, with two fishermen stranded on her back; Old Number Seven, a retired steam engine that got up, asleep on its turntable. Minibuses with everybody on top.
+  Eight matches: 17 to 24 minutes, wins 4 to 4, a boss in most of them. The minibus passengers first had white dots for smiles, which looked like a caricature; changed at once.
 - A boss on an island has only one way in: computer players waited for each other on the wrong bank and never took it. Now each map works out where a side gathers (`GameMap.gather`). Eight matches: one boss each, 17 to 22 minutes, wins 4 to 4.
 - `tools/look_menu.gd keep=<folder>` shows the title in 4 s, `tools/look_wall.gd` the loading screen. Before and after pictures of this branch: `review/three/`.
 

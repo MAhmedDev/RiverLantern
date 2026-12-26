@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ProcessPoolExecutor
 from sculpt_lib import *
 from props import *
-import places_iquitos
+import places_iquitos, places_kinshasa
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art", "landmarks")
 # ---------------------------------------------------------------- the hill
 def lemon(s, c, r, ye, gr, R=None):
@@ -273,6 +273,7 @@ def ruin(team):
 ALL = {f.__name__: (f, None) for f in (funicular, friggitoria, majolica, limonata, castle, campanile, lighthouse, cornicello, presepe, albero, source, kerb)}
 ALL.update({f"{n}{k}": (f, k) for n, f, c in (("lava", lava, 3), ("quay", quay, 2), ("boat", boat, 2), ("gate", gate, 2), ("wall", wall, 2), ("ruin", ruin, 2)) for k in range(c)})
 ALL.update(places_iquitos.ALL)
+ALL.update(places_kinshasa.ALL)
 COARSE = float(os.environ.get("COARSE", 1))      # 1.6 makes a quick draft
 def job(k):
     f, a = ALL[k]; s, o = f() if a is None else f(a); o["voxel"] *= COARSE; return k, s.build(f"{OUT}/{k}.bin", hi=False, **o)

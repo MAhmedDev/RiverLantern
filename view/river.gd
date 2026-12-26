@@ -170,6 +170,8 @@ func _boats() -> void:
 
 ## custom data: when it was set down, where along the river, its place across the river, and a random number. The shader does the drifting.
 func _launch(i: int, c: Color, y: float) -> void:
+	if town == "kinshasa":
+		y *= 1.6                                  # there the river runs along the longer side
 	var d := Color(clock, y, rng.randf_range(-1.0, 1.0), rng.randf())
 	for mm: MultiMesh in [boats, glows]:
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) if mm == boats else Basis(), Vector3(80, WATER_Y, 50)))
@@ -178,6 +180,8 @@ func _launch(i: int, c: Color, y: float) -> void:
 
 ## Boats that have reached the bay stay there, so by the end it is full of lamps.
 func _moor(c: Color) -> void:
+	if not Dress.OF[town].bay:
+		return
 	var i := settled % MOST
 	settled += 1
 	var a := rng.randf() * TAU

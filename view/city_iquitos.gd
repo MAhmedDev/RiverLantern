@@ -12,6 +12,7 @@ const GREENS := [Color(0.20, 0.42, 0.12), Color(0.28, 0.50, 0.16), Color(0.15, 0
 
 func _init() -> void:
 	super()
+	park = [0.95, 0.42]
 	cloths = HAMMOCK                          # the hiding places: hammocks for sale, hung up in rows
 
 func _house(r: Rect2, low: float) -> void:
@@ -85,42 +86,6 @@ func _stilts(c: Vector2, half: Vector2, low: float, water := false) -> void:
 	if n > 1:
 		_box(Vector2(c.x, cb.y + hb.y + 0.03), Vector2(half.x, 0.03), f + 1.16, f + 1.22, col.lightened(0.25))
 	_detail(false)
-
-## Two slopes and their gables. half: the walls under them.
-func _gable(c: Vector2, e: Vector2, y: float, up: float, kind: int, col: Color, wide: bool, wall: Color, half: Vector2) -> void:
-	var p := func(x: float, z: float, h: float) -> Vector3: return Vector3(c.x + x, y + h, c.y + z)
-	var rnd := rng.randf()
-	var thick := 0.13 if kind == THATCH else 0.03
-	if wide:
-		var w := Vector2(e.y, up).length()
-		for s: float in [1.0, -1.0]:
-			_quad(p.call(-e.x * s, e.y * s, 0.0), p.call(e.x * s, e.y * s, 0.0), p.call(e.x * s, 0.0, up), p.call(-e.x * s, 0.0, up), col, kind, rnd, e.x * 2.0, w)
-			_quad(p.call(s * half.x, half.y * s, 0.0), p.call(s * half.x, -half.y * s, 0.0), p.call(s * half.x, 0.0, up * 0.92), p.call(s * half.x, 0.0, up * 0.92), wall, PLAIN)
-		_quad(p.call(-e.x, e.y, -thick), p.call(e.x, e.y, -thick), p.call(e.x, e.y, 0.0), p.call(-e.x, e.y, 0.0), col.darkened(0.35), kind, rnd, e.x * 2.0, thick)
-		for s: float in [1.0, -1.0]:
-			for t: float in [1.0, -1.0]:
-				_quad(p.call(e.x * s, e.y * s * t, -thick), p.call(e.x * s, 0.0, up - thick), p.call(e.x * s, 0.0, up), p.call(e.x * s, e.y * s * t, 0.0), col.darkened(0.30), kind, rnd, w, thick)
-		_cap(p.call(-e.x, 0.0, up), p.call(e.x, 0.0, up), kind, col)
-	else:
-		var w := Vector2(e.x, up).length()
-		for s: float in [1.0, -1.0]:
-			_quad(p.call(e.x * s, e.y * s, 0.0), p.call(e.x * s, -e.y * s, 0.0), p.call(0.0, -e.y * s, up), p.call(0.0, e.y * s, up), col, kind, rnd, e.y * 2.0, w)
-			_quad(p.call(e.x * s, e.y, -thick), p.call(0.0, e.y, up - thick), p.call(0.0, e.y, up), p.call(e.x * s, e.y, 0.0), col.darkened(0.30), kind, rnd, w, thick)
-		_quad(p.call(-half.x, half.y, 0.0), p.call(half.x, half.y, 0.0), p.call(0.0, half.y, up * 0.92), p.call(0.0, half.y, up * 0.92), wall, PLAIN)
-		_cap(p.call(0.0, -e.y, up), p.call(0.0, e.y, up), kind, col)
-
-func _cap(a: Vector3, b: Vector3, kind: int, col: Color) -> void:
-	if kind == TIN:
-		_bar(a, b, 0.05, col.darkened(0.18), PLAIN)
-		return
-	var many := maxi(3, int(a.distance_to(b) / 0.42))
-	for i in many:                                # bundles of palm leaf folded over the ridge
-		var p := a.lerp(b, (i + 0.5) / many) + Vector3(0, 0.018 * (i % 2), 0)
-		var along := (b - a).normalized() * 0.23
-		var side := along.cross(Vector3.UP).normalized() * 0.26
-		var tone := col.lightened(0.10 if i % 2 else 0.02)
-		for s: float in [1.0, -1.0]:
-			_quad(p - along * s + side * s - Vector3(0, 0.15, 0), p + along * s + side * s - Vector3(0, 0.15, 0), p + along * s + Vector3(0, 0.055, 0), p - along * s + Vector3(0, 0.055, 0), tone, THATCH, 0.3, 0.46, 0.3)
 
 func _hammock(a: Vector3, b: Vector3, col: Color) -> void:
 	var last0 := a
@@ -246,21 +211,6 @@ func _furnish(p: Vector2, g: float, kept: bool, tall: bool, t: float, d: float) 
 		corners.append(p)
 		return 0.4
 	return 0.0
-
-## How high something may be here without hiding the street behind it.
-func _cap_at(p: Vector2) -> float:
-	return cap[floori(p.y + M) * gw + floori(p.x + M)]
-
-## Green bananas by the stem, leaning on each other, as they come off the boat.
-func _bananas(p: Vector2, g: float) -> void:
-	for k in 4:
-		var a := k * 1.57 + p.x
-		var foot := p + Vector2.from_angle(a) * 0.20
-		var col: Color = [Color(0.42, 0.56, 0.14), Color(0.56, 0.62, 0.16), Color(0.86, 0.70, 0.14)][k % 3]
-		_bar(Vector3(foot.x, g, foot.y), Vector3(p.x, g + 0.62, p.y), 0.022, Color(0.40, 0.44, 0.18))
-		for row in 5:
-			var q := Vector3(foot.x, g + 0.08, foot.y).lerp(Vector3(p.x, g + 0.62, p.y), row / 5.0)
-			_turned(Vector2(q.x, q.z), q.y, [[0.0, 0.05], [0.05, 0.125 - row * 0.012], [0.10, 0.045]], 7, col.darkened(0.06 * (row % 2)))
 
 ## A dugout pulled up to dry.
 func _canoe(p: Vector2, g: float) -> void:

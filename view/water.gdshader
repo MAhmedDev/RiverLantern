@@ -34,21 +34,32 @@ void fragment() {
 	if (gap2 < 0.0) { suv = SCREEN_UV; gap2 = gap; }
 	float court = smoothstep(6.4, 5.0, distance(q, vec2(80.0, 30.0)));       // dark and warm round The Mountain's island
 	float mire = smoothstep(9.5, 5.0, distance(q, vec2(80.0, 70.0)));        // Parthenope's cove: clear turquoise
-#ifdef TOWN_IQUITOS
+#if defined(TOWN_IQUITOS) || defined(TOWN_KINSHASA)
 	court = 0.0;
+#endif
+#ifdef TOWN_KINSHASA
+	mire = 0.0; float wild = smoothstep(9.5, 5.5, distance(q * vec2(0.80, 1.0), vec2(64.0, 32.0)));        // the rapids
 #endif
 	vec3 bed = IN(textureLod(screen_tex, suv, clamp(gap2, 0.0, 1.0) * 1.5).rgb);
 	float murk = 1.0 - exp(-gap2 * mix(1.9, 1.15, court) * (1.0 - mire * 0.35));
 #ifdef TOWN_IQUITOS
 	murk = 1.0 - exp(-gap2 * 4.2);          // full of the mud of the Andes
 #endif
+#ifdef TOWN_KINSHASA
+	murk = 1.0 - exp(-gap2 * 3.2);
+#endif
 	float inside = step(q.y, 100.0); float fog = mix(0.75, texture(fog_tex, q / vec2(160.0, 100.0)).r, inside); float lit = mix(0.25, 1.0, fog);
 	// Slow current: long soft streaks drawn out along the river
 	float cur = texture(noise_tex, vec2(q.x / 7.0 + rip.x * 0.10, q.y / 34.0 - TIME * 0.016)).r * 0.6 + texture(noise_tex, vec2(q.x / 3.1 + rip.y * 0.12, q.y / 19.0 - TIME * 0.026)).g * 0.4;
+#ifdef TOWN_KINSHASA
+	cur = texture(noise_tex, vec2(q.y / 7.0 + rip.x * 0.10, q.x / 34.0 - TIME * 0.022)).r * 0.6 + texture(noise_tex, vec2(q.y / 3.1 + rip.y * 0.12, q.x / 19.0 - TIME * 0.036)).g * 0.4;      // it runs west to east
+#endif
 	float streak = smoothstep(0.50, 0.76, cur); float dark = smoothstep(0.50, 0.24, cur);
 	vec3 body = mix(IN(shallow.rgb), IN(deep.rgb), smoothstep(0.2, 0.95, murk));
 #ifdef TOWN_IQUITOS
 	body = mix(vec3(0.200, 0.120, 0.052), vec3(0.118, 0.070, 0.030), smoothstep(0.2, 0.95, murk)); body = mix(body, vec3(0.022, 0.040, 0.020), mire * 0.85);      // the lagoon is black, as standing water in the forest is
+#elif defined(TOWN_KINSHASA)
+	body = mix(vec3(0.150, 0.138, 0.090), vec3(0.054, 0.074, 0.070), smoothstep(0.2, 0.95, murk)); body = mix(body, vec3(0.120, 0.150, 0.130), wild * 0.55);
 #else
 	body = mix(body, vec3(0.010, 0.230, 0.240), mire * 0.70);
 #endif
@@ -66,6 +77,9 @@ void fragment() {
 #ifdef TOWN_IQUITOS
 	mirror *= mix(0.34, 0.60, mire); sheen = mix(sheen, vec3(dot(sheen, vec3(0.33))) * vec3(1.12, 1.0, 0.84), 0.55 * (1.0 - dusk));      // muddy water gives back little of the sky
 #endif
+#ifdef TOWN_KINSHASA
+	mirror *= mix(0.62, 0.25, wild);
+#endif
 	mirror *= mix(1.0, 0.62, smoothstep(94.0, 98.0, q.y));      // the open bay keeps more of its own blue
 	if (dusk > 0.45) {      // stars, stretched and broken by the current
 		vec2 g = (sky * 13.0 + q * 0.42); vec2 id = floor(g); float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453); vec2 at = vec2(fract(h * 17.0), fract(h * 53.0)) * 0.6 + 0.2;
@@ -81,9 +95,14 @@ void fragment() {
 	}
 	float ns = texture(noise_tex, q / 5.0 + vec2(0.0, -TIME * 0.05)).g;
 	float foam = smoothstep(0.13, 0.01, gap) * smoothstep(0.38, 0.72, ns + 0.12 * sin(TIME * 1.3 + q.y * 1.7)) * (1.0 - court * 0.7);
+#ifdef TOWN_KINSHASA
+	// Rapids: standing waves that stay where the rocks are while the water runs through them
+	vec2 bendy = vec2(q.x, q.y + 0.9 * sin(q.x * 0.55 + q.y * 0.35) + 0.4 * sin(q.x * 1.35 - TIME * 0.5)); float r1 = texture(noise_tex, vec2(bendy.x / 11.0 - TIME * 0.055, bendy.y / 3.2)).g; float r2 = texture(noise_tex, vec2(bendy.x / 6.0 - TIME * 0.13, bendy.y / 1.3 + 0.4)).r; float r3 = texture(noise_tex, vec2(bendy.x / 2.6 - TIME * 0.30, bendy.y / 0.8)).b;
+	float churn = r1 * 0.46 + r2 * 0.34 + r3 * 0.20; foam = max(foam, wild * (smoothstep(0.52, 0.66, churn) * 1.25 + smoothstep(0.40, 0.56, churn) * 0.30));
+#endif
 	float n1 = textureLod(noise_tex, q / 6.5 + vec2(TIME * 0.018, TIME * 0.03) + rip * 0.06, 3.2).r; float n2 = textureLod(noise_tex, q / 5.3 + vec2(-TIME * 0.022, TIME * 0.021) - rip * 0.05, 3.2).g;
 	float net = pow(clamp(1.0 - abs(n1 - n2) * 7.0, 0.0, 1.0), 5.0) * (1.0 - smoothstep(0.25, 0.9, gap2)) * mix(1.0, 0.25, dusk);
-#ifdef TOWN_IQUITOS
+#if defined(TOWN_IQUITOS) || defined(TOWN_KINSHASA)
 	net *= 0.0;
 #endif
 	float scum = 0.0;
