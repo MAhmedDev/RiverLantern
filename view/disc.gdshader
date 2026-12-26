@@ -48,7 +48,10 @@ void fragment() {
 		float sweep = mix(-wedge * 0.5, wedge * 0.5, clamp((1.0 - life) * 1.7, 0.0, 1.0)); float lag = sweep - a; float arc = smoothstep(0.0, 0.05, lag) * exp(-max(lag, 0.0) * 2.6);
 		float band = smoothstep(0.25, 0.92, r) * (0.55 + 0.9 * n2); al = clamp(arc * band * 1.35 + rim * arc, 0.0, 1.0); c = mix(c * 1.6, vec3(1.7), arc * arc * smoothstep(0.7, 1.0, r) * 0.8);
 	} else {
-		float w = 0.10 + 0.25 * life; float ring = smoothstep(1.0 - w, 1.0 - w * 0.25, r) * (1.0 - smoothstep(1.0 - w * 0.2, 1.0, r)); al = clamp(ring * (0.5 + 0.9 * n) + body * life * life * (1.0 - r) * 1.8, 0.0, 1.0); c = mix(c * 1.7, vec3(1.8), ring * life * 0.5);
+		// A drawn bang: hard on the outside, torn into strokes of different length on the inside. Sampled on a circle, so that it has no seam.
+		vec2 on = vec2(cos(a), sin(a)); float t1 = texture(noise_tex, on * 0.85 + 0.2).r; float t2 = texture(noise_tex, on * 1.25 + 0.6).g; float torn = smoothstep(0.28, 0.72, t1 * 0.45 + t2 * 0.55);
+		float w = (0.07 + 0.34 * life) * (0.12 + 1.15 * torn); float ring = smoothstep(1.0 - w, 1.0 - w * 0.72, r) * (1.0 - smoothstep(0.985, 1.0, r)); float hot = smoothstep(1.0 - w * 0.45, 1.0 - w * 0.10, r) * ring;
+		al = clamp(ring * 0.92 + body * life * life * (1.0 - r) * 1.2, 0.0, 1.0); c = mix(c * 1.12, c * 0.6 + vec3(0.85, 0.78, 0.62), hot * (0.2 + 0.6 * life));
 	}
 	ALBEDO = c; ALPHA = al * cut * color.a * (style > 2.5 && style < 4.5 ? min(1.0, life * 1.6) : 1.0);
 	OUT_ALBEDO

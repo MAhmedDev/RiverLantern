@@ -48,6 +48,10 @@ Warnings on the ground are drawn in chalk now (left before, right after):
 
 ![Chalk](chalk.jpg)
 
+And impacts are a drawn bang instead of a soft ring:
+
+![Impacts](bang.jpg)
+
 Lamps and parasols thin out over heroes (left before, right after):
 
 ![In the way](in_the_way.jpg)
@@ -86,4 +90,4 @@ The river runs along the lanes. Bosses: Mokele, who stops the river, and Old Num
 - Kinshasa's river is slightly browner in the browser than on the desktop, and by night both new cities are a little brighter there (`browser_water.jpg`).
 - Picking a new city for the first time in a browser: the loading screen may stand still for a few seconds.
 - A real press of Ctrl + W during a match in the browser was never tested, only imitated.
-- Flicker by night in the new cities was not measured.
+- Flicker by night was measured at only three places in each new city and one in Naples, in small pictures: 0.16% and 0.24% of a picture (median), Naples 0.25%.
