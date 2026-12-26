@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://iawmdcx6woqb"
-path.bptc="res://.godot/imported/arch_on.png-136b329dbe6049ad56d22b0bbf679496.bptc.ctex"
+uid="uid://deuhas3cq8pv"
+path.bptc="res://.godot/imported/logo.webp-ca3700aa9832aaf25bfec53f71f74766.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/ui/arch_on.png"
-dest_files=["res://.godot/imported/arch_on.png-136b329dbe6049ad56d22b0bbf679496.bptc.ctex"]
+source_file="res://art/logo.webp"
+dest_files=["res://.godot/imported/logo.webp-ca3700aa9832aaf25bfec53f71f74766.bptc.ctex"]
 
 [params]
 

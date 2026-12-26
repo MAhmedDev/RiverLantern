@@ -4,6 +4,7 @@ config_version=5
 config/name="RiverRivals"
 config/description="Two pizzerias fight over Naples. Offline single-player lane battle with AI teammates and opponents."
 run/main_scene="res://view/main.tscn"
+config/icon="res://art/icon.png"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [display]

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://7f1wvio51rhn"
-path.bptc="res://.godot/imported/arch.png-5eb39d3102f01b0fc3d04323f6bc0ab3.bptc.ctex"
+uid="uid://kkh0ogsvvq2j"
+path.bptc="res://.godot/imported/icon.png-c3d958876317c5b9ff9d73fef1b6123f.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/ui/arch.png"
-dest_files=["res://.godot/imported/arch.png-5eb39d3102f01b0fc3d04323f6bc0ab3.bptc.ctex"]
+source_file="res://art/icon.png"
+dest_files=["res://.godot/imported/icon.png-c3d958876317c5b9ff9d73fef1b6123f.bptc.ctex"]
 
 [params]
 
