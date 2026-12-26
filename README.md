@@ -30,7 +30,7 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 | B / P / Tab | Recall / shop / scoreboard |
 | T | Buy from the man with the coat, or throw his brick |
 | G, or Alt + left click | Call your team to a place |
-| 1 2 3 4 | Speak with your hands: what do you want, perfect, against bad luck, come here |
+| 1 2 3 4 | Speak with your hands: what do you want, perfect, against bad luck, come here. While topping cards lie on the table, 1 to 3 choose one |
 | Space / Y | Centre on your hero / lock or free the camera |
 | Mouse wheel | Zoom |
 | Esc | Pause, settings, leave |
