@@ -38,7 +38,7 @@ func _go() -> void:
 		var v: Array = VIEWS[name]
 		for far in [true, false]:
 			var vp := SubViewport.new()
-			vp.size = Vector2i(1440, 1080)
+			vp.size = Vector2i(2880, 2160)
 			vp.world_3d = mv.get_world_3d()
 			vp.msaa_3d = Viewport.MSAA_4X
 			vp.transparent_bg = not far

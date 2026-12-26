@@ -35,6 +35,8 @@ func _ready() -> void:
 		City.last_night = int(opts.capodanno)
 	_load()
 	if opts.has("loading"):    # loading=1, in a browser /loading: nothing but the loading screen, over and over
+		if OS.has_feature("web"):
+			_fetch_later()
 		_only_loading()
 		return
 	City.begin_early()
@@ -55,6 +57,7 @@ func _ready() -> void:
 		faces = 0.0
 		show_menu()
 		if OS.has_feature("web"):
+			LoadingScreen.fine = int(settings.quality) > 0
 			LoadingScreen.fetch(get_tree(), settings.hero)
 		await get_tree().process_frame      # the title first, then the faces, one by one
 		await Warmup.run(self)
@@ -84,7 +87,8 @@ func _fetch_later() -> void:
 	f.store_buffer(got[3])
 	f.close()
 	if ProjectSettings.load_resource_pack("/tmp/later.pck", false):
-		sfx.arrived()
+		if sfx:
+			sfx.arrived()
 		print("The second part has arrived.")
 
 func _load() -> void:

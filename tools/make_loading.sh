@@ -12,5 +12,7 @@ if [ "$what" = all ] || [ "$what" = heroes ]; then
 	python3 -I -c "import glob, json, sys; d = {}; [d.update(json.load(open(f))) for f in glob.glob(sys.argv[1] + '/?/heads.json')]; json.dump(d, open(sys.argv[1] + '/p/heads.json', 'w'))" "$raw"
 	mv "$raw"/?/*.png "$raw/p/"
 fi
-if [ "$what" = all ] || [ "$what" = places ]; then shot tools/make_loading_places.gd -- hero=carmela auto=1 natale=0 quality=1 seed=3 out="$raw/p"; fi
+if [ "$what" = all ] || [ "$what" = places ]; then
+	for l in wheel,ovens,street,moka,alley steps,seafront,corner,market; do shot tools/make_loading_places.gd -- hero=carmela auto=1 natale=0 quality=1 seed=3 out="$raw/p" only=$l & done; wait
+fi
 uv run --quiet --isolated --no-project --with numpy --with pillow --with opencv-python-headless python -I tools/make_loading.py "$raw/p" art/loading "$what" && du -sh art/loading

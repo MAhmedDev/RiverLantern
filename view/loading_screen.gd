@@ -26,6 +26,7 @@ const TURN := 2.3             # seconds between one box changing its picture and
 
 static var pics := {}
 static var heads := {}
+static var fine := true       # the big frame gets prints of its own size (Low graphics does without)
 var star := "gennaro"         # the hero in the big frame
 var progress := 0.0
 var shown := 0.0              # follows progress smoothly
@@ -36,6 +37,7 @@ var coming := ""
 var next_turn := 4.0
 var gone := INF               # when the boxes started to slide away
 var turn_of := 0
+var next_look := 1.0
 
 ## What the wall needs first: the hero in the middle, the other boxes, and whoever comes next. One picture at a time, so that nothing stands
 ## still meanwhile. Safe to call again.
@@ -45,6 +47,18 @@ static func fetch(tree: SceneTree, middle: String) -> void:
 	await _bring(tree, ["title", "slice"])
 	for k: String in [middle] + cast(middle):
 		await want(tree, k)
+	await _sharpen(tree, middle)
+
+## The large prints for the big frame. In a browser they come with the second pack, a little after the title: until then the small ones do.
+static func _sharpen(tree: SceneTree, middle: String) -> void:
+	for n: String in [HOME[middle][0] + "_far", HOME[middle][0] + "_near", middle]:
+		if fine and pics.has(n) and not pics.has("big/" + n) and ResourceLoader.exists("res://art/loading/big/%s.webp" % n):
+			pics["big/" + n] = load("res://art/loading/big/%s.webp" % n)
+			await tree.process_frame
+
+## The print that suits the box. The small one stays the measure of where everything goes.
+static func _print(n: String, box: Array) -> Texture2D:
+	return pics.get("big/" + n, pics[n]) if box == BIG else pics[n]
 
 static func want(tree: SceneTree, k: String) -> void:
 	await _bring(tree, [HOME[k][0] + "_far", HOME[k][0] + "_near", k])
@@ -109,6 +123,9 @@ func _process(dt: float) -> void:
 
 func step(dt: float) -> void:
 	t += dt
+	if t > next_look:          # have the large prints arrived meanwhile?
+		next_look = t + 1.0
+		_sharpen(get_tree(), star)
 	shown = move_toward(shown, progress, dt * maxf(0.25, absf(progress - shown) * 3.0))
 	if t > next_turn and coming != "" and has(coming) and gone == INF:
 		next_turn = t + TURN
@@ -147,7 +164,7 @@ func _scene(who: String, box: Array, r: Rect2, clip: Rect2, age: float, k: float
 	var home: Array = HOME[who]
 	var g := glide(age)
 	for layer in 2:
-		var pic: Texture2D = pics[home[0] + ("_far" if layer == 0 else "_near")]
+		var pic := _print(home[0] + ("_far" if layer == 0 else "_near"), box)
 		var grow := 1.14 + (0.03 if layer == 0 else 0.06) * (g + 1.0)
 		var z := maxf(r.size.x / pic.get_width(), r.size.y / pic.get_height()) * grow
 		var whole := pic.get_size() * z
@@ -166,7 +183,7 @@ func _hero_in(who: String, box: Array, r: Rect2, clip: Rect2, age: float, k: flo
 	if _mirrored(box, who):
 		head.x = pic.get_width() - head.x
 	var at: Vector2 = r.position + r.size * box[2] - head * z + Vector2(glide(age) * way * r.size.x * 0.10, 0)
-	_piece(pic, Rect2(at, pic.get_size() * z), clip, _mirrored(box, who), tint)
+	_piece(_print(who, box), Rect2(at, pic.get_size() * z), clip, _mirrored(box, who), tint)
 
 ## Where a box hangs just now.
 func _where(box: Array, delay: float, sx: float, sy: float) -> Rect2:

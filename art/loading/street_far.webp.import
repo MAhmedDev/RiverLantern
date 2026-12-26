@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/street_far.webp-21cc274ed7e2d37ba60d63b69465b
 
 compress/mode=1
 compress/high_quality=true
-compress/lossy_quality=0.86
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

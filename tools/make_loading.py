@@ -1,22 +1,30 @@
 """Step 2 of the pictures on the loading screen (tools/make_loading.sh): turns the photographs of step 1 into a printed poster: a few flat tones
-with hard edges, drawn over in ink.   make_loading.py <folder of step 1> <art/loading> [heroes|places|extras]"""
+with hard edges, drawn over in ink.   make_loading.py <folder of step 1> <art/loading> [heroes|places|extras]
+Everything comes in the size of the small boxes, and in <art/loading>/big once more for the big frame in the middle."""
 import json, os, sys
 import cv2, numpy as np
 
-RAW, OUT = sys.argv[1], sys.argv[2]
+RAW, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT + "/big", exist_ok=True)
 WHAT = sys.argv[3] if len(sys.argv) > 3 else "all"
 INK = np.array([26, 14, 12], np.float32)          # blue, green, red: warm near-black
 STEPS = np.array([0.0, 0.13, 0.27, 0.44, 0.63, 0.82, 1.0], np.float32)      # brightness goes to the nearest of these
 
-def save(path, im): cv2.imwrite(path, im, [cv2.IMWRITE_WEBP_QUALITY, 92])
+def save(path, im): cv2.imwrite(path, im, [cv2.IMWRITE_WEBP_QUALITY, 95])
+
+def small(im, by):
+    im = im.astype(np.float32); al = im[..., 3:] / 255; im = cv2.resize(np.dstack([im[..., :3] * al, im[..., 3]]), None, fx=1 / by, fy=1 / by, interpolation=cv2.INTER_AREA)
+    al = np.maximum(im[..., 3:] / 255, 1e-3)
+    im = np.dstack([im[..., :3] / al, im[..., 3]]).round().clip(0, 255).astype(np.uint8); return im if im[..., 3].min() < 255 else im[..., :3]
 
 def smooth(x, a, b):
     t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
-def flat(bgr, strength=1.0, crisp=0.018, rich=1.28):
+def ell(d): return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(d) | 1, int(d) | 1))
+
+def flat(bgr, strength=1.0, crisp=0.018, rich=1.28, q=1.0):
     """Flat areas of paint. Fine texture goes first, then brightness falls into steps while the hue stays."""
     x = bgr
-    for _ in range(4): x = cv2.bilateralFilter(x, 11, 30, 7)
+    for _ in range(4): x = cv2.bilateralFilter(x, int(11 * q) | 1, 30, 7 * q)
     lab = cv2.cvtColor(x.astype(np.float32) / 255, cv2.COLOR_BGR2LAB); L = lab[..., 0] / 100
     L = np.clip((L - 0.03) / 0.90, 0, 1) ** 0.88; y = np.zeros_like(L)
     for a, b in zip(STEPS[:-1], STEPS[1:]): y += (b - a) * smooth(L, (a + b) / 2 - crisp, (a + b) / 2 + crisp)
@@ -25,25 +33,26 @@ def flat(bgr, strength=1.0, crisp=0.018, rich=1.28):
     lab[..., 2] += (L - 0.5) * 9 * strength          # light is warm, shade is cool
     return np.clip(cv2.cvtColor(lab, cv2.COLOR_LAB2BGR), 0, 1) * 255
 
-def lines(shape, light, a, thick=1.0):
+def lines(shape, light, a, q=1.0):
     """Where a surface turns away or something stands before something else, and where the paint changes."""
-    s = cv2.GaussianBlur(shape.astype(np.float32) / 255, (0, 0), 0.8); e = np.zeros(a.shape, np.float32)
+    s = cv2.GaussianBlur(shape.astype(np.float32) / 255, (0, 0), 0.8 * q); e = np.zeros(a.shape, np.float32)
     for c, w in ((0, 1.9), (1, 1.0), (2, 1.0)):
         gx = cv2.Sobel(s[..., c], cv2.CV_32F, 1, 0, ksize=3); gy = cv2.Sobel(s[..., c], cv2.CV_32F, 0, 1, ksize=3); e += w * np.hypot(gx, gy)
-    ink = smooth(e, 0.62, 1.30)
-    g = cv2.GaussianBlur(cv2.cvtColor(light, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255, (0, 0), 1.2)
-    d = cv2.GaussianBlur(g, (0, 0), 1.0) - 0.98 * cv2.GaussianBlur(g, (0, 0), 2.4)
+    ink = smooth(e * q, 0.62, 1.30)
+    g = cv2.GaussianBlur(cv2.cvtColor(light, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255, (0, 0), 1.2 * q)
+    d = cv2.GaussianBlur(g, (0, 0), 1.0 * q) - 0.98 * cv2.GaussianBlur(g, (0, 0), 2.4 * q)
     ink = np.maximum(ink, 0.8 * smooth(-d, 0.022, 0.060) * smooth(g, 0.06, 0.22))          # dark paint needs no lines of its own
-    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)); ink = np.maximum(ink, 0.75 * cv2.dilate(ink, k))
-    return cv2.GaussianBlur(ink, (0, 0), 0.6) * thick
+    ink = np.maximum(ink, 0.75 * cv2.dilate(ink, ell(3 * q)))
+    return cv2.GaussianBlur(ink, (0, 0), 0.6 * q)
 
 def hero(key):
     p = cv2.imread(f"{RAW}/{key}_light.png", cv2.IMREAD_UNCHANGED); q = cv2.imread(f"{RAW}/{key}_shape.png", cv2.IMREAD_UNCHANGED)
     a = p[..., 3].astype(np.float32) / 255; rgb = p[..., :3].copy(); hole = (a < 0.5).astype(np.uint8)
     rgb = cv2.inpaint(rgb, cv2.dilate(hole, np.ones((3, 3), np.uint8)) & (cv2.dilate(1 - hole, np.ones((13, 13), np.uint8))), 3, cv2.INPAINT_TELEA)
-    paint = flat(rgb); ink = lines(q[..., :3], rgb, a) * smooth(a, 0.3, 0.9)
+    s = a.shape[0] / 2600; f = s ** 0.6          # finer brushes than the size asks for: that is what makes it sharp
+    paint = flat(rgb, q=f); ink = lines(q[..., :3], rgb, a, f) * smooth(a, 0.3, 0.9)
     col = paint * (1 - np.clip(ink, 0, 1)[..., None]) + INK * np.clip(ink, 0, 1)[..., None]
-    solid = (a > 0.5).astype(np.uint8); r = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (23, 23))
+    solid = (a > 0.5).astype(np.uint8); r = ell(23 * s)
     rim = cv2.GaussianBlur(cv2.dilate(solid, r).astype(np.float32), (0, 0), 1.0)            # a heavy outline all round
     body = smooth(cv2.GaussianBlur(a, (0, 0), 0.7), 0.35, 0.85)[..., None]
     col = col * body + INK * (1 - body)
@@ -54,9 +63,7 @@ if WHAT in ("all", "heroes"):
     heads = json.load(open(f"{RAW}/heads.json")); marks = {}; os.makedirs(OUT, exist_ok=True)
     for key, (hx, hy) in heads.items():
         im, (x0, y0, x1, y1) = hero(key); n = im.shape[0]
-        k = 1500 / n; im = im[y0:y1, x0:x1].astype(np.float32); al = im[..., 3:] / 255          # drawn large, printed smaller
-        im = cv2.resize(np.dstack([im[..., :3] * al, im[..., 3]]), None, fx=k, fy=k, interpolation=cv2.INTER_AREA); al = np.maximum(im[..., 3:] / 255, 1e-3)
-        save(f"{OUT}/{key}.webp", np.dstack([im[..., :3] / al, im[..., 3]]).round().clip(0, 255).astype(np.uint8)); marks[key] = [round((hx * n - x0) * k), round((hy * n - y0) * k)]
+        k = 1500 / n; im = im[y0:y1, x0:x1]; save(f"{OUT}/{key}.webp", small(im, 1 / k)); save(f"{OUT}/big/{key}.webp", small(im, n / 3000)); marks[key] = [round((hx * n - x0) * k), round((hy * n - y0) * k)]
     json.dump(marks, open(f"{OUT}/heads.json", "w"), separators=(",", ":"))
 
 # Every street in its own few inks, from dark to light, so that nine pictures side by side stay apart. Red, green, blue.
@@ -72,20 +79,19 @@ def graded(paint, name, share):
     tone = np.dstack([np.interp(lum, at, stops[:, c]) for c in range(3)]); return paint * (1 - share) + tone * share
 
 def place(name):
-    size = (1024, 768); far = cv2.imread(f"{RAW}/{name}_far.png")[..., :3]; near = cv2.imread(f"{RAW}/{name}_near.png", cv2.IMREAD_UNCHANGED)
-    g = cv2.GaussianBlur(cv2.cvtColor(far, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255, (0, 0), 1.0)
-    ink = 0.55 * smooth(cv2.GaussianBlur(g, (0, 0), 3.0) - g, 0.03, 0.10)[..., None]
-    f = graded(flat(far, 0.9, 0.03), name, 0.78); f = f * (1 - ink) + INK * ink
-    save(f"{OUT}/{name}_far.webp", cv2.resize(f, size, interpolation=cv2.INTER_AREA).round().clip(0, 255).astype(np.uint8))
+    far = cv2.imread(f"{RAW}/{name}_far.png")[..., :3]; near = cv2.imread(f"{RAW}/{name}_near.png", cv2.IMREAD_UNCHANGED)
+    q = (far.shape[1] / 1440) ** 0.6; blur = lambda x, r: cv2.GaussianBlur(x, (0, 0), r * q); grey = lambda x: blur(cv2.cvtColor(x, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255, 1.0)
+    def both(end, im):
+        save(f"{OUT}/{name}_{end}.webp", small(im, far.shape[1] / 1280)); save(f"{OUT}/big/{name}_{end}.webp", small(im, far.shape[1] / 2048))
+    g = grey(far); ink = 0.55 * smooth(blur(g, 3.0) - g, 0.03, 0.10)[..., None]
+    f = graded(flat(far, 0.9, 0.03, q=q), name, 0.78); f = f * (1 - ink) + INK * ink; both("far", np.dstack([f, np.full(g.shape, 255, np.float32)]))
     rgb = near[..., :3]; a = near[..., 3].astype(np.float32) / 255
     if name == "ovens":          # the glow round the flame brings a black square with it
-        h = near.shape[0] // 2; a[:h] *= smooth(cv2.GaussianBlur(rgb[:h].max(2).astype(np.float32), (0, 0), 1.0), 70, 120)
-    solid = cv2.GaussianBlur(a, (0, 0), 0.8); g = cv2.GaussianBlur(cv2.cvtColor(rgb, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255, (0, 0), 1.0)
-    ink = np.maximum(0.9 * smooth(cv2.GaussianBlur(g, (0, 0), 2.6) - g, 0.025, 0.075), 1 - smooth(solid, 0.45, 0.95))[..., None]
-    n = graded(flat(rgb, 1.0, 0.025), name, 0.50); n = n * (1 - ink) + INK * ink
-    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)); rim = cv2.GaussianBlur(cv2.dilate((a > 0.5).astype(np.float32), k), (0, 0), 0.9)[..., None]
-    im = cv2.resize(np.dstack([n * rim, rim * 255]), size, interpolation=cv2.INTER_AREA); al = np.maximum(im[..., 3:] / 255, 1e-3)
-    save(f"{OUT}/{name}_near.webp", np.dstack([im[..., :3] / al, im[..., 3]]).round().clip(0, 255).astype(np.uint8))
+        h = near.shape[0] // 2; a[:h] *= smooth(blur(rgb[:h].max(2).astype(np.float32), 1.0), 70, 120)
+    solid = blur(a, 0.8); g = grey(rgb)
+    ink = np.maximum(0.9 * smooth(blur(g, 2.6) - g, 0.025, 0.075), 1 - smooth(solid, 0.45, 0.95))[..., None]
+    n = graded(flat(rgb, 1.0, 0.025, q=q), name, 0.50); n = n * (1 - ink) + INK * ink
+    rim = blur(cv2.dilate((a > 0.5).astype(np.float32), ell(7 * q)), 0.9)[..., None]; both("near", np.dstack([n, rim * 255]))
 
 if WHAT in ("all", "places"):
     os.makedirs(OUT, exist_ok=True)
@@ -96,10 +102,6 @@ def poster(rgb, a, wide, drop=0):
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * wide + 1, 2 * wide + 1)); r = cv2.dilate(a, k); out = r.copy()
     for i in range(0, drop, 2): out = np.maximum(out, cv2.warpAffine(r, np.float32([[1, 0, i * 0.7], [0, 1, i]]), a.shape[::-1]))
     return np.dstack([rgb * a[..., None] + INK * (1 - a[..., None]), out * 255])
-
-def small(im, by):
-    im = im.astype(np.float32); al = im[..., 3:] / 255; im = cv2.resize(np.dstack([im[..., :3] * al, im[..., 3]]), None, fx=1 / by, fy=1 / by, interpolation=cv2.INTER_AREA)
-    al = np.maximum(im[..., 3:] / 255, 1e-3); return np.dstack([im[..., :3] / al, im[..., 3]]).round().clip(0, 255).astype(np.uint8)
 
 def lettering(text, font):
     from PIL import Image, ImageDraw, ImageFont
@@ -126,4 +128,4 @@ def slice_():
     return poster(im, a.astype(np.float32), 16)
 
 if WHAT in ("all", "extras"):
-    save(f"{OUT}/title.webp", small(lettering("RiverRivals", "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"), 2.6)); save(f"{OUT}/slice.webp", small(slice_(), 3))
+    save(f"{OUT}/title.webp", small(lettering("RiverRivals", "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"), 1.7)); save(f"{OUT}/slice.webp", small(slice_(), 3))

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Step 1 of the pictures on the loading screen (tools/make_loading.sh): poses every hero and photographs them twice, in light and as the
-## direction and distance of each surface, from which step 2 draws the ink.   -- out=<folder> [only=carmela,mimi] [size=2600]
+## direction and distance of each surface, from which step 2 draws the ink.   -- out=<folder> [only=carmela,mimi] [size=3600]
 const POSE := {        # what they are doing, how many seconds in, and how far they turn to us
 	"gennaro": ["line", 0.36, -58], "concetta": ["attack", 0.33, -52], "nunzia": ["zone", 0.36, -58], "ciuccio": ["", 0.0, -52], "fiammetta": ["zone", 0.36, -62],
 	"pasquale": ["zone", 0.36, -62], "carmela": ["attack", 0.33, -56], "gaetano": ["attack", 0.33, -48], "rosaria": ["nova", 0.36, -60], "pulcinella": ["zone", 0.36, -62],
@@ -15,7 +15,7 @@ func _go() -> void:
 	var o := {}
 	for a in OS.get_cmdline_user_args():
 		o[a.get_slice("=", 0)] = a.get_slice("=", 1)
-	var n := int(o.get("size", "2600"))
+	var n := int(o.get("size", "3600"))
 	var marks := {}
 	for key: String in (Array(o.only.split(",")) if o.has("only") else Heroes.DB.keys()):
 		seed(7)
