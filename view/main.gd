@@ -115,6 +115,7 @@ func _load() -> void:
 	settings.side = int(settings.side)
 	settings.quality = int(opts.get("quality", settings.quality))
 	# Numbers come back from the file as decimals, and a file edited by hand may hold anything.
+	Game.apart = settings.get("apart") == true or opts.get("apart", "0") == "1"
 	settings.fps_cap = int(settings.fps_cap)
 	settings.render_scale = int(settings.render_scale)
 	settings.window_size = [int(settings.window_size[0]), int(settings.window_size[1])] if settings.window_size is Array and settings.window_size.size() == 2 else [1600, 900]

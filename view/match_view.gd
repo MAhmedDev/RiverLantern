@@ -456,7 +456,7 @@ func _make_shot(s: Shot) -> Node3D:
 		l.omni_range = 3.0 + w * 2.0
 		n.add_child(l)
 		# On the ground below: exactly the area the shot strikes, so that near misses can be judged.
-		var mark := Fx.disc_mesh(w, Color(0.45, 0.8, 1.0, 0.30) if s.team == my_team else Color(1.0, 0.35, 0.22, 0.45), 1.0, 0.02, 6.3, 6)
+		var mark := Fx.disc_mesh(w, Game.friend(Color(0.45, 0.8, 1.0, 0.30)) if s.team == my_team else Game.foe(Color(1.0, 0.35, 0.22, 0.45)), 1.0, 0.02, 6.3, 6)
 		mark.position.y = -0.92
 		n.add_child(mark)
 	elif s.src.kind == Unit.Kind.TOWER:
@@ -485,7 +485,7 @@ func _sync_zones() -> void:
 		var n: MeshInstance3D = zone_views.get(z.id)
 		if n == null:
 			var friendly := z.team == my_team
-			var c: Color = Game.TEAM_COLOR[z.team] if me == null else (Color(0.45, 0.8, 1.0) if friendly else Color(1.0, 0.35, 0.22))
+			var c: Color = Game.TEAM_COLOR[z.team] if me == null else (Game.friend(Color(0.45, 0.8, 1.0)) if friendly else Game.foe(Color(1.0, 0.35, 0.22)))
 			if not z.burst:
 				c = Fx.vivid(c.lerp(Heroes.DB[z.src.key].color, 0.45))
 			n = Fx.disc_mesh(z.radius, c, 0.16 if z.burst else (0.10 if z.src.key == "munaciello" else 0.30), 0.03, 6.3, 1 if z.burst else 2)
@@ -975,7 +975,7 @@ func _mouse(e: InputEventMouseButton) -> void:
 			var p := ground_at(e.position)
 			if u and world.can_target(me, u):
 				world.cmd_attack(me, u)
-				pointer.click(u.pos, Pointer.FOE, u)
+				pointer.click(u.pos, Game.foe(Pointer.FOE), u)
 			elif taxi.under(p) >= 0 and me.boat < 0:
 				world.cmd_board(me, taxi.under(p))
 				pointer.click(world.taxi_at(world.taxis[taxi.under(p)]), Pointer.GO)
@@ -1000,7 +1000,7 @@ func _attack_move(mp: Vector2) -> void:
 		u = _nearest_in_reach(p)
 	if u and world.can_target(me, u):
 		world.cmd_attack(me, u)
-		pointer.click(u.pos, Pointer.FOE, u)
+		pointer.click(u.pos, Game.foe(Pointer.FOE), u)
 	else:
 		world.cmd_attack_move(me, p)
 		pointer.click(me.goal, Pointer.WILD)

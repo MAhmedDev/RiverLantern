@@ -165,7 +165,7 @@ func _marks(dt: float) -> void:
 # ---------------------------------------------------------------- outlines
 
 func colour_of(u: Unit) -> Color:
-	return FRIEND if u.team == game.my_team else (WILD if u.team > 1 else FOE)
+	return Game.friend(FRIEND) if u.team == game.my_team else (WILD if u.team > 1 else Game.foe(FOE))
 
 func _outline(u: Unit) -> void:
 	if u == null or not game.views.has(u.id):

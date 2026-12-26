@@ -38,7 +38,7 @@ func _tells() -> void:
 				tells.erase(h.id)
 			continue
 		var a := h.ability(h.cast_slot)
-		var c: Color = Color(1.0, 0.30, 0.18) if game.me else Game.TEAM_COLOR[h.team]
+		var c: Color = Game.foe(Color(1.0, 0.30, 0.18)) if game.me else Game.TEAM_COLOR[h.team]
 		if m == null:
 			m = Fx.disc_mesh(a.radius, c, 0.14, 0.03, 6.3, 1) if a.kind == "nova" else _strip(a, c)
 			game.add_child(m)

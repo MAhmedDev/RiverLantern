@@ -91,9 +91,7 @@ func setup(u: Unit, my_team: int, town := "naples") -> void:
 		body.rotation.y = -0.5 if u.team == 0 else PI + 0.5   # doors face the lane, turned toward the camera
 	yaw = -u.facing.angle() if u.kind != Unit.Kind.MONSTER else -PI * 0.5 + 0.55 * sin(u.id * 2.4)
 	if u.kind == Unit.Kind.HERO:
-		var c := Color(0.45, 1.0, 0.55) if u.is_player else (Color(0.4, 0.7, 1.0) if u.team == my_team else Color(1.0, 0.35, 0.3))
-		if my_team < 0:
-			c = Game.TEAM_COLOR[u.team]
+		var c := _mark(my_team)
 		halo = Fx.disc_mesh(0.88, Color(c.r, c.g, c.b, 0.75), 0.05, 0.045) if not u.is_player else Fx.disc_mesh(1.02, Color(c.r, c.g, c.b, 0.95), 0.03, 0.075)
 		halo.material_override.render_priority = 5 if u.is_player else 0
 		if u.is_player:                    # your own hero shows through anyone standing in front
@@ -266,6 +264,16 @@ func sync(alpha: float, dt: float, shown: bool) -> void:
 		_sync_hero(alpha, dt)
 	else:
 		_sync_mob(alpha, dt)
+
+## The colour of the ring: you, a friend or a foe; for those who watch, the team.
+func _mark(my_team: int) -> Color:
+	if my_team < 0:
+		return Game.TEAM_COLOR[unit.team]
+	return Game.you(Color(0.45, 1.0, 0.55)) if unit.is_player else (Game.friend(Color(0.4, 0.7, 1.0)) if unit.team == my_team else Game.foe(Color(1.0, 0.35, 0.3)))
+
+func mark(my_team: int) -> void:
+	if halo:
+		halo.material_override.set_shader_parameter("color", Color(_mark(my_team), 0.95 if unit.is_player else 0.75))
 
 ## Friend and foe can see who has a shield up, how much of it is left, and who is about to hit harder.
 func _has_up() -> void:

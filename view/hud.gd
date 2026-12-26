@@ -118,7 +118,7 @@ func _fallen() -> void:
 		return
 	var x := r.position.x + 48
 	if fell.by != "":
-		round_face(Vector2(x, r.get_center().y), 31.0, portraits.get(fell.by), Heroes.DB[fell.by].color.darkened(0.45), Color(0.95, 0.28, 0.24))
+		round_face(Vector2(x, r.get_center().y), 31.0, portraits.get(fell.by), Heroes.DB[fell.by].color.darkened(0.45), Game.foe(Color(0.95, 0.28, 0.24)))
 		x += 44.0
 	else:
 		x -= 28.0
@@ -141,7 +141,7 @@ func _fallen() -> void:
 				slab(box, Color(0.20, 0.13, 0.16), Color(0.55, 0.36, 0.32), 1.0, 7.0)
 				sign_(box.grow(-8), "ad")
 			if h[0] != fell.by:                                  # somebody helped
-				round_face(box.end - Vector2(4, 4), 9.0, portraits.get(h[0]), Heroes.DB[h[0]].color.darkened(0.45), Color(0.95, 0.28, 0.24))
+				round_face(box.end - Vector2(4, 4), 9.0, portraits.get(h[0]), Heroes.DB[h[0]].color.darkened(0.45), Game.foe(Color(0.95, 0.28, 0.24)))
 		txt(Vector2(box.get_center().x, r.position.y + 76), str(int(h[3])), 13, Color(1.0, 0.82, 0.45), 1, null, 0)
 		if box.has_point(get_local_mouse_position()):
 			var who: String = Heroes.DB[h[0]].name + ": " if h[0] != "" else ""
@@ -371,10 +371,10 @@ func _hue(u: Unit) -> Color:
 	if u.team == 2:
 		return Color(0.95, 0.70, 0.30)
 	if u == game.me:
-		return Color(0.35, 0.90, 0.40)
+		return Game.you(Color(0.35, 0.90, 0.40))
 	if game.me == null:
 		return Game.TEAM_COLOR[u.team]
-	return Color(0.32, 0.62, 1.0) if u.team == game.my_team else Color(0.95, 0.28, 0.24)
+	return Game.friend(Color(0.32, 0.62, 1.0)) if u.team == game.my_team else Game.foe(Color(0.95, 0.28, 0.24))
 
 func _top() -> void:
 	var w := game.world
@@ -1277,7 +1277,7 @@ func _sell(i: int) -> void:
 
 func _menu() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5))
-	var r := Rect2(size.x * 0.5 - 330, size.y * 0.5 - 240, 660, 480)
+	var r := Rect2(size.x * 0.5 - 330, size.y * 0.5 - 260, 660, 520)
 	panel(r, Color(0.07, 0.07, 0.1, 0.98))
 	awning(r)
 	txt(r.position + Vector2(330, 58), "Paused", 28, BRASS, 1, serif)
@@ -1296,13 +1296,22 @@ func _menu() -> void:
 	button(Rect2(x, r.position.y + 346, 220, 30), "Hints: %s" % ("on" if s.get("hints", true) else "off"), _hints, false, 13)
 	button(Rect2(x, r.position.y + 310, 220, 30), "Camera kick on hits: %s" % ("on" if s.get("camera_kick", true) else "off"), _flip.bind("camera_kick"), false, 13)
 	button(Rect2(x, r.position.y + 382, 220, 30), "Frame counter: %s" % ("on" if s.get("fps", true) else "off"), _flip.bind("fps"), false, 13)
-	button(Rect2(x, r.position.y + 418, 220, 34), "Leave match", func() -> void: leave.emit())
+	button(Rect2(x, r.position.y + 418, 220, 30), "Friend and foe: %s" % ("yellow, blue, dark red" if Game.apart else "green, blue, red"), _apart, false, 13)
+	button(Rect2(x, r.position.y + 458, 220, 34), "Leave match", func() -> void: leave.emit())
 
 ## Off, or on and told from the beginning again.
 func _hints() -> void:
 	game.settings["hints"] = not game.settings.get("hints", true)
 	game.settings["seen"] = []
 	hints.now = ""
+	game.sfx.play("click")
+
+## Colours that players with any kind of colour blindness can tell apart.
+func _apart() -> void:
+	Game.apart = not Game.apart
+	game.settings["apart"] = Game.apart
+	for v: UnitView in game.views.values():
+		v.mark(game.my_team)
 	game.sfx.play("click")
 
 func _graphics() -> void:
