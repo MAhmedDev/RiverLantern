@@ -657,11 +657,12 @@ func _minimap() -> void:
 func _hint() -> void:
 	var a := clampf(minf(hints.age * 4.0, (Hints.SHOW - hints.age) * 2.0), 0.0, 1.0)
 	var l: Array = Hints.TEXT[hints.now]
-	var h := font.get_multiline_string_size(l[1], HORIZONTAL_ALIGNMENT_LEFT, 316, 14).y
+	var says: String = l[1].replace("Ctrl", TabGuard.learn)
+	var h := font.get_multiline_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, 316, 14).y
 	var r := Rect2(20.0 - 30.0 * (1.0 - a), size.y - 340.0 - h, 348, h + 48.0)
 	panel(r, Color(INK, 0.90 * a), Color(BRASS, a), false)
 	txt(r.position + Vector2(16, 26), l[0], 17, Color(BRASS.lightened(0.25), a), 0, serif)
-	wrap_text(r.position + Vector2(16, 47), l[1], 316, 14, Color(PAPER, a))
+	wrap_text(r.position + Vector2(16, 47), says, 316, 14, Color(PAPER, a))
 
 func _verdict() -> String:
 	return ("VICTORY" if result == 1 else "DEFEAT") if game.me else "%s WINS" % Game.TEAM[game.world.winner].to_upper()
@@ -1119,7 +1120,7 @@ func _menu() -> void:
 	panel(r, Color(0.07, 0.07, 0.1, 0.98))
 	awning(r)
 	txt(r.position + Vector2(330, 58), "Paused", 28, BRASS, 1, serif)
-	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], ["Ctrl + Q W E R", "learn an ability"], ["D / F", "shortcut / espresso or slipper"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["T", "buy from the coat / throw a brick"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
+	var keys := [["Right click", "move / attack"], ["Q W E R", "abilities"], [TabGuard.learn + " + Q W E R", "learn an ability"], ["D / F", "shortcut / espresso or slipper"], ["A, then click", "attack-move"], ["X", "attack-move at the pointer"], ["S", "stop"], ["B", "return home"], ["P", "shop"], ["T", "buy from the coat / throw a brick"], ["G or Alt + click", "call allies to a spot"], ["Space", "center on yourself"], ["Y", "lock / unlock camera"], ["Tab", "scores"], ["Mouse wheel", "zoom"], ["1 2 3 4", "speak with your hands"]]
 	for i in keys.size():
 		txt(r.position + Vector2(40, 94 + i * 21), keys[i][0], 14, BRASS)
 		txt(r.position + Vector2(180, 94 + i * 21), keys[i][1], 14)

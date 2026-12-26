@@ -41,6 +41,7 @@ func _go(watch: bool) -> void:
 		main.start(watch)
 	elif going < 0:
 		going = int(watch)
+		TabGuard.hold(true)
 		patience = Time.get_ticks_msec() + 60000
 		wall = main.show_wall(main.settings.hero)
 		get_viewport().disable_3d = true          # nobody sees the title any more

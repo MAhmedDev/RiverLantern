@@ -999,6 +999,9 @@ func _key(e: InputEventKey) -> void:
 			if world.rank_up(me, slot):
 				sfx.play("click")
 			return
+		if e.pressed and TabGuard.web and e.shift_pressed and slot < 4 and world.rank_up(me, slot):
+			sfx.play("click")
+			return
 		var on_release: bool = settings.get("cast_on_release", false)
 		if e.pressed:
 			if on_release:
@@ -1064,7 +1067,7 @@ func _cast(slot: int) -> void:
 	if world.cmd_cast(me, slot, aim_at(mp), tgt) or not me.alive:
 		return
 	if me.rank(slot) == 0:
-		hud.note("Not learned yet (Ctrl + key to learn)", Color(1, 0.8, 0.6), 1.0)
+		hud.note("Not learned yet (%s + key to learn)" % TabGuard.learn, Color(1, 0.8, 0.6), 1.0)
 	elif world.t < me.cd[slot]:
 		hud.note("Not ready", Color(1, 0.8, 0.6), 0.6)
 	elif me.mana < me.mana_cost(slot):

@@ -25,7 +25,7 @@ Needs Godot 4.7 or newer on the PATH and a Vulkan graphics card. The first start
 | X | Attack-move straight to the pointer |
 | S | Stop |
 | Q W E R | Abilities |
-| Ctrl + Q W E R | Learn an ability |
+| Ctrl + Q W E R | Learn an ability (in a browser Shift does it too: Ctrl + W closes tabs) |
 | D / F | Shortcut (a short jump) / Espresso, or the Slipper against animals if you play the alleys |
 | B / P / Tab | Recall / shop / scoreboard |
 | T | Buy from the man with the coat, or throw his brick |
@@ -50,7 +50,9 @@ Then open http://localhost:8060, or http://localhost:8060/?bench=1 to measure th
 
 A browser draws with WebGL 2, so there is no lit haze, no ambient occlusion and no edge smoothing on Low and High, and sounds do without echo and the muffled effect of being dead. Rules that keep it working: no shader may read more than 12 textures (the build checks this), and at most 256 objects on the map may have shader settings of their own, so whatever never moves is made with `Creatures.spawn(key, true)`. `tools/web_project.py` makes the lighter copy of the project that is exported.
 
-Between Play and the match stands a wall of printed pictures (`view/loading_screen.gd`) until the graphics card is ready. http://localhost:8060/loading shows only that, over and over, with another hero in the middle each time (`/loading?pick=mimi` keeps one); on the computer it is `./play.sh -- loading=1`. Its pictures are our own heroes and streets, photographed in the game and printed by `tools/make_loading.sh`; run it again when a hero or the city looks different.
+Between Play and the match stands a wall of printed pictures (`view/loading_screen.gd`) until the graphics card is ready. http://localhost:8060/loading shows only that, over and over, with another hero in the middle each time (`/loading?pick=mimi` keeps one); on the computer it is `./play.sh -- loading=1`. Its pictures are our own heroes and streets, photographed in the game and printed by `tools/make_loading.sh`; run it again when a hero or the city looks different (`tools/make_loading.sh heroes rosaria` for one of them).
+
+From Play until the menu is back, no key closes the tab by mistake (`view/tab_guard.gd`). A page may not refuse Ctrl + W, Ctrl + T or Ctrl + N in an ordinary window, so the game fills the screen, where Chrome and Edge hand it those keys (this needs https or localhost). Holding Esc or pressing F11 leads out, and then, as in Firefox and Safari, the browser asks before it closes; only a click on its own buttons closes at once. Shift + Q W E R learns abilities there as well as Ctrl.
 
 If it hangs or stutters: http://localhost:8060/diag.html?cold=1 is the same game with a log in `build/web_diag.log` of every shader, freeze and message. `cold=1` makes the browser translate all shaders anew, as for somebody who plays for the first time. `tools/web_head.js` goes into the page: it answers questions the engine would otherwise ask the graphics card in every frame, skips the shaders the engine never draws with, and has the others translated in the background while the title is on the screen. New shaders for the match belong in the lists in `view/warmup.gd`. The Play button counts up while shaders are still being prepared. `view/tour.gd` draws the whole city once in a hidden picture while the card with the teams is up, so that nothing is new to the graphics card when the camera gets there.
 

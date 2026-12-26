@@ -152,7 +152,9 @@ const VSYNC_NAMES := {"on": "On", "fast": "Fast (no tearing, no wait)", "off": "
 
 func display_rows() -> Array[Dictionary]:
 	var out: Array[Dictionary] = [{"key": "screen", "label": "Screen", "value": SCREEN_NAMES[settings.screen]}]
-	if settings.screen == "window":
+	if TabGuard.web:      # the browser decides: full screen comes and goes by itself, see tab_guard.gd
+		out[0].value = "Fullscreen" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "Window"
+	elif settings.screen == "window":
 		out.append({"key": "window_size", "label": "Window size", "value": "%d x %d" % [settings.window_size[0], settings.window_size[1]]})
 	out.append({"key": "render_scale", "label": "3D resolution", "value": "%d%%" % settings.render_scale})
 	out.append({"key": "vsync", "label": "Vertical sync", "value": VSYNC_NAMES[settings.vsync]})
@@ -160,6 +162,9 @@ func display_rows() -> Array[Dictionary]:
 	return out
 
 func display_step(key: String, dir := 1) -> void:
+	if key == "screen" and TabGuard.web:
+		TabGuard.toggle_fullscreen()
+		return
 	var list: Array = CHOICES[key]
 	if key == "window_size":      # only sizes that fit on this screen
 		var room := DisplayServer.screen_get_size(get_window().current_screen)
@@ -173,6 +178,9 @@ func set_display(key: String, value: Variant) -> void:
 	_save()
 
 func toggle_fullscreen() -> void:
+	if TabGuard.web:
+		TabGuard.toggle_fullscreen()
+		return
 	set_display("screen", "borderless" if settings.screen == "window" else "window")
 
 ## Puts the choices into effect. Without a key, all of them. Test runs keep the window they were given on the command line.
@@ -183,7 +191,7 @@ func apply_display(key := "") -> void:
 		return
 	Engine.max_fps = int(settings.fps_cap)
 	DisplayServer.window_set_vsync_mode({"on": DisplayServer.VSYNC_ENABLED, "fast": DisplayServer.VSYNC_MAILBOX, "off": DisplayServer.VSYNC_DISABLED}[settings.vsync])
-	if key in ["", "screen", "window_size"]:
+	if key in ["", "screen", "window_size"] and not TabGuard.web:
 		var w := get_window()
 		var mode: Window.Mode = {"window": Window.MODE_WINDOWED, "borderless": Window.MODE_FULLSCREEN, "fullscreen": Window.MODE_EXCLUSIVE_FULLSCREEN}[settings.screen]
 		if w.mode != mode:
@@ -307,6 +315,7 @@ func _lift(wall: LoadingScreen) -> void:
 	wall.leave()
 
 func start(watch := false) -> void:
+	TabGuard.hold(false)
 	_save()
 	if menu and menu.wall:
 		get_viewport().disable_3d = false
@@ -376,6 +385,7 @@ func leave() -> void:
 	match_view.world.dispose()
 	match_view.queue_free()
 	match_view = null
+	TabGuard.release()
 	show_menu()
 
 # ---------------------------------------------------------------- automated checks
