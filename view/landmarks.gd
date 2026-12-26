@@ -7,17 +7,25 @@ static var _mesh: Dictionary = {}
 static var mat: ShaderMaterial
 static var _like: Dictionary = {}          # name -> the same material with a setting of its own
 
-## key, where, which way it faces (degrees, -90 = toward the camera), room it needs, height of the terrace under it
-const HOMES := [
-	["funicular", Vector2(53, 24.5), -84.0, 3.4], ["friggitoria", Vector2(33, 28), -72.0, 2.8], ["limonata", Vector2(106.5, 24), -98.0, 2.9], ["campanile", Vector2(126.5, 28), -104.0, 2.2],
-	["castle", Vector2(33, 71.5), -78.0, 3.1], ["boat0", Vector2(53, 77), -76.0, 3.6], ["majolica", Vector2(126, 71.5), -100.0, 3.3], ["boat1", Vector2(106, 77), -104.0, 3.6],
-	["lighthouse", Vector2(70.5, 60.5), -60.0, 2.3], ["presepe", Vector2(90.5, 22), -95.0, 3.2], ["cornicello", Vector2(89.5, 60.5), -110.0, 2.5]]
-const COURT := [["lava0", Vector2(72.5, 21.5), 10.0], ["lava1", Vector2(87.6, 21.0), 80.0], ["lava2", Vector2(71.5, 37.0), 200.0], ["lava0", Vector2(88.2, 37.0), 130.0], ["lava1", Vector2(74.2, 39.8), 30.0], ["lava2", Vector2(86.0, 40.5), 20.0]]
-const GARDEN := [["quay0", Vector2(73.5, 62.5), -60.0], ["quay1", Vector2(87.0, 63.5), -120.0], ["quay1", Vector2(72.8, 77.0), -40.0], ["quay0", Vector2(87.8, 78.0), 200.0]]
-const MOORED := [["boat0", Vector2(24, 99.5), -78.0], ["boat1", Vector2(47, 101.5), -100.0], ["boat1", Vector2(73, 100.5), -64.0], ["boat0", Vector2(86, 101.5), -112.0], ["boat1", Vector2(120, 99.2), -84.0], ["boat0", Vector2(139, 102.0), -60.0]]
-const BRIDGES := [12.0, 50.0, 88.0]
-const SOURCE := Vector2(80, 5.4)
+## homes   key, where, which way it faces (degrees, -90 = toward the camera), the room it needs
+## court, garden   what stands round the two boss pits: key, where, which way
+## moored  boats on the open water
+const PLACES := {
+	"naples": {
+		"homes": [
+			["funicular", Vector2(53, 24.5), -84.0, 3.4], ["friggitoria", Vector2(33, 28), -72.0, 2.8], ["limonata", Vector2(106.5, 24), -98.0, 2.9], ["campanile", Vector2(126.5, 28), -104.0, 2.2],
+			["castle", Vector2(33, 71.5), -78.0, 3.1], ["boat0", Vector2(53, 77), -76.0, 3.6], ["majolica", Vector2(126, 71.5), -100.0, 3.3], ["boat1", Vector2(106, 77), -104.0, 3.6],
+			["lighthouse", Vector2(70.5, 60.5), -60.0, 2.3], ["presepe", Vector2(90.5, 22), -95.0, 3.2], ["cornicello", Vector2(89.5, 60.5), -110.0, 2.5]],
+		"court": [["lava0", Vector2(72.5, 21.5), 10.0], ["lava1", Vector2(87.6, 21.0), 80.0], ["lava2", Vector2(71.5, 37.0), 200.0], ["lava0", Vector2(88.2, 37.0), 130.0], ["lava1", Vector2(74.2, 39.8), 30.0], ["lava2", Vector2(86.0, 40.5), 20.0]],
+		"garden": [["quay0", Vector2(73.5, 62.5), -60.0], ["quay1", Vector2(87.0, 63.5), -120.0], ["quay1", Vector2(72.8, 77.0), -40.0], ["quay0", Vector2(87.8, 78.0), 200.0]],
+		"moored": [["boat0", Vector2(24, 99.5), -78.0], ["boat1", Vector2(47, 101.5), -100.0], ["boat1", Vector2(73, 100.5), -64.0], ["boat0", Vector2(86, 101.5), -112.0], ["boat1", Vector2(120, 99.2), -84.0], ["boat0", Vector2(139, 102.0), -60.0]]},
+	"iquitos": {"homes": [], "court": [], "garden": [], "moored": []},
+	"kinshasa": {"homes": [], "court": [], "garden": [], "moored": []},
+}
+const SOURCE := Vector2(80, 5.4)       # Naples: the aqueduct the channel falls from
 
+var town := "naples"
+var map: GameMap
 var bobbing: Array[MeshInstance3D] = []       # boats on the water
 var clearings: Array = []      # [where, radius]: no houses here
 
@@ -94,28 +102,34 @@ static func spot(map: GameMap, p: Vector2, r: float) -> Vector2:
 	return best
 
 ## Decides where everything goes. Runs before the ground is sculpted, so terraces can be cut for it.
-func plan(map: GameMap) -> void:
-	for h: Array in HOMES:
+func plan(map_: GameMap) -> void:
+	map = map_
+	town = map.town
+	var here: Dictionary = PLACES[town]
+	for h: Array in here.homes:
 		clearings.append([spot(map, h[1], h[3]), h[3], 0.2, h])
-	for h: Array in COURT + GARDEN:
+	for h: Array in here.court + here.garden:
 		clearings.append([spot(map, h[1], 1.0), 1.4, 0.2, h])
-	clearings.append([SOURCE + Vector2(0, -1.0), 8.0, -1.0, null])
+	if town == "naples":
+		clearings.append([SOURCE + Vector2(0, -1.0), 8.0, -1.0, null])
 
 func build(ground: Callable) -> void:
 	for c: Array in clearings:
 		if c[3] == null:
 			continue
 		put(c[3][0], c[0], ground.call(c[0]) - 0.02, c[3][2])
-	for m: Array in MOORED:
+	for m: Array in PLACES[town].moored:
 		bobbing.append(put(m[0], m[1], -1.36, m[2]))
-	put("source", SOURCE, -0.10, -90.0)
+	if town == "naples":
+		put("source", SOURCE, -0.10, -90.0)
 	like("kerb").set_shader_parameter("mossy", 0.6)
-	for y: float in BRIDGES:
+	for b: Array in map.bridges:
 		for s: float in [-1.0, 1.0]:
-			put("kerb", Vector2(80, y + s * 3.0), 0.0, -90.0 * s, Vector3(1.45, 1, 1), like("kerb"))
+			put("kerb", b[0] + b[1] * s * 3.0, 0.0, -90.0 * s + 90.0 - rad_to_deg(b[1].angle()), Vector3(1.45, 1, 1), like("kerb"))
 	for team in 2:
 		set_power(team, 1.0)
-		var f := func(p: Vector2) -> Vector2: return p if team == 0 else GameMap.mirror(p)
+		var down := Vector2(0, map.core[0].y - 50.0)          # the walls were laid out round Naples' base
+		var f := func(p: Vector2) -> Vector2: return p + down if team == 0 else GameMap.mirror(p + down)
 		put("gate%d" % team, f.call(Vector2(-3.6, 46.5)), 0.1, -48.0 if team == 0 else -132.0, Vector3.ONE, like("side%d" % team))
 		# The wall follows the edge of the base. Each stretch carries a lamp at its far end.
 		var line := [Vector2(9.6, 31.6), Vector2(6.6, 33.2), Vector2(3.6, 35.0), Vector2(1.0, 37.4), Vector2(1.0, 40.6), Vector2(1.0, 43.8), Vector2(1.0, 47.0), Vector2(1.0, 50.2), Vector2(1.0, 53.4), Vector2(1.0, 56.6), Vector2(1.0, 59.8), Vector2(1.0, 62.6), Vector2(3.6, 65.0), Vector2(6.6, 66.9), Vector2(9.8, 68.3)]

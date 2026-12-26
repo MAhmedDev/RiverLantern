@@ -108,8 +108,8 @@ func think() -> void:
 	if world.in_fountain(me):
 		_shop()
 		if (me.hp_frac() < 0.92 or me.mana < me.max_mana * 0.85) and not _emergency():
-			if me.pos.distance_to(GameMap.FOUNTAIN[me.team]) > 3.0:
-				_go(GameMap.FOUNTAIN[me.team])
+			if me.pos.distance_to(world.map.fountain[me.team]) > 3.0:
+				_go(world.map.fountain[me.team])
 			return
 	if me.stunned(t) or me.casting() or me.dash_left > 0.0:
 		return
@@ -133,7 +133,7 @@ func think() -> void:
 		"basket": _go(larder)
 		"food": _go(crumbs)
 		"coat": _do_coat()
-		"order": _go(World.ORDER_SPOTS[world.order.spot])
+		"order": _go(world.map.order_spots[world.order.spot])
 		_: _do_job()
 
 func _emergency() -> bool:
@@ -421,7 +421,7 @@ func _kite(target: Unit, d: float) -> void:
 		_go(me.pos + side * 1.6, true)
 
 func _home_dir() -> Vector2:
-	return (GameMap.FOUNTAIN[me.team] - me.pos).normalized()
+	return (world.map.fountain[me.team] - me.pos).normalized()
 
 func _use_abilities(target: Unit, d: float) -> bool:
 	var t := world.t
@@ -875,7 +875,7 @@ func _retreat() -> void:
 
 func _safe_spot() -> Vector2:
 	# Closest friendly tower that is behind us, otherwise home.
-	var home: Vector2 = GameMap.FOUNTAIN[me.team]
+	var home: Vector2 = world.map.fountain[me.team]
 	var my_home := me.pos.distance_to(home)
 	var best := home
 	var bd := INF
@@ -892,7 +892,7 @@ func _safe_spot() -> Vector2:
 func _recall() -> void:
 	if me.recall_end > 0.0:
 		return
-	var home: Vector2 = GameMap.FOUNTAIN[me.team]
+	var home: Vector2 = world.map.fountain[me.team]
 	if me.pos.distance_to(home) < 26.0:
 		_go(home, true)
 		return
@@ -1327,7 +1327,7 @@ func _consider_gank() -> void:
 		gank = best
 		gank.score = minf(0.68, bs + 0.05)
 		var l := _closest_lane(best.target.pos)
-		brain.say(me, "Coming to %s." % GameMap.LANE_NAMES[l], 40.0)
+		brain.say(me, "Coming to %s." % world.map.lane_names[l], 40.0)
 
 func _closest_lane(p: Vector2) -> int:
 	var bl := 0
@@ -1343,7 +1343,7 @@ func _do_gank() -> void:
 	var f: Unit = gank.target
 	var p := brain.last_pos(f)
 	# Approach from behind them so the way home is cut off.
-	var home: Vector2 = GameMap.FOUNTAIN[f.team]
+	var home: Vector2 = world.map.fountain[f.team]
 	var cut := p + (home - p).normalized() * 4.0
 	if _enemy_tower_at(cut, 0.5) or me.pos.distance_to(p) < 9.0:
 		cut = p
@@ -1370,7 +1370,7 @@ func _basket_worth() -> float:
 		return 0.0
 	var worth := 0.0
 	for side in 2:
-		var p := World.basket_spot(b.pair, side)
+		var p := world.basket_spot(b.pair, side)
 		var d := me.pos.distance_to(p)
 		if not b.left[side] or d > (22.0 if role in ["support", "alleys"] else 14.0) or world.t + d / maxf(1.0, me.ms_now) > b.until or brain.threat(p, 2.0) > friends.size() + 0.3:
 			continue
@@ -1433,7 +1433,7 @@ func _lotto_worth() -> float:
 	var l := world.lotto
 	if l.lane < 0 or me.hp_frac() < 0.45 or _emergency() or job.type == "boss" or job.get("group", false):
 		return 0.0
-	var p: Vector2 = World.LOTTO_SPOTS[l.lane]
+	var p: Vector2 = world.map.lotto_spots[l.lane]
 	var d := me.pos.distance_to(p)
 	var reach := 46.0 if role in ["support", "alleys"] else (38.0 if job.type == "lane" and job.lane == l.lane else 24.0)
 	var walk := d / maxf(1.0, me.ms_now)
@@ -1455,7 +1455,7 @@ func _lotto_worth() -> float:
 func _order_worth() -> float:
 	if world.order.spot < 0 or not me.pizza or me.hp_frac() < 0.5 or _emergency() or job.type == "boss" or job.get("group", false):
 		return 0.0
-	var p: Vector2 = World.ORDER_SPOTS[world.order.spot]
+	var p: Vector2 = world.map.order_spots[world.order.spot]
 	var d := me.pos.distance_to(p)
 	if world.t + d * 1.15 / maxf(1.0, me.ms_now) > world.order.until or brain.threat(p, 3.0) > friends.size() + 1.6:
 		return 0.0
@@ -1469,7 +1469,7 @@ func _do_lotto() -> void:
 	if world.lotto.lane < 0:
 		_do_job()
 		return
-	var p: Vector2 = World.LOTTO_SPOTS[world.lotto.lane]
+	var p: Vector2 = world.map.lotto_spots[world.lotto.lane]
 	if me.pos.distance_to(p) > 1.4:
 		_go(p)
 

@@ -65,32 +65,38 @@ var corners: Array[Vector2] = []       # empty bits of pavement by a street, for
 var fronts: Array = []                 # [middle of the foot of a house front, half its width, ground there, height of the roof]
 var trees: Array = []                  # [place, kind]: planted by Scenery
 
-static var _kept := {}                  # the finished city, dressed for Christmas or not: it is the same in every match
-static var _early := -1                 # the task that builds it while the title is on the screen
+static var _kept := {}                  # the finished cities, dressed for Christmas or not: they are the same in every match
+static var _early := -1                 # the task that builds one while the title is on the screen
+var town := "naples"
+
+static func _name(town_: String) -> String:
+	return "%s|%s" % [town_, natale()]
 
 ## The city for a match. Only the first one has to be built, and that one is usually ready already.
 static func of(s: Scenery) -> City:
 	settle()
-	if not _kept.has(natale()):
-		var c := City.new()
+	var key := _name(s.map.town)
+	if not _kept.has(key):
+		var c := Dress.city(s.map.town)
 		c._lay(s)
-		_kept[natale()] = c
-	var mine: City = _kept[natale()]
+		_kept[key] = c
+	var mine: City = _kept[key]
 	mine._put(s)
 	return mine
 
 ## Starts on the ground and the city on another core. Touches nothing but numbers there: meshes and textures are made in _put().
-static func begin_early() -> void:
-	if _early < 0 and not _kept.has(natale()):
+static func begin_early(town_ := "naples") -> void:
+	settle()
+	if not _kept.has(_name(town_)):
 		_early = WorkerThreadPool.add_task(func() -> void:
 			var s := Scenery.new()
-			s.map = GameMap.new()
+			s.map = GameMap.new(town_)
 			s.places = Landmarks.new()
 			s.places.plan(s.map)
 			s._sculpt()
-			var c := City.new()
+			var c := Dress.city(town_)
 			c._lay(s)
-			_kept[natale()] = c
+			_kept[_name(town_)] = c
 			s.places.free()
 			s.free())
 
@@ -110,6 +116,7 @@ var _meshes: Array[Array] = []          # [mesh, whether it holds small things]
 
 func _lay(s: Scenery) -> void:
 	scn = s
+	town = s.map.town
 	ground = s.height_at
 	street = s.dist_at
 	rng.seed = 21
@@ -161,10 +168,10 @@ func _survey() -> void:
 func _allowed(p: Vector2) -> bool:
 	if p.y > 93.6 or p.y < -28.0 or p.x < -26.0 or p.x > GameMap.W + 26.0:
 		return false
-	if absf(p.x - 80.0) < 7.5 and (p.y < 9.0 or p.y > 90.0):
+	if town == "naples" and absf(p.x - 80.0) < 7.5 and (p.y < 9.0 or p.y > 90.0):
 		return false
 	var e := minf(p.x, GameMap.W - p.x)       # the pizzerias' own walls and gates
-	if e < 3.4 and e > -9.0 and p.y > 29.0 and p.y < 71.0:
+	if e < 3.4 and e > -9.0 and absf(p.y - scn.map.core[0].y) < 21.0:
 		return false
 	for c: Array in scn.places.clearings:
 		if p.distance_to(c[0]) < float(c[1]) + 0.55:
@@ -664,10 +671,10 @@ func _street() -> void:
 			if room > 0.0:
 				busy.append(Vector3(p.x, p.y, room))
 
-static func in_den(p: Vector2) -> bool:
-	if World.COAT_SPOTS.any(func(c: Vector2) -> bool: return minf(p.distance_to(c), p.distance_to(GameMap.mirror(c))) < 3.4):      # nor where the man with the coat turns up
+func in_den(p: Vector2) -> bool:
+	if scn.map.coat_spots.any(func(c: Vector2) -> bool: return minf(p.distance_to(c), p.distance_to(GameMap.mirror(c))) < 3.4):      # nor where the man with the coat turns up
 		return true
-	return GameMap.CAMPS_WEST.any(func(c: Vector2) -> bool: return minf(p.distance_to(c), p.distance_to(GameMap.mirror(c))) < 7.0)
+	return scn.map.camps_west.any(func(c: Vector2) -> bool: return minf(p.distance_to(c), p.distance_to(GameMap.mirror(c))) < 7.0)
 
 ## Children play where there is room for a pass, and not two games in one street.
 func _pitches() -> void:
@@ -957,8 +964,8 @@ func _comet(top: Vector3, way: float) -> void:
 	halos.append([mid + Vector3(way * 1.2, 0.3, -0.2), gold, 1.1, 0.4])
 
 func _washing_lines() -> void:
-	var all: Array = GameMap.REEDS_MID.duplicate()
-	for r: Vector2 in GameMap.REEDS_WEST:
+	var all: Array = scn.map.reeds_mid.duplicate()
+	for r: Vector2 in scn.map.reeds_west:
 		all.append(r)
 		all.append(GameMap.mirror(r))
 	for r: Vector2 in all:

@@ -39,7 +39,7 @@ func _ready() -> void:
 			_fetch_later()
 		_only_loading()
 		return
-	City.begin_early()
+	City.begin_early(town())
 	apply_display()
 	sfx = Sfx.new()
 	add_child(sfx)
@@ -315,6 +315,11 @@ func _lift(wall: LoadingScreen) -> void:
 		await get_tree().process_frame
 	wall.leave()
 
+## Where the next match is played.
+func town() -> String:
+	var t := str(opts.get("town", "naples"))
+	return t if Towns.DB.has(t) else "naples"
+
 func start(watch := false) -> void:
 	TabGuard.hold(false)
 	_save()
@@ -325,7 +330,7 @@ func start(watch := false) -> void:
 	if has_node("MenuLayer"):
 		get_node("MenuLayer").queue_free()
 		menu = null
-	var world := World.new(int(opts.get("seed", str(randi()))))
+	var world := World.new(int(opts.get("seed", str(randi()))), GameMap.new(town()))
 	if settings.short or opts.has("short"):
 		world.hurry()
 	var side: int = settings.side

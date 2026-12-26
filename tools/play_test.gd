@@ -205,7 +205,7 @@ func _hands(g: MatchView, me: Unit, w: World) -> void:
 	await wait(0.5)
 	fresh.call()
 	me.ranks.assign(ranks)
-	foe.pos = GameMap.FOUNTAIN[1]
+	foe.pos = w.map.fountain[1]
 	foe.prev = foe.pos
 	w.recalc(foe)
 	foe.hp = foe.max_hp

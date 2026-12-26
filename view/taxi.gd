@@ -1,18 +1,18 @@
 class_name Taxi extends Node3D
-## The two water taxis: the boats, a ring at the steps where one gets in, the wake, and what the boatman says.
+## The water taxis: the boats, a ring at the steps where one gets in, the wake, and what the boatman says.
 const GOLD := Color(1.0, 0.80, 0.30)
 const CALLS := ["Taxi! Water taxi!", "No meter. We are all friends here", "Express! Next stop: trouble", "Mind the volcano"]
 const SIZE := 1.45
 var game: MatchView
 var boats: Array[MeshInstance3D] = []
 var rings: Array[MeshInstance3D] = []
-var yaw := [0.0, 0.0]
-var bow := [0.0, 0.0]          # how far the bow lifts under way
-var wake := [0.0, 0.0]
-var words := [0, 1]
+var yaw := [0.0, 0.0, 0.0, 0.0]
+var bow := [0.0, 0.0, 0.0, 0.0]          # how far the bow lifts under way
+var wake := [0.0, 0.0, 0.0, 0.0]
+var words := [0, 1, 2, 0]
 
 func _ready() -> void:
-	for line in 2:
+	for line in game.world.taxis.size():
 		var b := Creatures.spawn("taxi")
 		b.scale = Vector3.ONE * SIZE
 		add_child(b)
@@ -36,7 +36,7 @@ func where(line: int, ahead := 0.0) -> Vector2:
 
 func _process(dt: float) -> void:
 	var w := game.world
-	for line in 2:
+	for line in boats.size():
 		var x: Dictionary = w.taxis[line]
 		var b := boats[line]
 		var c := w.map.taxi_ways[line]
@@ -75,8 +75,8 @@ func _process(dt: float) -> void:
 					game.fx.ring(back, 0.9, Color(0.55, 0.75, 0.80), 0.5)
 
 	var spots := PackedVector4Array()
-	for line in 2:
-		spots.append(Vector4(boats[line].position.x, boats[line].position.z, 1.0, 0.0))
+	for line in 4:
+		spots.append(Vector4(boats[line].position.x, boats[line].position.z, 1.0, 0.0) if line < boats.size() else Vector4())
 	for m: ShaderMaterial in game.scenery.river.float_mats:
 		m.set_shader_parameter("taxis", spots)
 
@@ -86,7 +86,7 @@ func news(e: Dictionary) -> void:
 			if e.u != null:
 				words[e.line] = randi() % CALLS.size()
 				if e.u == game.me:
-					game.hud.announce("Express to the %s" % ("middle" if e.to == 0 else ["top lane", "bottom lane"][e.line]), GOLD, 1.8)
+					game.hud.announce("Express to the %s" % Towns.DB[game.world.map.town].stop_names[e.line][e.to], GOLD, 1.8)
 			if game._seen(e.pos):
 				game.sfx.at("taxi_bell", e.pos)
 				game.fx.ring(e.pos, 2.2, Color(0.85, 0.96, 1.0), 0.6)

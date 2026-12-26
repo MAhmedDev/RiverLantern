@@ -10,25 +10,29 @@ const FINE := 4          # samples per unit in the wall-distance table
 const NOTCH := 24.0      # steps per unit of distance stored in that table
 const CARRY := 2.5       # the furthest a leap is carried on so that it clears a wall
 
-const LANE_NAMES := ["the Hundred Steps", "Spaccanapoli", "the Seafront"]
-const FOUNTAIN := [Vector2(6, 50), Vector2(154, 50)]
-const CORE := [Vector2(16, 50), Vector2(144, 50)]
-const SIREN_PIT := Vector2(80, 70)
-const MOUNTAIN_PIT := Vector2(80, 30)
-
-const CAMPS_WEST := [Vector2(44, 27), Vector2(59, 35), Vector2(35, 38), Vector2(44, 73), Vector2(59, 65), Vector2(35, 62)]
-const CAFES := [Vector2(80, 41), Vector2(80, 59), Vector2(51, 38), Vector2(51, 62), Vector2(109, 38), Vector2(109, 62)]
-## The way scooters take through the west half, north to south and off the end of the quay. The east half mirrors it.
-const SHORTCUT := [Vector2(63, 7), Vector2(63, 13), Vector2(60.5, 30), Vector2(58, 35.5), Vector2(53.8, 38.2), Vector2(51, 43), Vector2(50, 50), Vector2(51, 57), Vector2(53.8, 61.8), Vector2(58, 64.5), Vector2(60.5, 70), Vector2(63, 87), Vector2(63, 100)]
-const REEDS_WEST := [Vector2(56, 9.5), Vector2(70, 8.5), Vector2(56, 91.5), Vector2(70, 92.5), Vector2(48, 43), Vector2(48, 57), Vector2(66, 46), Vector2(66, 54), Vector2(71, 27), Vector2(71, 73)]
-const REEDS_MID := [Vector2(80, 20), Vector2(80, 80)]
+## The city, and its places as Towns.DB has them; pairs are [west, east].
+var town := "naples"
+var lane_names: Array
+var fountain: Array[Vector2] = []
+var core: Array[Vector2] = []
+var siren_pit: Vector2
+var mountain_pit: Vector2
+var camps_west: Array
+var cafes: Array
+var reeds_west: Array
+var reeds_mid: Array
+var bridges: Array
+var lotto_spots: Array
+var basket_houses: Array
+var coat_spots: Array      # on the west half; the east half mirrors them
+var order_spots: Array
 
 var walk := PackedByteArray()
 var reeds := PackedByteArray()
 var water := PackedByteArray()
 var road := PackedByteArray()
 var nearest := PackedInt32Array()
-const WADE := 0.75                    # wading through the channel: this share of the usual speed
+const WADE := 0.75                    # wading through water: this share of the usual speed
 var deep := PackedByteArray()         # per cell: 1 where one wades
 var taxi_ways: Array[Curve2D] = []
 var gap := PackedFloat32Array()    # per cell: distance from its middle to the nearest wall; negative inside walls
@@ -41,12 +45,28 @@ var astar: Array[AStarGrid2D] = []
 ## Enemy structure circles each team should route around: danger[team] = [[pos, range], ...]
 var danger: Array = [[], []]
 
-func _init() -> void:
-	_make_lanes()
-	_make_shortcuts()
-	_make_taxi_ways()
-	_paint()
-	_make_deep()
+func _init(town_ := "naples") -> void:
+	town = town_
+	var d: Dictionary = Towns.DB[town]
+	lane_names = d.lane_names
+	fountain = [d.fountain, mirror(d.fountain)]
+	core = [d.core, mirror(d.core)]
+	siren_pit = d.siren_pit
+	mountain_pit = d.mountain_pit
+	camps_west = d.camps
+	cafes = d.cafes
+	reeds_west = d.reeds
+	reeds_mid = d.reeds_mid
+	bridges = d.bridges
+	lotto_spots = d.lotto
+	basket_houses = d.baskets
+	coat_spots = d.coats
+	order_spots = d.orders
+	_make_lanes(d.lanes)
+	_make_shortcuts(d.shortcut)
+	_make_taxi_ways(d.taxis)
+	_paint(d)
+	_make_deep(d.isle)
 	_make_nearest()
 	_make_gap()
 	for team in 2:
@@ -69,25 +89,20 @@ func _init() -> void:
 static func mirror(p: Vector2) -> Vector2:
 	return Vector2(W - p.x, p.y)
 
-func _make_shortcuts() -> void:
+func _make_shortcuts(line: Array) -> void:
 	for side in 2:
 		var c := Curve2D.new()
 		c.bake_interval = 0.4
-		for i in SHORTCUT.size():
-			var way: Vector2 = (SHORTCUT[mini(i + 1, SHORTCUT.size() - 1)] - SHORTCUT[maxi(i - 1, 0)]) * 0.16
+		for i in line.size():
+			var way: Vector2 = (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]) * 0.16
 			var bend := way.limit_length(2.0)
-			c.add_point(SHORTCUT[i] if side == 0 else mirror(SHORTCUT[i]), -bend * Vector2(1 - 2 * side, 1), bend * Vector2(1 - 2 * side, 1))
+			c.add_point(line[i] if side == 0 else mirror(line[i]), -bend * Vector2(1 - 2 * side, 1), bend * Vector2(1 - 2 * side, 1))
 		shortcuts.append(c)
 
-## The water taxis: from the steps of the middle bridge round the coffee bar and past the boss pit, up to the top lane or down to the
-## bottom one, always on open water.
-const TAXI := [
-	[Vector2(80, 44.1), Vector2(78.6, 42.8), Vector2(77.8, 41.0), Vector2(77.8, 38.6), Vector2(76.4, 35.7), Vector2(73.9, 32.4), Vector2(73.5, 30.0), Vector2(73.9, 27.6), Vector2(75.8, 24.6), Vector2(78.6, 21.4), Vector2(80, 17.8)],
-	[Vector2(80, 55.9), Vector2(81.4, 57.2), Vector2(82.2, 59.0), Vector2(82.2, 61.6), Vector2(82.1, 65.0), Vector2(83.2, 70.0), Vector2(82.6, 75.0), Vector2(81.0, 79.0), Vector2(80, 82.2)]]
-func _make_taxi_ways() -> void:
-	for line in 2:       # 0 to the top lane, 1 to the bottom lane; one passes to the left and one to the right
-		var pts := PackedVector2Array()
-		pts.append_array(PackedVector2Array(TAXI[line]))
+## The water taxis, each from end 0 to end 1, always on open water.
+func _make_taxi_ways(ways: Array) -> void:
+	for line in ways.size():
+		var pts := PackedVector2Array(ways[line])
 		var c := Curve2D.new()
 		c.bake_interval = 0.4
 		for i in pts.size():
@@ -95,18 +110,12 @@ func _make_taxi_ways() -> void:
 			c.add_point(pts[i], -bend, bend)
 		taxi_ways.append(c)
 
-## The foot of the steps where one gets in and out; end 0 is the middle, 1 the lane.
+## The foot of the steps where one gets in and out, at end 0 or 1.
 func taxi_stop(line: int, end: int) -> Vector2:
 	var c := taxi_ways[line]
-	var way := 1.0 if line == 1 else -1.0
-	return c.sample_baked(0.0) + Vector2(0, -1.0 * way) if end == 0 else c.sample_baked(c.get_baked_length()) + Vector2(0, 1.0 * way)
+	return c.sample_baked(0.0 if end == 0 else c.get_baked_length()) + Towns.DB[town].stops[line][end]
 
-func _make_lanes() -> void:
-	var half := [
-		[Vector2(16, 50), Vector2(20, 33), Vector2(27, 21), Vector2(40, 14), Vector2(60, 12)],
-		[Vector2(16, 50), Vector2(45, 50)],
-		[Vector2(16, 50), Vector2(20, 67), Vector2(27, 79), Vector2(40, 86), Vector2(60, 88)],
-	]
+func _make_lanes(half: Array) -> void:
 	for h: Array in half:
 		var pts := PackedVector2Array(h)
 		for i in range(h.size() - 1, -1, -1):
@@ -118,7 +127,7 @@ func _make_lanes() -> void:
 		lane_cum.append(cum)
 		lane_len.append(cum[cum.size() - 1])
 
-func _paint() -> void:
+func _paint(d: Dictionary) -> void:
 	walk.resize(W * H)
 	reeds.resize(W * H)
 	water.resize(W * H)
@@ -127,15 +136,8 @@ func _paint() -> void:
 	for l in 3:
 		for i in lanes[l].size() - 1:
 			segs.append([lanes[l][i], lanes[l][i + 1], 5.0, 1])
-	var trails := [
-		[Vector2(24, 38), Vector2(35, 38), 2.6], [Vector2(35, 38), Vector2(44, 27), 2.4],
-		[Vector2(44, 27), Vector2(45, 14), 2.2], [Vector2(35, 38), Vector2(51, 38), 2.2],
-		[Vector2(51, 38), Vector2(50, 50), 2.4], [Vector2(51, 38), Vector2(59, 35), 2.4],
-		[Vector2(44, 27), Vector2(59, 35), 2.0], [Vector2(59, 35), Vector2(76, 31), 2.6],
-		[Vector2(59, 35), Vector2(63, 13), 2.2], [Vector2(59, 35), Vector2(68, 50), 2.2],
-	]
-	for tr: Array in trails:
-		for flip_y in 2:
+	for tr: Array in d.trails:
+		for flip_y in (2 if d.flip else 1):
 			for flip_x in 2:
 				var a: Vector2 = tr[0]
 				var b: Vector2 = tr[1]
@@ -146,15 +148,20 @@ func _paint() -> void:
 					a = mirror(a)
 					b = mirror(b)
 				segs.append([a, b, tr[2], 0])
-	segs.append([Vector2(80, 12), Vector2(80, 88), 4.2, 2])
+	for r: Array in d.rivers:
+		for i in r[0].size() - 1:
+			segs.append([r[0][i], r[0][i + 1], r[1], 2, r[2]])
 	var discs: Array = []
-	for c: Vector2 in CAMPS_WEST:
-		discs.append([c, 4.2])
-		discs.append([mirror(c), 4.2])
-	discs.append([SIREN_PIT, 8.0])
-	discs.append([MOUNTAIN_PIT, 8.0])
-	for team in 2:
-		discs.append([Vector2(14, 50) if team == 0 else Vector2(146, 50), 17.0])
+	for c: Vector2 in camps_west:
+		discs.append([c, d.camp_room])
+		discs.append([mirror(c), d.camp_room])
+	discs.append([siren_pit, d.pit_room[0]])
+	discs.append([mountain_pit, d.pit_room[1]])
+	discs.append(d.base)
+	discs.append([mirror(d.base[0]), d.base[1]])
+	for y: Array in d.yards:
+		discs.append(y)
+		discs.append([mirror(y[0]), y[1]])
 	# A little wobble keeps the walls from looking ruler-straight; mirrored so it stays fair.
 	var wobble := PackedFloat32Array()
 	wobble.resize(W * H)
@@ -168,27 +175,27 @@ func _paint() -> void:
 		for i in _cells_near(a.min(b), a.max(b), float(s[2]) + 1.0):
 			var p := _middle(i)
 			var wob := wobble[i]
-			var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
-			if d < s[2] + wob * 0.6:
+			var off := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
+			if off < s[2] + wob * 0.6:
 				walk[i] = 1
-				if s[3] == 1 and d < 3.4 + wob * 0.4:
+				if s[3] == 1 and off < 3.4 + wob * 0.4:
 					road[i] = 1
-				elif s[3] == 2 and d < 3.6 + wob * 0.5:
+				elif s[3] == 2 and off < s[4] + wob * 0.5:
 					water[i] = 1
 	for d2: Array in discs:
 		for i in _cells_near(d2[0], d2[0], float(d2[1]) + 1.0):
 			if _middle(i).distance_to(d2[0]) < d2[1] + wobble[i] * 0.6:
 				walk[i] = 1
-	for pit: Vector2 in [SIREN_PIT, MOUNTAIN_PIT]:
-		for i in _cells_near(pit, pit, 7.0):
-			if _middle(i).distance_to(pit) < 6.0 + wobble[i]:
+	for pool: Array in d.pools:
+		for i in _cells_near(pool[0], pool[0], pool[1] + 1.0):
+			if _middle(i).distance_to(pool[0]) < pool[1] + wobble[i]:
 				water[i] = 1
 	for i in W * H:
 		if road[i] == 1:
 			water[i] = 0
 	var rid := 1
-	var all_reeds: Array = REEDS_MID.duplicate()
-	for r: Vector2 in REEDS_WEST:
+	var all_reeds: Array = reeds_mid.duplicate()
+	for r: Vector2 in reeds_west:
 		all_reeds.append(r)
 		all_reeds.append(mirror(r))
 	for r: Vector2 in all_reeds:
@@ -286,24 +293,32 @@ func _make_nearest() -> void:
 func cell(p: Vector2) -> int:
 	return clampi(int(p.y), 0, H - 1) * W + clampi(int(p.x), 0, W - 1)
 
-## Water to wade through: the channel and the harbour, but not the bridges, their steps or the volcano's island.
-func _make_deep() -> void:
+## Water to wade through: every river and pool, but not the bridges and their steps, nor an island in a pool with the water all round it.
+func _make_deep(isle: Array) -> void:
 	deep.resize(W * H)
 	for i in W * H:
 		var p := _middle(i)
-		var isle := p.distance_to(MOUNTAIN_PIT)
-		var wet := walk[i] == 1 and (water[i] == 1 or isle < 7.6) and isle > 5.4
-		if absf(p.x - 80.0) < 2.5:
-			for y: float in [12.0, 50.0, 88.0]:
-				wet = wet and absf(p.y - y) > 4.6
+		var wet := walk[i] == 1 and water[i] == 1
+		if isle:
+			var far := p.distance_to(isle[0])
+			wet = far > isle[1] and (wet or walk[i] == 1 and far < isle[2])
+		for b: Array in bridges:
+			var q: Vector2 = p - b[0]
+			if absf(q.cross(b[1])) < 2.5 and absf(q.dot(b[1])) <= 4.6:
+				wet = false
 		deep[i] = 1 if wet else 0
+		if wet:
+			_wet = _wet.expand(p) if _wet.size.x >= 0.0 else Rect2(p, Vector2.ZERO)
+	_wet = _wet.grow(1.0)
+
+var _wet := Rect2(0, 0, -1, -1)      # a box round everything that is under water
 
 func wading(p: Vector2) -> bool:
 	return deep[cell(p)] == 1
 
 ## How much of the straight way from a to b leads through water.
 func wet_way(a: Vector2, b: Vector2) -> float:
-	if maxf(a.x, b.x) < 70.0 or minf(a.x, b.x) > 90.0:
+	if maxf(a.x, b.x) < _wet.position.x or minf(a.x, b.x) > _wet.end.x or maxf(a.y, b.y) < _wet.position.y or minf(a.y, b.y) > _wet.end.y:
 		return 0.0
 	var l := a.distance_to(b)
 	var n := ceili(l / 0.6)

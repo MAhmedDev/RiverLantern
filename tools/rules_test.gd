@@ -80,7 +80,7 @@ func _helping(again: bool) -> float:
 			var u: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.key == k)[0]
 			var v: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team != u.team)[0]
 			for h in w.heroes:
-				h.pos = GameMap.FOUNTAIN[h.team]
+				h.pos = w.map.fountain[h.team]
 			u.pos = Vector2(78, 50)
 			v.pos = Vector2(82, 50)
 			v.max_hp = 9000.0
@@ -144,7 +144,7 @@ func _hunt() -> void:
 		first.append(m.max_hp)
 		var who: Unit = [pro, guest, pro][n]
 		for h in w.heroes:
-			h.pos = GameMap.FOUNTAIN[h.team]
+			h.pos = w.map.fountain[h.team]
 		who.pos = m.pos + Vector2(2, 0)
 		foe.pos = m.pos + Vector2(2.5, 0.5)
 		for i in 15:                              # long enough to be seen
@@ -182,10 +182,10 @@ func _cook() -> void:
 	w.recalc(u)
 	var carrying := u.max_hp
 	u.pos = w.map.clamp_walk(Vector2(60, 40))
-	foe.pos = GameMap.FOUNTAIN[1]
+	foe.pos = w.map.fountain[1]
 	for h in w.heroes:
 		if h != u:
-			h.pos = GameMap.FOUNTAIN[h.team]
+			h.pos = w.map.fountain[h.team]
 	w._kill(null, u)
 	ok("who falls drops the ingredients", u.bag.is_empty() and w.food.size() == 3, "%d lying there" % w.food.size())
 	w.recalc(u)
@@ -198,7 +198,7 @@ func _cook() -> void:
 	var plain := [mate.max_hp, mate.haste]
 	w.recalc(mate)
 	mate.bag.assign(["mozzarella", "anchovies", "clams"])
-	mate.pos = GameMap.CORE[0] + Vector2(-4.5, 0)
+	mate.pos = w.map.core[0] + Vector2(-4.5, 0)
 	w._update_food()
 	w.t += World.BAKING + 0.1
 	w._update_food()

@@ -86,7 +86,7 @@ func last_hp(u: Unit) -> float:
 func last_pos(u: Unit) -> Vector2:
 	if world.sees(team, u):
 		return u.pos
-	return seen[u.id].pos if seen.has(u.id) else GameMap.FOUNTAIN[u.team]
+	return seen[u.id].pos if seen.has(u.id) else world.map.fountain[u.team]
 
 func unseen_for(u: Unit) -> float:
 	if world.sees(team, u):
@@ -118,7 +118,7 @@ func _observe() -> void:
 			continue
 		if not h.alive:
 			# Death timers are public, so the respawn point and time are known.
-			seen[h.id] = {"pos": GameMap.FOUNTAIN[h.team], "t": maxf(t, h.respawn_at), "hp": h.max_hp}
+			seen[h.id] = {"pos": world.map.fountain[h.team], "t": maxf(t, h.respawn_at), "hp": h.max_hp}
 		elif world.sees(team, h):
 			seen[h.id] = {"pos": h.pos, "t": t, "hp": h.hp}
 	for i in world.camps.size():
@@ -317,9 +317,9 @@ func _announce(p: Dictionary) -> void:
 		"boss":
 			say(speaker, "Group up, taking %s." % (Game.MOUNTAIN if world.camps[p.camp].type == "mountain" else Game.SIREN))
 		"siege":
-			say(speaker, "Push %s together." % GameMap.LANE_NAMES[p.lane], 45.0)
+			say(speaker, "Push %s together." % world.map.lane_names[p.lane], 45.0)
 		"defend":
-			say(speaker, "Defend %s!" % GameMap.LANE_NAMES[p.lane], 30.0)
+			say(speaker, "Defend %s!" % world.map.lane_names[p.lane], 30.0)
 
 func _assign() -> void:
 	var t := world.t

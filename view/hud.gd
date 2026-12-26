@@ -642,10 +642,10 @@ func _minimap() -> void:
 			dot(p, 3.2, Color(0, 0, 0, 0.7))
 			dot(p, 2.2, Color(Dens.HUE[c.type].darkened(0.45), 0.9))
 	if w.lotto.lane >= 0:
-		tile(map_rect.position + World.LOTTO_SPOTS[w.lotto.lane] * k, 9.0 + 1.5 * sin(w.t * 6.0) * float(not w.lotto.open), w.lotto.n)
+		tile(map_rect.position + w.map.lotto_spots[w.lotto.lane] * k, 9.0 + 1.5 * sin(w.t * 6.0) * float(not w.lotto.open), w.lotto.n)
 	for side in 2:
 		if w.baskets.pair >= 0 and w.baskets.left[side]:
-			var p: Vector2 = map_rect.position + World.basket_spot(w.baskets.pair, side) * k
+			var p: Vector2 = map_rect.position + w.basket_spot(w.baskets.pair, side) * k
 			dot(p, 4.6, Color(0, 0, 0, 0.7))
 			dot(p, 3.6, Color(0.86, 0.60, 0.28))
 			dot(p, 1.9, Color(1.0, 0.95, 0.85))
@@ -660,7 +660,7 @@ func _minimap() -> void:
 		draw_rect(Rect2(p - Vector2(4.0, 2.6), Vector2(8.0, 5.2)), Color(0, 0, 0, 0.75))
 		draw_rect(Rect2(p - Vector2(3.0, 1.6), Vector2(6.0, 3.2)), Color(1.0, 0.80, 0.16))
 	if w.order.spot >= 0:
-		pizza(map_rect.position + World.ORDER_SPOTS[w.order.spot] * k, 7.5 + sin(w.t * 5.0))
+		pizza(map_rect.position + w.map.order_spots[w.order.spot] * k, 7.5 + sin(w.t * 5.0))
 	for c in w.camps:      # when each boss is due
 		if c.side == 2 and c.unit == null and c.at - w.t < 600.0:
 			var left: float = maxf(0.0, c.at - w.t)

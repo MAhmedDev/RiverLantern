@@ -20,16 +20,21 @@ var seen := [0, 0]             # lights lost by each side that are already on th
 var clock := 0.0
 var rng := RandomNumberGenerator.new()
 
-func build(quality: int) -> void:
+var town := "naples"
+
+func build(quality: int, map: GameMap) -> void:
+	town = map.town
+	var look: Dictionary = Dress.OF[town]
 	rng.seed = 11
 	water = ShaderMaterial.new()
-	water.shader = load("res://view/water.gdshader")
+	water.shader = Dress.shader("water", town)
 	water.set_shader_parameter("ripples", Scenery.tex("ripples_normal"))
 	water.set_shader_parameter("noise_tex", Scenery.tex("noise"))
 	water.set_shader_parameter("mirror_steps", 20 if quality > 1 else 0)
-	_sheet(Vector2(26, 91), Vector3(80, WATER_Y, 51.5))
-	_sheet(Vector2(240, 46), Vector3(80, WATER_Y, 118))
-	_falls()
+	for r: Rect2 in look.water:
+		_sheet(r.size, Vector3(r.get_center().x, WATER_Y, r.get_center().y))
+	if town == "naples":
+		_falls()
 	_boats()
 
 func _sheet(size: Vector2, at: Vector3) -> void:
@@ -68,7 +73,7 @@ func _falls() -> void:
 
 func _float_mat(shader: String) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
-	sm.shader = load("res://view/%s.gdshader" % shader)
+	sm.shader = Dress.shader(shader, town)
 	sm.set_shader_parameter("noise_tex", Scenery.tex("noise"))
 	float_mats.append(sm)
 	return sm
@@ -147,7 +152,7 @@ func _boats() -> void:
 	var flat := PlaneMesh.new()
 	flat.size = Vector2(1, 1)
 	flat.subdivide_depth = 1
-	var all := AABB(Vector3(70, -1, 0), Vector3(20, 3, 100))
+	var all := AABB(Vector3(70, -1, 0), Vector3(20, 3, 100)) if town == "naples" else AABB(Vector3(0, -1, 0), Vector3(160, 3, 100))
 	boats = _multi(hull, lm, MOST, all)
 	glows = _multi(flat, gm, MOST, all)
 	var south := AABB(Vector3(50, -1, 92), Vector3(60, 3, 32))

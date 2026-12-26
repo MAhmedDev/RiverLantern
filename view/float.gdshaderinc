@@ -4,7 +4,7 @@ global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform float clock = 0.0;
 uniform float dusk = 0.0;
 uniform vec4 walkers[10];
-uniform vec4 taxis[2];        // the water taxis: everything small makes way for them
+uniform vec4 taxis[4];        // the water taxis: everything small makes way for them
 const float FIRST = 7.2;      // y where the river leaves the aqueduct
 const float LAST = 97.0;      // y where it opens into the bay
 
@@ -22,7 +22,7 @@ vec3 drift(vec3 home, vec4 data) {
 	} else { p += vec2(sin(sway * 0.7), cos(sway * 0.5)) * 0.5; }
 	for (int i = 0; i < 10; i++) { vec2 d = p - walkers[i].xy; float l = length(d); p += d / max(l, 0.05) * smoothstep(1.5, 0.2, l) * 0.9 * walkers[i].z; }      // people wading through push them aside
 	vec2 isle = p - vec2(80.0, 30.0); float far = length(isle); if (far < 7.0) { p = vec2(80.0, 30.0) + vec2(isle.x + (data.z < 0.0 ? -1.0 : 1.0) * 2.0, isle.y) / max(length(vec2(abs(isle.x) + 2.0, isle.y)), 0.1) * mix(6.5, 7.0, far / 7.0); }      // round The Mountain's island
-	for (int i = 0; i < 2; i++) { vec2 d = p - taxis[i].xy; float l = length(d); p += vec2(d.x < 0.0 ? -1.0 : 1.0, 0.0) * smoothstep(3.6, 1.2, l) * 2.2 * taxis[i].z; }
+	for (int i = 0; i < 4; i++) { vec2 d = p - taxis[i].xy; float l = length(d); p += vec2(d.x < 0.0 ? -1.0 : 1.0, 0.0) * smoothstep(3.6, 1.2, l) * 2.2 * taxis[i].z; }
 	return vec3(p, show);
 }
 float seen_at(vec2 p) { return p.y > 100.0 ? 0.7 : mix(0.35, 1.0, textureLod(fog_tex, p / vec2(160.0, 100.0), 0.0).r); }

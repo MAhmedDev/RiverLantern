@@ -13,7 +13,7 @@ func _ready() -> void:
 		var toward := 1.0 if team == 0 else -1.0
 		var tray := {"team": team, "at": [], "nodes": [null, null, null], "kinds": ["", "", ""], "rings": []}
 		for i in World.BAG:
-			var p := game.world.map.clamp_walk(GameMap.CORE[team] + Vector2(-toward * 4.6, (i - 1) * 1.7))
+			var p := game.world.map.clamp_walk(game.world.map.core[team] + Vector2(-toward * 4.6, (i - 1) * 1.7))
 			tray.at.append(p)
 			var ring := Fx.disc_mesh(0.72, WARM, 0.14, 0.05)
 			ring.position = Vector3(p.x, game.scenery.foot_y(p) + 0.06, p.y)
@@ -50,7 +50,7 @@ func _process(_dt: float) -> void:
 		l.node.scale = Vector3.ONE * 1.35
 	for tray in trays:
 		var k: Dictionary = w.kitchens[tray.team]
-		var near: bool = GameMap.CORE[tray.team].distance_to(game.focus) < 45.0 and (game.me == null or tray.team == game.my_team)
+		var near: bool = game.world.map.core[tray.team].distance_to(game.focus) < 45.0 and (game.me == null or tray.team == game.my_team)
 		for i in World.BAG:
 			var kind: String = k.in[i] if i < k.in.size() else ""
 			tray.rings[i].visible = near and w.cores[tray.team].alive
@@ -67,7 +67,7 @@ func _process(_dt: float) -> void:
 				tray.nodes[i].visible = near
 				var y := game.scenery.foot_y(p) + 0.45
 				var into: float = 0.0 if k.done < 0.0 else smoothstep(0.35 + i * 0.12, 0.62 + i * 0.12, 1.0 - (k.done - t) / World.BAKING)      # one after the other into the fire
-				var c: Vector2 = p.lerp(GameMap.CORE[tray.team], into * 0.62)
+				var c: Vector2 = p.lerp(game.world.map.core[tray.team], into * 0.62)
 				tray.nodes[i].position = Vector3(c.x, y + sin(into * PI) * 2.2 + into * 0.6, c.y)
 				tray.nodes[i].rotation.y = t * (0.6 + 6.0 * into) + i
 				tray.nodes[i].scale = Vector3.ONE * 1.25 * (1.0 - 0.75 * smoothstep(0.7, 1.0, into))
@@ -90,14 +90,14 @@ func news(e: Dictionary) -> void:
 			if e.team != game.my_team:
 				return
 			var n: int = game.world.kitchens[e.team].in.size()
-			game.fx.ring(GameMap.CORE[e.team], 4.5, WARM, 0.7)
+			game.fx.ring(game.world.map.core[e.team], 4.5, WARM, 0.7)
 			if n < World.BAG:
 				game.hud.announce("%s brought ingredients: %d of %d for the pizza" % [e.u.name if e.u != game.me else "You", n, World.BAG], WARM, 2.4)
 			if e.u == game.me:
 				game.sfx.play("buy", 0.8, 0.9)
 		"baking":
 			if e.team == game.my_team:
-				var c: Vector2 = GameMap.CORE[e.team]
+				var c: Vector2 = game.world.map.core[e.team]
 				game.fx.sparks(c, Color(1.0, 0.62, 0.22), 24, 5.0, 1.6)
 				game.fx.glint(c, Color(1.0, 0.55, 0.20), 6.0, 6.0, 0.9, 1.3)
 				game.sfx.at("cafe_lit", c, 1.0)

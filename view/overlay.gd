@@ -196,7 +196,7 @@ func _lotto() -> void:
 	var l := w.lotto
 	if l.lane < 0:
 		return
-	var at: Vector2 = World.LOTTO_SPOTS[l.lane]
+	var at: Vector2 = hud.world.map.lotto_spots[l.lane]
 	var p := hud.game.screen_of(at + Vector2(0, -3.1), 2.9)
 	if not Rect2(Vector2(-40, -40), hud.size + Vector2(80, 80)).has_point(p):
 		return
@@ -221,7 +221,7 @@ func _order() -> void:
 
 func _draw_number(p: Vector2, l: Dictionary) -> void:
 	tile(p, 20.0, l.n)
-	if l.progress > 0.0 and hud.game._seen(World.LOTTO_SPOTS[l.lane]):
+	if l.progress > 0.0 and hud.game._seen(hud.world.map.lotto_spots[l.lane]):
 		draw_arc(p, 25.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(l.progress / World.LOTTO_TIME, 0.0, 1.0), 32, Game.TEAM_COLOR[l.by], 5.0, true)
 
 ## What the grandmothers call down from their balconies.

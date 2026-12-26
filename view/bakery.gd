@@ -11,7 +11,7 @@ var last := -1                          # the wave that has been served
 
 func _ready() -> void:
 	for team in 2:
-		var core: Vector2 = GameMap.CORE[team]
+		var core: Vector2 = game.world.map.core[team]
 		var taken := []
 		for lane: int in [1, 0, 2]:
 			var len_ := game.world.map.lane_len[lane]
@@ -37,7 +37,7 @@ func mouth(team: int, lane: int) -> Vector2:
 	for h in hands:
 		if h.team == team and h.lane == lane:
 			return h.mouth
-	return GameMap.CORE[team]
+	return game.world.map.core[team]
 
 func _process(_dt: float) -> void:
 	var w := game.world

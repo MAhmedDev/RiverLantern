@@ -119,15 +119,15 @@ func _initialize() -> void:
 			await _on(0.3, "%s/boats1.png" % o.out)
 		"lotto":                                 # the table with somebody at it, and the draw
 			w.lotto = {"at": w.t, "lane": int(o.get("lane", "1")), "n": 46, "open": true, "by": 0, "progress": 0.6}
-			w.heroes[0].pos = World.LOTTO_SPOTS[w.lotto.lane] + Vector2(0.4, 0.8)
+			w.heroes[0].pos = w.map.lotto_spots[w.lotto.lane] + Vector2(0.4, 0.8)
 			w.heroes[0].prev = w.heroes[0].pos
 			g.zoom = 17.0
-			g.focus = World.LOTTO_SPOTS[w.lotto.lane]
+			g.focus = w.map.lotto_spots[w.lotto.lane]
 			await _shot(1.0, "%s/lotto0.png" % o.out)
 			await _on(1.4, "%s/lotto1.png" % o.out)
 		"order":                                 # the hungry man in his boat, and a pizza on its way to him
 			w.order = {"at": w.t, "spot": int(o.get("spot", "1")), "until": w.t + 50.0}
-			var way: Vector2 = World.ORDER_SPOTS[w.order.spot]
+			var way: Vector2 = w.map.order_spots[w.order.spot]
 			for i in 2:
 				w.heroes[i * 5].pizza = true
 				w.heroes[i * 5].pos = way + Vector2(4.6 * (i * 2 - 1), 5.0 - i * 2.0)

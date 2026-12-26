@@ -183,6 +183,17 @@ func _lap(k: String) -> void:
 	cost[k] = lerpf(cost.get(k, 0.0), now - _t0, 0.05)
 	_t0 = now
 
+## How loud the water is where the camera looks: 1 at the seafront of Naples, less by a river, 0 in the alleys.
+func _sea() -> float:
+	if world.map.town == "naples":
+		return maxf(clampf(1.0 - (96.0 - focus.y) / 24.0, 0.0, 1.0), 0.45 * clampf(1.0 - (absf(focus.x - 80.0) - 7.0) / 9.0, 0.0, 1.0))
+	var near := 16.0
+	for r in 5:
+		for a in 8:
+			if world.map.water[world.map.cell(focus + Vector2.from_angle(a * TAU / 8.0) * r * 4.0)] == 1:
+				near = minf(near, r * 4.0)
+	return 0.6 * clampf(1.0 - near / 16.0, 0.0, 1.0)
+
 func _process(dt: float) -> void:
 	Sculpts.cast_shades()              # the ovens stand from the first frame on
 	_t0 = Time.get_ticks_usec()
@@ -227,7 +238,7 @@ func _process(dt: float) -> void:
 	scenery.follow(focus, world.heroes)
 	sfx.focus = focus
 	sfx.tick(dt)
-	var sea := maxf(clampf(1.0 - (96.0 - focus.y) / 24.0, 0.0, 1.0), 0.45 * clampf(1.0 - (absf(focus.x - 80.0) - 7.0) / 9.0, 0.0, 1.0))
+	var sea := _sea()
 	sfx.surround(sea, (1.0 - 0.6 * sea) * lerpf(1.0, 0.35, smoothstep(780.0, 1200.0, world.t)))
 	hud.refresh()
 

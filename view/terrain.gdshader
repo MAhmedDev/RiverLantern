@@ -17,6 +17,8 @@ uniform float dusk = 0.0;
 uniform vec2 hearth = vec2(1.0);                                // each side's Great Oven: 0 once it is out
 uniform vec2 area = vec2(240.0, 180.0);
 uniform vec2 margin = vec2(40.0, 40.0);
+uniform vec2 core_at = vec2(16.0, 50.0);                        // the western Great Oven and the well where its heroes come back
+uniform vec2 well_at = vec2(6.0, 50.0);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 // Many browsers let a shader read only 16 textures, and Godot needs some of those itself: 12 is the most a shader here may have. So the ground
 // does without its maps of hollows, roughness and height, and takes their averages.
@@ -106,7 +108,7 @@ void fragment() {
 	vec3 lay = rn * 2.0 - 1.0; vec2 tilt = across * lay.x - go * lay.y; rn = vec3(tilt.x * 0.5 + 0.5, 0.5 - tilt.y * 0.5, 1.0);      // from the road's own axes to the world's
 	vec3 glow = vec3(0.0);
 	// Round each Great Oven the ground is paved in rings, with that side's emblem set into it
-	float team = step(80.0, p.x); vec2 core = vec2(mix(16.0, 144.0, team), 50.0); vec2 q = p - core; float far = length(q);
+	float team = step(80.0, p.x); vec2 core = vec2(mix(core_at.x, 160.0 - core_at.x, team), core_at.y); vec2 q = p - core; float far = length(q);
 	if (far < 16.0) {
 		vec2 st = rings(q, 1.30, 1.75); float kept = smoothstep(13.06, 12.96, far) * smoothstep(0.55, 0.05, land);
 		vec3 pv = mix(vec3(0.230, 0.200, 0.150), vec3(0.150, 0.120, 0.110), team) * (0.74 + 0.42 * st.y) * (0.72 + 0.50 * mid.g); float an = atan(q.y, q.x); float inlay = 0.0; float aa = fwidth(far) + 0.02;
@@ -116,7 +118,7 @@ void fragment() {
 		ra = mix(ra, pv, kept); road = max(road, kept); rn = mix(rn, vec3(0.5, 0.5, 1.0), kept * 0.8); ro = mix(ro, vec3(0.75 + 0.25 * st.x, mix(0.78, 0.45, inlay), 0.6), kept);
 		vec3 fire = team < 0.5 ? vec3(0.10, 0.85, 0.42) : vec3(1.0, 0.24, 0.06); float alive = team < 0.5 ? hearth.x : hearth.y; glow = fire * kept * inlay * 0.10 * mix(0.3, 1.0, dusk) * alive;
 		// the well where heroes come back: rings of light spreading over still water
-		float well = distance(p, vec2(mix(6.0, 154.0, team), 50.0)); if (well < 3.4) { float rim = smoothstep(0.10 + aa, 0.10 - aa, abs(well - 2.75)) + smoothstep(0.32, 0.26, abs(well - 2.95)) * 0.0; float wave = pow(0.5 + 0.5 * sin(well * 5.0 - TIME * 1.6 + mid.r * 3.0), 3.0); float in_ = smoothstep(2.66 + aa, 2.66 - aa, well); ra = mix(ra, fire * 0.03, in_); ra = mix(ra, metal * 1.3, clamp(rim, 0.0, 1.0)); ro = mix(ro, vec3(1.0, 0.12, 0.5), in_); glow += fire * fire * in_ * (0.16 + 0.75 * wave) * (1.0 - well / 3.4 * 0.5) * mix(0.8, 1.4, dusk) * alive; road = max(road, max(in_, clamp(rim, 0.0, 1.0))); }
+		float well = distance(p, vec2(mix(well_at.x, 160.0 - well_at.x, team), well_at.y)); if (well < 3.4) { float rim = smoothstep(0.10 + aa, 0.10 - aa, abs(well - 2.75)) + smoothstep(0.32, 0.26, abs(well - 2.95)) * 0.0; float wave = pow(0.5 + 0.5 * sin(well * 5.0 - TIME * 1.6 + mid.r * 3.0), 3.0); float in_ = smoothstep(2.66 + aa, 2.66 - aa, well); ra = mix(ra, fire * 0.03, in_); ra = mix(ra, metal * 1.3, clamp(rim, 0.0, 1.0)); ro = mix(ro, vec3(1.0, 0.12, 0.5), in_); glow += fire * fire * in_ * (0.16 + 0.75 * wave) * (1.0 - well / 3.4 * 0.5) * mix(0.8, 1.4, dusk) * alive; road = max(road, max(in_, clamp(rim, 0.0, 1.0))); }
 	}
 	// Where The Mountain sleeps: black rock with fire in the joints.
 	vec2 kq = (p - vec2(80.0, 30.0)) * 1.55; float kr = length(kq);

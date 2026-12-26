@@ -50,7 +50,7 @@ func build(map_: GameMap, quality_: int, mask: Texture2D) -> void:
 	places.build(height_at)
 	river = River.new()
 	add_child(river)
-	river.build(quality)
+	river.build(quality, map)
 	_plant()
 	Sculpts.cast_shades()
 	_air()
@@ -156,17 +156,18 @@ static func light(parent: Node3D, q: int) -> Environment:
 
 # ---------------------------------------------------------------- terrain
 
-static var _kept: Array = []             # height and distance to the nearest street, once worked out: the map never changes
+static var _kept := {}                  # by city: height and distance to the nearest street, once worked out: a map never changes
 
 func _sculpt() -> void:
 	var gw := GameMap.W + MARGIN * 2
 	var gh := GameMap.H + MARGIN * 2
 	hw = gw * RES
 	hh = gh * RES
-	if not _kept.is_empty():
-		height = _kept[0]
-		wall_dist = _kept[1]
+	if _kept.has(map.town):
+		height = _kept[map.town][0]
+		wall_dist = _kept[map.town][1]
 		return
+	var naples := map.town == "naples"
 	var dist := PackedFloat32Array()
 	var wet := PackedFloat32Array()
 	dist.resize(gw * gh)
@@ -211,8 +212,8 @@ func _sculpt() -> void:
 			var h := 0.0
 			if d > 0.35:                                             # a kerb, then level ground for the houses
 				h = 0.20 * smoothstep(0.30, 0.50, d) + broad.get_noise_2d(wx, wy) * 0.02
-				# Behind the north lane the city climbs its hill in terraces
-				var up := clampf((MARGIN + 2.0 - wy) / 5.0, 0.0, 8.0)
+				# Behind the north lane of Naples the city climbs its hill in terraces
+				var up := clampf((MARGIN + 2.0 - wy) / 5.0, 0.0, 8.0) if naples else 0.0
 				h += (floorf(up) + smoothstep(0.55, 1.0, fposmod(up, 1.0))) * 1.55
 				h = maxf(h, 0.02)
 			else:
@@ -223,24 +224,32 @@ func _sculpt() -> void:
 			h -= smoothstep(0.47, 0.60, w) * (0.62 + 0.25 * fine.get_noise_2d(wx * 0.7, wy * 0.7))
 			height[y * hw + x] = h
 			wall_dist[y * hw + x] = d
-	_shape(Rect2(70, 0, 20, 10), func(p: Vector2, h: float) -> float:      # the channel below the aqueduct, and the hill behind it
+	if naples: _shape(Rect2(70, 0, 20, 10), func(p: Vector2, h: float) -> float:      # the channel below the aqueduct, and the hill behind it
 		var off := absf(p.x - 80.0)
 		if p.y > 6.0:
 			return lerpf(h, -0.55, smoothstep(5.6, 4.6, off) * smoothstep(6.0, 6.4, p.y))
 		return lerpf(h, 2.1 + 0.25 * (5.0 - p.y), smoothstep(9.0, 6.5, off) * smoothstep(4.0, 3.0, p.y)) if p.y < 4.2 or off > 6.0 else -0.6)
-	_shape(Rect2(-40, 91, 240, 49), func(p: Vector2, h: float) -> float:      # the bay, a stone quay in front of it, and the river's mouth
+	for r: Array in Dress.OF[map.town].beyond:      # rivers go on where nobody can walk
+		for i in r[0].size() - 1:
+			var a: Vector2 = r[0][i]
+			var b: Vector2 = r[0][i + 1]
+			var half: float = r[1]
+			_shape(Rect2(a.min(b) - Vector2.ONE * (half + 2.0), (a - b).abs() + Vector2.ONE * (half + 2.0) * 2.0), func(p: Vector2, h: float) -> float:
+				return lerpf(h, minf(h, -0.95), smoothstep(half + 0.7, half - 0.5, p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) + 0.5 * broad.get_noise_2d(p.x * 6.0, p.y * 6.0))))
+	if Dress.OF[map.town].bay: _shape(Rect2(-40, 91, 240, 49), func(p: Vector2, h: float) -> float:      # the bay, a stone quay in front of it, and the river's mouth
 		var mouth := smoothstep(5.6, 4.4, absf(p.x - 80.0)) * smoothstep(90.9, 91.6, p.y)
 		return lerpf(lerpf(h, -2.2, smoothstep(95.3, 95.9, p.y)), minf(h, -0.6), mouth * (1.0 - smoothstep(95.0, 96.5, p.y))))
-	for by: float in Landmarks.BRIDGES:
-		_shape(Rect2(71, by - 6.5, 18, 13), func(p: Vector2, h: float) -> float:
-			var off := absf(p.x - 80.0)
-			var e := absf(p.y - by)
+	for b: Array in map.bridges:
+		var reach: Vector2 = Vector2(6.5, 6.5) * b[1].abs() + Vector2(9.0, 9.0) * b[1].abs().orthogonal().abs()
+		_shape(Rect2(b[0] - reach, reach * 2.0), func(p: Vector2, h: float) -> float:
+			var off := absf((p - b[0]).cross(b[1]))              # along the road, and across it
+			var e := absf((p - b[0]).dot(b[1]))
 			var wet_ := smoothstep(5.4, 4.6, off) * smoothstep(2.9, 3.3, e) * smoothstep(6.4, 4.4, e)
 			h = lerpf(h, minf(h, -0.55), wet_)
 			return maxf(h, 0.30 * smoothstep(7.0, 3.0, off)) if e < 3.0 else h)
-	_shape(Rect2(70, 20, 20, 20), func(p: Vector2, h: float) -> float:      # the volcano: a round island of black rock, with the channel running past it on both sides
-		var a := (p - GameMap.MOUNTAIN_PIT).angle()
-		var far := p.distance_to(GameMap.MOUNTAIN_PIT)
+	if naples: _shape(Rect2(70, 20, 20, 20), func(p: Vector2, h: float) -> float:      # the volcano: a round island of black rock, with the channel running past it on both sides
+		var a := (p - map.mountain_pit).angle()
+		var far := p.distance_to(map.mountain_pit)
 		h = lerpf(h, minf(h, -0.58), smoothstep(8.1, 7.5, far + 0.18 * sin(a * 7.0)))
 		return lerpf(h, 0.14, smoothstep(5.5, 5.0, far + 0.14 * sin(a * 5.0) + 0.10 * sin(a * 11.0 + 1.0))))
 	for c: Array in places.clearings:
@@ -250,7 +259,7 @@ func _sculpt() -> void:
 		var r: float = c[1]
 		_shape(Rect2(at - Vector2.ONE * (r + 2.0), Vector2.ONE * (r + 2.0) * 2.0), func(p: Vector2, h: float) -> float:
 			return h if dist_at(p) < 0.3 else lerpf(h, minf(c[2], 0.25 + dist_at(p) * 0.7), smoothstep(r + 1.6, r * 0.8, p.distance_to(at))))
-	_kept = [height, wall_dist]
+	_kept[map.town] = [height, wall_dist]
 
 func _shape(area: Rect2, f: Callable) -> void:
 	for y in range(maxi(0, int((area.position.y + MARGIN) * RES)), mini(hh, int((area.end.y + MARGIN) * RES) + 1)):
@@ -271,7 +280,7 @@ func _plan() -> ImageTexture:
 	var mid := hw / 2
 	for l in 3:
 		var pts := map.lanes[l]
-		if l != 1:
+		if pts.size() > 4:
 			for pass_ in 3:       # round the corners off, so boards and stones turn with the road instead of folding
 				var soft := PackedVector2Array([pts[0]])
 				for i in pts.size() - 1:
@@ -331,12 +340,14 @@ func dist_at(p: Vector2) -> float:
 ## Where a unit's feet go: on the ground, over the hump of a bridge and its side walls, or wading knee-deep through the channel.
 func foot_y(p: Vector2) -> float:
 	var y := clampf(height_at(p), -0.42, 0.32)
-	var off := absf(p.x - 80.0)
-	if off < 5.6:                                       # up and over the low walls at the sides of the bridges, or up the steps between them
-		for by: float in Landmarks.BRIDGES:
-			var d := absf(absf(p.y - by) - 3.0)
+	for b: Array in map.bridges:
+		var q: Vector2 = p - b[0]
+		var off := absf(q.cross(b[1]))
+		if off < 5.6:                                   # up and over the low walls at the sides of the bridges, or up the steps between them
+			var e := absf(q.dot(b[1]))
+			var d := absf(e - 3.0)
 			if off < 2.3:
-				var out := absf(p.y - by) - 3.0
+				var out := e - 3.0
 				if out > -0.5 and out < 2.2:
 					y = maxf(y, 0.32 - 0.42 * clampf(out - 0.1, 0.0, 2.0))
 				continue
@@ -348,7 +359,9 @@ func foot_y(p: Vector2) -> float:
 func _ground(mask: Texture2D) -> void:
 	var img := Image.create_from_data(hw, hh, false, Image.FORMAT_RF, height.to_byte_array())
 	var sm := ShaderMaterial.new()
-	sm.shader = load("res://view/terrain.gdshader")
+	sm.shader = Dress.shader("terrain", map.town)
+	sm.set_shader_parameter("core_at", map.core[0])
+	sm.set_shader_parameter("well_at", map.fountain[0])
 	var ht := ImageTexture.create_from_image(img)
 	sm.set_shader_parameter("height_tex", ht)
 	RenderingServer.global_shader_parameter_set("ground_tex", ht)
@@ -487,7 +500,7 @@ func _plant() -> void:
 	plant_mats.append(paving.material_override)
 	var firs: Array[Vector2] = []                      # at Christmas some of the cypresses are dressed firs, spread over the whole city
 	if City.natale():
-		var some := city.trees.filter(func(t: Array) -> bool: return t[1] == "cypress" and Rect2(4, 4, GameMap.W - 8, 90).has_point(t[0]) and Landmarks.GARDEN.all(func(g: Array) -> bool: return g[1].distance_to(t[0]) > 3.5))
+		var some := city.trees.filter(func(t: Array) -> bool: return t[1] == "cypress" and Rect2(4, 4, GameMap.W - 8, 90).has_point(t[0]) and Landmarks.PLACES[map.town].garden.all(func(g: Array) -> bool: return g[1].distance_to(t[0]) > 3.5))
 		some.sort_custom(func(a: Array, b: Array) -> bool: return rng_free(a[0]) < rng_free(b[0]))
 		for t: Array in some:
 			if firs.size() < 11 and firs.all(func(q: Vector2) -> bool: return q.distance_to(t[0]) > 19.0):
@@ -499,7 +512,7 @@ func _plant() -> void:
 			k = "pine"
 		var key := "%s|%d|%d" % [k, floori(p.x / CHUNK), floori(p.y / CHUNK)]
 		var tree := [Transform3D(_spin(rng.randf_range(0.8, 1.15)), Vector3(p.x, height_at(p) - 0.05, p.y)), (tints[k] as Color).lightened(rng.randf() * 0.08).darkened(rng.randf() * 0.22)]
-		if World.BASKET_HOUSES.any(func(two: Array) -> bool: return two.any(func(p: Vector2) -> bool: return absf(p.x - t[0].x) < 2.3 and t[0].y > p.y - 0.5 and t[0].y < p.y + 3.5)):
+		if map.basket_houses.any(func(two: Array) -> bool: return two.any(func(p: Vector2) -> bool: return absf(p.x - t[0].x) < 2.3 and t[0].y > p.y - 0.5 and t[0].y < p.y + 3.5)):
 			continue                                   # nothing may hide the basket; after the dice, so that the other trees stay
 		if firs.has(p):
 			places.put("albero", p, height_at(p) - 0.03, rng_free(p) * 360.0)

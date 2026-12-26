@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays match after match and looks for impossible states, script errors and memory that never comes back.
-## godot --headless --path . -s tools/soak.gd -- [n=6] [seed=1] [view=0] [speed=8] [secs=50] [quick=1: short matches] [wild=1] [rounds=3: how many are shown in `secs`]
+## godot --headless --path . -s tools/soak.gd -- [n=6] [seed=1] [view=0] [speed=8] [secs=50] [quick=1: short matches] [town=iquitos] [wild=1] [rounds=3: how many are shown in `secs`]
 ##
 ## n matches are simulated in full. With view=1 one match is instead shown (without a screen) at `speed` for `secs` real seconds,
 ## then left and started again, which exercises the drawing code and the way back to the menu.
@@ -11,7 +11,7 @@ var found := {}
 var inside := {}            # hero id -> checks in a row spent inside something solid
 
 func _initialize() -> void:
-	var o := {"n": "6", "seed": "1", "view": "0", "speed": "8", "secs": "50", "quick": "0", "wild": "0", "rounds": "3"}
+	var o := {"n": "6", "seed": "1", "view": "0", "speed": "8", "secs": "50", "quick": "0", "wild": "0", "rounds": "3", "town": "naples"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
@@ -19,7 +19,7 @@ func _initialize() -> void:
 	if o.view == "1":
 		_shown(o)
 		return
-	var map := GameMap.new()
+	var map := GameMap.new(o.town)
 	var levels := ["hard", "master", "normal", "easy"]
 	for i in int(o.n):
 		var s := int(o.seed) + i

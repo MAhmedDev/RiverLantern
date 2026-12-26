@@ -34,20 +34,17 @@ const LOTTO_TIME := 2.5         # how long to stand there, with no rival near
 const LOTTO_TABLE := Vector2(0, -2.1)      # where the table stands, from the middle of the ring
 const LOTTO_BODY := 0.75
 const LOTTO_R := 2.6
-const LOTTO_SPOTS := [Vector2(80, 12), Vector2(80, 50), Vector2(80, 88)]
 const LOTTO_NUMBERS := [22, 46, 52, 90]     # as in the dream book: the madman, the money, the mother, the fear
 const LOTTO_GOLD := 75.0
 const LOTTO_MAD := 30.0
 const LOTTO_FEAR := 60.0
-## Balconies a basket comes down from: the middle of the foot of a house front in the west, and one like it in the east.
-const BASKET_HOUSES := [[Vector2(72.5, 81.89), Vector2(88, 81.9)], [Vector2(55.5, 29.9), Vector2(104.5, 29.88)], [Vector2(49, 80.82), Vector2(110.5, 80.91)], [Vector2(68, 27.93), Vector2(90.5, 28.93)]]
+## Baskets: one comes down from a balcony on each half.
 const BASKET_FIRST := 75.0
 const BASKET_EVERY := 70.0
 const BASKET_STAYS := 45.0
 const BASKET_R := 1.9
 const BASKET_GOLD := 30.0
 ## The man with the coat: every few minutes in one of the alleys, one thing cheaper than in the shop, and gone when it is sold.
-const COAT_SPOTS := [Vector2(72, 33.5), Vector2(72, 67.5), Vector2(45, 36), Vector2(45, 61.5)]      # on the west half; the east half mirrors them
 const COAT_FIRST := 165.0
 const COAT_EVERY := 160.0
 const COAT_STAYS := 50.0
@@ -59,7 +56,6 @@ const ORDER_FIRST := 285.0       # halfway between two draws of the lottery
 const ORDER_EVERY := 150.0
 const ORDER_STAYS := 75.0        # as long as a hungry man can wait
 const ORDER_R := 2.8
-const ORDER_SPOTS := [Vector2(80, 23.5), Vector2(80, 76.5)]     # a rowing boat on the channel, as far from one kitchen as from the other
 const KITCHEN_R := 11.0          # this close to your own Great Oven there is always a box ready
 const ORDER_TIP := 110.0
 const ORDER_SHARE := 30.0
@@ -130,7 +126,7 @@ var lotto := {"at": LOTTO_FIRST, "lane": -1, "n": 0, "open": false, "by": -1, "p
 var baskets := {"at": BASKET_FIRST, "pair": -1, "left": [false, false], "until": 0.0}     # one on each half; left: still hanging there
 var coat := {"at": COAT_FIRST, "spot": -1, "east": false, "until": 0.0, "item": "", "trick": false, "met": false}      # spot: -1 while he is not there; trick is not known to anybody
 var order := {"at": ORDER_FIRST, "spot": -1, "until": 0.0}     # spot is known while somebody waits for a pizza
-var taxis: Array = []             # {"line", "s": metres from the middle, "end": 0 middle, 1 lane, -1 under way, "to", "rider", "ready", "board", "caller"}
+var taxis: Array = []             # {"line", "s": metres from end 0, "end": 0 or 1, -1 under way, "to", "rider", "ready", "board", "caller"}
 var mad_until := [-1.0, -1.0]      # by team: quick hands and feet
 var fear_until := [-1.0, -1.0]     # by team: its kitchen hands are too frightened to hit properly
 var siren_stacks := [0, 0]
@@ -155,14 +151,14 @@ func _init(seed_value: int = 1, shared_map: GameMap = null) -> void:
 	_build_structures()
 	for i in 6:
 		for side in 2:
-			var p: Vector2 = GameMap.CAMPS_WEST[i]
+			var p: Vector2 = map.camps_west[i]
 			camps.append({"pos": p if side == 0 else GameMap.mirror(p), "type": ["gatto", "gabbiano", "granchio"][i % 3], "at": CAMP_FIRST, "side": side, "unit": null, "idx": i, "beaten": 0})
-	camps.append({"pos": GameMap.SIREN_PIT, "type": "siren", "at": SIREN_FIRST, "side": 2, "unit": null, "idx": 6, "beaten": 0})
-	camps.append({"pos": GameMap.MOUNTAIN_PIT, "type": "mountain", "at": MOUNTAIN_FIRST, "side": 2, "unit": null, "idx": 7, "beaten": 0})
-	for p: Vector2 in GameMap.CAFES:
+	camps.append({"pos": map.siren_pit, "type": "siren", "at": SIREN_FIRST, "side": 2, "unit": null, "idx": 6, "beaten": 0})
+	camps.append({"pos": map.mountain_pit, "type": "mountain", "at": MOUNTAIN_FIRST, "side": 2, "unit": null, "idx": 7, "beaten": 0})
+	for p: Vector2 in map.cafes:
 		cafes.append({"pos": p, "team": -1, "until": 0.0, "progress": 0.0, "by": -1, "cups": 0, "brewed": 0.0, "paid": -1})
 		bars.append(_body(p, CAFE_BODY))
-	for line in 2:
+	for line in map.taxi_ways.size():
 		taxis.append({"line": line, "s": 0.0, "end": 0, "to": 0, "rider": null, "ready": TAXI_FIRST, "board": 0.0, "since": 0.0})
 
 ## A short match: money and experience come faster, heroes are back sooner, the ovens are weaker and everything turns up earlier.
@@ -227,25 +223,23 @@ func _new_unit(kind: int, team: int, pos: Vector2) -> Unit:
 	return u
 
 func _build_structures() -> void:
+	var town: Dictionary = Towns.DB[map.town]
 	for team in 2:
 		for lane in 3:
 			var length := map.lane_len[lane]
-			var fr := [0.40, 0.27, 0.135] if lane != 1 else [0.385, 0.25, 0.135]
+			var fr: Array = town.towers[lane]
 			for tier in 3:
 				var s: float = length * fr[tier]
 				var a := map.lane_point(lane, s)
 				var b := map.lane_point(lane, s + 0.5)
-				var side := (b - a).normalized().orthogonal() * 3.0
-				if lane == 2:
-					side = -side
+				var side: Vector2 = (b - a).normalized().orthogonal() * 3.0 * float(town.tower_side[lane])
 				var p := a + side
 				if team == 1:
 					p = GameMap.mirror(p)
 				_add_tower(team, lane, tier, p)
-		for dy: float in [-5.0, 5.0]:
-			var q := Vector2(21.0, 50.0 + dy)
+		for q: Vector2 in town.gates:
 			_add_tower(team, -1, 3, q if team == 0 else GameMap.mirror(q))
-		var core := _new_unit(Unit.Kind.CORE, team, GameMap.CORE[team])
+		var core := _new_unit(Unit.Kind.CORE, team, map.core[team])
 		core.max_hp = 5200
 		core.hp = core.max_hp
 		core.hreg = 6
@@ -284,11 +278,11 @@ func _refresh_danger() -> void:
 		for s in structures:
 			if s.alive and s.team != team and s.kind == Unit.Kind.TOWER:
 				list.append([s.pos, TOWER_RANGE + 1.0])
-		list.append([GameMap.FOUNTAIN[1 - team], FOUNTAIN_R + 3.0])
+		list.append([map.fountain[1 - team], FOUNTAIN_R + 3.0])
 		map.set_danger(team, list)
 
 func add_hero(key: String, team: int, player := false) -> Unit:
-	var u := _new_unit(Unit.Kind.HERO, team, GameMap.FOUNTAIN[team])
+	var u := _new_unit(Unit.Kind.HERO, team, map.fountain[team])
 	var d: Dictionary = Heroes.DB[key]
 	u.key = key
 	u.name = d.name
@@ -303,7 +297,7 @@ func add_hero(key: String, team: int, player := false) -> Unit:
 	for h in heroes:
 		if h.team == team:
 			n += 1
-	u.pos = map.clamp_walk(GameMap.FOUNTAIN[team] + Vector2(1.5, 0).rotated(n * TAU / 5.0))
+	u.pos = map.clamp_walk(map.fountain[team] + Vector2(1.5, 0).rotated(n * TAU / 5.0))
 	u.prev = u.pos
 	u.facing = Vector2.RIGHT if team == 0 else Vector2.LEFT
 	recalc(u)
@@ -389,7 +383,7 @@ func attack_reach(u: Unit, v: Unit) -> float:
 	return u.atk_range + u.radius + v.radius - 0.5
 
 func in_fountain(u: Unit) -> bool:
-	return u.pos.distance_to(GameMap.FOUNTAIN[u.team]) < FOUNTAIN_R
+	return u.pos.distance_to(map.fountain[u.team]) < FOUNTAIN_R
 
 func lane_front_tower(team: int, lane: int) -> Unit:
 	for tier in 3:
@@ -809,7 +803,7 @@ func _update_hero(u: Unit) -> void:
 		if in_fountain(u):
 			u.hp = minf(u.max_hp, u.hp + u.max_hp * 0.16)
 			u.mana = minf(u.max_mana, u.mana + u.max_mana * 0.16)
-		if u.pos.distance_to(GameMap.FOUNTAIN[1 - u.team]) < FOUNTAIN_R:
+		if u.pos.distance_to(map.fountain[1 - u.team]) < FOUNTAIN_R:
 			damage(null, u, u.max_hp * 0.3, "true", {})
 			if not u.alive:
 				return
@@ -838,7 +832,7 @@ func _update_hero(u: Unit) -> void:
 	if u.recall_end > 0.0:
 		if t >= u.recall_end:
 			u.recall_end = -1.0
-			u.pos = map.clamp_walk(GameMap.FOUNTAIN[u.team])
+			u.pos = map.clamp_walk(map.fountain[u.team])
 			u.prev = u.pos
 			u.goal = u.pos
 			emit({"t": "recalled", "u": u})
@@ -1803,7 +1797,7 @@ func _kill(killer: Unit, v: Unit) -> void:
 			emit({"t": "win", "team": winner})
 
 func coat_pos() -> Vector2:
-	var p: Vector2 = COAT_SPOTS[maxi(0, coat.spot)]
+	var p: Vector2 = map.coat_spots[maxi(0, coat.spot)]
 	return GameMap.mirror(p) if coat.east else p
 
 func coat_price(u: Unit) -> int:
@@ -1866,7 +1860,7 @@ func _update_coat() -> void:
 	if not coat.met:                          # which half he starts in
 		coat.met = true
 		coat.east = rng.randf() < 0.5
-	coat.spot = rng.randi_range(0, COAT_SPOTS.size() - 1)
+	coat.spot = rng.randi_range(0, map.coat_spots.size() - 1)
 	coat.until = t + COAT_STAYS
 	coat.item = id
 	coat.trick = rng.randf() < COAT_TRICK
@@ -1918,7 +1912,7 @@ func _update_food() -> void:
 		for h in heroes:
 			if h.team != team or not h.alive or h.bag.is_empty():
 				continue
-			if h.pos.distance_to(GameMap.CORE[team]) > 6.0 and h.pos.distance_to(GameMap.FOUNTAIN[team]) > 5.0:
+			if h.pos.distance_to(map.core[team]) > 6.0 and h.pos.distance_to(map.fountain[team]) > 5.0:
 				continue
 			var gave := 0
 			while not h.bag.is_empty() and k.in.size() < BAG:
@@ -2033,7 +2027,7 @@ func _monster_down(killer: Unit, v: Unit) -> void:
 
 func _respawn(u: Unit) -> void:
 	u.alive = true
-	u.pos = map.clamp_walk(GameMap.FOUNTAIN[u.team])
+	u.pos = map.clamp_walk(map.fountain[u.team])
 	u.prev = u.pos
 	u.goal = u.pos
 	u.stun_until = -1.0
@@ -2625,13 +2619,13 @@ func _update_lotto(dt: float) -> void:
 	if not lotto.open:
 		if t >= lotto.at:
 			lotto.open = true
-			table = _body(LOTTO_SPOTS[lotto.lane] + LOTTO_TABLE, LOTTO_BODY)
+			table = _body(map.lotto_spots[lotto.lane] + LOTTO_TABLE, LOTTO_BODY)
 			bars.append(table)
 			emit({"t": "lotto_open", "n": lotto.n, "lane": lotto.lane})
 		return
 	var near := [null, null]
 	for h in heroes:
-		if h.alive and h.pos.distance_to(LOTTO_SPOTS[lotto.lane]) < LOTTO_R:
+		if h.alive and h.pos.distance_to(map.lotto_spots[lotto.lane]) < LOTTO_R:
 			near[h.team] = h
 	if near[0] and near[1]:
 		return                                     # nobody gives way, nothing is drawn
@@ -2683,14 +2677,14 @@ func _lotto_prize(team: int, n: int) -> void:
 			fear_until[1 - team] = t + LOTTO_FEAR
 
 ## Somebody on the channel wants a pizza. Whoever passes their own kitchen meanwhile carries a hot one; the first at the boat gets the tip.
-static func basket_spot(pair: int, side: int) -> Vector2:
-	return BASKET_HOUSES[pair][side] + Vector2(0, 1.45)
+func basket_spot(pair: int, side: int) -> Vector2:
+	return map.basket_houses[pair][side] + Vector2(0, 1.45)
 
 ## Something warm in a basket on a rope, one on each half of the city. Whoever comes first takes it, from either side.
 func _update_baskets() -> void:
 	if baskets.pair < 0:
-		if t >= baskets.at:
-			baskets.pair = rng.randi_range(0, BASKET_HOUSES.size() - 1)
+		if t >= baskets.at and not map.basket_houses.is_empty():
+			baskets.pair = rng.randi_range(0, map.basket_houses.size() - 1)
 			baskets.left = [true, true]
 			baskets.until = t + BASKET_STAYS
 			emit({"t": "basket_down", "pair": baskets.pair})
@@ -2813,7 +2807,7 @@ func _leave_taxi(x: Dictionary, wet: bool) -> void:
 func _update_order() -> void:
 	if order.spot < 0:
 		if t >= order.at:
-			order.spot = rng.randi_range(0, ORDER_SPOTS.size() - 1)
+			order.spot = rng.randi_range(0, map.order_spots.size() - 1)
 			order.until = t + ORDER_STAYS
 			emit({"t": "order", "spot": order.spot})
 		return
@@ -2822,11 +2816,11 @@ func _update_order() -> void:
 	for h in heroes:
 		if not h.alive:
 			continue
-		if not h.pizza and h.pos.distance_to(GameMap.CORE[h.team]) < KITCHEN_R:
+		if not h.pizza and h.pos.distance_to(map.core[h.team]) < KITCHEN_R:
 			h.pizza = true
 			emit({"t": "order_box", "u": h, "spot": order.spot})
 		elif h.pizza:
-			var d := h.pos.distance_to(ORDER_SPOTS[order.spot])
+			var d := h.pos.distance_to(map.order_spots[order.spot])
 			if d < bd:
 				bd = d
 				first = h

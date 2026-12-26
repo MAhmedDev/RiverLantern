@@ -27,7 +27,7 @@ func waiting() -> bool:
 
 ## Where the boat lies: behind the ring, so that nobody stands in it.
 func berth() -> Vector2:
-	return World.ORDER_SPOTS[_place] + Vector2(0, -2.9)
+	return game.world.map.order_spots[_place] + Vector2(0, -2.9)
 
 func _process(dt: float) -> void:
 	var o := game.world.order
@@ -36,7 +36,7 @@ func _process(dt: float) -> void:
 		_place = o.spot
 	glad = maxf(0.0, glad - dt)
 	up = move_toward(up, 1.0 if o.spot >= 0 or glad > 0.0 else 0.0, dt * 1.4)
-	var at: Vector2 = World.ORDER_SPOTS[_place]
+	var at: Vector2 = game.world.map.order_spots[_place]
 	man.visible = up > 0.01
 	ring.visible = o.spot >= 0
 	ring.position = Vector3(at.x, game.scenery.foot_y(at) + 0.06, at.y)
@@ -84,7 +84,7 @@ func news(e: Dictionary) -> void:
 		"order_gone":
 			game.hud.announce("Nobody came. He is eating biscuits", Color(0.85, 0.80, 0.72), 2.6)
 		"order_done":
-			var p: Vector2 = World.ORDER_SPOTS[e.spot]
+			var p: Vector2 = game.world.map.order_spots[e.spot]
 			glad = 3.0
 			game.hud.announce("%s delivered: a tip for everybody" % Game.TEAM[e.team], Game.TEAM_COLOR[e.team], 3.2)
 			game.sfx.play("jackpot", 0.6 if e.team == game.my_team else 0.35, 1.15 if e.team == game.my_team else 0.9)

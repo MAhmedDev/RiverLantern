@@ -18,9 +18,9 @@ func _ready() -> void:
 	line.rings = 0
 	var hemp := StandardMaterial3D.new()
 	hemp.albedo_color = Color(0.72, 0.60, 0.40)
-	for pair in World.BASKET_HOUSES.size():
+	for pair in game.world.map.basket_houses.size():
 		for side in 2:
-			var foot: Vector2 = World.BASKET_HOUSES[pair][side]
+			var foot: Vector2 = game.world.map.basket_houses[pair][side]
 			var g: float = game.scenery.height_at(foot + Vector2(0, 0.5))
 			var high := 2.8                              # the second floor, or the first where there is no other
 			for f: Array in game.scenery.city.fronts:
@@ -39,7 +39,7 @@ func _ready() -> void:
 				n.visibility_range_end = 80.0
 				add_child(n)
 			var ring := Fx.disc_mesh(World.BASKET_R, WARM, 0.10, 0.03)
-			var at := World.basket_spot(pair, side)
+			var at := game.world.basket_spot(pair, side)
 			ring.position = Vector3(at.x, game.scenery.foot_y(at) + 0.06, at.y)
 			ring.visible = false
 			add_child(ring)
@@ -77,7 +77,7 @@ func news(e: Dictionary) -> void:
 					_talk(h, TAKE)
 					game.sfx.at("rattle", h.foot, 0.5, 1.3)
 			var me := game.me
-			if me and me.pos.distance_to(World.basket_spot(e.pair, 0)) < 24.0 or me and me.pos.distance_to(World.basket_spot(e.pair, 1)) < 24.0:
+			if me and me.pos.distance_to(game.world.basket_spot(e.pair, 0)) < 24.0 or me and me.pos.distance_to(game.world.basket_spot(e.pair, 1)) < 24.0:
 				game.hud.hints.tell("basket")
 		"basket_taken":
 			for h in homes:

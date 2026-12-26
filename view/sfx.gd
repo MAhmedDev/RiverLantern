@@ -567,7 +567,7 @@ func tick(dt: float) -> void:
 	_footsteps(w)
 	if w.wave_no != wave_was:
 		wave_was = w.wave_no
-		_start("wave", GameMap.CORE[view.my_team])
+		_start("wave", view.world.map.core[view.my_team])
 
 func _muffle() -> void:
 	for b: String in ["Effects", "Music"]:

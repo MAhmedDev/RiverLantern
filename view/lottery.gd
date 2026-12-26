@@ -14,8 +14,8 @@ func _ready() -> void:
 	ring.visible = false
 	add_child(ring)
 
-static func spot(lane: int) -> Vector3:
-	var p: Vector2 = World.LOTTO_SPOTS[lane]
+func spot(lane: int) -> Vector3:
+	var p: Vector2 = game.world.map.lotto_spots[lane]
 	return Vector3(p.x, 0.0, p.y)
 
 func _process(dt: float) -> void:
@@ -41,12 +41,12 @@ func _process(dt: float) -> void:
 
 ## The crier, the table going up, a winner, or nobody.
 func news(e: Dictionary) -> void:
-	var p: Vector2 = World.LOTTO_SPOTS[e.lane]
+	var p: Vector2 = game.world.map.lotto_spots[e.lane]
 	var n: Array = Lines.NUMBERS[e.n]
 	var gold := Color(1.0, 0.86, 0.45)
 	match e.t:
 		"lotto_call":
-			game.hud.announce("Lottery at %s: %d, %s" % [GameMap.LANE_NAMES[e.lane], e.n, n[0]], gold, 4.0)
+			game.hud.announce("Lottery at %s: %d, %s" % [game.world.map.lane_names[e.lane], e.n, n[0]], gold, 4.0)
 			game.sfx.play("bell", 0.6)
 			game.hud.hints.tell("lotto")
 		"lotto_open":
