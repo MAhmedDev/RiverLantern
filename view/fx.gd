@@ -57,6 +57,12 @@ var strokes: Array = []         # brush strokes behind whoever is dashing: [mesh
 
 ## A dash leaves one stroke of the brush on the ground it really covered.
 func brush(v: UnitView, c: Color) -> void:
+	var m := brush_mesh(c)
+	m.visible = false
+	add_child(m)
+	strokes.append([m, m.material_override, v, Vector2(v.position.x, v.position.z), v.unit.dash_at, 1.0])
+
+static func brush_mesh(c: Color) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var pl := PlaneMesh.new()
 	pl.subdivide_width = 24
@@ -69,9 +75,7 @@ func brush(v: UnitView, c: Color) -> void:
 	sm.set_shader_parameter("seed", randf())
 	m.material_override = sm
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.visible = false
-	add_child(m)
-	strokes.append([m, sm, v, Vector2(v.position.x, v.position.z), v.unit.dash_at, 1.0])
+	return m
 
 func _process(dt: float) -> void:
 	for s: Array in strokes.duplicate():

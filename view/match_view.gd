@@ -157,7 +157,7 @@ func _ready() -> void:
 	elif City.natale() and world.t < 1.0:
 		hud.announce(TownWords.say(world.map.town, "natale"), Color(1.0, 0.84, 0.45), 4.0)
 	sfx.begin(self)
-	if Scenery.plain and DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless":
 		add_child(Tour.new(self))
 
 func _terrain() -> void:

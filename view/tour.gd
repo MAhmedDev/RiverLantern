@@ -1,7 +1,8 @@
 class_name Tour extends Node
-## Only in a browser: draws the whole city, everybody in it and what flies about in a match once, in a hidden picture of 80 by 40 pixels, while the
-## card with the teams is up. A browser hands a model or a texture to the graphics card, and asks for its shader, when it is first drawn. Without
-## this the match stutters whenever the camera comes to a new place.
+## Shows the graphics card, while the card with the teams is up, what it would otherwise meet in the middle of the match.
+## On the desktop: one of everything that flies about, at the far end of the city.
+## In a browser: the whole city and everybody in it as well, in a hidden picture of 80 by 40 pixels. A browser hands a model or a texture to the
+## graphics card, and asks for its shader, when it is first drawn. Without this the match stutters whenever the camera comes to a new place.
 const FAR := 36.0                     # as far as a player can zoom out
 var game: MatchView
 var eye := Camera3D.new()
@@ -10,6 +11,13 @@ func _init(game_: MatchView) -> void:
 	game = game_
 
 func _ready() -> void:
+	if not Scenery.plain:                 # on the desktop the city is ready; only what flies about would be built in the middle of the first fight
+		var seen := _things(Vector2(140, 88) if game.focus.x < 80.0 else Vector2(20, 12))
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		seen.queue_free()
+		queue_free()
+		return
 	var hidden := SubViewport.new()
 	hidden.size = Vector2i(80, 40)
 	hidden.world_3d = game.get_world_3d()
@@ -56,6 +64,10 @@ func _things(p: Vector2) -> Node3D:
 	var fire := Fx.embers(1.0)
 	fire.position = Vector3(p.x, 0.5, p.y)
 	all.add_child(fire)
+	var stroke := Fx.brush_mesh(Color.WHITE)
+	stroke.position = Vector3(p.x, 0.1, p.y)
+	stroke.scale = Vector3(3.0, 1.0, 1.25)
+	all.add_child(stroke)
 	game.fx.burst(p, 2.0, Color.WHITE)
 	game.fx.cone(p, Vector2.RIGHT, 2.0, 60.0, Color.WHITE)
 	game.fx.pillar(p, Color.WHITE)
