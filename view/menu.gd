@@ -22,7 +22,12 @@ func _set_scene() -> void:
 	Scenery.view_quality(get_tree().root, q)
 	scene = TitleScene.new()
 	main.add_child(scene)
-	scene.build(q)
+	scene.build(q, _backdrop())
+
+## The city behind the heroes. "Surprise me" gives nothing away.
+func _backdrop() -> String:
+	var t: String = main.town()
+	return "naples" if main.settings.town == "any" or not main.arrived else t
 
 func _exit_tree() -> void:
 	if is_instance_valid(scene):
@@ -32,6 +37,9 @@ func _process(dt: float) -> void:
 	spin += dt * 0.5
 	_prepare()
 	scene.show_hero(main.settings.hero)
+	scene.show_town(_backdrop())
+	if main.sfx.town != scene.town:
+		main.sfx.around(scene.town)
 	queue_redraw()
 	if going >= 0:
 		wall.progress = maxf(wall.progress, minf(Warmup.done() * 0.85 + main.faces * 0.15, 1.0 if City.ready_for(main.town()) else 0.9))
@@ -90,6 +98,8 @@ const SOFT := Color(0.76, 0.82, 0.95)      # quieter than PAPER but still clear 
 
 func _draw() -> void:
 	begin()
+	if scene.veil > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.09, smoothstep(0.0, 1.0, scene.veil)))
 	if stalling:
 		_stall()
 		return

@@ -32,7 +32,7 @@ func _house(r: Rect2, low: float) -> void:
 		_home(c, half, low)
 
 func _basket_here(c: Vector2, half: Vector2) -> bool:
-	return scn.map.basket_houses.any(func(two: Array) -> bool: return two.any(func(q: Vector2) -> bool: return q.distance_to(Vector2(c.x, c.y + half.y)) < 1.0))
+	return scn != null and scn.map.basket_houses.any(func(two: Array) -> bool: return two.any(func(q: Vector2) -> bool: return q.distance_to(Vector2(c.x, c.y + half.y)) < 1.0))
 
 ## One storey, two rooms, a veranda, an iron roof with stones on it in case of wind.
 func _home(c: Vector2, half: Vector2, low: float) -> void:

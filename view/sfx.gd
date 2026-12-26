@@ -339,9 +339,6 @@ func begin(v: MatchView) -> void:
 func _leave() -> void:
 	view = null
 	in_match = false
-	town = "naples"                   # where the title scene is
-	for n: String in beds:
-		_swap(beds[n][0], BEDS[n])
 	for h in active:
 		_end(h, 0.4)
 	for d: Dictionary in [shield_was, steps, strong, last_seen, met]:
@@ -692,10 +689,14 @@ func _make_music() -> void:
 
 ## Music and background of the city the match is in. A piece starts again from its beginning only when it is another piece.
 func in_town(t: String) -> void:
-	town = t
+	around(t)
 	for m: String in tracks:
 		if bank.has("music_" + m):
 			_swap(tracks[m], _own("music_" + m))
+
+## Only the background: behind the menu.
+func around(t: String) -> void:
+	town = t
 	for n: String in beds:
 		_swap(beds[n][0], _own(BEDS[n]))
 
@@ -788,7 +789,7 @@ func _bed(n: String, k: float) -> void:
 ## How much of the sea and of the street can be heard here, 0 to 1.
 func surround(sea: float, street: float) -> void:
 	_bed("sea", sea * 0.6)
-	_bed("waves", sea if town == "naples" or not in_match else 0.0)      # no surf on a river
+	_bed("waves", sea if town == "naples" else 0.0)      # no surf on a river
 	_bed("street", street)
 
 ## Somebody is playing near here: the bagpipes or the squeezebox, k is how near, 0 to 1.

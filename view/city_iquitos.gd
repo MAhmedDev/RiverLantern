@@ -35,7 +35,7 @@ func _stilts(c: Vector2, half: Vector2, low: float, water := false) -> void:
 	var f := g + (0.46 if not water else 0.30)
 	var up := minf(half.x, half.y) * 0.62
 	var n := clampi(int((low - 0.45 - up * 0.6) / 1.2), 1, 2) if not water else 1
-	if scn.map.basket_houses.any(func(two: Array) -> bool: return two.any(func(q: Vector2) -> bool: return q.distance_to(Vector2(c.x, c.y + half.y)) < 1.0)):
+	if scn and scn.map.basket_houses.any(func(two: Array) -> bool: return two.any(func(q: Vector2) -> bool: return q.distance_to(Vector2(c.x, c.y + half.y)) < 1.0)):
 		n = 2                                    # a basket needs somewhere to come down from
 	var h := n * 1.2 - 0.12
 	var porch := 0.62 if half.y > 0.95 else 0.0
