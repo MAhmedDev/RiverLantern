@@ -120,7 +120,7 @@ func note(s: String, c := Color.WHITE, dur := 1.0) -> void:
 
 ## Moves the news on: what is showing makes room sooner when more is waiting, and nothing stale is read out.
 func _pass_news(dt: float) -> void:
-	if not quick.is_empty():
+	if not quick.is_empty() and tip.is_empty():             # a tip that is being read comes first
 		quick.t += dt
 		if quick.t > quick.dur:
 			quick = {}
@@ -147,7 +147,7 @@ func _news() -> void:
 			big -= 1
 		txt(Vector2(x, 105), n.s, big, Color(n.c, a), 1, serif, 6)
 	if not quick.is_empty():
-		txt(Vector2(x, size.y - 222), quick.s, 18, Color(quick.c, clampf((quick.dur - quick.t) * 5.0, 0, 1)), 1, font, 5)
+		txt(Vector2(x, size.y - (222 if game.me == null or game.me.picks <= 0 or shop_open else 284)), quick.s, 18, Color(quick.c, clampf((quick.dur - quick.t) * 5.0, 0, 1)), 1, font, 5)
 
 func chat(u: Unit, s: String) -> void:
 	chat_lines.append({"name": u.name if u else "", "s": s, "t": 0.0, "me": u == game.me})
@@ -234,7 +234,7 @@ func _draw() -> void:
 		txt(Vector2(size.x * 0.5, size.y * 0.33 + 26), "You can shop while you wait (P)", 14, DIM, 1)
 	if game.me and game.me.recall_end > 0.0:
 		var f := 1.0 - (game.me.recall_end - game.world.t) / World.RECALL_TIME
-		var r := Rect2(size.x * 0.5 - 130, size.y - 190, 260, 12)
+		var r := Rect2(size.x * 0.5 - 130, size.y - (190 if game.me.picks <= 0 else 316), 260, 12)
 		bar(r, f, Color(0.95, 0.80, 0.45))
 		txt(r.position + Vector2(130, -6), "Returning home", 14, PAPER, 1)
 	if result >= 0 and Time.get_ticks_msec() * 0.001 < curtain and not show_board:
@@ -441,6 +441,8 @@ func _dock() -> void:
 		edge(br, Color(1.7, 1.7, 1.7) if u.next_slot == i else (Color.WHITE if ok else Color(0.5, 0.55, 0.7)))   # white: pressed early, about to happen
 		_cap(br.position + Vector2(-3, -4), names[i])
 		if i < 4:
+			for k in u.toppings[i].size():
+				_small_topping(Rect2(br.end - Vector2(17 + k * 20, 18), Vector2(20, 20)), u.toppings[i][k])
 			for k in (3 if i == 3 else 5):
 				draw_rect(Rect2(br.position + Vector2(s * 0.5 + (k - (1.5 if i == 3 else 2.5)) * 11.0 + 1.0, s + 5), Vector2(9, 4)), BRASS if k < u.ranks[i] else Color(0.17, 0.23, 0.42))
 			if u.can_rank(i):
@@ -492,8 +494,41 @@ func _dock() -> void:
 		_next_up(Rect2(whole.position + Vector2(640, -37), Vector2(200, 34)), u)
 		_basket(Rect2(whole.position + Vector2(640, -76), Vector2(200, 36)), u)
 		_deal(u)
+		if u.picks > 0:
+			_choice(u, whole)
 		if u.brick:
 			_brick(Rect2(whole.position + Vector2(732, -115), Vector2(108, 36)))
+
+func _small_topping(r: Rect2, id: String) -> void:
+	draw_rect(r.grow(1.5), Color(0.03, 0.04, 0.09))
+	topping_icon(r, id)
+
+## Levels 4, 8 and 12: one of three toppings for an ability. The cards wait as long as they have to; keys 1 to 3 or a click.
+var _choosing := 0.0
+func _choice(u: Unit, whole: Rect2) -> void:
+	var out := 1.0 - pow(1.0 - clampf((clock - _choosing) * 4.0, 0.0, 1.0), 3.0)
+	for i in u.offered.size():
+		var id: String = u.offered[i][0]
+		var slot: int = u.offered[i][1]
+		var t: Dictionary = Toppings.DB[id]
+		var r := Rect2(whole.position + Vector2(i * 211.0, -134.0 + (1.0 - out) * 60.0), Vector2(205, 100))
+		var over := r.has_point(mouse())
+		if over:
+			r.position.y -= 3.0
+			tip = {"title": u.ability(slot).name + " with " + t.name, "body": ability_text(u.key, slot, u) + "\n\n" + t.name + ": " + t.desc, "pos": Vector2(r.get_center().x, r.position.y - 4), "color": (t.color as Color).lightened(0.3)}
+		panels.append(r)
+		button(r, "", game.pick_topping.bind(i))
+		slab(r, Color(0.05, 0.08, 0.17, 0.97 * out) if not over else Color(0.09, 0.14, 0.27, 0.98), Color(t.color, out), 2.5 if over else 1.6, 8.0)
+		var pic := Rect2(r.position + Vector2(10, 11), Vector2(46, 46))
+		topping_icon(pic, id)
+		edge(pic)
+		txt_fit(r.position + Vector2(66, 27), t.name, 132, 16, PAPER, serif)
+		var on := Rect2(r.position + Vector2(66, 34), Vector2(22, 22))
+		ability_icon(on, u.key, slot, t.color)
+		draw_rect(on, Color(0.03, 0.04, 0.09), false, 1.5)
+		txt_fit(r.position + Vector2(94, 50), "on " + ["Q", "W", "E", "R"][slot], 100, 14, BRASS, serif)
+		wrap_text(r.position + Vector2(11, 74), t.desc, 186, 12, Color(PAPER, 0.92))
+		_cap(r.position + Vector2(-4, -5), str(i + 1))
 
 func food_face(p: Vector2, r: float, kind: String) -> void:
 	round_face(p, r, portraits.get(kind), Color(0.10, 0.17, 0.33), Larder.HUE[kind])
@@ -538,7 +573,7 @@ func _deal(u: Unit) -> void:
 		return
 	var id: String = w.coat.item
 	var no := w.coat_no(u)
-	var r := Rect2(size.x * 0.5 - 190, size.y - 306, 380, 78)
+	var r := Rect2(size.x * 0.5 - 190, size.y - (306 if u.picks <= 0 else 386), 380, 78)
 	panels.append(r)
 	panel(r, Color(0.07, 0.07, 0.1, 0.97))
 	item_icon(Rect2(r.position + Vector2(15, 15), Vector2(48, 48)), id)
@@ -697,6 +732,7 @@ func _board() -> void:
 		txt(Vector2(r.position.x + 20, y), Game.TEAM[team], 18, Game.TEAM_COLOR[team], 0, serif)
 		for i in 5:
 			txt(Vector2(r.position.x + [330, 420, 490, 570, 660][i], y), ["K / D / A", "Minions", "Gold", "Damage", "Items"][i], 12, DIM, 1 if i < 4 else 0)
+		txt(Vector2(r.position.x + 238, y), "Toppings", 12, DIM)
 		y += 12
 		for h in w.heroes:
 			if h.team != team:
@@ -706,6 +742,11 @@ func _board() -> void:
 			_face(Rect2(r.position.x + 18, y + 2, 28, 28), h, not h.alive)
 			txt(Vector2(r.position.x + 56, y + 21), "%d" % h.level, 14, BRASS)
 			txt(Vector2(r.position.x + 82, y + 21), h.name + ("" if h.alive else "   (%d)" % ceili(h.respawn_at - w.t)), 15, PAPER if h.alive else DIM)
+			var had := 0
+			for on: Array in h.toppings:
+				for id: String in on:
+					topping_icon(Rect2(r.position.x + 238 + had * 21, y + 7, 19, 19), id)
+					had += 1
 			txt(Vector2(r.position.x + 330, y + 21), "%d / %d / %d" % [h.kills, h.deaths, h.assists], 14, PAPER, 1)
 			txt(Vector2(r.position.x + 420, y + 21), str(h.cs), 14, PAPER, 1)
 			txt(Vector2(r.position.x + 490, y + 21), str(int(h.gold_earned)) if game.me == null or team == game.my_team or result >= 0 else "-", 14, PAPER, 1)

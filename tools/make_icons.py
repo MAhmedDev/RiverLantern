@@ -1,256 +1,257 @@
-"""Paints the item pictures and the ability pictures (original, no samples) into art/items.png and art/abilities.png, eight to a row, in the
-order of ITEMS (as in data/items.gd) and ABILITIES (as in data/heroes.gd: each hero's four, then Shortcut, Emergency Espresso and Nonna's Slipper).
-Usage: uv run --no-project --with numpy --with pillow python tools/make_icons.py
-Each picture is built from flat shapes given by their distance field, lit from the upper left. x goes right, y goes up, both -1 to 1."""
-import os
-import numpy as np
-from PIL import Image
-N, OUT = 288, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art")        # drawn three times too large, then shrunk
-SIZE, COLS = 96, 8
-y, x = np.mgrid[N - 1:-1:-1, 0:N] * 2.0 / (N - 1) - 1.0
-STEEL, IRON, WOOD, GOLD, CREAM, RED, GREEN, YEL, INK = (.78, .80, .84), (.34, .35, .40), (.68, .44, .22), (.95, .72, .28), (.97, .94, .86), (.86, .16, .11), (.27, .58, .22), (1.0, .83, .20), (.12, .10, .12)
+"""The pictures of all abilities, toppings and items, 192 dots each, eight to a row: art/abilities.png, art/toppings.png, art/items.png.   tools/make_icons.sh
+Abilities stand in the order of Heroes.DB (four each, then Shortcut, Emergency Espresso and Nonna's Slipper), toppings and items in the order of their lists."""
+import os, re, sys
+from concurrent.futures import ProcessPoolExecutor
+import cv2, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from icon_lib import *
+WOOD, PALE, IRON, STEEL, GOLD, RED, CREAM, GREEN, LEMON, BLUE, BROWN, CRUST = "b8702e", "e9b872", "39405a", "c9d4e6", "ffc23a", "f03a2a", "fff1d2", "3fb04a", "ffdc2e", "3f8df0", "6b3a20", "e8a04a"
+# ground colours: lit, deep
+C = dict(gennaro=("ff7a2a", "7a1420"), concetta=("ffb22a", "7d2a12"), nunzia=("22d6bf", "083a5c"), ciuccio=("d9a45c", "4a2526"), fiammetta=("ff4a78", "52093e"), pasquale=("7f86ff", "1c1650"), carmela=("b9e02c", "0c5a3c"), gaetano=("ffb400", "143a78"),
+    rosaria=("ff9a5c", "5e1f1c"), pulcinella=("ff5a4a", "2a1c58"), totonno=("4aa8ff", "14246a"), munaciello=("b07cff", "2a1450"), assunta=("e05cff", "3a0c5e"), mimi=("5cd0ff", "1b2c78"), sasa=("fff04a", "0f8a78"), all=("8fb2e8", "1c2a5a"), top=("ffd890", "a03a1c"))
+D = {}
+def icon(hero, n, how="rays", at=(50, 50)):
+    def deco(f): D[(hero, n)] = (f, how, at); return f
+    return deco
+# ---- things that turn up more than once
+def ball(s, x, y, r, deg=0):
+    m = s.put(oval(x, y, r), "f6f8ff", fat=r * .95, shine=.5); black = [turn(star(x, y, r * .40, r * .325, 5, -90 + deg), 0)]
+    for i in range(5): a = np.radians(-90 + deg + i * 72); q = (x + r * .92 * np.cos(a), y + r * .92 * np.sin(a)); black.append(star(*q, r * .42, r * .34, 5, 90 + deg + i * 72)); s.flat(tape(np.array([[x + r * .36 * np.cos(a), y + r * .36 * np.sin(a)], q]), r * .07), "23283c", 1, m)
+    s.flat(black, "23283c", 1, m); s.flat(oval(x - r * .38, y - r * .46, r * .24, r * .13, -38), "ffffff", .85, m)
+def lemon(s, x, y, r, deg=0, c=LEMON, **k): p = path("M -1.42 0 C -1.25 -.12 -1.1 -.28 -.95 -.50 C -.6 -.95 .5 -.95 .92 -.52 C 1.08 -.30 1.22 -.18 1.46 -.02 C 1.22 .16 1.08 .32 .92 .54 C .5 .95 -.6 .95 -.95 .52 C -1.1 .30 -1.25 .14 -1.42 0"); m = s.put(turn(p * r, deg, (0, 0), 1, (x, y)), c, fat=r * .9, low="f2a516", **k); s.flat(oval(x - r * .30, y - r * .45, r * .34, r * .14, deg - 14), "fffbd0", .85, m)
+def leaf(s, x, y, l, deg, c=GREEN): p = path("M 0 0 C .25 -.36 .75 -.32 1 0 C .72 .26 .25 .30 0 0"); s.put(turn(p * l, deg, (0, 0), 1, (x, y)), c, fat=l * .16, low="1c7a3c", ink=2); s.flat(turn(tape(np.array([[.08, 0], [.88, 0]]) * l, .8, .6, .2), deg, (0, 0), 1, (x, y)), "bff08a", .8)
+def cup(s, x, y, k, c="fdf6ea", fill_="5a2c14", saucer=False):
+    T = lambda p: turn(p * k, 0, (0, 0), 1, (x, y))
+    if saucer: s.put(T(oval(0, 20, 27, 6)), c, fat=4)
+    s.put(T(oval(20, 1, 11, 10)), c, cut=T(oval(20, 1, 5.5, 5)), fat=3); s.put(T(path("M -21 -10 C -21 10 -13 21 0 21 C 13 21 21 10 21 -10 L -21 -10")), c, fat=13 * k); s.put(T(oval(0, -10, 21, 6.4)), "fffaf0", ink=0, fat=3); s.flat(T(oval(0, -9.4, 17.4, 4.6)), fill_); s.flat(T(oval(-4, -8.6, 9, 1.7)), "b06a34", .8)
+def note(s, x, y, k, c, deg=0):
+    T = lambda p: turn(p * k, deg, (0, 0), 1, (x, y)); s.put([T(oval(-9, 20, 11, 8, -20)), T(path("M -2 18 L -2 -26 L 4 -27 C 8 -16 22 -14 19 6 C 16 -3 10 -6 4 -7 L 4 19 L -2 18"))], c, fat=5 * k, shine=.6)
+def fire(s, x, y, k, a="ff5a1c", b="ffc02e", c="fff3b0", ink=2.4):
+    p = path("M 0 24 C -16 24 -22 10 -16 -3 C -13 -10 -14 -15 -15 -21 C -8 -18 -5 -13 -4 -8 C 0 -14 1 -23 -2 -31 C 10 -25 12 -14 11 -7 C 14 -9 15 -12 15 -16 C 22 -5 22 24 0 24"); T = lambda q, m, d=0: turn(q * k * m, 0, (0, 0), 1, (x, y + d * k)); s.glow(T(p, 1), a, 6, .8); s.put(T(p, 1), a, ink, fat=6 * k, low="ffa01e"); s.flat(T(p, .66, 7), b); s.flat(T(p, .36, 14), c)
+def pan(s, x, y, r, deg): s.put(turn(box(x + r * .8, y - 3.4, x + r * 2.5, y + 3.4, 3.4), deg, (x, y)), "2c3148"); s.put(oval(x, y, r), "4a526e", fat=5); s.put(oval(x, y, r * .78), "272c40", ink=0, fat=3)
+def horn(s, x, y, k, deg=0): T = lambda p: turn(p * k, deg, (0, 0), 1, (x, y)); m = s.put(T(path("M -14 -26 C -12 -31 12 -31 14 -26 C 19 -6 16 16 -14 36 C -4 20 -14 0 -14 -26")), RED, fat=11 * k, shine=.8); s.flat(T(path("M -8 -20 C -6 -2 -3 10 -3 20 C 3 4 2 -8 -1 -22 L -8 -20")), "ffb3a0", .75, m); s.put(T(box(-16, -35, 16, -24, 4)), GOLD, fat=4); s.put(T(oval(0, -39, 5.5)), GOLD, cut=T(oval(0, -39, 2.2)), fat=2)
+def sparks(s, x, y, r0, r1, n, c, w=2.6, off=0): 
+    for i in range(n): a = np.radians(off + i * 360 / n); d = np.array([np.cos(a), np.sin(a)]); p = tape(np.array([[x, y] + d * r0, [x, y] + d * r1]), .5, w, .3); s.glow(p, c, 2.5, .6); s.flat(p, c)
 
-# ---- shapes
-def turn(a, cx=0, cy=0): a = np.radians(a); u, v = x - cx, y - cy; return u * np.cos(a) + v * np.sin(a), -u * np.sin(a) + v * np.cos(a)
-def ball(cx, cy, rx, ry=None, a=0): ry = ry or rx; u, v = turn(a, cx, cy); k = np.hypot(u / rx, v / ry); return (k - 1) * min(rx, ry)
-def box(cx, cy, w, h, r=.06, a=0): u, v = turn(a, cx, cy); p, q = np.abs(u) - w + r, np.abs(v) - h + r; return np.hypot(np.maximum(p, 0), np.maximum(q, 0)) + np.minimum(np.maximum(p, q), 0) - r
-def rod(ax, ay, bx, by, ra, rb=None):
-    rb = ra if rb is None else rb; dx, dy = bx - ax, by - ay; t = np.clip(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1); return np.hypot(x - ax - dx * t, y - ay - dy * t) - (ra + (rb - ra) * t)
-def poly(*P):
-    P = np.array(P, float); d = np.full_like(x, 9.0); inside = np.zeros_like(x, bool)
-    for (ax, ay), (bx, by) in zip(P, np.roll(P, -1, 0)):
-        t = np.clip(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 + 1e-9), 0, 1); d = np.minimum(d, np.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t)); inside ^= ((ay > y) != (by > y)) & (x < (bx - ax) * (y - ay) / (by - ay + 1e-12) + ax)
-    return np.where(inside, -d, d)
-def curve(P, r): return np.minimum.reduce([rod(*P[i], *P[i + 1], r[i], r[i + 1]) for i in range(len(P) - 1)])
-def ring(cx, cy, R, r, ry=None): return np.abs(ball(cx, cy, R, ry)) - r
-def both(*d): return np.maximum.reduce(d)
-def any_(*d): return np.minimum.reduce(d)
-def soft(d, r): return d - r
-
-class Icon:
-    def __init__(s): s.c = np.zeros((N, N, 3)); s.a = np.zeros((N, N))
-    def flat(s, d, c, a=1.0): k = np.clip(.5 - d * N / 2.4, 0, 1) * a; s.c = s.c * (1 - k[..., None]) + np.array(c, float) * k[..., None]; s.a = s.a + (1 - s.a) * k
-    def put(s, d, c, bevel=.16, edge=.050, shine=.30):
-        if edge: s.flat(d - edge, tuple(np.array(c) * .16))
-        gy, gx = np.gradient(d); L = np.hypot(gx, gy) + 1e-9; rim = np.clip(1 + d / bevel, 0, 1); lit = (-gx * .55 + -gy * -.0 + gy * -.80) / L          # rows run downward, so gy is flipped
-        k = np.clip(.5 - d * N / 2.4, 0, 1); f = 1 + rim * (-gx / L * .30 * 1.0 + gy / L * -.38) * 1.0 + .10 * y; col = np.array(c, float) * f[..., None] + (shine * rim ** 2 * np.clip((-gx * .55 - gy * .80) / L, 0, 1) ** 6)[..., None]
-        s.c = s.c * (1 - k[..., None]) + np.clip(col, 0, 1) * k[..., None]; s.a = s.a + (1 - s.a) * k
-    def steam(s, cx, cy, h=.34): [s.flat(curve([(cx + o + .055 * np.sin(q * 7), cy + h * q) for q in np.linspace(0, 1, 14)], [.040 * (1 - q) ** .6 + .006 for q in np.linspace(0, 1, 14)]), (1, 1, 1), .6) for o in (-.12, .12)]
-
-# ---- the items
-def knife(s): s.put(poly((-.10, -.02), (.72, .80), (.80, .55), (.16, -.24)), STEEL); s.flat(rod(.02, -.10, .72, .62, .012), (1, 1, 1), .6); s.put(rod(-.66, -.66, -.08, -.10, .115), (.36, .20, .13)); [s.flat(ball(-.52 + i * .17, -.52 + i * .17, .035), GOLD) for i in range(3)]
-def rolling_pin(s): s.put(rod(-.80, -.80, .80, .80, .075), (.50, .29, .14)); s.put(rod(-.42, -.42, .42, .42, .235), (.87, .64, .37)); s.flat(rod(-.46, -.30, .30, .46, .022), (1, .92, .74), .6)
-def cup(s, cx, cy, k, c=CREAM): s.put(ring(cx + .40 * k, cy + .02 * k, .20 * k, .055 * k), c, .05); s.put(both(ball(cx, cy + .18 * k, .46 * k, .62 * k), y - cy - .20 * k), c); s.put(ball(cx, cy + .20 * k, .46 * k, .10 * k), c, .05, .02); s.flat(ball(cx, cy + .20 * k, .37 * k, .065 * k), (.27, .13, .06))
-def espresso(s): s.put(ball(0, -.62, .74, .15), CREAM, .06); cup(s, -.04, -.18, 1.12); s.steam(-.04, .18, .52)
-def moka(s):
-    s.put(curve([(.34, .46), (.70, .42), (.66, -.06)], [.07, .08, .06]), INK); s.put(poly((-.46, -.80), (.46, -.80), (.32, -.12), (-.32, -.12)), STEEL); s.put(poly((-.32, -.06), (.32, -.06), (.42, .52), (-.64, .60), (-.40, .36)), STEEL); s.put(box(0, -.09, .36, .07, .03), (.55, .57, .62), .05)
-    s.put(poly((-.42, .56), (.42, .54), (.10, .74), (-.12, .74)), (.66, .68, .73)); s.put(ball(0, .82, .09), INK); s.flat(poly((-.10, -.78), (.12, -.78), (.09, -.18), (-.08, -.18)), (1, 1, 1), .22)
-def pan_lid(s): s.put(ball(0, 0, .82), STEEL, .22); s.put(ring(0, 0, .60, .020), (.60, .62, .67), .03, 0); s.flat(both(ball(0, 0, .55), -ball(.22, -.26, .62)), (1, 1, 1), .28); s.put(ball(0, 0, .20), (.24, .20, .20)); s.flat(ball(-.05, .06, .05), (1, 1, 1), .6)
-def apron(s): s.put(ring(0, .52, .27, .045, .34), (.80, .20, .15), .04); s.put(rod(-.86, .02, .86, .02, .045), (.80, .20, .15), .04); s.put(soft(poly((-.24, .50), (.24, .50), (.34, .08), (.56, 0), (.60, -.78), (-.60, -.78), (-.56, 0), (-.34, .08)), .03), CREAM); s.put(box(0, -.34, .26, .17, .05), (.90, .86, .77), .05, .025); s.flat(ball(.30, .10, .10, .06, 30), (1, 1, 1), .9)
-def tomato(s): s.put(ball(0, -.10, .74, .66), RED, .4); s.flat(ball(-.30, .16, .18, .10, 35), (1, 1, 1), .5); [s.put(rod(0, .44, np.cos(a) * .40, .44 + np.sin(a) * .22, .075, .012), GREEN, .06, .03) for a in np.radians([10, 80, 150, 215, 325])]; s.put(rod(0, .46, .06, .76, .05), (.36, .44, .16), .05, .03)
-def scooter_gloves(s):
-    c = (.95, .50, .14); s.put(rod(-.36, -.04, -.66, .22, .14, .11), c); [s.put(rod(-.24 + i * .20, .0, -.28 + i * .22, .60 - abs(i - 1.4) * .10, .115, .105), c, .10, .035) for i in range(4)]; s.put(box(.06, -.16, .42, .32, .12), c); s.put(box(.06, -.62, .38, .16, .06), (.20, .20, .25)); s.put(box(.06, -.12, .26, .10, .05), (.16, .16, .20), .05, .02); [s.flat(ball(-.10 + i * .16, -.12, .035), CREAM) for i in range(3)]
-def lemon(s, cx=0, cy=-.06, k=1.0): s.put(rod(cx + .10 * k, cy + .44 * k, cx + .56 * k, cy + .82 * k, .13 * k, .03), GREEN, .1); s.put(any_(ball(cx, cy, .72 * k, .52 * k, 20), rod(cx - .52 * k, cy - .19 * k, cx - .84 * k, cy - .31 * k, .15 * k, .06 * k), rod(cx + .52 * k, cy + .19 * k, cx + .82 * k, cy + .30 * k, .15 * k, .07 * k)), YEL, .3); s.flat(ball(cx - .20 * k, cy + .20 * k, .24 * k, .09 * k, 20), (1, 1, .9), .6)
-def shoe(s, c, sole, lace, high=0.0):
-    s.put(soft(poly((-.66, -.44), (-.70, .30 + high), (-.22, .36 + high), (-.10, .10), (.42, -.10), (.72, -.24), (.76, -.44)), .06), c); s.put(box(.04, -.56, .80, .12, .10), sole, .08)
-    if lace is not None: [s.put(rod(-.10 + i * .16, .16 - i * .085, .04 + i * .16, .02 - i * .070, .028), lace, .03, .015) for i in range(4)]
-def boots(s): shoe(s, (.62, .58, .54), CREAM, CREAM); s.flat(ball(-.44, .06, .15), (.80, .77, .72)); s.flat(rod(.52, -.40, .60, -.28, .02), INK, .5)
-def boots_haste(s): [s.put(rod(-.98, .30 - i * .28, -.62, .30 - i * .28, .040), (.80, 1, 1), .04, .02) for i in range(3)]; shoe(s, (.10, .66, .64), CREAM, YEL); s.flat(poly((-.52, -.24), (.10, -.22), (-.10, -.06), (-.40, .06)), CREAM)
-def boots_war(s): [s.put(box(-.52 + i * .36, -.74, .07, .10, .03), INK, .04, .02) for i in range(4)]; shoe(s, (.97, .76, .12), INK, CREAM); [s.flat(rod(-.40 + i * .17, -.38, -.28 + i * .17, .02 - i * .05, .038), (.10, .40, .26)) for i in range(3)]
-def boots_guard(s): s.put(soft(poly((-.70, -.60), (-.70, .02), (-.30, .10), (-.08, .34), (.36, .22), (.78, -.18), (.84, -.60)), .06), (.82, .58, .32)); s.put(ball(-.38, .06, .30, .12, 10), (.40, .24, .13), .06, .03); [s.flat(curve([(-.05 + i * .10, .20 - i * .07), (.26 + i * .10, .06 - i * .08), (.56 + i * .06, -.18 - i * .08)], [.012] * 3), (.55, .34, .16)) for i in range(3)]; s.put(ball(.30, .02, .10), RED, .06, .02)
-def boots_ward(s): s.put(soft(poly((-.52, .82), (.06, .82), (.08, -.16), (.62, -.36), (.70, -.60), (-.56, -.60)), .07), (.26, .46, .30)); s.put(box(-.22, .80, .36, .09, .05), (.16, .30, .20)); s.put(box(.06, -.72, .74, .10, .06), INK); s.flat(rod(-.40, .60, -.40, -.30, .045), (.80, 1, .85), .35)
-def long_peel(s): s.put(rod(-.86, -.86, .10, .10, .065), WOOD); s.put(box(.36, .36, .46, .42, .16, 45), (.80, .58, .34)); s.put(ball(.36, .36, .35), (.86, .58, .26), .08, .03); s.flat(ball(.36, .36, .28), RED); [s.flat(ball(.36 + .16 * np.cos(a), .36 + .16 * np.sin(a), .075, .055, 40 * a), CREAM) for a in (.4, 1.9, 3.4, 5.0)]; s.flat(ball(.36, .37, .08, .04, 50), GREEN)
-def mandolin(s):
-    s.put(rod(.04, .04, .70, .70, .085), (.34, .18, .10)); s.put(box(.72, .72, .20, .12, .04, 45), INK); s.put(any_(ball(-.30, -.30, .50), rod(-.30, -.30, .16, .16, .42, .10)), (.78, .13, .10)); s.put(ball(-.22, -.22, .17), INK, .05, .03); s.put(ring(-.22, -.22, .20, .022), GOLD, .02, 0)
-    [s.flat(rod(-.56 + o, -.56 - o, .68 + o, .68 - o, .009), CREAM) for o in (-.045, 0, .045)]; s.put(box(-.52, -.52, .16, .035, .02, -45), GOLD, .03, .02); [s.put(curve(P, [.055, .045, .01]), RED, .04, .025) for P in ([(.52, .82), (.44, .90), (.46, .97)], [(.82, .52), (.90, .44), (.97, .46)])]
-def pizza_wheel(s): s.put(rod(-.82, -.82, -.18, -.18, .12, .10), (.80, .16, .12)); s.put(rod(-.24, -.24, .20, .20, .065), IRON); s.put(ball(.28, .28, .56), STEEL, .10); s.flat(ring(.28, .28, .44, .012), (.45, .47, .52)); s.flat(both(ball(.28, .28, .40), -ball(.46, .10, .44)), (1, 1, 1), .4); s.put(ball(.28, .28, .10), GOLD, .06, .03)
-def red_horn(s): s.put(ring(-.36, .78, .13, .040), GOLD, .04, .03); s.put(curve([(-.34, .44), (-.30, .10), (-.12, -.22), (.16, -.42), (.40, -.40), (.56, -.24), (.62, -.10)], [.27, .26, .225, .17, .115, .065, .012]), (.88, .08, .07), .2); s.flat(curve([(-.46, .34), (-.42, .06), (-.24, -.22)], [.05, .045, .015]), (1, 1, 1), .6); s.put(box(-.35, .58, .27, .10, .05), GOLD, .08)
-def swordfish(s):
-    c = (.34, .56, .78); s.put(poly((.20, .16), (.92, .92), (.10, .28)), STEEL, .06); s.put(poly((-.56, -.42), (-.94, -.36), (-.74, -.62), (-.60, -.96), (-.38, -.60)), c); s.put(poly((-.24, .14), (-.40, .58), (.06, .24)), c, .08); s.put(any_(ball(-.10, -.10, .56, .26, 45), rod(-.12, -.12, -.52, -.50, .20, .08)), c); s.flat(both(ball(-.10, -.10, .54, .24, 45), -ball(-.24, .06, .56, .30, 45)), (.88, .94, 1), .85)
-    s.flat(ball(.14, .18, .055), CREAM); s.flat(ball(.15, .18, .028), INK); [s.put(poly((a, b + .13), (a + .11, b), (a, b - .13), (a - .11, b)), (.80, .95, 1), .06, .02) for a, b in ((.52, -.42), (.18, -.72), (-.72, .42))]
-def grater(s): s.put(ring(0, .70, .20, .055, .18), (.62, .16, .12), .05); s.put(soft(poly((-.34, .56), (.34, .56), (.56, -.78), (-.56, -.78)), .04), STEEL); [s.put(ball((i - 1.5 + (j % 2) * .5 - .25) * (.17 + j * .022), .36 - j * .24, .052, .040), IRON, .03, .012) for j in range(5) for i in range(4)]
-def bottle(s, c, cap, k=1.0): s.put(any_(box(0, -.28, .36, .52, .14), rod(0, .20, 0, .58, .30, .12)), c, .2); s.put(rod(0, .50, 0, .72, .115), c, .08); s.put(box(0, .80, .13, .11, .04), cap, .05)
-def limoncello(s): bottle(s, (.98, .86, .24), (.72, .50, .28)); s.put(box(0, -.34, .30, .24, .05), CREAM, .04, .02); s.flat(any_(ball(0, -.34, .17, .11, 20), rod(-.14, -.39, .15, -.29, .05)), (.98, .74, .10)); s.flat(ball(.12, -.20, .08, .04, 30), GREEN); s.flat(rod(-.24, .02, -.24, .20, .03), (1, 1, 1), .6)
-def chilli_oil(s): bottle(s, (.88, .30, .08), INK); s.put(curve([(.10, -.02), (.12, -.30), (-.02, -.54), (-.18, -.62)], [.09, .10, .07, .012]), (.80, .05, .05), .08, .03); s.put(rod(.10, .02, .16, .16, .045, .03), GREEN, .04, .02); s.flat(rod(-.24, -.02, -.24, .20, .03), (1, 1, 1), .6); [s.flat(ball(a, b, .030, .020), YEL) for a, b in ((.22, -.60), (-.12, -.16), (.26, -.10), (-.22, -.40))]
-def dream_book(s): s.put(box(.05, -.05, .60, .74, .06), CREAM, .05); s.put(box(-.02, .02, .60, .74, .06), (.42, .20, .54), .10); s.put(box(-.54, .02, .09, .74, .04), (.30, .12, .40), .06, .02); s.flat(both(ball(.10, .10, .30), -ball(.22, .18, .26)), GOLD); [s.flat(np.abs(x - a) ** .6 * 1.0 + np.abs(y - b) ** .6 - r, GOLD) for a, b, r in ((.30, .22, .30), (.34, -.30, .26), (-.20, .50, .26), (-.16, -.44, .30))]
-def opening_night(s): s.put(poly((-.70, -.46), (-.86, .44), (-.40, .06), (0, .74), (.40, .06), (.86, .44), (.70, -.46)), GOLD, .14); s.put(box(0, -.52, .70, .14, .05), (.98, .80, .36), .08); [s.put(ball(a, b, .105), c, .08, .03) for a, b, c in ((-.86, .46, RED), (0, .76, RED), (.86, .46, RED))]; [s.put(ball(a, -.52, .075), c, .06, .02) for a, c in ((-.44, (.20, .60, .90)), (0, RED), (.44, (.20, .60, .90)))]; s.put(ball(0, .06, .13, .18), RED, .08, .03)
-def granita(s): s.put(rod(.30, .30, .70, .92, .045), STEEL, .05); [s.put(ball(a, b, r), (1, .95, .62), .12, .02) for a, b, r in ((-.26, .22, .26), (.24, .22, .27), (0, .42, .30), (0, .16, .30))]; s.put(soft(poly((-.54, .12), (.54, .12), (.30, -.56), (-.30, -.56)), .04), (.78, .92, .98)); s.flat(poly((-.46, .06), (.46, .06), (.27, -.50), (-.27, -.50)), (1, .93, .52), .75); s.put(box(0, -.74, .40, .07, .05), (.78, .92, .98), .05); s.put(ball(-.50, .32, .22), YEL, .06, .03); s.flat(ball(-.50, .32, .155), (1, .96, .66)); [s.flat(rod(-.50, .32, -.50 + .14 * np.cos(a), .32 + .14 * np.sin(a), .010), YEL) for a in np.arange(0, 6.2, 1.05)]
-def sfogliatella(s):
-    c = (.93, .64, .28); s.put(poly((-.84, -.52), (-.70, .02), (-.36, .42), (.06, .62), (.44, .54), (.76, .22), (.88, -.22), (.76, -.58), (0, -.66)), c, .2)
-    for i in range(7): q = .22 + i * .115; s.flat(ring(.62 - i * .02, -.62, q * 1.42, .016, q * 1.18) + 9 * (poly((-.80, -.48), (-.66, .02), (-.34, .38), (.06, .57), (.42, .49), (.71, .20), (.83, -.22), (.72, -.54), (0, -.61)) > 0), (.60, .32, .10))
-    rng = np.random.default_rng(3); [s.flat(ball(a, b, .022), (1, 1, 1), .85) for a, b in zip(rng.uniform(-.5, .6, 40), rng.uniform(-.40, .42, 40))]
-def sea_urchin(s): s.put(ball(0, -.58, .84, .22), CREAM, .08); s.flat(ball(0, -.55, .62, .13), (.80, .86, .90)); [s.put(rod(0, .02, .80 * np.cos(a), .02 + .76 * np.sin(a), .085, .010), (.34, .16, .42), .05, .025) for a in np.linspace(-.5, 3.64, 15)]; s.put(ball(0, -.04, .44, .40), (.40, .18, .48), .25); [s.put(rod(.24 * np.cos(a), .24 * np.sin(a), .44 * np.cos(a), .46 * np.sin(a), .045, .006), (.52, .28, .60), .03, .012) for a in np.linspace(.2, 2.9, 7)]
-def laundry_cape(s):
-    s.put(rod(-.98, .66, .98, .56, .025), INK, .03, 0); wave = .07 * np.sin(x * 9); s.put(np.maximum(box(0, -.08, .66, .70, .05), -(y + .70 + wave) - 0), CREAM, .12)
-    for i in range(3): s.flat(np.maximum(np.abs(x + .40 - i * .40) - .075, np.maximum(np.abs(y + .06) - .62, -(y + .66 + wave))), (.36, .60, .84))
-    [s.put(box(a, .64 - a * .05, .050, .13, .03), WOOD, .04, .025) for a in (-.52, .52)]
-def parmigiana(s): s.put(any_(rod(-.92, .0, .92, .0, .07)), (.62, .28, .16)); s.put(soft(poly((-.78, .14), (.78, .14), (.62, -.60), (-.62, -.60)), .06), (.76, .36, .20)); [s.put(ball(-.50 + i * .33, .20 + .05 * (i % 2), .25, .17), c, .08, .025) for i, c in enumerate(((.42, .18, .40), RED, (.42, .18, .40), RED))]; [s.flat(ball(a, b, .13, .06, k), (1, .88, .48)) for a, b, k in ((-.44, .32, 10), (-.02, .34, -12), (.36, .30, 14))]; s.put(ball(.16, .42, .13, .06, 30), GREEN, .04, .02); s.steam(-.20, .46, .40); s.flat(rod(-.50, -.18, .50, -.18, .025), (1, .80, .60), .5)
-def drain_cover(s): s.put(ball(0, 0, .84), IRON, .12); s.put(ring(0, 0, .64, .030), (.50, .52, .58), .03, 0); [s.flat(both(box(0, -.42 + i * .21, .50, .050, .04), ball(0, 0, .55)), (.08, .08, .10)) for i in range(5)]; [s.put(ball(.74 * np.cos(a), .74 * np.sin(a), .045), (.56, .58, .64), .03, .01) for a in np.arange(.4, 6.6, 1.05)]
-def coffee_tray(s): s.put(ball(0, -.44, .92, .30), STEEL, .08); s.flat(ball(0, -.41, .76, .20), (.60, .62, .68)); cup(s, -.38, -.18, .72); cup(s, .34, -.22, .72, (.95, .55, .42)); s.steam(-.38, .06, .50); s.steam(.32, .02, .50)
-
-# half-way things and what people start with
-def cleaver(s): s.put(rod(-.84, -.70, -.26, -.18, .125), (.40, .22, .13)); [s.flat(ball(-.68 + i * .17, -.56 + i * .155, .035), GOLD) for i in range(3)]; s.put(poly((-.34, -.02), (.40, .84), (.84, .40), (.02, -.36)), STEEL, .10); s.flat(rod(.10, -.22, .74, .36, .020), (1, 1, 1), .7); s.put(ball(.42, .58, .075), INK, .03, .02)
-def cards(s):
-    for a, cx, c in ((24, -.30, CREAM), (4, 0, CREAM), (-18, .30, CREAM)): s.put(box(cx, -.04, .36, .58, .07, a), c, .06)
-    s.put(ball(.30, .02, .20), GOLD, .08, .02); s.put(ball(.30, .02, .09), RED, .04, .01); s.flat(poly((-.44, .34), (-.36, .22), (-.44, .10), (-.52, .22)), RED); s.flat(poly((.08, .48), (.14, .38), (.08, .28), (.02, .38)), INK)
-def anchovies(s):
-    s.put(box(0, -.26, .84, .48, .20), (.80, .62, .26), .12); s.put(box(0, -.20, .70, .36, .14), (.30, .22, .12), .05, .02)
-    for i in range(4): yy = -.44 + i * .16; s.put(any_(ball(-.06, yy, .50, .085), poly((.40, yy), (.62, yy + .10), (.62, yy - .10))), (.62, .70, .78), .06, .02); s.flat(ball(-.42, yy + .01, .025), INK)
-    s.put(curve([(-.78, .22), (-.56, .60), (.10, .78), (.62, .62), (.74, .34)], [.09, .10, .11, .10, .08]), STEEL, .06)
-def cutter(s): s.put(box(0, .56, .72, .17, .12), (.72, .44, .22), .12); s.put(poly((-.76, .40), (.76, .40), (.70, -.66), (-.70, -.66)), STEEL, .10); s.flat(box(0, -.58, .68, .035, .02), (1, 1, 1), .8); [s.flat(rod(-.56 + i * .28, .26, -.56 + i * .28, .10 if i % 2 else .02, .014), (.40, .42, .48)) for i in range(5)]
-def cassata(s): s.put(poly((-.80, -.52), (.78, -.52), (.70, .16), (-.62, .30)), CREAM, .10); s.put(poly((-.80, -.52), (.78, -.52), (.76, -.30), (-.76, -.28)), (.42, .66, .36), .06, .02); s.put(poly((-.70, .12), (.72, -.02), (.70, .24), (-.62, .42)), (.98, .98, .95), .08, .02); [s.put(ball(a, b, .13), c, .08, .025) for a, b, c in ((-.36, .46, RED), (.02, .40, (.98, .60, .12)), (.40, .34, GREEN))]
-def score(s): s.put(box(-.10, .0, .58, .80, .05, -6), CREAM, .06); [s.flat(box(-.10 + j * .02, .46 - j * .16 - (j // 5) * .0, .46, .010, .005, -6), INK) for j in range(5)]; [s.flat(ball(-.36 + i * .24, .30 - (i % 2) * .14, .070, .052, 20), INK) for i in range(3)]; [s.flat(rod(-.30 + i * .24, .30 - (i % 2) * .14, -.30 + i * .24, .60 - (i % 2) * .14, .014), INK) for i in range(3)]; s.put(rod(.10, -.66, .82, .24, .055, .030), WOOD, .04); s.flat(box(-.10, -.50, .40, .030, .02, -6), RED)
-def pepper(s):
-    s.put(curve([(0, .90), (.02, .30), (0, -.30)], [.030, .035, .030]), (.72, .60, .34), .03, .02)
-    for i, (a, b, d) in enumerate(((-.10, .52, -1), (.12, .40, 1), (-.10, .14, -1), (.12, .0, 1), (0, -.26, .2))): s.put(curve([(a, b), (a + .26 * d, b - .10), (a + .40 * d, b - .34), (a + .36 * d, b - .56)], [.11, .125, .09, .012]), RED if i % 2 else (.94, .26, .08), .09, .035); s.put(rod(a, b + .04, a - .05 * d, b + .14, .045, .03), GREEN, .03, .02)
-def mussels(s):
-    s.put(poly((-.72, .08), (.72, .08), (.54, -.80), (-.54, -.80)), (.30, .52, .72), .14); s.put(ring(0, .12, .70, .060, .16), STEEL, .04); s.put(curve([(-.70, .14), (-.46, .84), (.46, .84), (.70, .14)], [.030] * 4), IRON, .03, .02)
-    for a, b, r in ((-.34, .24, 25), (.02, .32, -10), (.36, .22, -40)): s.put(ball(a, b, .24, .13, r), (.12, .13, .26), .10, .03); s.flat(ball(a - .03, b + .05, .12, .03, r), (.62, .68, .90), .8)
-def umbrella(s):
-    s.put(rod(.02, .40, -.10, -.88, .040), WOOD, .03); top = both(ball(0, .02, .88, .78), -(y - .02)); s.put(top, CREAM, .16)
-    for a0 in (-.62, 0.0, .62): s.flat(both(top + .02, np.abs(x - a0 * (1 - np.clip(y, 0, 1) * .75)) - .15 * (1.1 - np.clip(y, 0, 1))), RED)
-    s.put(ball(0, .82, .07), GOLD, .04, .02)
-def aubergine(s): s.put(any_(ball(-.16, -.22, .52, .50), rod(-.10, -.10, .34, .42, .40, .24)), (.32, .10, .40), .30); s.flat(ball(-.36, .0, .10, .24, -35), (1, 1, 1), .45); [s.put(rod(.38, .50, .38 + .30 * np.cos(a), .50 + .24 * np.sin(a), .10, .015), GREEN, .06, .02) for a in np.radians((150, 215, 275, 330))]; s.put(rod(.40, .52, .58, .86, .065), GREEN, .05, .02)
-def cornetto(s):
-    c = (.90, .60, .24); s.put(curve([(-.78, -.34), (-.52, .14), (0, .32), (.52, .14), (.78, -.34)], [.09, .26, .36, .26, .09]), c, .22); [s.flat(rod(a, b, a * .72, b - .52, .018), (.58, .32, .10)) for a, b in ((-.52, .32), (-.20, .56), (.20, .56), (.52, .32))]; [s.flat(ball(a, b, .020), (1, 1, 1), .9) for a, b in ((-.3, .2), (-.1, .42), (.1, .3), (.32, .3), (0, .1), (.46, .08), (-.48, .1))]
-def slingshot(s): s.put(any_(rod(0, -.86, 0, -.10, .12, .11), rod(0, -.10, -.44, .50, .10, .08), rod(0, -.10, .44, .50, .10, .08)), WOOD, .08); s.put(curve([(-.44, .46), (-.16, .14), (.16, .14), (.44, .46)], [.035] * 4), RED, .03, .02); s.put(ball(0, .16, .15), (.60, .60, .62), .10, .03)
-def thermos(s): s.put(box(0, -.22, .36, .62, .10), (.16, .42, .56), .16); s.put(box(0, .56, .28, .20, .07), STEEL, .10); s.put(box(0, -.22, .37, .10, .03), CREAM, .05, .02); s.flat(rod(-.22, -.66, -.22, .24, .025), (1, 1, 1), .4); s.put(curve([(.36, .08), (.62, .0), (.62, -.40), (.36, -.50)], [.05] * 4), IRON, .04, .02); s.steam(0, .76, .22)
-
-ITEMS = [knife, rolling_pin, espresso, moka, pan_lid, apron, tomato, scooter_gloves, lemon, boots, boots_haste, boots_war, boots_guard, boots_ward, long_peel, mandolin, pizza_wheel, red_horn, swordfish, grater, limoncello, dream_book, chilli_oil,
-         opening_night, granita, sfogliatella, sea_urchin, laundry_cape, parmigiana, drain_cover, coffee_tray, cleaver, cards, anchovies, cutter, cassata, score, pepper, mussels, umbrella, aubergine, cornetto, slingshot, thermos]
-
-# ---- the abilities
-def rush(s, c=(1, 1, 1), n=3, x0=-.95, x1=-.55, gap=.30, y0=0): [s.flat(rod(x0 + .08 * abs(i - (n - 1) / 2), y0 + (i - (n - 1) / 2) * gap, x1, y0 + (i - (n - 1) / 2) * gap, .020, .045), c, .85) for i in range(n)]
-def swoosh(s, cx, cy, R, a0, a1, w=.09, c=(1, 1, 1), al=.85):
-    q = np.radians(np.linspace(a0, a1, 14)); s.flat(curve([(cx + R * np.cos(a), cy + R * np.sin(a)) for a in q], list(np.linspace(.008, w, 13)) + [.004]), c, al)
-def flame(s, cx, cy, k=1.0):
-    for r, c in ((1.0, (.90, .22, .06)), (.68, (1.0, .56, .10)), (.38, (1.0, .90, .45))): s.put(any_(ball(cx, cy, .30 * k * r, .30 * k * r), curve([(cx, cy + .05 * k), (cx + .10 * k * r, cy + .34 * k * r), (cx - .02 * k, cy + .66 * k * r)], [.27 * k * r, .16 * k * r, .01])), c, .12, .045 if r == 1 else 0)
-def star(cx, cy, R, r, n=5, a=90): q = np.radians(a + np.arange(2 * n) * 180 / n); return poly(*[(cx + (R if i % 2 == 0 else r) * np.cos(t), cy + (R if i % 2 == 0 else r) * np.sin(t)) for i, t in enumerate(q)])
-def heart(cx, cy, k): return any_(ball(cx - .24 * k, cy + .12 * k, .30 * k), ball(cx + .24 * k, cy + .12 * k, .30 * k), poly((cx - .50 * k, cy - .02 * k), (cx + .50 * k, cy - .02 * k), (cx, cy - .62 * k)))
-def football(s, cx, cy, k):
-    s.put(ball(cx, cy, k), (.97, .96, .93), .3 * k, .05); inside = ball(cx, cy, k * .97); s.flat(both(star(cx, cy, .36 * k, .30 * k, 5), inside), INK)
-    for i in range(5): a = np.radians(90 + i * 72); s.flat(both(ball(cx + .92 * k * np.cos(a), cy + .92 * k * np.sin(a), .27 * k), inside), INK); s.flat(rod(cx + .32 * k * np.cos(a), cy + .32 * k * np.sin(a), cx + .70 * k * np.cos(a), cy + .70 * k * np.sin(a), .022 * k), INK)
-    s.flat(ball(cx - .34 * k, cy + .42 * k, .20 * k, .11 * k, 35), (1, 1, 1), .7)
-def cheese(s, cx, cy, k, c): s.put(any_(ball(cx, cy, .62 * k), rod(cx, cy + .55 * k, cx, cy + .66 * k, .13 * k)), c, .22); s.put(ball(cx, cy + .72 * k, .13 * k), c, .08, .035); [s.flat(both(np.abs(ball(cx, cy, r * k, .64 * k)) - .020, ball(cx, cy, .60 * k)), (.55, .34, .14)) for r in (.26, .52)]; s.flat(both(np.abs(y - cy) - .020, ball(cx, cy, .60 * k)), (.55, .34, .14)); s.flat(ball(cx - .30 * k, cy + .30 * k, .14 * k, .08 * k, 40), (1, 1, 1), .5)
-
-def peel_slap(s): swoosh(s, -.62, -.70, 1.50, 78, 6, .13); s.put(rod(-.84, -.84, .06, .06, .070), WOOD); s.put(box(.32, .32, .44, .36, .15, 45), (.84, .62, .37)); s.flat(rod(.10, .30, .34, .54, .025), (1, .92, .76), .7)
-def calzone(s):
-    s.put(both(ball(0, -.30, .84, .82), -(y + .36)), (.92, .64, .28), .3); [s.put(ball(.80 * np.cos(a), -.30 + .76 * np.sin(a), .13), (.86, .55, .22), .08, .03) for a in np.linspace(.10, 3.04, 11)]; s.put(box(0, -.38, .84, .08, .06), (.80, .50, .20), .06, .04); [s.flat(rod(-.34 + i * .30, .02, -.24 + i * .30, .20, .028), (.55, .28, .10)) for i in range(3)]; s.steam(.05, .52, .34)
-def hot_tray(s): rush(s, gap=.34, x0=-.98, x1=-.60); s.put(ball(.18, -.24, .74, .24), STEEL, .08); s.put(ball(.18, -.17, .56, .165), (.86, .58, .26), .06, .02); s.flat(ball(.18, -.15, .46, .115), RED); [s.flat(ball(.18 + a, -.15 + b, .09, .040), CREAM) for a, b in ((-.24, .02), (.02, -.05), (.24, .02), (.02, .06))]; s.steam(.02, .06, .60); s.steam(.36, .06, .50)
-def four_hundred(s): s.put(any_(ball(0, -.06, .84), box(0, -.56, .84, .28, .04)), (.66, .28, .18), .16); [s.flat(both(np.abs(y + .62 - i * .24) - .012, any_(ball(0, -.06, .80), box(0, -.56, .80, .25, .04))), (.36, .13, .08)) for i in range(6)]; s.put(both(ball(0, -.36, .56, .62), -(y + .76)), (.10, .05, .04), .05, .04); flame(s, -.22, -.52, .62); flame(s, .24, -.52, .58); flame(s, .01, -.48, .84)
-def provolone(s): rush(s, gap=.36); cheese(s, .20, -.10, 1.02, (.96, .78, .36))
-def out_of_kitchen(s): swoosh(s, 0, 0, .82, 200, 20, .11); swoosh(s, 0, 0, .82, 20, -160, .11); s.put(rod(-.58, -.58, .58, .58, .065), (.50, .29, .14)); s.put(rod(-.28, -.28, .28, .28, .19), (.90, .67, .39)); s.flat(rod(-.32, -.18, .18, .32, .02), (1, .94, .78), .6)
-def queue(s): s.put(np.maximum(box(0, 0, .50, .82, .08, -12), -np.minimum(ball(-.50, .12, .12), ball(.50, -.10, .12))), CREAM, .06); u, v = turn(-12); s.flat(np.maximum(np.abs(v - .44) - .012, np.abs(u) - .36), INK, .4); s.flat(any_(curve([(-.16, .22), (.22, .30), (-.02, -.44)], [.075, .075, .075])), RED); s.flat(np.maximum(np.abs(v + .56) - .035, np.abs(u) - .26), INK, .6); s.flat(np.maximum(np.abs(v - .60) - .045, np.abs(u) - .22), (.25, .50, .25))
-def good_cheese(s): [s.flat(rod(.62 * np.cos(a), .62 * np.sin(a), .96 * np.cos(a), .96 * np.sin(a), .045, .008), (1, .95, .60), .9) for a in np.arange(0, 6.28, .524)]; cheese(s, 0, -.08, 1.05, (1.0, .82, .30)); s.put(any_(ball(-.18, .54, .17, .10, -20), ball(.18, .54, .17, .10, 20)), RED, .06, .03); s.put(ball(0, .52, .075), RED, .05, .03)
-def loose_cutter(s): swoosh(s, 0, 0, .84, 150, 20, .10); swoosh(s, 0, 0, .84, 330, 200, .10); s.put(star(0, 0, .66, .54, 12), STEEL, .10); s.flat(ring(0, 0, .42, .014), (.45, .47, .52)); s.put(ball(0, 0, .16), RED, .08, .04); s.flat(both(ball(0, 0, .46), -ball(.14, -.14, .48)), (1, 1, 1), .5)
-def wrong_way(s): s.put(ball(0, 0, .84), CREAM, .06); s.put(ball(0, 0, .74), (.84, .10, .09), .12, 0); s.put(box(0, 0, .52, .155, .03), CREAM, .04, 0); s.flat(both(ball(0, 0, .72), -ball(.10, -.16, .82)), (1, 1, 1), .25)
-def wheelie(s):
-    T = (.06, .66, .64); rush(s, gap=.30, x1=-.70); [s.put(ball(a, b, .23), INK, .08) or s.put(ball(a, b, .10), STEEL, .05, .02) for a, b in ((-.42, -.58), (.62, -.06))]; s.put(soft(poly((-.60, -.16), (-.30, .16), (-.06, -.20), (.16, -.14), (.36, .46), (.50, .42), (.56, .10), (.30, -.36), (-.20, -.52), (-.62, -.40)), .05), T); s.put(rod(-.58, .10, -.16, .22, .075), (.30, .16, .10), .05, .035); s.put(rod(.36, .52, .14, .68, .045), INK, .04, .02); s.put(ball(.52, .46, .11), (1, .92, .60), .06, .035)
-def rush_hour(s): [s.flat(rod(.40 * z, b, .92 * z, b * 1.25, .015, .05), (1, 1, 1), .7) for z in (-1, 1) for b in (-.5, 0, .5)]; s.put(box(0, .02, .32, .84, .14), (.16, .20, .20)); [s.put(ball(0, .52 - i * .50, .19), c, .10, .035) or s.flat(ball(-.06, .59 - i * .50, .05), (1, 1, 1), .8) for i, c in enumerate(((.95, .16, .10), (1, .74, .12), (.22, .80, .32)))]
-def hooves(s):
-    [s.flat(rod(.30 + .34 * np.cos(a), .24 + .34 * np.sin(a), .30 + .66 * np.cos(a), .24 + .66 * np.sin(a), .07, .008), (1, .88, .40)) for a in np.arange(.2, 6.4, .785)]
-    for ox, oy in ((-.26, -.30), (.28, .20)): q = np.radians(np.linspace(-125, 215, 16) + 45); s.put(curve([(ox + .30 * np.cos(a), oy + .32 * np.sin(a)) for a in q[2:-2]], [.085] * 12), STEEL, .07); [s.flat(ball(ox + .30 * np.cos(a), oy + .32 * np.sin(a), .026), INK) for a in q[3:-3:2]]
-def thick_skin(s): c = (.56, .52, .50); [s.put(rod(.26 * z, .30, .44 * z, .84, .15, .07), c) or s.flat(rod(.29 * z, .36, .42 * z, .74, .07, .03), (.86, .62, .58)) for z in (-1, 1)]; s.put(any_(ball(0, .10, .42, .44), rod(0, 0, 0, -.44, .34, .30)), c, .2); s.put(ball(0, -.52, .36, .28), (.88, .84, .78), .12, .03); [s.flat(ball(.14 * z, -.48, .05, .07), INK) or s.put(ball(.19 * z, .12, .11), CREAM, .05, .03) or s.flat(ball(.17 * z, .09, .055), INK) or s.put(rod(.06 * z, .20, .32 * z, .24, .055), (.42, .38, .37), .04, .015) for z in (-1, 1)]; s.flat(curve([(-.16, -.68), (0, -.66), (.16, -.70)], [.02] * 3), INK)
-def downhill(s): s.put(poly((-.98, .10), (.98, -.70), (.98, -.98), (-.98, -.98)), (.50, .46, .44), .08); [s.flat(rod(a, b, a + .30, b - .125, .016), (.30, .28, .28)) for a, b in ((-.80, -.20), (-.30, -.44), (.30, -.72), (-.60, -.60))]; lemon(s, .34, .02, .50); lemon(s, -.40, .40, .46); [s.flat(rod(-.96 + d, .84 - d * .5, -.70 + d, .73 - d * .5, .030), (1, 1, 1), .8) for d in (0, .62)]
-def not_moving(s): [s.put(curve(P, [.045, .035, .008]), (.10, .08, .08), .03, 0) for P in ([(0, -.62), (-.40, -.74), (-.88, -.62)], [(0, -.62), (.40, -.76), (.90, -.66)], [(-.10, -.66), (-.24, -.86), (-.50, -.96)], [(.10, -.66), (.20, -.86), (.46, -.98)])]; s.put(rod(0, .90, 0, .12, .26, .25), (.60, .56, .54), .16); s.put(soft(poly((-.26, .10), (.26, .10), (.44, -.56), (-.44, -.56)), .06), (.30, .26, .26), .16); s.flat(rod(-.16, .02, -.27, -.46, .035), (1, 1, 1), .35); s.put(rod(-.22, .16, .22, .16, .09), (.86, .82, .76), .06, .03)
-def high_c(s): [s.flat(rod(-.95, .50 - i * .25, .95, .50 - i * .25, .010), (1, 1, 1), .45) for i in range(5)]; s.put(any_(ball(-.20, -.44, .34, .25, 22), rod(.09, -.36, .09, .76, .055), curve([(.09, .72), (.42, .44), (.40, .12)], [.10, .08, .015])), (.96, .22, .24), .12)
-def crescendo(s): s.put(any_(both(ball(0, .52, .46, .74), y - .60), rod(0, -.18, 0, -.70, .045)), (.80, .92, .98), .10); s.put(ball(0, -.76, .34, .075), (.80, .92, .98), .05); s.flat(both(ball(0, .50, .38, .64), y - .26), (.70, .08, .16), .9); s.flat(poly((.10, .62), (-.06, .30), (.08, .26), (-.10, -.06), (.24, .32), (.10, .36), (.28, .62)), INK); [s.put(poly((a, b), (a + .14, b + .10), (a + .08, b - .10)), (.88, .97, 1), .04, .025) for a, b in ((.52, .66), (-.74, .62), (.66, .22), (-.76, .16), (.44, .92))]
-def stage_left(s): [s.put(soft(poly((.96 * z, .86), (.30 * z, .86), (.42 * z, .20), (.74 * z, -.10), (.66 * z, -.86), (.96 * z, -.86)), .03), (.78, .09, .14), .10) for z in (-1, 1)]; [s.flat(rod(z * a, .72, z * (a + .10), -.70, .014), (.45, .03, .07)) for z in (-1, 1) for a in (.66, .78)]; s.put(box(0, .84, .98, .13, .05), GOLD, .06); s.put(any_(rod(.40, -.36, -.16, -.36, .085), poly((-.14, -.08), (-.54, -.36), (-.14, -.64))), CREAM, .06)
-def chandelier(s):
-    s.put(rod(0, .96, 0, .10, .035), GOLD, .03); s.put(ball(0, .30, .13, .18), GOLD, .08, .04); [s.put(curve([(0, .06), (.40 * z, -.18), (.72 * z, .02)], [.05] * 3), GOLD, .04, .03) for z in (-1, 1)]; s.put(curve([(0, .06), (0, -.20)], [.05] * 2), GOLD, .04, .03)
-    for a, b in ((-.72, .06), (0, -.06), (.72, .06)): s.put(rod(a, b, a, b + .20, .055), CREAM, .04, .03); flame(s, a, b + .30, .34)
-    [s.put(poly((a, -.16 - abs(a) * -.08), (a + .07, -.38), (a, -.60 + abs(a) * .2), (a - .07, -.38)), (.84, .96, 1), .05, .03) for a in (-.54, -.27, 0, .27, .54)]
-def letter(s): rush(s, gap=.32, x0=-.98, x1=-.74); s.put(box(.14, 0, .76, .52, .06), CREAM, .06); s.flat(curve([(-.56, .44), (.14, -.10), (.84, .44)], [.022] * 3), (.45, .40, .34)); s.flat(rod(-.56, -.44, -.08, .02, .014), (.45, .40, .34), .6); s.flat(rod(.84, -.44, .36, .02, .014), (.45, .40, .34), .6); s.put(ball(.14, -.10, .20), (.78, .08, .09), .08, .035); s.flat(star(.14, -.10, .10, .045), (1, .60, .50))
-def objection(s): s.put(ball(0, .66, .24), (.62, .36, .18), .14); s.put(rod(0, .46, 0, .02, .10, .15), (.62, .36, .18), .08); s.put(box(0, -.12, .52, .16, .06), (.50, .27, .13), .08); s.put(box(0, -.32, .56, .07, .03), (.72, .10, .10), .04); s.flat(box(0, -.66, .74, .20, .05), CREAM); s.flat(np.abs(box(0, -.66, .66, .145, .03)) - .020, (.80, .10, .10)); [s.flat(rod(-.42 + i * .28, -.72, -.32 + i * .28, -.60, .035), (.80, .10, .10)) for i in range(4)]
-def red_tape(s): c = (.88, .12, .12); s.put(ring(-.10, .06, .52, .17), c, .10); [s.flat(ring(-.10, .06, r, .010), (.50, .03, .04)) for r in (.42, .52, .61)]; s.put(curve([(.52, .02), (.60, -.42), (.30, -.72), (.62, -.92)], [.13, .13, .12, .10]), c, .08); s.put(ball(-.10, .06, .26), CREAM, .06, .03); s.flat(ball(-.10, .06, .16), INK)
-def closing_argument(s): s.put(soft(poly((-.52, .60), (.44, .60), (.60, -.56), (-.36, -.56)), .02), CREAM, .06); s.put(rod(-.62, .68, .50, .68, .13), (.93, .87, .72), .10); s.put(rod(-.30, -.66, .74, -.66, .13), (.93, .87, .72), .10); [s.flat(rod(-.34 + i * .025, .36 - i * .20, (.34 if i % 2 == 0 else .16) + i * .025, .36 - i * .20, .022), INK, .75) for i in range(4)]; s.put(poly((.94, .94), (.52, .52), (.30, .06), (.62, .34), (.88, .62)), (.80, .88, 1), .08, .035); s.flat(rod(.86, .84, .30, .06, .014), INK, .6)
-def through_legs(s): [s.flat(rod(-.98, -.60 + i * .22, -.20 + i * .06, -.30 + i * .22, .010, .05), (1, 1, 1), .8) for i in range(4)]; football(s, .32, .22, .54)
-def keepy(s): swoosh(s, 0, -.44, .62, 160, 80, .06); swoosh(s, 0, -.44, .62, 20, 100, .06); football(s, 0, .36, .46); s.put(any_(rod(-.50, -.56, .14, -.62, .16, .19), rod(-.54, -.52, -.62, -.18, .16, .15)), (.10, .10, .12), .10); s.put(box(-.16, -.84, .50, .055, .03), CREAM, .04, .03); [s.flat(rod(-.26 + i * .16, -.44, -.18 + i * .16, -.56, .022), CREAM) for i in range(3)]
-def step_over(s): q = np.radians(np.linspace(170, 20, 10)); s.put(any_(curve([(.62 * np.cos(a), -.16 + .72 * np.sin(a)) for a in q], [.030 + .008 * i for i in range(10)]), poly((.34, .16), (.90, .22), (.66, -.24))), (1.0, .86, .24), .07); football(s, 0, -.36, .40); [s.flat(ball(-.70 + i * .10, -.40 - i * .12, .05), (1, 1, 1), .6) for i in range(3)]
-def seven(s): [s.flat(rod(0, -.90, .92 * np.cos(a), -.90 + 1.5 * np.sin(a), .008, .06), (1, 1, 1), .55) for a in np.radians([140, 115, 90, 65, 40])]; football(s, -.60, .02, .30); football(s, .60, .02, .30); football(s, 0, .40, .40)
-def crate(s): [s.put(rod(a, .0, a + o, .56, .10), c, .06, .035) or s.put(poly((a + o - .15, .54), (a + o + .15, .54), (a + o * 1.35, .88)), CREAM, .05, .035) for a, o, c in ((-.40, -.10, RED), (0, 0, (.20, .50, .85)), (.40, .10, (.24, .66, .30)))]; s.put(box(0, -.40, .74, .46, .04), (.76, .52, .28), .06); [s.flat(rod(-.70, -.40 + b, .70, -.40 + b, .016), (.38, .22, .10)) for b in (-.16, .16)]; s.put(rod(-.62, -.74, .62, -.06, .065), (.66, .42, .20), .05, .03); s.flat(ball(.0, -.40, .13), (1, .82, .24)); s.flat(star(0, -.40, .12, .05), RED)
-def hook(s): s.flat(curve([(.30, .98), (.18, .80), (.26, .66)], [.014] * 3), (1, 1, 1), .9); s.put(ring(.26, .58, .10, .040), STEEL, .04); q = np.radians(np.linspace(0, -205, 14)); s.put(any_(rod(.26, .46, .26, -.24, .070), curve([(-.10 + .36 * np.cos(a), -.26 + .44 * np.sin(a)) for a in q], [.075] * 11 + [.06, .035, .01])), STEEL, .07); s.put(poly((-.46, -.08), (-.22, -.24), (-.42, -.30)), STEEL, .04, .03); s.put(ball(-.02, -.62, .15, .10, 20), (.95, .50, .46), .06, .03)
-def wet_deck(s): c = (.18, .56, .84); s.put(any_(ball(.10, -.40, .84, .38), curve([(-.62, -.40), (-.50, .20), (-.02, .52), (.40, .34), (.44, .06), (.24, .0)], [.22, .22, .19, .14, .08, .02])), c, .16); s.flat(curve([(-.70, -.20), (-.56, .30), (-.06, .66), (.40, .48)], [.02, .05, .06, .02]), (.92, .98, 1)); [s.flat(ball(a, b, r), (.92, .98, 1)) for a, b, r in ((.64, .52, .06), (.78, .30, .04), (.50, .76, .045))]; [s.flat(rod(-.60 + i * .10, -.44 - i * .15, .70 - i * .12, -.40 - i * .15, .022), (.70, .90, 1), .8) for i in range(3)]
-def midnight(s):
-    for r, n, c, o in ((.92, 14, (1, .34, .22), 0), (.62, 12, (1, .84, .32), .2), (.34, 8, (1, 1, .92), 0)): [s.flat(rod(.10 * np.cos(a), .08 + .10 * np.sin(a), r * np.cos(a), .08 + r * .92 * np.sin(a), .010, .034), c) or s.flat(ball(r * np.cos(a), .08 + r * .92 * np.sin(a), .058), c) for a in np.arange(o, 6.28 + o, 6.2832 / n)]
-def hot_splash(s): c = (.46, .24, .11); s.put(any_(ball(-.06, -.10, .44, .40), *[curve([(-.06 + .3 * np.cos(a), -.10 + .3 * np.sin(a)), (-.06 + r * np.cos(a), -.10 + r * np.sin(a))], [.17, .06]) for a, r in ((.5, .86), (1.35, .72), (2.3, .74), (3.3, .66), (4.3, .60), (5.4, .72))]), c, .2); [s.put(ball(a, b, r), c, .07, .035) for a, b, r in ((.82, .52, .10), (.16, .82, .09), (-.72, .66, .08))]; s.flat(ball(-.22, .10, .15, .07, 30), (1, .90, .74), .8); s.steam(-.02, .34, .34)
-def one_sugar(s): cup(s, -.05, -.34, 1.16); s.put(heart(-.05, .56, .60), (.94, .24, .30), .12); s.flat(ball(-.20, .68, .08, .05, 40), (1, 1, 1), .8)
-def extra_foam(s): cup(s, -.05, -.38, 1.16); [s.put(ball(a, b, r, r * .8), (1.0, .97, .92), .14, .03) for a, b, r in ((-.34, .02, .26), (.22, .02, .27), (-.06, .06, .30), (-.18, .30, .24), (.10, .32, .22), (-.04, .54, .17))]; s.flat(curve([(-.24, .16), (.02, .24), (.16, .10), (-.02, .02)], [.02, .035, .03, .01]), (.62, .38, .20)); [s.flat(ball(a, b, .018), (.40, .22, .10)) for a, b in ((-.1, .52), (.02, .42), (-.22, .32), (.14, .36), (.0, .60))]
-def on_the_house(s): [s.flat(ring(0, -.06, r, .022), (1, .90, .66), a) for r, a in ((.92, .5), (.74, .8))]; [cup(s, .42 * np.cos(a) - .05, -.20 + .40 * np.sin(a), .56, c) for a, c in ((1.57, CREAM), (3.67, (.95, .55, .42)), (5.76, (.55, .78, .60)))]
-def ladle(s): swoosh(s, -.30, -.30, 1.15, 100, 30, .09); s.put(rod(-.86, -.86, .16, .16, .062), WOOD); s.put(both(ball(.38, .30, .46), turn(-30, .38, .30)[1] - .16), STEEL, .16); u, v = turn(-30, .38, .30); s.put(np.hypot(u / .44, (v - .16) / .13) * .13 - .13, (.60, .62, .67), .04, .03); s.flat(np.hypot(u / .36, (v - .16) / .09) * .09 - .09, (.90, .40, .16))
-def laugh(s): s.put(ball(0, 0, .82, .84), (.97, .93, .84), .2); s.put(both(ball(0, .16, .80, .52), -ball(0, -.36, .52, .36)), (.13, .11, .13), .12, .02); [s.flat(curve([(.52 * z, .20), (.32 * z, .36), (.13 * z, .20)], [.035, .055, .035]), CREAM) for z in (-1, 1)]; s.put(curve([(0, .20), (.07, .0), (.02, -.16)], [.10, .13, .07]), (.17, .15, .17), .07, .02); s.put(both(ball(0, -.30, .46, .42), y + .32), (.62, .06, .08), .05, .03); s.flat(both(ball(0, -.30, .40, .36), np.abs(y + .38) - .05), CREAM)
-def tarantella(s): s.put(ball(0, 0, .80), (.80, .20, .14), .10); s.put(ball(0, 0, .64), (.97, .91, .78), .06, .02); [s.put(ball(.72 * np.cos(a), .72 * np.sin(a), .115), GOLD, .05, .03) for a in np.arange(.4, 6.6, .785)]; [s.put(rod(.30 * np.cos(a), .30 * np.sin(a), .12 * np.cos(a), .12 * np.sin(a), .11, .02), c, .05, .02) for a, c in zip(np.arange(.3, 6.4, 1.05), (RED, GREEN) * 3)]; s.flat(ball(0, 0, .08), GOLD); [s.flat(rod(z * .92, b, z * .99, b + .16, .02), (1, 1, 1), .8) for z in (-1, 1) for b in (-.1, .3)]
-def curtain_call(s): s.put(any_(box(0, -.24, .74, .34, .04), ball(0, -.56, .74, .24)), (.78, .13, .10), .14); [s.flat(rod(-.70 + i * .28, .06 - .07 * np.sin(np.pi * i / 5), -.56 + i * .28, -.62 - .10 * np.sin(np.pi * (i + .5) / 5), .022), GOLD) for i in range(5)]; s.put(ball(0, .10, .78, .25), (.98, .92, .80), .06); [s.flat(np.abs(ball(0, .12, r, r * .30)) - .012, (.70, .50, .30), .7) for r in (.30, .52)]; [s.put(rod(.16 * z, .20, .66 * z, .86, .045), WOOD, .04, .03) or s.put(ball(.14 * z, .18, .10), CREAM, .06, .035) for z in (-1, 1)]
-def shortcut(s): s.put(box(.02, .02, .58, .88, .05), (.86, .76, .58), .06); s.flat(box(.02, -.02, .44, .78, .02), (1, .90, .56)); s.flat(poly((-.42, -.80), (.46, -.80), (.80, -.98), (-.70, -.98)), (1, .90, .56), .5); s.put(poly((-.42, .76), (.08, .58), (.08, -.92), (-.42, -.80)), (.16, .46, .36), .06, .03); [s.flat(np.abs(poly((-.34, b + .24), (.0, b + .17), (.0, b - .24), (-.34, b - .20))) - .012, (.06, .24, .18)) for b in (.32, -.34)]; s.put(ball(-.01, -.10, .055), GOLD, .04, .02)
-def emergency(s): cup(s, -.05, -.22, 1.24); s.put(poly((.18, .98), (-.30, .36), (-.04, .36), (-.20, -.06), (.34, .54), (.06, .54)), (1, .84, .20), .06); [s.flat(rod(z * .62, .42, z * .84, .62, .02, .04), (1, 1, 1), .8) for z in (-1, 1)]
-
-def slipper(s):
-    swoosh(s, .10, -.10, 1.02, 100, 175, .09); a = 38; s.put(any_(ball(-.34, -.30, .30, .25, a), ball(.34, .24, .36, .29, a), rod(-.34, -.30, .34, .24, .23)), (.62, .38, .20), .10)
-    s.put(any_(ball(-.32, -.26, .23, .18, a), ball(.32, .28, .28, .21, a), rod(-.32, -.26, .32, .28, .16)), (.95, .84, .66), .05, .03)
-    s.put(both(any_(ball(.36, .30, .40, .34, a), rod(.10, .10, .40, .32, .30)), -turn(a, .04, .04)[0]), (.86, .16, .14), .20, .04, .5); s.put(ball(.40, .40, .15, .15), CREAM, .14); [s.flat(rod(x0, y0, x0 + .20, y0 + .16, .022, .040), (1, .90, .56), .9) for x0, y0 in ((-.92, -.10), (-.86, .22), (-.56, .48))]
-
-# ---- the second company: Totonno, the Munaciello, Zia Assunta, Mimi, Sasa
-def key(s, ax, ay, bx, by, c=STEEL, k=1.0):
-    dx, dy = bx - ax, by - ay; L = np.hypot(dx, dy); dx, dy = dx / L, dy / L; s.put(any_(ring(ax, ay, .19 * k, .060 * k), rod(ax + dx * .19 * k, ay + dy * .19 * k, bx, by, .060 * k), *[rod(bx - dx * o, by - dy * o, bx - dx * o - dy * .24 * k, by - dy * o + dx * .24 * k, .050 * k) for o in (.02, .20 * k)]), c, .06)
-def note(s, cx, cy, k, c=INK): s.put(any_(ball(cx - .20 * k, cy - .34 * k, .22 * k, .16 * k, 22), rod(cx - .01 * k, cy - .28 * k, cx - .01 * k, cy + .50 * k, .045 * k), poly((cx - .05 * k, cy + .56 * k), (cx + .40 * k, cy + .30 * k), (cx + .40 * k, cy + .10 * k), (cx - .05 * k, cy + .34 * k))), c, .05)
-def horn(s, cx, cy, k): s.put(curve([(cx, cy + .52 * k), (cx + .16 * k, cy + .14 * k), (cx + .05 * k, cy - .28 * k), (cx - .26 * k, cy - .66 * k)], [.25 * k, .21 * k, .13 * k, .015]), (.90, .08, .07), .18, shine=.6); s.put(rod(cx - .20 * k, cy + .64 * k, cx + .22 * k, cy + .64 * k, .11 * k), GOLD, .06); s.put(ring(cx, cy + .84 * k, .08 * k, .030 * k), GOLD, .03)
-def carpet(s): swoosh(s, .05, -.30, 1.06, 160, 60, .10); s.put(rod(-.58, -.60, .42, .40, .26), (.72, .15, .15), .16); [s.flat(rod(a - .17, a + .17 - .02, a + .17, a - .17 - .02, .035), GOLD) for a in (-.44, -.16, .12)]; s.put(ball(.46, .44, .20, .28, 45), (.90, .70, .36), .06, .03); s.flat(ring(.46, .44, .10, .022), (.60, .12, .12)); [s.flat(rod(.46 + .28 * np.cos(a), .44 + .28 * np.sin(a), .46 + .44 * np.cos(a), .44 + .44 * np.sin(a), .022, .010), GOLD) for a in np.arange(-1.0, 2.7, .52)]
-def fingers(s): s.put(box(0, 0, .74, .80, .06), (.55, .24, .11), .10); [s.put(box(z * .36, .22, .28, .44, .05), (.42, .16, .08), .06, .02) or s.flat(ring(z * .36, .22, .14, .020), GOLD) for z in (-1, 1)]; s.put(box(0, -.44, .84, .15, .04), CREAM, .04); [s.flat(box(-.62 + i * .177, -.38, .045, .09, .01), INK) for i in range(8) if i not in (2, 6)]; s.flat(both(box(0, .1, .70, .74, .05), -ball(.4, -.5, 1.25)), (1, 1, 1), .16)
-def coming_down(s): s.put(poly((-.96, .50), (-.44, .50), (-.44, .08), (.08, .08), (.08, -.34), (.60, -.34), (.60, -.76), (.98, -.76), (.98, -.98), (-.96, -.98)), (.80, .72, .60), .08); s.put(box(.22, .36, .30, .40, .05, -32), (.55, .24, .11), .10); s.put(box(.08, .20, .34, .07, .03, -32), CREAM, .03, .03); [s.flat(rod(-.62 + i * .22, .90 - i * .02, -.36 + i * .20, .72 - i * .04, .012, .040), (1, 1, 1), .8) for i in range(3)]
-def the_piano(s): s.flat(ball(0, -.78, .86, .16), INK, .5); s.put(box(0, .14, .66, .56, .06, 10), (.60, .25, .11), .12); s.put(box(-.10, .70, .76, .08, .03, 10), (.36, .13, .07), .05); s.put(box(.05, -.16, .72, .13, .03, 10), CREAM, .04); [s.flat(box(.04 + (i - 3.5) * .17, -.11 + (i - 3.5) * .030, .042, .075, .01, 10), INK) for i in range(8) if i not in (2, 6)]; [s.flat(rod(z * .74, .30, z * .74, .95, .010, .045), (1, 1, 1), .8) for z in (-1.15, 1.15)]; note(s, -.70, -.46, .40, YEL); note(s, .74, -.50, .34, YEL)
-def keys_(s): rush(s, gap=.34, x0=-.98, x1=-.70); s.put(ring(-.26, .10, .34, .052), GOLD, .05); key(s, -.02, .30, .78, .66, STEEL, .92); key(s, .06, .02, .90, -.08, (.86, .62, .30), .92); key(s, -.10, -.24, .54, -.76, STEEL, .92)
-def only_wind(s): [s.put(curve([(x0, b), (x1 - .2, b), (x1, b + .10), (x1 - .02, b + .28), (x1 - .22, b + .28)], [.03, .062, .062, .055, .03]), (.80, .90, .96), .05) for x0, x1, b in ((-.90, .62, .22), (-.62, .86, -.20))]; s.put(curve([(-.92, -.56), (.30, -.56), (.46, -.68), (.36, -.84)], [.03, .055, .05, .03]), (.80, .90, .96), .05); [s.put(ball(z * .15 - .46, .68, .085, .12), YEL, .04, .035) for z in (-1, 1)]
-def through_wall(s): [s.put(box(-.66 + (i % 2) * .22 + j * .44, -.80 + i * .23, .195, .092, .02), (.76, .40, .26), .04, .02) for i in range(8) for j in range(-1, 4)]; s.put(star(.04, -.02, .74, .46, 9, 100), (.14, .10, .10), .08); s.put(any_(both(ball(.04, .02, .36, .46), -y - .40), rod(.04, .32, -.14, .60, .16, .03)), (.52, .34, .20), .12); s.flat(ball(.06, .06, .22, .25), INK); [s.flat(ball(.06 + z * .09, .08, .045, .060), YEL) for z in (-1, 1)]
-def haunted(s): swoosh(s, 0, 0, .88, 80, -60, .08); swoosh(s, 0, 0, .88, 260, 120, .08); s.put(ball(.42, .44, .32, .28, 20), CREAM, .06); s.flat(ring(.42, .44, .19, .028), (.18, .42, .78)); s.put(any_(ball(-.44, -.36, .33), rod(-.24, -.18, .10, .18, .06)), IRON, .10); s.flat(ball(-.44, -.36, .23), (.20, .20, .24)); w = (.76, .48, .24); s.put(any_(rod(-.72, .86, -.62, .14, .045), rod(-.34, .92, -.26, .20, .045), rod(-.70, .72, -.34, .78, .035), rod(-.62, .22, -.26, .26, .075)), w, .05); s.put(any_(rod(.20, -.30, .32, -.88, .05), rod(.66, -.26, .74, -.80, .05), rod(.16, -.28, .70, -.24, .085)), w, .05)
-def cards(s): [s.put(box(cx, cy, .27, .46, .06, a), CREAM, .05) or s.put(f(cx, cy), c, .05, .02) for cx, cy, a, f, c in ((-.46, -.04, -24, lambda u, v: ball(u, v, .16), GOLD), (.46, -.04, 24, lambda u, v: any_(rod(u - .06, v - .18, u + .06, v + .18, .035), rod(u - .12, v + .02, u + .10, v - .06, .03)), (.20, .46, .78)), (0, .12, 0, lambda u, v: heart(u, v + .02, .40), RED))]
-def salt(s): s.put(any_(poly((-.72, .30), (-.18, .84), (.08, .58), (-.46, .04)), ball(-.18, .70, .20)), (.86, .92, .96), .10); s.put(curve([(-.10, .92), (.14, .66)], [.13, .13]), STEEL, .06); r = np.random.default_rng(4); [s.flat(ball(.06 + .7 * a * b + .12, .56 - 1.0 * a, .030 + .012 * b), (1, 1, 1)) for a, b in r.random((34, 2))]; s.put(any_(ball(.30, -.98, .66, .36)), (1, 1, 1), .16); [s.flat(ball(a, b, .02), (.70, .76, .84)) for a, b in ((.1, -.84), (.4, -.78), (.6, -.88), (.24, -.72))]
-def horns_up(s): c = (.94, .70, .52); [s.flat(np.abs(ball(0, .06, r)) - .018, (1, .80, .40), a) for r, a in ((.92, .75), (.76, .4))]; s.put(any_(box(0, -.36, .34, .34, .14), rod(-.25, -.10, -.34, .66, .115), rod(.26, -.10, .36, .58, .100)), c, .12); [s.put(rod(a, .02, a, -.18, .115), c, .08, .025) for a in (-.09, .12)]; s.put(rod(-.32, -.44, .10, -.22, .105), c, .08, .025); s.put(box(0, -.82, .32, .12, .04), (.62, .20, .56), .06)
-def big_horn(s): [s.flat(rod(.55 * np.cos(a), .10 + .55 * np.sin(a), .95 * np.cos(a), .10 + .95 * np.sin(a), .05, .008), (1, .84, .40), .85) for a in np.arange(.2, 6.4, .524)]; horn(s, .04, -.12, 1.04)
-def broken_string(s): [s.flat(rod(-.96, b, .96, b, .014), (1, .92, .74), .5) for b in (-.52, .56)]; q = np.linspace(0, 1, 12); s.put(curve([(-.96 + 1.02 * t, .16 * np.sin(t * 9) * (1 - t * .3)) for t in q], [.045] * 12), (1, .94, .78), .04); s.put(curve([(.24 + .30 * np.cos(a) * (1 - a / 12), .02 + .36 * np.sin(a) * (1 - a / 12)) for a in np.linspace(3.4, 9.6, 16)], [.045] * 14 + [.03, .012]), (1, .94, .78), .04); s.put(star(-.02, .02, .30, .12, 7), (1, .78, .24), .05); rush(s, x0=.70, x1=.98, gap=.26)
-def flowerpot(s): [s.flat(rod(z, .50, z, .96, .010, .045), (1, 1, 1), .8) for z in (-.62, .62)]; [s.put(ball(a, b, .20, .11, r), c, .06, .035) for a, b, r, c in ((-.30, .42, 150, GREEN), (.30, .42, 30, GREEN), (0, .62, 90, GREEN), (-.16, .56, 120, (.40, .70, .26)), (.18, .56, 60, (.40, .70, .26)))]; s.put(poly((-.44, .14), (.44, .14), (.30, -.72), (-.30, -.72)), (.84, .42, .22), .12); s.put(box(0, .18, .54, .11, .04), (.90, .48, .26), .06); s.flat(poly((-.32, .02), (-.20, .02), (-.16, -.62), (-.24, -.62)), (1, .80, .62), .5)
-def window(s): s.put(box(-.18, .16, .60, .74, .05), (.95, .88, .70), .06); s.flat(box(-.18, .16, .46, .60, .02), (.10, .12, .28)); s.flat(ball(-.36, .46, .12), (1, .95, .70)); s.flat(ball(-.31, .49, .11), (.10, .12, .28)); [s.put(poly((-.18 + z * .46, .78), (-.18 + z * .82, .92), (-.18 + z * .82, -.62), (-.18 + z * .46, -.46)), (.24, .52, .36), .05, .03) for z in (-1, 1)]; q = np.radians(np.linspace(150, 10, 10)); s.put(any_(curve([(.34 + .46 * np.cos(a), -.40 + .46 * np.sin(a)) for a in q], [.03 + .008 * i for i in range(10)]), poly((.60, -.30), (1.0, -.34), (.80, -.70))), (1, .82, .26), .05); s.put(box(-.18, -.62, .70, .08, .03), (.80, .72, .58), .04)
-def balcony(s): [s.flat(curve([(-.98, b - .10), (-.4, b + .10), (.2, b - .08), (.98, b + .12)], [.012] * 4), (1, 1, 1), .5) for b in (-.40, -.16, .08, .32)]; note(s, .02, -.02, 1.30, (.96, .32, .30)); note(s, -.66, .44, .52, YEL); note(s, .74, -.42, .46, YEL)
-def squirt(s): c = (1, .90, .30); s.put(any_(ball(.30, .04, .30, .26), curve([(-.50, -.44), (-.16, -.12), (.20, .02)], [.05, .10, .2]), *[curve([(.36, .06), (.36 + r * np.cos(a), .06 + r * np.sin(a))], [.16, .05]) for a, r in ((.3, .54), (1.0, .62), (1.8, .48), (-.4, .52), (-1.2, .50))]), c, .14); s.put(both(ball(-.62, -.58, .46), rod(-1.4, .10, .10, -1.4, .62)), YEL, .12); s.put(ball(-.46, -.42, .13, .34, 45), (1, .97, .78), .05, .03); [s.flat(ball(a, b, .05), c) for a, b in ((.70, .74), (.92, .42), (.86, -.62))]
-def ice_slice(s): s.put(poly((-.50, .52), (.44, .52), (.32, -.84), (-.38, -.84)), (.72, .90, .98), .08); s.flat(poly((-.42, .26), (.36, .26), (.28, -.76), (-.34, -.76)), (1, .92, .46), .9); [s.put(box(a, b, .14, .14, .04, r), (.92, .98, 1), .06, .02) for a, b, r in ((-.16, .06, 18), (.14, -.10, -20), (-.10, -.34, 40))]; s.put(ball(.42, .54, .32), YEL, .06); s.flat(ball(.42, .54, .25), (1, .98, .80)); [s.flat(rod(.42, .54, .42 + .22 * np.cos(a), .54 + .22 * np.sin(a), .010), YEL) for a in np.arange(0, 6.2, .785)]; s.put(rod(-.10, .30, -.38, .94, .045), RED, .03, .03); s.flat(poly((-.40, .42), (-.30, .42), (-.24, -.70), (-.31, -.70)), (1, 1, 1), .5)
-def peel(s): s.flat(ball(0, -.60, .84, .20), INK, .35); q = np.linspace(0, 1, 22); s.put(curve([((.20 + .42 * t) * np.cos(t * 11.5) - .02, .60 - 1.10 * t + (.09 + .10 * t) * np.sin(t * 11.5)) for t in q], [.07 + .07 * t for t in q]), YEL, .08); s.put(curve([(-.54, -.72), (-.30, -.80), (0, -.80)], [.03, .07, .10]), (1, .96, .74), .05, .03); [s.put(star(a, b, .15, .06, 5), (1, .96, .60), .04, .03) for a, b in ((-.70, .52), (.72, .60), (.0, .90))]
-def year(s): lemon(s, -.02, -.04, 1.06); s.put(poly((-.46, -.30), (-.20, -.24), (-.30, -.98), (-.42, -.80), (-.60, -.90)), RED, .05); s.put(poly((-.40, -.30), (-.10, -.26), (.06, -.92), (-.12, -.82), (-.24, -.98)), RED, .05); s.put(star(-.28, -.24, .34, .27, 12), GOLD, .07); s.flat(ball(-.28, -.24, .20), CREAM); s.flat(any_(rod(-.28, -.36, -.28, -.12, .032), rod(-.28, -.12, -.36, -.18, .028)), RED)
-
-ABILITIES = [peel_slap, calzone, hot_tray, four_hundred, provolone, out_of_kitchen, queue, good_cheese, loose_cutter, wrong_way, wheelie, rush_hour, hooves, thick_skin, downhill, not_moving, high_c, crescendo, stage_left, chandelier,
-             letter, objection, red_tape, closing_argument, through_legs, keepy, step_over, seven, crate, hook, wet_deck, midnight, hot_splash, one_sugar, extra_foam, on_the_house, ladle, laugh, tarantella, curtain_call,
-             carpet, fingers, coming_down, the_piano, keys_, only_wind, through_wall, haunted, cards, salt, horns_up, big_horn, broken_string, flowerpot, window, balcony, squirt, ice_slice, peel, year, shortcut, emergency, slipper]
-# ---- hands: what the heroes say with them (view/match_view.gd, GESTURES), in the order of the keys 1 to 4
-FLESH, SHADE = (.93, .69, .51), (.80, .55, .39)
-def cuff(s, cx, cy, a=0): s.put(box(cx, cy, .30, .17, .05, a), (.16, .30, .54), .06); u, v = turn(a, cx, cy); s.flat(both(np.abs(v - .10) - .025, np.abs(u) - .28), (.97, .94, .86))
-def pinched(s):
-    [s.flat(rod(z * .62, .30, z * .80, .52, .030, .012), (1, .86, .42)) or s.flat(rod(z * .66, .04, z * .92, .08, .030, .012), (1, .86, .42)) for z in (1, -1)]; cuff(s, 0, -.80)
-    [s.put(curve([(b, -.26), (b * 1.45, .16), (b * .42, .66)], [.13, .135, .095]), SHADE, .10) for b in (-.09, .10)]; s.put(any_(ball(0, -.38, .35, .29), box(0, -.54, .20, .16, .08)), FLESH, .16); [s.put(curve([(b, -.24), (b * 1.42, .14), (b * .34, .68)], [.14, .135, .092]), FLESH, .10) for b in (-.27, .28)]; s.put(curve([(.06, -.36), (.05, .10), (.0, .56)], [.16, .145, .10]), FLESH, .10); s.flat(ball(.0, .56, .055, .075), (1, .88, .78), .8)
-def perfect(s):
-    cuff(s, .10, -.82); s.put(rod(.34, -.20, .66, .46, .125, .100), FLESH, .10); s.put(rod(.24, -.12, .36, .70, .130, .105), FLESH, .10); s.put(rod(.08, -.08, .04, .82, .135, .110), FLESH, .10); s.put(any_(ball(.12, -.36, .36, .30), box(.10, -.54, .20, .16, .08)), FLESH, .16)
-    s.put(curve([(-.06, -.12), (-.18, .32), (-.46, .40), (-.62, .16)], [.135, .125, .115, .095]), FLESH, .10); s.put(curve([(-.04, -.46), (-.34, -.36), (-.60, .02)], [.15, .135, .10]), FLESH, .10); [s.flat(star(a, b, r, r * .3, 4), (1, .86, .42)) for a, b, r in ((-.70, .74, .20), (-.90, -.40, .13), (.84, .82, .13))]
-def horns_down(s):
-    cuff(s, 0, .82); s.put(rod(-.26, .16, -.36, -.74, .125, .095), FLESH, .10); s.put(rod(.28, .16, .40, -.62, .115, .085), FLESH, .10); s.put(any_(box(0, .32, .37, .31, .15), box(0, .56, .20, .16, .08)), FLESH, .16); [s.put(rod(b, .24, b, .04, .125, .115), FLESH, .10) for b in (-.09, .13)]; s.put(curve([(-.36, .40), (-.18, .20), (.14, .16)], [.13, .125, .10]), FLESH, .10); [s.flat(rod(a, -.40, a + d, -.66, .012, .034), (1, .86, .42)) for a, d in ((-.04, -.02), (.10, .02))]
-def beckon(s):
-    cuff(s, -.80, .16, 86); [s.put(curve([(-.06, .32 - .02 * i), (.40 + .05 * i, .34 - .10 * i), (.56 + .04 * i, .04 - .13 * i), (.40 + .03 * i, -.22 - .12 * i)], [.125, .120, .105, .085]), FLESH if i % 2 else SHADE, .10) for i in range(4)]; s.put(any_(ball(-.20, .14, .38, .29), box(-.46, .15, .16, .20, .08)), FLESH, .16); s.put(curve([(-.28, .0), (.0, -.26), (.24, -.34)], [.14, .125, .090]), FLESH, .10); [swoosh(s, .10, .0, r, -150, -100, .05, (1, .86, .42)) for r in (.78, .98)]
-# ---- small white signs for the numbers of an item, in the order of Ui.SIGNS
-W1 = (1, 1, 1)
-def g_ad(s): s.flat(poly((-.34, -.14), (.62, .90), (.90, .62), (-.14, -.34)), W1); s.flat(rod(-.62, -.02, -.02, -.62, .10), W1); s.flat(rod(-.44, -.44, -.76, -.76, .13), W1)
-def g_ap(s): s.flat(star(0, 0, .95, .30, 4), W1); s.flat(star(.62, .62, .34, .10, 4), W1)
-def g_aspd(s): s.flat(poly((.20, .96), (-.56, -.12), (-.04, -.12), (-.24, -.96), (.58, .20), (.06, .20)), W1)
-def g_crit(s): s.flat(ring(0, 0, .60, .11), W1); [s.flat(rod(a * .44, b * .44, a * .92, b * .92, .10), W1) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))]; s.flat(ball(0, 0, .16), W1)
-def shield_(k=1.0): return soft(poly((-.66 * k, .70 * k), (0, .90 * k), (.66 * k, .70 * k), (.58 * k, -.16 * k), (0, -.90 * k), (-.58 * k, -.16 * k)), .04)
-def g_armor(s): s.flat(shield_(), W1)
-def g_mr(s): s.flat(np.maximum(shield_(), -star(0, .04, .50, .17, 4)), W1)
-def g_hp(s): s.flat(heart(0, -.02, 1.55), W1)
-def g_mana(s): s.flat(any_(ball(0, -.30, .56), poly((-.50, -.10), (0, .95), (.50, -.10))), W1)
-def g_ms(s): s.flat(soft(poly((-.46, .80), (.10, .80), (.12, .0), (.72, -.24), (.80, -.60), (-.46, -.60)), .08), W1); [s.flat(rod(-.96, b, -.66, b, .06), W1) for b in (.42, .06, -.30)]
-def g_haste(s): s.flat(ring(0, 0, .74, .12), W1); s.flat(rod(0, 0, 0, .46, .09), W1); s.flat(rod(0, 0, .32, -.16, .09), W1)
-def g_ls(s): s.flat(np.maximum(heart(0, -.02, 1.55), -any_(box(0, .02, .12, .38, .02), box(0, .02, .38, .12, .02))), W1)
-def g_pen(s): s.flat(np.maximum(shield_(.86), -rod(-1, -1, 1, 1, .17)), W1); s.flat(rod(-.86, -.86, .62, .62, .07), W1); s.flat(poly((.92, .92), (.36, .74), (.74, .36)), W1)
-SIGNS = [g_ad, g_ap, g_aspd, g_crit, g_armor, g_mr, g_hp, g_mana, g_ms, g_haste, g_ls, g_pen]
-HANDS = [pinched, perfect, horns_down, beckon]
-def paint(name, icons):
-    sheet = Image.new("RGBA", (COLS * SIZE, -(-len(icons) // COLS) * SIZE))
-    for i, f in enumerate(icons):
-        s = Icon(); f(s); rgba = (np.dstack([np.clip(s.c, 0, 1), np.clip(s.a, 0, 1)]) * 255).astype(np.uint8); sheet.paste(Image.fromarray(rgba).resize((SIZE, SIZE), Image.LANCZOS), (i % COLS * SIZE, i // COLS * SIZE))
-    sheet.save(os.path.join(OUT, name + ".png"), optimize=True); print("painted", len(icons), name)
-if __name__ == "__main__": paint("hands", HANDS); paint("signs", SIGNS)      # items and abilities: tools/build_icons.sh
+@icon("gennaro", 0, "speed")
+def _(s): s.swoosh("M 8 62 C 14 20 50 2 88 14", 13, "fff3d8"); T = lambda p: turn(p, 42, (50, 50)); s.put(T(box(46, 46, 54, 118, 4)), WOOD, fat=4); s.put(T(path("M 25 14 C 25 4 75 4 75 14 L 73 50 C 72 58 28 58 27 50 L 25 14")), PALE, fat=6, low="b8702e"); [s.flat(T(box(32 + 10 * i, 14, 33.4 + 10 * i, 48, .7)), "a8662a", .55) for i in range(4)]
+@icon("gennaro", 1, "rings")
+def _(s):
+    s.put(path("M 8 66 C 10 20 90 20 92 66 C 80 80 20 80 8 66"), CRUST, fat=20, low="b8602a"); [s.put(oval(13 + i * 9.3, 70 + 5.5 * np.sin(np.pi * i / 8), 7.4, 6.6), "ffc878", fat=5, ink=1.8, drop=False) for i in range(9)]; [s.flat(tape(f"M {38 + i * 11} 36 L {42 + i * 11} 46", 2.2), "8a4418", .8) for i in range(3)]
+    [s.swoosh(f"M {30 + i * 20} 26 C {24 + i * 20} 18 {36 + i * 20} 14 {30 + i * 20} 5", 4, "fff6e0", .8, 0) for i in range(3)]
+@icon("gennaro", 2, "speed")
+def _(s):
+    T = lambda p: turn(p, -12, (50, 50)); s.put(T(oval(56, 62, 40, 13)), IRON, fat=5); s.put(T(oval(56, 55, 35, 12)), CRUST, fat=5); m = s.put(T(oval(56, 53, 29, 8.8)), RED, ink=0, fat=3); [s.put(T(oval(x, y, 6, 3)), CREAM, ink=0, fat=2) for x, y in ((40, 51), (56, 57), (68, 50), (54, 48))]; [leaf(s, *turn(np.array([[x, y]]), -12)[0], 9, d) for x, y, d in ((46, 57, -30), (62, 53, 20))]
+    [s.swoosh(f"M {28 + i * 16} {42 - i * 4} C {12 + i * 16} {34 - i * 4} {30 + i * 16} {22 - i * 3} {8 + i * 18} {16 - i * 3}", 6, "fff0d0", .85, 1) for i in range(3)]
+@icon("gennaro", 3, "rays", (50, 60))
+def _(s):
+    s.put(path("M 6 94 L 6 52 C 6 -2 94 -2 94 52 L 94 94 L 6 94"), "c8502c", fat=9, low="8a2a20"); [s.flat(tape(np.array([[50 + r * np.cos(a), 54 + r * .92 * np.sin(a)] for r in (33, 45)]), 1.6), "6a1c18", .8) for a in np.radians(np.linspace(185, 355, 11))]
+    m = s.put(path("M 20 94 L 20 54 C 20 22 80 22 80 54 L 80 94 L 20 94"), "3a0c10", fat=4, shine=0); s.glow(m * sm(yy, 40, 90), "ff5a10", 8, .8); fire(s, 50, 68, 1.12); fire(s, 31, 78, .55, ink=0); fire(s, 69, 78, .55, ink=0)
+def cheese(s, x, y, r):
+    m = s.put(oval(x, y, r, r * .96), "ffc02a", fat=r * .9, low="e07c14", shine=.6)
+    for i in (-1, 0, 1): s.flat(tape(np.array([[x + i * r * .95 * np.sin(t), y - r * .96 * np.cos(t)] for t in np.linspace(0, np.pi, 20)]) if i else np.array([[x, y - r], [x, y + r]]), r * .09), "a8551a", .85, m)
+    s.flat(tape(np.array([[x - r, y + r * .05], [x, y + r * .25], [x + r, y + r * .05]]), r * .09), "a8551a", .85, m); s.flat(oval(x - r * .42, y - r * .50, r * .22, r * .12, -40), "fff6c8", .9, m)
+@icon("concetta", 0, "speed")
+def _(s): cheese(s, 60, 52, 32); [s.swoosh(f"M 2 {74 + i * 9} C 12 {72 + i * 8} 22 {70 + i * 8} {32 + i * 7} {74 + i * 7}", 5, "fff2cc", .9, 1.2) for i in range(2)]; [s.put(oval(x, y, r), "c89058", fat=r, ink=1.6) for x, y, r in ((22, 88, 6), (12, 78, 4), (34, 92, 4))]
+@icon("concetta", 1, "swirl")
+def _(s): s.swoosh("M 84 22 C 100 58 72 96 34 88", 11); s.swoosh("M 16 78 C 0 42 28 4 66 12", 11); T = lambda p: turn(p, -45, (50, 50)); s.put([T(box(4, 46, 96, 54, 4))], RED, fat=4); s.put(T(box(20, 36, 80, 64, 11)), PALE, fat=13, low="c07a34"); [s.flat(T(tape(f"M {x} 38 L {x} 62", 1.6)), "9a5a24", .7) for x in (27, 73)]
+@icon("concetta", 2, "speed")
+def _(s):
+    T = lambda p: turn(p, 14, (54, 50)); s.put(T(box(30, 8, 80, 90, 5)), CREAM, fat=3, cut=[T(oval(30, 34, 6)), T(oval(80, 34, 6))]); s.flat(T(box(36, 14, 74, 24, 2)), GREEN); s.put(T(path("M 45 42 L 59 32 L 66 32 L 66 70 L 74 70 L 74 79 L 46 79 L 46 70 L 56 70 L 56 45 L 48 50 L 45 42")), RED, ink=0, fat=3); [s.swoosh(f"M 0 {30 + 20 * i} L 24 {28 + 20 * i}", 6, "fff2cc", .9, 1.2) for i in range(3)]
+@icon("concetta", 3, "rays")
+def _(s): sparks(s, 50, 52, 36, 52, 14, "fff3b0", 5); cheese(s, 50, 56, 32); [s.put(turn(path("M 50 24 C 40 8 22 8 22 20 C 22 32 40 30 50 24"), 0) if z else path("M 50 24 C 60 8 78 8 78 20 C 78 32 60 30 50 24"), RED, fat=5) for z in (0, 1)]; s.put(oval(50, 24, 6), "ff6a50", fat=4)
+def cutter(s, x, y, r, deg=0): s.put(star(x, y, r, r * .87, 16, deg), STEEL, fat=5, low="8fa0c0"); s.put(oval(x, y, r * .70), "e6eefc", ink=0, fat=8, low="9fb0d0"); s.put(oval(x, y, r * .24), RED, fat=5, ink=1.8); s.flat(oval(x - r * .34, y - r * .36, r * .22, r * .09, -45), "ffffff", .95)
+@icon("nunzia", 0, "speed")
+def _(s): s.swoosh("M 2 92 C 14 60 28 44 44 34", 18, "d8fff6", .9); cutter(s, 59, 44, 34, 8); [s.flat(star(x, y, r, r * .3, 4), "ffffff") for x, y, r in ((86, 16, 8), (20, 34, 5))]
+@icon("nunzia", 1, "speed")
+def _(s): s.put(oval(54, 48, 38), "f4f7ff", fat=6); s.put(oval(54, 48, 33), RED, ink=0, fat=9, low="c01c22"); s.put(box(30, 40, 78, 56, 3), "ffffff", ink=0, fat=4); s.swoosh("M 6 90 C 40 96 78 86 96 58", 9, "c8fff4"); s.put(turn(path("M 84 50 L 100 46 L 98 66 L 84 50"), 0), "e8fffa", fat=3)
+@icon("nunzia", 2, "speed")
+def _(s):
+    T = lambda p: turn(p, -24, (50, 58)); [s.put(T(oval(x, 76, 14)), "272c40", fat=5) or s.put(T(oval(x, 76, 6.5)), STEEL, ink=0, fat=4) for x in (24, 80)]
+    s.put(T(path("M 8 62 C 8 48 20 44 40 48 L 50 62 L 60 62 L 70 26 L 78 26 L 84 56 C 92 60 94 68 90 72 C 84 58 70 60 66 74 L 40 76 C 36 62 18 60 14 74 C 9 72 8 68 8 62")), "1fc9b4", fat=8, low="0c8a94"); s.put(T(box(8, 40, 42, 49, 4)), BROWN, fat=4); s.put(T(tape("M 70 26 L 60 20", 5)), IRON); s.put(T(oval(80, 28, 6.5)), "fff4b0", fat=4); s.glow(T(oval(86, 28, 6)), "fff4b0", 6, .8)
+@icon("nunzia", 3, "rays")
+def _(s):
+    s.put(box(30, 2, 70, 98, 10), "2c3350", fat=7)
+    for y, c in ((20, "ff3a2e"), (50, "ffc22a"), (80, "3df070")): s.glow(oval(50, y, 11), c, 7, .8); s.put(oval(50, y, 12), c, fat=9, shine=.9)
+    [s.swoosh(f"M {50 + z * 26} {y} L {50 + z * 49} {y + d}", 5, "e8fffa", .95, 1) for z in (-1, 1) for y, d in ((20, -8), (50, 0), (80, 8))]
+@icon("ciuccio", 0, "rays")
+def _(s):
+    shoe = path("M -18 26 C -30 4 -26 -28 0 -28 C 26 -28 30 4 18 26 L 9 24 C 16 6 14 -16 0 -16 C -14 -16 -16 6 -9 24 L -18 26"); s.flat(star(62, 34, 44, 20, 9, 10), "ffe25a"); s.flat(star(62, 34, 30, 15, 9, 10), "fff8d0")
+    for x, y, d, k in ((36, 60, 34, 1.15), (68, 38, 34, 1.15)): s.put(turn(shoe * k, d, (0, 0), 1, (x, y)), STEEL, fat=5, low="8898b8"); [s.flat(oval(*turn(np.array([[q * k, r * k]]), d, (0, 0), 1, (x, y))[0], 1.9), "2a3048") for q, r in ((-20, 0), (20, 0), (-14, -16), (14, -16), (-18, 12), (18, 12))]
+@icon("ciuccio", 1, "rings")
+def _(s):
+    [s.put(turn(path("M 30 40 C 16 26 14 8 20 -2 C 32 4 42 20 42 34 L 30 40"), 0, (50, 50)) * [z, 1] + [0 if z > 0 else 100, 0], "8a8494", fat=7) for z in (1, -1)]; s.put(path("M 28 34 C 30 22 70 22 72 34 C 74 52 68 62 70 76 C 70 96 30 96 30 76 C 32 62 26 52 28 34"), "9a94a6", fat=16); s.put(path("M 32 70 C 34 60 66 60 68 70 C 72 96 28 96 32 70"), "f3e8dc", ink=0, fat=9); [s.flat(oval(x, 78, 3.6, 4.6), "3a2a30") for x in (42, 58)]
+    [s.put(oval(x, 45, 8, 7.4), "ffffff", ink=1.6, fat=5, drop=False) for x in (38, 62)]; [s.flat(oval(x, 47, 3.8), "1c1830") for x in (39.5, 60.5)]; [s.flat(tape(f"M {50 - z * 22} 33 L {50 - z * 5} 41", 5), "3a3444") for z in (1, -1)]; s.flat(tape("M 40 90 C 46 86 54 86 60 90", 2.2), "3a2a30")
+@icon("ciuccio", 2, "speed")
+def _(s): s.put(path("M -4 52 L 104 88 L 104 104 L -4 104 L -4 52"), "8a7466", fat=6); [s.flat(tape(f"M {8 + 30 * i} {68 + 10 * i} L {22 + 30 * i} {72.6 + 10 * i}", 2.4), "ffe9c0", .9) for i in range(3)]; lemon(s, 34, 34, 17, 24); lemon(s, 70, 54, 20, 10); leaf(s, 18, 20, 14, -150); [s.swoosh(f"M {2 + 30 * i} {14 + i * 14} L {18 + 34 * i} {20 + i * 14}", 4, "fff8d8", .9, 1) for i in range(2)]
+@icon("ciuccio", 3, "rings", (50, 80))
+def _(s): s.put(path("M 34 -4 L 66 -4 L 66 46 L 34 46 L 34 -4"), "a59caa", fat=11); s.put(path("M 30 42 C 40 36 60 36 70 42 L 84 82 L 16 82 L 30 42"), "4a4052", fat=8, low="2c2438"); [s.flat(tape(d, 3.4, 2.4, .3), "2a0e14") for d in ("M 26 84 L 14 90 L 4 98", "M 40 84 L 36 98", "M 60 84 L 66 98", "M 76 84 L 88 90 L 98 96")]; s.put(tape("M 6 84 L 94 84", 5), "ffcf6a", fat=3)
+@icon("fiammetta", 0, "rings")
+def _(s): [s.flat(tape(f"M 0 {28 + 11 * i} C 30 {18 + 11 * i} 70 {40 + 11 * i} 100 {26 + 11 * i}", 1.5), "ffd0dc", .7) for i in range(5)]; note(s, 48, 52, 1.55, "fff2ea", 8); s.glow(oval(38, 82, 10), "ff8aa8", 5, .5); [s.flat(star(x, y, r, r * .28, 4), "ffffff") for x, y, r in ((82, 20, 11), (18, 30, 7), (86, 74, 6))]
+@icon("fiammetta", 1, "rays", (50, 34))
+def _(s):
+    s.put(box(46, 60, 54, 90, 2), "d8ecff", fat=3); s.put(oval(50, 91, 20, 5), "d8ecff", fat=3); s.put(path("M 24 8 L 76 8 C 78 42 68 62 50 62 C 32 62 22 42 24 8"), "c8e6ff", fat=8, shine=.8); s.flat(path("M 28 28 L 72 28 C 70 46 62 57 50 57 C 38 57 30 46 28 28"), "f0365e", .92); s.flat(path("M 58 2 L 44 26 L 54 30 L 42 58 L 64 26 L 54 22 L 66 2 L 58 2"), "ffffff"); s.flat(path("M 31 12 L 37 12 C 36 30 39 44 44 52 C 34 44 31 28 31 12"), "ffffff", .7)
+    [s.put(turn(path("M 0 -7 L 5 4 L -5 5 L 0 -7"), d, (0, 0), 1, p), "e8f6ff", fat=2, ink=1.6) for d, p in ((20, (88, 24)), (-40, (12, 20)), (70, (90, 52)), (-80, (10, 50)))]
+@icon("fiammetta", 2, "plain")
+def _(s):
+    s.glow(oval(50, 60, 24), "ffe2a0", 12, .9); [s.put([path("M 0 6 L 46 6 C 44 40 32 60 14 70 L 20 100 L -4 100 L 0 6") * [z, 1] + [0 if z > 0 else 100, 0]], "e8203e", fat=8, low="8a0c2c") for z in (1, -1)]; [s.flat(tape(np.array([[x, 10], [x * .72, 40], [x * .3, 66]]) * [z, 1] + [0 if z > 0 else 100, 0], 2.4, 2, .4), "8a0c2c", .8) for z in (1, -1) for x in (14, 25, 36)]
+    s.put(box(-4, -4, 104, 13, 3), GOLD, fat=5); s.put(path("M 86 56 L 44 56 L 44 42 L 16 64 L 44 86 L 44 72 L 86 72 L 86 56"), "fff8e4", fat=5)
+@icon("fiammetta", 3, "rays", (50, 30))
+def _(s):
+    s.put(tape("M 50 -4 L 50 40", 5), GOLD); s.put([tape("M 50 58 C 34 66 16 58 14 38", 6), tape("M 50 58 C 66 66 84 58 86 38", 6), tape("M 50 58 C 42 54 34 46 34 34", 5), tape("M 50 58 C 58 54 66 46 66 34", 5)], GOLD, fat=3, shine=.7); s.put(oval(50, 56, 11, 9), GOLD, fat=8)
+    for x, y in ((14, 32), (34, 28), (66, 28), (86, 32)): s.put(box(x - 4, y, x + 4, y + 11, 1.5), CREAM, fat=3, ink=1.8); fire(s, x, y - 7, .30, ink=1.4)
+    [s.put(path("M 0 -9 L 5 0 L 0 12 L -5 0 L 0 -9") * k + [x, y], "d8f2ff", fat=3, shine=.9, ink=1.7) for x, y, k in ((22, 72, 1), (36, 78, 1.1), (50, 84, 1.35), (64, 78, 1.1), (78, 72, 1))]
+@icon("pasquale", 0, "speed")
+def _(s): T = lambda p: turn(p, -14, (54, 50)); s.put(T(box(18, 24, 92, 78, 4)), "fff6e2", fat=4, low="e6d2b0"); s.flat(T(path("M 19 26 L 55 56 L 91 26 L 91 30 L 55 61 L 19 30 L 19 26")), "a88a68"); s.put(T(star(55, 56, 14, 12.4, 14)), RED, fat=6, shine=.6); s.flat(T(star(55, 56, 7, 3, 5)), "ffb0a0"); [s.swoosh(f"M 0 {46 + 18 * i} L 20 {41 + 18 * i}", 6, "e4e6ff", .95, 1.2) for i in range(3)]
+@icon("pasquale", 1, "rays", (50, 74))
+def _(s): s.flat(star(50, 80, 56, 30, 14, 4), "ffe07a", .95); T = lambda p: turn(p, 10, (50, 50)); s.put(T(oval(50, 17, 13)), "a8602c", fat=11); s.put(T(path("M 43 26 L 57 26 C 56 40 64 46 72 54 L 28 54 C 36 46 44 40 43 26")), "a8602c", fat=8, low="743a1c"); s.put(T(box(20, 53, 80, 68, 3)), "7a3f20", fat=5); s.put(T(box(20, 68, 80, 77, 2)), RED, fat=3); s.put(box(6, 80, 94, 98, 3, -2), "fff6e2", fat=3); [s.flat(turn(box(15 + 15 * i, 85, 23 + 15 * i, 93, 1), -12), RED) for i in range(5)]
+@icon("pasquale", 2, "swirl")
+def _(s): s.put([tape("M 62 70 C 84 78 74 96 98 98", 15)], RED, fat=5, low="b01424"); s.put(oval(46, 46, 38), "ff4a3a", fat=9, cut=oval(46, 46, 12), low="c01c2a"); [s.flat(tape(np.array([[46 + r * np.cos(a), 46 + r * np.sin(a)] for a in np.linspace(o, o + 5.2, 50)]), 1.8), "8a0e1e", .75) for r, o in ((19, 0), (25.5, 2), (32, 4))]; s.put(oval(46, 46, 12), "3a3560", ink=0, fat=4, cut=oval(46, 46, 6))
+@icon("pasquale", 3, "rays")
+def _(s): T = lambda p: turn(p, -7, (50, 50)); s.put(T(box(22, 14, 76, 88, 2)), "fff1cf", fat=3, low="e8cc98"); s.put(T(box(14, 6, 84, 20, 7)), "ffe2ac", fat=6); s.put(T(box(14, 82, 84, 96, 7)), "ffe2ac", fat=6); [s.flat(T(tape(f"M 30 {30 + 9 * i} L {[66, 62, 67, 50, 58][i]} {30 + 9 * i}", 2.8)), "5a4a78") for i in range(5)]; s.put(path("M 98 4 C 76 12 62 34 56 62 L 60 62 C 78 54 94 32 98 4"), "e8ecff", fat=6); s.flat(tape("M 94 10 C 80 26 66 44 54 70", 2), "7f86c8")
+@icon("carmela", 0, "speed")
+def _(s): [s.swoosh(f"M {-4 + 6 * i} {92 + 2 * i} C 18 {74 + 6 * i} 28 {60 + 9 * i} {42 + 5 * i} {50 + 11 * i}", 9, ["ffffff", "ffef6a", "ffffff"][i], .95, 1.3) for i in range(3)]; ball(s, 62, 38, 32, 14)
+@icon("carmela", 1, "rays", (56, 30))
+def _(s): ball(s, 58, 28, 24, 0); s.put(path("M 4 52 L 30 48 C 34 62 40 68 56 68 C 76 68 88 74 88 88 L 88 92 L 14 92 C 4 80 2 66 4 52"), "2c3350", fat=9); [s.flat(turn(box(32 + 9 * i, 70, 36 + 9 * i, 82, 1), -28), "ffffff") for i in range(3)]; s.put(box(12, 90, 90, 97, 3), "f03a2a", fat=3); s.swoosh("M 88 56 C 96 40 94 24 86 14", 5)
+@icon("carmela", 2, "swirl")
+def _(s): ball(s, 44, 68, 24, 20); s.put([tape("M 8 48 C 18 10 60 2 76 34", 11), path("M 60 36 L 96 28 L 82 60 L 60 36")], "ffdf2e", fat=5, shine=.6); [s.put(oval(x, y, r), "d8f7b0", fat=r, ink=1.5) for x, y, r in ((14, 88, 6), (6, 76, 4))]
+@icon("carmela", 3, "rays", (50, 100))
+def _(s): [s.swoosh(f"M 50 104 C {50 + (x - 50) * .3} 80 {50 + (x - 50) * .7} 60 {x} {y}", 9, "fff7b8", .85, 1) for x, y in ((12, 44), (30, 26), (70, 26), (88, 44), (50, 20))]; [ball(s, x, y, r, d) for x, y, r, d in ((12, 46, 14, 0), (88, 46, 14, 30), (29, 28, 16, 50), (71, 28, 16, 10), (50, 26, 22, 0))]
+def rocket(s, x, y, k, c, deg=0):
+    T = lambda p: turn(p * k, deg, (0, 0), 1, (x, y)); s.put(T(tape("M 0 20 L 0 52", 3)), PALE, fat=1.5, ink=1.6); s.put(T(box(-8, -14, 8, 24, 2)), c, fat=8, shine=.6); s.put(T(path("M -11 -12 L 0 -36 L 11 -12 L -11 -12")), "fff6e0", fat=5); s.flat(T(box(-8, 6, 8, 11, 0)), GOLD)
+@icon("gaetano", 0, "rays", (50, 30))
+def _(s): [rocket(s, x, y, 1.05, c, d) for x, y, c, d in ((26, 36, RED, -14), (74, 36, "35c060", 14), (50, 30, BLUE, 0))]; T = lambda p: turn(p, -4); s.put(T(box(10, 52, 90, 96, 3)), "c47a34", fat=6); [s.flat(T(box(11, y, 89, y + 1.8, 0)), "7a4418", .9) for y in (66, 81)]; s.put(T(star(50, 74, 15, 7, 5)), RED, fat=4, ink=1.8); [s.flat(T(oval(x, y, 1.6)), "4a2810") for x in (15, 85) for y in (59, 74, 89)]
+@icon("gaetano", 1, "rings", (46, 70))
+def _(s): s.put(tape("M 62 -4 C 66 6 58 10 60 18", 2.4), "fff6e0", fat=1.2); s.put([tape("M 60 26 L 60 62 C 60 98 20 96 20 66", 9, 9, 7), path("M 10 72 L 20 44 L 34 66 L 25 62 L 20 74 L 10 72")], STEEL, fat=4.4, shine=.9, low="93a6c8"); s.put(oval(60, 22, 9), STEEL, cut=oval(60, 22, 4), fat=3); s.put(oval(42, 88, 13, 8, 16), "ff8a7a", fat=6); s.swoosh("M 74 88 C 92 74 94 50 86 32", 5, "fff4c0")
+@icon("gaetano", 2, "speed")
+def _(s): s.put(path("M -4 78 C 10 34 44 6 78 18 C 96 26 98 46 84 52 C 86 40 74 34 66 42 C 56 54 74 74 104 72 L 104 104 L -4 104 L -4 78"), "36a4ff", fat=13, low="1358b8", shine=.6); [s.flat(tape(d, .4, w, .3), "e8fbff", .95) for d, w in (("M 8 74 C 22 40 48 20 74 26", 4.5), ("M 22 84 C 32 60 44 46 58 40", 3.5), ("M 40 92 C 46 78 54 72 62 72", 3))]; [s.put(oval(x, y, r), "ffffff", fat=r, ink=1.5) for x, y, r in ((88, 14, 5), (96, 30, 3.4), (60, 8, 3.4), (84, 60, 4))]
+@icon("gaetano", 3, "plain")
+def _(s):
+    s.mix(sm(yy, 0, 100) * .35, "0a1440")
+    for n, r0, r1, c, w, o in ((16, 9, 45, "ff4a3a", 4.6, 0), (16, 7, 34, "ffd23a", 4.4, 11), (10, 3, 20, "ffffff", 4, 5)): sparks(s, 50, 46, r0, r1, n, c, w, o); [s.glow(oval(50 + r1 * np.cos(a), 46 + r1 * np.sin(a), 2.4), c, 2, 1) or s.flat(oval(50 + r1 * np.cos(a), 46 + r1 * np.sin(a), 2.6), "fffbe0") for a in np.radians(o + np.arange(n) * 360 / n)]
+    s.glow(oval(50, 46, 9), "fff2c0", 9, 1); s.put(path("M -4 92 C 20 84 34 94 50 90 C 66 86 80 94 104 88 L 104 104 L -4 104 L -4 92"), "1a4a9a", fat=4)
+@icon("rosaria", 0, "speed")
+def _(s): s.put(path("M 4 60 C 18 58 26 50 34 40 C 40 26 50 24 54 10 C 58 24 66 24 80 12 C 76 28 82 34 96 36 C 84 44 84 52 94 64 C 80 60 74 66 74 82 C 66 70 56 70 46 82 C 46 72 36 68 4 60"), "7a3a18", fat=9, shine=.9, low="4a1e10"); s.flat(tape("M 24 57 C 40 50 46 38 58 34", .5, 5, .4), "d08a4c", .9); [s.put(oval(x, y, r), "7a3a18", fat=r, shine=.9, ink=1.8) for x, y, r in ((88, 84, 6), (20, 34, 5), (94, 18, 4), (60, 92, 4))]; [s.swoosh(f"M {44 + 18 * i} 24 C {36 + 18 * i} 16 {52 + 18 * i} 10 {42 + 18 * i} 0", 4, "fff0dc", .7, 0) for i in range(2)]
+def heart(s, x, y, k, c="ff3f62"): m = s.put(path("M 0 20 C -30 0 -24 -22 -10 -21 C -4 -21 0 -16 0 -12 C 0 -16 4 -21 10 -21 C 24 -22 30 0 0 20") * k + [x, y], c, fat=11 * k, shine=.7); s.flat(oval(x - 11 * k, y - 11 * k, 5 * k, 3 * k, -40), "ffd8e0", .9, m)
+@icon("rosaria", 1, "rays", (50, 34))
+def _(s): cup(s, 47, 68, 1.35, saucer=True); s.glow(oval(50, 28, 14), "ff7a90", 8, .7); heart(s, 48, 28, 1.15)
+@icon("rosaria", 2, "rings")
+def _(s): cup(s, 47, 74, 1.25); [s.put(oval(x, y, a, b), "fffaf0", fat=b * .9, ink=0 if i else 2.4) for i, (x, y, a, b) in enumerate(((47, 56, 27, 12), (47, 44, 21, 11), (49, 32, 14, 9)))]; s.put(path("M 40 28 C 40 18 52 16 50 4 C 62 12 62 24 58 30 L 40 28"), "fffaf0", fat=6, ink=0); [s.flat(oval(x, y, 1.7), "8a4a20") for x, y in ((36, 52), (52, 48), (44, 38), (60, 56), (54, 28), (47, 60))]; s.swoosh("M 12 70 C 4 40 16 14 40 6", 5, "fff4e0"); s.swoosh("M 88 30 C 94 42 94 52 92 60", 5, "fff4e0")
+@icon("rosaria", 3, "rays")
+def _(s): s.put(oval(50, 58, 46, 34), "c8d4e8", fat=7, low="8898b8"); s.put(oval(50, 56, 38, 27), "a8b8d4", ink=0, fat=4); [cup(s, x, y, k, c) for x, y, k, c in ((50, 34, .78, "fff6ea"), (28, 60, .78, "ff8a78"), (70, 62, .78, "6fdcc0"))]; [s.swoosh(f"M {x} {y} C {x - 6} {y - 7} {x + 6} {y - 11} {x - 1} {y - 19}", 3.4, "fffaf0", .85, 0) for x, y in ((50, 20), (28, 46), (70, 48))]
+@icon("pulcinella", 0, "speed")
+def _(s): s.swoosh("M 6 30 C 30 2 66 0 92 22", 11); T = lambda p: turn(p, 40, (50, 50)); s.put(T(box(46, 44, 54, 112, 4)), WOOD, fat=4); s.put(T(path("M 20 22 L 80 22 C 80 60 20 60 20 22")), "6a7492", fat=12, shine=.9); s.put(T(oval(50, 22, 30, 9)), "aab6d0", fat=3); s.flat(T(oval(50, 22.6, 25, 6.4)), "e8461e"); s.flat(T(oval(44, 21.4, 11, 2.2)), "ffb060", .9)
+@icon("pulcinella", 1, "rays")
+def _(s):
+    s.put(oval(50, 52, 42), "fff4e4", fat=20); m = s.put(path("M 9 48 C 12 4 88 4 91 48 C 78 60 64 54 58 60 C 56 72 44 72 42 60 C 36 54 22 60 9 48"), "20243a", ink=0, fat=9, shine=.9); [s.flat(tape(f"M {50 - z * 30} 46 C {50 - z * 26} 32 {50 - z * 16} 32 {50 - z * 11} 44", 5), "ffffff") for z in (1, -1)]; s.put(path("M 24 66 C 40 74 60 74 76 66 C 74 96 26 96 24 66"), "8a1020", ink=2, fat=4, shine=0); s.flat(path("M 27 68 C 40 75 60 75 73 68 L 71 74 C 60 80 40 80 29 74 L 27 68"), "ffffff"); s.flat(oval(50, 86, 12, 5), "ff6a6a")
+    [s.put(path("M 0 -8 C 6 0 6 6 0 7 C -6 6 -6 0 0 -8") + [x, y], "6ad0ff", fat=4, ink=1.6) for x, y in ((8, 26), (93, 28))]
+@icon("pulcinella", 2, "swirl")
+def _(s): s.put(oval(50, 50, 40), RED, fat=6); m = s.put(oval(50, 50, 31), "fff3da", fat=6); [s.flat(turn(path("M 50 47 C 40 40 42 28 50 24 C 58 28 60 40 50 47"), 60 * i, (50, 50)), [GREEN, RED][i % 2]) for i in range(6)]; [s.put(oval(50 + 36 * np.cos(a), 50 + 36 * np.sin(a), 6.4), GOLD, fat=5, shine=.9, ink=1.8) for a in np.radians(np.arange(8) * 45 + 22)]; [s.swoosh(d, 5, "fff0d8") for d in ("M 3 34 C 0 46 0 58 4 68", "M 97 32 C 100 44 100 56 96 66")]
+@icon("pulcinella", 3, "rays", (50, 44))
+def _(s):
+    [s.put(tape(np.array([[50 + z * 42, 0], [50 + z * 12, 38]]), 4, 4, 5), PALE, fat=2) or s.put(oval(50 + z * 12, 38, 7), CREAM, fat=5) for z in (1, -1)]
+    s.put(path("M 12 48 L 16 88 C 30 98 70 98 84 88 L 88 48 L 12 48"), RED, fat=10, low="a81828"); [s.flat(tape(d, 2.6), "ffd23a") for d in ("M 14 56 L 30 90 L 42 58 L 52 94 L 62 58 L 72 90 L 86 56",)]; s.put(oval(50, 48, 40, 13), GOLD, fat=4); s.put(oval(50, 47, 34, 9.6), "fff3da", ink=0, fat=4); [s.flat(oval(50, 47, r, r * .28), "e0b880", .7) for r in (20,)]; s.flat(oval(50, 47, 15, 4.2), "fff3da"); [s.flat(star(x, y, 9, 2.8, 4), "ffffff") for x, y in ((38, 32), (63, 30))]
+@icon("totonno", 0, "speed")
+def _(s):
+    s.swoosh("M 2 56 C 8 20 40 0 78 8", 12); T = lambda p: turn(p, -42, (50, 52)); s.put(T(box(-12, 36, 86, 68, 14)), "d8303a", fat=14, low="8a1230"); [s.put(T(box(x, 34.6, x + 7, 69.4, 3)), GOLD, fat=4, ink=1.6) for x in (14, 56)]; e = T(np.array([[86, 52]]))[0]; s.put(oval(*e, 16.5, 9.4, 48), "ffb04a", fat=3)
+    s.flat(tape(np.array([[e[0] + (3 + 2.0 * a) * .9 * np.cos(a * 1.0 + 1) * 1.0, e[1] + (3 + 2.0 * a) * .62 * np.sin(a + 1)] for a in np.linspace(0, 5.6, 40)]), 2), "a81c30"); [s.put(oval(x, y, r), "c8b8a0", fat=r, ink=1.4) for x, y, r in ((90, 60, 5), (78, 80, 6), (94, 80, 3.5))]
+def piano(s, T, c="a8481f"):
+    s.put(T(box(10, 12, 90, 80, 3)), c, fat=6, low="6a2412"); s.put(T(box(5, 6, 95, 16, 3)), "c8622c", fat=4); [s.put(T(box(x, 24, x + 30, 46, 2)), "c8622c", fat=3, ink=1.4, drop=False) for x in (16, 54)]; s.put(T(box(4, 54, 96, 72, 3)), "fffaf0", fat=3); [s.flat(T(box(9 + i * 11.6, 55, 9.9 + i * 11.6, 71, 0)), "8a90a8") for i in range(8)]; [s.flat(T(box(16 + i * 11.6, 54, 22.4 + i * 11.6, 64, .8)), "1c2036") for i in (0, 1, 3, 4, 5)]
+@icon("totonno", 1, "rings")
+def _(s): piano(s, lambda p: turn(p, 0, (50, 50), .98, (0, 7))); s.put(path("M 50 26 L 70 33 C 70 56 62 66 50 72 C 38 66 30 56 30 33 L 50 26"), "ffd23a", fat=6, shine=.8); s.put(path("M 50 33 L 63 38 C 63 54 58 60 50 65 C 42 60 37 54 37 38 L 50 33"), "3f8df0", ink=0, fat=5)
+@icon("totonno", 2, "speed")
+def _(s): s.put(path("M -4 40 L 24 40 L 24 60 L 50 60 L 50 80 L 78 80 L 78 104 L -4 104 L -4 40"), "d8c4a4", fat=5, low="9a8468"); s.put(turn(box(38, 12, 82, 50, 3), 26), "b0522a", fat=6, low="74301a"); [s.put(turn(box(x, 18, x + 15, 32, 1.5), 26, (60, 31)), "d87a44", fat=3, ink=1.4, drop=False) for x in (43, 62)]; [s.flat(turn(oval(x, 40, 2), 26, (60, 31)), GOLD) for x in (50, 70)]; [s.swoosh(f"M {8 + 16 * i} {2 - 2 * i} L {26 + 13 * i} {22 - 5 * i}", 5, "ffffff", .95, 1.2) for i in range(3)]; [s.flat(star(x, y, r, r * .4, 6), "ffe86a") for x, y, r in ((66, 72, 9), (92, 70, 6))]
+@icon("totonno", 3, "rays", (50, 96))
+def _(s): piano(s, lambda p: turn(p, -15, (50, 50), .84, (0, -4))); [s.swoosh(f"M {x} -2 L {x + 2} {y}", 5, "ffffff", .95, 1.2) for x, y in ((8, 26), (94, 16))]; s.flat(star(50, 100, 44, 22, 15, 5) * [1, .42] + [0, 57], "ffe86a"); s.flat(star(50, 100, 28, 15, 15, 5) * [1, .42] + [0, 57], "ffffff"); note(s, 14, 72, .5, "ffd23a", -16); note(s, 88, 66, .5, "ffd23a", 14)
+def key(s, x, y, k, c, deg): T = lambda p: turn(p * k, deg, (0, 0), 1, (x, y)); s.put([T(oval(-16, 0, 14)), T(box(-4, -3.8, 38, 3.8, 2)), T(box(22, 0, 28, 14, 1)), T(box(32, 0, 38, 17, 1))], c, cut=T(oval(-16, 0, 6.5)), fat=4, shine=.8)
+@icon("munaciello", 0, "speed")
+def _(s): key(s, 50, 34, 1.25, STEEL, -36); key(s, 54, 72, 1.15, "ff9a5a", 28); key(s, 48, 54, 1.35, GOLD, -4); s.put(oval(20, 54, 15), "e0e8f8", cut=oval(20, 54, 10.5), fat=2.4); [s.swoosh(f"M -2 {22 + 62 * i} L 18 {22 + 58 * i}", 5, "f0e4ff", .95, 1.2) for i in range(2)]
+@icon("munaciello", 1, "plain")
+def _(s): [s.put(oval(x, 30, 8, 9), "ffe23a", fat=6, shine=.9) or s.flat(oval(x + 2, 31, 2.4, 6), "2a0c3c") for x in (56, 80)]; [s.put(tape(d, .8, w, w * .8), "eadcff", fat=3, shine=.7) for d, w in (("M -2 40 C 20 34 34 40 42 34 C 54 24 38 10 32 22", 7), ("M 0 62 C 30 56 60 64 78 58 C 100 50 84 32 74 44", 9), ("M 4 82 C 24 78 40 84 54 80 C 72 76 72 94 58 92", 7))]; s.glow(oval(68, 30, 12), "ffe23a", 8, .5)
+@icon("munaciello", 2, "plain")
+def _(s):
+    for r in range(7): [s.put(box(-14 + 30 * i + 15 * (r % 2), -1 + 15 * r, 14 + 30 * i + 15 * (r % 2), 12 + 15 * r, 1.5), ["d0583a", "b8442e", "e06a44"][(i * 2 + r) % 3], fat=3, ink=0) for i in range(5)]
+    s.flat(star(50, 52, 44, 26, 11, 12), "14081e"); s.glow(oval(50, 54, 18), "a05cff", 9, .9); s.put(path("M 50 16 C 26 26 26 56 30 84 L 70 84 C 74 56 74 26 50 16"), "7a4a2c", fat=11, low="4a2818"); s.flat(oval(50, 50, 14, 17), "1c0c18"); [s.glow(oval(x, 49, 4), "ffe23a", 4, 1) or s.flat(oval(x, 49, 3.8, 5), "ffe95a") for x in (44, 56)]
+@icon("munaciello", 3, "swirl")
+def _(s):
+    s.swoosh("M 88 16 C 104 54 70 100 30 90", 7, "ecd8ff"); s.swoosh("M 12 84 C -6 44 30 -2 70 10", 7, "ecd8ff"); T = lambda p: turn(p, -20, (27, 32)); s.put([T(box(14, 6, 19, 58, 1.5)), T(box(36, 30, 41, 58, 1.5)), T(box(14, 28, 41, 35, 1.5)), T(box(14, 6, 38, 13, 2))], "c47a34", fat=3); s.put(oval(72, 28, 19), "ffffff", fat=5); s.put(oval(72, 28, 12), "8ab8ff", ink=0, fat=3); s.put(oval(72, 28, 9), "ffffff", ink=0, fat=3); pan(s, 32, 76, 16, -30); s.put([turn(oval(80, 62, 7, 9), 24, (76, 74)), turn(box(77.6, 68, 82.4, 96, 2), 24, (76, 74))], STEEL, fat=3, shine=.9); s.glow(oval(50, 50, 7), "c89aff", 8, .8)
+@icon("assunta", 0, "rays", (50, 90))
+def _(s):
+    for d, x, f in ((-26, -24, 0), (26, 24, 2), (0, 0, 1)):
+        T = lambda p: turn(p, d, (50, 110)); s.put(T(box(30, 12, 70, 74, 4)), "fff6e2", fat=3)
+        if f == 0: s.put(T(oval(50, 43, 13)), GOLD, fat=5, ink=1.8); s.flat(T(star(50, 43, 8, 4, 8)), "c8781a")
+        if f == 1: h = T(np.array([[50, 43]]))[0]; heart(s, *h, .82)
+        if f == 2: [s.put(turn(T(box(47, 26, 53, 60, 2)), z, T(np.array([[50, 43]]))[0]), BLUE, fat=3, ink=1.6) for z in (28, -28)]
+@icon("assunta", 1, "speed")
+def _(s): T = lambda p: turn(p, 128, (38, 30)); s.put(T(path("M 24 22 L 52 22 L 58 62 L 18 62 L 24 22")), "e8f2ff", fat=8, shine=.8, low="b0c4e4"); s.put(T(path("M 24 24 L 26 12 C 30 4 46 4 50 12 L 52 24 L 24 24")), STEEL, fat=5); g = np.random.default_rng(3); [s.put(turn(box(-r, -r, r, r, .6), a, (0, 0), 1, (54 + u * 30 + v * 8, 44 + u * 34 + v * 10)), "ffffff", fat=2, ink=1.2, drop=False) for u, v, r, a in zip(np.linspace(0, .95, 17), g.uniform(-1, 1, 17), g.uniform(1.6, 3.2, 17), g.uniform(0, 90, 17))]; s.put(path("M 36 100 C 52 82 76 76 104 88 L 104 104 L 36 104 L 36 100"), "ffffff", fat=7)
+@icon("assunta", 2, "rings")
+def _(s):
+    sparks(s, 50, 50, 41, 54, 12, "ffd0ff", 4, 8); s.put(box(30, 74, 72, 104, 3), "7a1fa8", fat=5); s.put(box(27, 72, 75, 80, 3), GOLD, fat=3); s.put([box(28, 8, 40, 56, 6), box(62, 14, 73, 56, 5.5)], "f0b07c", fat=6); s.put(path("M 28 46 C 28 40 73 40 73 48 L 71 74 C 60 80 40 80 32 74 C 28 66 28 56 28 46"), "f0b07c", fat=9); [s.put(box(x, 38, x + 11.5, 62, 5.5), "ffc490", fat=5, ink=1.8, drop=False) for x in (39.5, 51)]; s.put(tape("M 28 62 C 34 70 46 70 60 58", 11), "ffc490", fat=5, ink=1.8, drop=False)
+@icon("assunta", 3, "rays")
+def _(s): sparks(s, 50, 50, 34, 56, 16, "ffd84a", 6, 4); horn(s, 52, 52, 1.28, 4)
+@icon("mimi", 0, "speed")
+def _(s): s.put(tape("M -4 60 C 14 40 24 78 40 54 C 48 42 52 46 58 44", 5), "f0dca0", fat=2.4, shine=.8); s.flat(star(64, 42, 38, 9, 8, 10), "ffd84a"); s.glow(oval(64, 42, 12), "fff2a0", 7, 1); s.flat(star(64, 42, 24, 7, 8, 32), "ffffff"); s.put(tape("M 70 40 C 80 34 78 20 98 14", 4, 4, 1.4), "f0dca0", fat=2, shine=.8); s.put(tape("M 70 46 C 84 50 82 66 98 72", 4, 4, 1.4), "f0dca0", fat=2, shine=.8)
+@icon("mimi", 1, "rays", (50, 90))
+def _(s):
+    [leaf(s, 50, 38, l, d, "4cc84a") for l, d in ((38, -160), (38, -20), (42, -125), (42, -55), (40, -90))]; [s.put(oval(x, y, 6.4), "ff5a8a", fat=5, ink=1.6) or s.flat(oval(x, y, 2.2), "ffe86a") for x, y in ((28, 14), (70, 12), (50, 5))]
+    T = lambda p: turn(p, 9, (50, 60)); s.put(T(path("M 28 48 L 72 48 L 65 90 L 35 90 L 28 48")), "e8703a", fat=9, low="a83e20"); s.put(T(box(23, 38, 77, 52, 3)), "ff8a4c", fat=5); [s.swoosh(f"M {x} 2 L {x} 32", 5, "ffffff", .95, 1.2) for x in (8, 94)]
+@icon("mimi", 2, "plain")
+def _(s):
+    s.put(box(18, 6, 82, 90, 3), "fff0d0", fat=4); s.put(box(26, 14, 74, 84, 1), "1c2a78", ink=0, fat=2, shine=0); s.put(oval(60, 32, 11), "fff2b0", ink=0, fat=5, cut=oval(65, 29, 10)); [s.flat(star(x, y, r, r * .3, 4), "ffffff") for x, y, r in ((38, 24, 4), (46, 50, 3), (34, 42, 2.4))]; [s.put(p, "2fb870", fat=4, low="127a58") for p in (path("M 0 8 L 24 14 L 24 84 L 0 94 L 0 8"), path("M 100 8 L 76 14 L 76 84 L 100 94 L 100 8"))]; [s.flat(tape(f"M {x} {y} L {x + 15} {y}", 2), "0c6a4c") for x in (4, 81) for y in range(24, 84, 9)]
+    s.put(box(12, 84, 88, 96, 3), "fff0d0", fat=4); s.put([tape("M 42 66 C 52 44 74 46 80 66", 9), path("M 66 66 L 96 62 L 84 90 L 66 66")], "ffdf2e", fat=4)
+@icon("mimi", 3, "rings", (30, 60))
+def _(s): [s.flat(tape(f"M -2 {40 + 12 * i} C 30 {52 + 9 * i} 60 {20 + 13 * i} 102 {24 + 15 * i}", 1.7), "e0f6ff", .8) for i in range(5)]; note(s, 46, 54, 1.5, "ff5a6e", 6); note(s, 84, 34, .62, "ffd84a", 14); note(s, 14, 30, .5, "ffd84a", -12)
+@icon("sasa", 0, "speed")
+def _(s): s.put(path("M 28 74 C 36 58 40 46 50 38 C 48 24 60 26 66 8 C 70 22 78 22 94 14 C 86 26 88 36 98 42 C 86 44 82 52 86 66 C 76 58 68 58 60 62 C 50 66 42 74 36 82 L 28 74"), "ffe84a", fat=8, shine=1, low="ffb81e"); s.flat(tape("M 40 64 C 50 50 60 46 72 40", .4, 5, .4), "ffffff", .9); lemon(s, 18, 84, 22, -44); s.put(oval(31, 71, 15, 7, 45), "fff8c0", fat=3, ink=1.8); [s.put(oval(x, y, r), "ffe84a", fat=r, shine=1, ink=1.6) for x, y, r in ((92, 80, 5), (40, 20, 4.5), (76, 84, 3.4))]
+@icon("sasa", 1, "rays", (50, 60))
+def _(s):
+    s.put(tape("M 40 60 L 28 0", 6), RED, fat=3); s.put(path("M 20 24 L 74 24 L 68 96 L 26 96 L 20 24"), "d8f6ff", fat=8, shine=.8); s.flat(path("M 24 40 L 71 40 L 66.6 92 L 27.8 92 L 24 40"), "ffe34a", .92); [s.put(turn(box(x - 8, y - 8, x + 8, y + 8, 2.4), d), "f2fcff", fat=4, shine=.9, ink=0) for x, y, d in ((37, 52, 14), (55, 58, -20), (42, 74, 30))]; s.flat(tape("M 28 34 L 31 86", 3), "ffffff", .75)
+    s.put(oval(74, 28, 20), "ffd21e", fat=4); s.put(oval(74, 28, 16), "fffbd8", ink=0, fat=2); [s.flat(turn(path("M 74 26 L 69 16 C 72 13 76 13 79 16 L 74 26"), 60 * i, (74, 28)), "ffe34a") for i in range(6)]
+@icon("sasa", 2, "swirl")
+def _(s):
+    s.put(tape("M 72 12 C 40 4 26 26 52 34 C 90 42 86 62 48 60 C 14 58 14 84 44 88 C 62 92 78 86 86 80", 6, 19, 5), "ffdc2e", fat=7, shine=.6, low="f0a81e"); s.flat(tape("M 58 13 C 42 12 36 24 54 29", 1, 4, .8), "fffbe0", .85); s.flat(tape("M 62 41 C 80 48 70 55 48 54", 1, 4, .8), "fffbe0", .85); s.flat(tape("M 28 72 C 28 80 42 83 54 84", 1, 4, .8), "fffbe0", .85)
+    [s.put(star(x, y, r, r * .42, 5, d), "ffffff", fat=3, ink=1.6) for x, y, r, d in ((14, 20, 10, -80), (88, 26, 8, -60), (92, 60, 6, -100))]
+@icon("sasa", 3, "rays")
+def _(s): sparks(s, 50, 50, 38, 56, 14, "ffffff", 6); lemon(s, 50, 46, 31, -14); leaf(s, 78, 26, 20, -40); [s.put(path(d), RED, fat=3) for d in ("M 34 72 L 26 100 L 36 94 L 44 100 L 46 74 L 34 72", "M 50 74 L 54 100 L 62 94 L 70 100 L 60 72 L 50 74")]; s.put(star(48, 66, 17, 14.4, 14), "e8f0ff", fat=5, ink=2); s.put(path("M 44 60 L 50 56 L 53 56 L 53 76 L 47 76 L 47 63 L 44 64 L 44 60"), RED, ink=0, fat=2)
+@icon("all", 0, "speed")
+def _(s): s.put(box(30, 4, 84, 97, 3), "fff0d0", fat=4); s.glow(box(36, 10, 78, 96, 1), "ffe28a", 6, .8); s.flat(box(36, 10, 78, 96, 1), "ffeaa0"); s.put(path("M 36 10 L 58 20 L 58 104 L 36 96 L 36 10"), "2a9a6a", fat=4, low="136048"); [s.put(p, "36b87e", ink=1.4, fat=3, drop=False) for p in (path("M 40 20 L 54 26 L 54 52 L 40 48 L 40 20"), path("M 40 56 L 54 60 L 54 90 L 40 86 L 40 56"))]; s.put(oval(54.6, 56, 2.8), GOLD, fat=2, ink=1.2); [s.swoosh(f"M -2 {30 + 20 * i} L 26 {30 + 20 * i}", 6, "ffffff", .95, 1.2) for i in range(3)]
+@icon("all", 1, "rays", (50, 30))
+def _(s): cup(s, 46, 70, 1.32, saucer=True); s.glow(oval(50, 28, 12), "ffe23a", 8, .8); s.put(path("M 60 -2 L 32 32 L 47 34 L 38 58 L 70 24 L 54 22 L 66 -2 L 60 -2"), "ffdf2e", fat=5, shine=.7)
+@icon("all", 2, "speed")
+def _(s): s.swoosh("M 2 70 C 4 30 30 4 70 4", 11); T = lambda p: turn(p, -40, (50, 54)); s.put(T(path("M 0 50 C 2 38 34 40 50 40 C 80 34 104 42 104 56 C 104 70 80 74 50 68 C 34 68 0 66 0 50")), "e8b478", fat=7, low="b87a40"); s.put(T(path("M 46 40 C 60 24 104 30 104 56 C 100 74 60 78 46 68 C 54 58 54 50 46 40")), RED, fat=12, shine=.7, low="a81828"); [s.put(T(oval(80 + 9 * np.cos(a), 44 + 8 * np.sin(a), 6)), "ffffff", ink=0, fat=5) for a in np.linspace(0, 6.28, 6)]; [s.flat(tape(d, .4, 4, .3), "ffe86a") for d in ("M 18 88 L 4 98", "M 32 94 L 26 104", "M 10 76 L -4 80")]
+# ---- toppings: the thing itself, large
+@icon("top", 0, "rays")
+def _(s): s.put(tape("M 72 20 C 76 10 84 10 88 4", 6, 5, 4), GREEN, fat=3); s.put(path("M 58 18 C 72 10 88 22 84 38 C 78 66 46 86 10 90 C 34 74 40 60 44 40 C 46 28 50 22 58 18"), RED, fat=12, shine=.9, low="b81428"); s.put(path("M 54 22 C 62 8 86 14 88 28 C 78 22 66 22 54 22"), "4cc84a", fat=5); s.flat(tape("M 58 32 C 56 50 46 64 34 74", .6, 5, .4), "ffc0a8", .85); fire(s, 84, 70, .55)
+@icon("top", 1, "rings")
+def _(s): s.put(path("M 12 46 C 10 18 90 14 90 46 C 90 58 84 60 82 70 C 80 84 74 84 73 70 C 72 62 64 62 63 72 C 62 96 52 96 51 74 C 50 62 41 62 40 70 C 39 82 32 82 30 68 C 28 58 12 58 12 46"), "fffaf0", fat=14, low="f2dcb0", shine=.7); s.flat(oval(36, 32, 13, 5, -18), "ffffff", .95); leaf(s, 56, 40, 24, 12)
+@icon("top", 2, "swirl")
+def _(s):
+    for y, d, c in ((34, -16, "6aa4d8"), (64, -16, "4a84c0")): T = lambda p: turn(p, d, (50, y)); s.put([T(path("M 6 0 C 24 -17 58 -15 80 0 C 58 15 24 17 6 0") + [0, y]), T(path("M 74 0 L 97 -13 L 91 0 L 97 13 L 74 0") + [0, y])], c, fat=8, low="cfe4f4", shine=.9); s.flat(T(oval(18, y - 2, 3.4)), "ffffff"); s.flat(T(oval(17.6, y - 2, 1.8)), "0a0d1c"); s.flat(T(tape(f"M 28 {y - 7} C 31 {y} 30 {y + 4} 28 {y + 8}", 1.6)), "20406a", .8); s.flat(T(tape(f"M 34 {y - 5} C 50 {y - 8} 62 {y - 6} 74 {y - 1}", .4, 2.6, .3)), "ffffff", .8)
+@icon("top", 3, "rings")
+def _(s): s.put(path("M 46 6 L 56 6 C 54 18 58 26 66 34 C 92 44 96 88 50 92 C 4 88 8 44 34 34 C 44 26 48 18 46 6"), "fbf3ff", fat=15, low="d6bfe6", shine=.6); [s.flat(tape(d, .6, 2.6, .6), "b48ccc", .85) for d in ("M 48 26 C 34 40 26 64 36 88", "M 52 26 C 66 40 74 64 64 88", "M 50 24 L 50 90")]; [s.swoosh(d, 4, "e8ffb0", .8, 0) for d in ("M 12 32 C 4 24 16 18 8 8", "M 90 34 C 82 26 96 20 88 10")]
+@icon("top", 4, "speed")
+def _(s): T = lambda p: turn(p, 24, (50, 50)); s.put(T(box(41, 2, 57, 14, 2)), "c47a34", fat=4); s.put(T(path("M 42 12 L 56 12 L 56 28 C 72 36 74 44 74 54 L 74 90 C 74 96 24 96 24 90 L 24 54 C 24 44 26 36 42 28 L 42 12")), "b8c832", fat=13, shine=.9, low="7a8a18"); s.put(T(box(27, 54, 71, 80, 2)), CREAM, fat=3, ink=1.4, drop=False); s.put(T(oval(47, 66, 6.4, 8)), "6a8a1e", ink=0, fat=5); leaf(s, *T(np.array([[52, 60]]))[0], 14, -10); s.flat(T(tape("M 32 46 L 31 88", 3.4)), "f4ffb0", .75)
+@icon("top", 5, "rays", (50, 70))
+def _(s): s.put(path("M 4 74 C 2 20 98 20 96 74 C 86 90 74 70 64 80 C 56 88 44 88 36 80 C 26 70 14 90 4 74"), "f0a850", fat=17, low="b8602a", shine=.6); [s.put(oval(x, y, a, b, d), "8a4418", ink=0, fat=3, shine=.1) for x, y, a, b, d in ((28, 48, 7, 4, -30), (52, 38, 8, 4, 0), (74, 50, 6, 4, 30), (46, 60, 5, 3, 10))]; s.swoosh("M 14 38 C 26 18 48 12 66 16", 4, "fff4d0", .8, 0)
+@icon("top", 6, "rings")
+def _(s): leaf(s, 50, 62, 52, -150, "38b048"); leaf(s, 50, 62, 52, -30, "38b048"); leaf(s, 50, 66, 62, -90, "56d05a"); s.put(tape("M 50 60 L 50 98", 6, 5, 4), "2a8a3a", fat=2.6); leaf(s, 50, 76, 26, 24, "56d05a"); leaf(s, 50, 76, 26, 156, "56d05a")
+@icon("top", 7, "swirl")
+def _(s): s.put(path("M 12 50 C 8 28 30 12 50 18 C 72 8 94 30 88 52 C 94 76 66 92 48 84 C 26 92 6 74 12 50"), "5e4032", fat=16, low="2e1c1a", shine=.5); g = np.random.default_rng(5); [s.put(oval(x, y, 3.6, 3), "7c5a46", ink=0, fat=3) for x, y in zip(g.uniform(22, 78, 20), g.uniform(26, 76, 20))]; m = s.put(oval(62, 62, 24, 20, -20), "f2dfc0", fat=3); [s.flat(tape(d, 1.8, 2.4, .5), "8a6448", .9, m) for d in ("M 42 60 C 52 52 60 66 72 54 C 78 48 82 56 88 52", "M 46 72 C 56 66 64 78 78 68", "M 54 48 C 58 54 66 48 70 44")]
+@icon("top", 8, "rays")
+def _(s):
+    for x, y, k, d in ((36, 40, .84, -14), (58, 58, 1.0, 8)): T = lambda p: turn(p * k, d, (0, 0), 1, (x, y)); s.put(T(path("M -34 -22 C -14 -34 14 -34 34 -22 L 2 42 L -2 42 L -34 -22")), "ffc84a", fat=5, low="f0a030"); s.put(T(path("M -38 -20 C -16 -36 16 -36 38 -20 C 38 -10 30 -10 28 -14 C 12 -22 -12 -22 -28 -14 C -30 -10 -38 -10 -38 -20")), CRUST, fat=6); [s.put(T(oval(a, b, 7)), RED, fat=4, ink=1.4, drop=False) for a, b in ((-12, -6), (12, -4), (0, 14))]
+    s.put(oval(84, 18, 15), RED, fat=6); s.put(path("M 76 13 C 78 5 92 6 91 15 C 91 20 85 22 83 25 L 92 25 L 92 30 L 75 30 L 75 25 C 78 20 85 18 85 14 C 85 11 81 12 81 15 L 76 13"), "ffffff", ink=0, fat=2)
+HEROES = "gennaro concetta nunzia ciuccio fiammetta pasquale carmela gaetano rosaria pulcinella totonno munaciello assunta mimi sasa".split()          # in the order of Heroes.DB
+def one(k):
+    if k[0] == "item": from icon_items import I; f, bg, how, at = I[k[1]]; n = len(k[1])
+    else: f, how, at = D[k]; bg = C[k[0]]; n = k[1]
+    s = Icon(*bg, how, at, seed=sum(map(ord, k[0])) + n); f(s); return k, s.done()
+def main(out):
+    items = re.findall(r'^\t"(\w+)": \{"name"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../data/items.gd")).read(), re.M); todo = list(D) + [("item", i) for i in items]
+    with ProcessPoolExecutor(6) as ex: P = dict(ex.map(one, todo, chunksize=2))
+    def sheet(name, keys):
+        im = np.zeros(((len(keys) + 7) // 8 * N, 8 * N, 3), np.uint8)
+        for i, k in enumerate(keys): im[i // 8 * N:i // 8 * N + N, i % 8 * N:i % 8 * N + N] = P[k]
+        cv2.imwrite(f"{out}/{name}.png", im)
+    sheet("abilities", [(k, n) for k in HEROES for n in range(4)] + [("all", n) for n in range(3)]); sheet("toppings", [("top", n) for n in range(9)]); sheet("items", [("item", i) for i in items])
+if __name__ == "__main__": sys.modules["make_icons"] = sys.modules["__main__"]; main(sys.argv[1])

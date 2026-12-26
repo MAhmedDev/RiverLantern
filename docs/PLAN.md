@@ -30,7 +30,7 @@ The user's list, worked through on its own in a loop. They let me decide looks, 
 - [x] 2. HUD: more modern, better (first round; icons follow with 4)
 - [x] 3. Every hero unique in face, hands and pose, no needless open arms. **Ciuccio and Munaciello stay exactly as they are** (look, poses, movements)
 - [ ] 3b. Fifteen more heroes, **designs only** (drawing and abilities, `docs/cast/`), no models: the user decides later how they are built. Hero selection modern, easy to move through, ready for 30
-- [ ] 4. Skills, items, progression reworked; ability icons modern and better
+- [x] 4. Skills, items, progression reworked; ability icons modern and better
 - [x] 5. Movement that feels like steering a character: quick to answer, crisp, with weight
 - [ ] 6. Iquitos (Peru), a map with its own lanes, river and shortcuts
 - [ ] 7. Kinshasa (DRC, on the Congo River), the same
@@ -48,6 +48,9 @@ Choices made on the way:
 - Free hands say something (`HANDS` in `sculpt_lib.py`, `RigStyle.IDLE` for where they are): Gennaro's fist on his hip, Concetta's wagging finger, Totonno's thumb up, Pulcinella's pinched fingers, Assunta's horns pointing at the ground against bad luck, Sasà calling out to customers, Pasquale's hand behind his back, Carmela both hands on her hips. Nobody stands with open arms any more.
 - **Movement** (`review/three/strikes.jpg`: strikes before, strikes after, ultimates after). A hero faces a new direction in 69 ms instead of 106, turned right round in 95 instead of 149 (`tools/look_feel.gd`). Blows keep drawing back until a twelfth of a second before they land, then snap, run past a little and are over a third of a second later; before, everyone stood frozen in the follow-through for half a second. The body gathers and stretches with each blow and leans harder into a run. The rules did not change: when a hit lands is the same as before.
 - Totonno, Assunta, Sasà, Gaetano and Mimi have strikes of their own instead of borrowed ones, and 13 heroes have 43 casting movements of their own (`RigStyle.MOVES`) instead of ten shared ones.
+- **Toppings** (`data/toppings.gd`): at levels 4, 8 and 12 a hero chooses one of three toppings for one ability, for the rest of the match (Chilli burns, Mozzarella slows, Anchovies heal, Garlic weakens, Olive Oil makes quick, Thick Crust shields, Fresh Basil is ready sooner, Truffle reaches further, Second Helping goes off once more). The offer differs every match, from its own dice, so a seed's match stays as it was up to there. Three cards above the abilities, keys 1 to 3 or a click; while no choice is open 1 to 4 are hands again. The scoreboard shows everybody's. Computer players choose by style, each with a slightly different taste.
+- **Items with an idea of their own**: those that were only numbers have a rule now (Frozen Swordfish freezes, the Street Drain Cover is heavy, the Sheet off the Line swallows one ability, and so on), and there are four new ones: Garlic Braid and Burnt Moka weaken healing (nothing did before), The Second Slice survives one death every three minutes, the Procession Drum quickens a team. New items go to the end of `Items.DB`: the order is the order of the pictures.
+- **Pictures** (`tools/make_icons.sh`, 15 s, no Blender): 63 abilities, 48 items and 9 toppings drawn anew, bold shapes with an ink edge on a glowing ground in the hero's colours; for items the ground says what they are for (red attack, violet magic, blue protection, green health, teal walking). Before and after: `review/three/icons.jpg`. The Blender tools for the old ones are gone; hands and number signs moved to `tools/make_signs.py`.
 - `tools/look_menu.gd keep=<folder>` shows the title in 4 s, `tools/look_wall.gd` the loading screen. Before and after pictures of this branch: `review/three/`.
 
 ## Decisions
@@ -176,7 +179,7 @@ Choices made on the way:
   81 in the west and 76 in the east, a quarter by a rival. No trees are planted in front of these houses. If the city's plan changes, `BASKET_HOUSES` must be found anew (`City.fronts`).
 - Speed after today's additions, against this morning's version (d9e2b10): 0.9 ms a step of the rules in both, 3.1 to 3.3 ms of script a frame in both, no frame above 9 ms. `tools/cpu_profile.gd` also runs with --headless.
 - Balance over 288 matches (seeds 801-972, 1001-1172; the later half with paid coffee and partly solid bars): every hero 44 to 56%, sides 145 to 143. Nothing changed. Baskets are not in these figures.
-- Hands: keys 1 to 4 (`MatchView.gesture`, `Lines.HANDS`, `art/hands.png` from `tools/make_icons.py`). Those standing near may answer, and bots use them after a kill, a scooter, a coffee. Only for show. The horns
+- Hands: keys 1 to 4 (`MatchView.gesture`, `Lines.HANDS`, `art/hands.png` from `tools/make_signs.py`). Those standing near may answer, and bots use them after a kill, a scooter, a coffee. Only for show. The horns
   point down on purpose: that is against bad luck, up would be an insult.
 - Faces: `face(grin=0..1)` in `tools/sculpt_lib.py` gives a laughing mouth with teeth and raised cheeks; nine heroes use it, the lawyer, Concetta, Gaetano and Fiammetta keep theirs shut on purpose. `Sculpt.touch` finds a point on
   the finished skin and `Sculpt.mask` lays a stiff film over it: Nunzia's freckles, Carmela's match-day stripes, Rosaria's beauty mark, and Pulcinella's half mask, which now fits the face and leaves both eyes and the mouth free.

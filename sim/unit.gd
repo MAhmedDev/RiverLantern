@@ -125,6 +125,10 @@ var items: Array[String] = []
 var bag: Array[String] = []        # ingredients on the way to the oven, see World.FOOD
 var ranks: Array[int] = [0, 0, 0, 0]
 var points := 1
+var toppings: Array = [[], [], [], []]      # what is on each ability, see Toppings
+var picks := 0                 # toppings still to be chosen
+var offered: Array = []        # [topping, slot] three times
+var topped: Array = [{}, {}, {}, {}]        # abilities whose numbers a topping changed
 var cd: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var cd_max: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 var kills := 0
@@ -151,6 +155,12 @@ var hit_count := 0
 var passive_ready := 0.0
 var spellblade := false
 var jinx_until := -9.0        # deals less damage until then
+var breath_until := -9.0      # heals less until then
+var frost_ready := 0.0        # when what they carry works again, by item
+var sheet_ready := 0.0
+var leftovers_ready := 0.0
+var again_ready := 0.0
+var strings := 0
 var tempo := 0                # quick attacks in a row
 var tempo_until := -9.0
 var combo_until: Dictionary = {}
@@ -195,7 +205,7 @@ func windup() -> float:
 	return minf(0.28, 0.20 / maxf(0.1, aspd_now)) if kind == Kind.HERO else minf(0.32, 0.24 / maxf(0.1, aspd_now))
 
 func ability(slot: int) -> Dictionary:
-	return Heroes.ability(key, slot)
+	return topped[slot] if slot < 4 and not topped[slot].is_empty() else Heroes.ability(key, slot)
 
 func rank(slot: int) -> int:
 	return 1 if slot >= 4 else ranks[slot]

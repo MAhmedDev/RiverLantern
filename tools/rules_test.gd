@@ -28,9 +28,102 @@ func _init() -> void:
 	_hunt()
 	_cook()
 	_bargain()
+	_toppings()
+	_last_resort()
 	for n in 3:                                      # the first, second and third hero of every place
 		_dash(n)
 	quit(bad)
+
+## Levels 4, 8 and 12 bring a topping: three different ones to choose from, and each does what its card says.
+func _toppings() -> void:
+	var w := world("gennaro")
+	var g: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.key == "gennaro")[0]
+	var foe: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team != g.team)[0]
+	var got := {}
+	while g.level < World.MAX_LEVEL:
+		w.gain_xp(g, 50.0)
+		if g.picks > got.size() + 0 and not got.has(g.level):
+			got[g.level] = g.offered.size()
+	ok("a topping at levels 4, 8 and 12", got.keys() == Toppings.AT and g.picks == 3, str(got))
+	var twice := 0
+	for n in 60:
+		var o := Toppings.offers(g, w.luck)
+		if o.size() != 3 or o[0][0] == o[1][0] or o[1][0] == o[2][0] or o[0][0] == o[2][0] or (o[0][1] == o[1][1] and o[1][1] == o[2][1]):
+			twice += 1
+	ok("three different toppings, not all for one key", twice == 0)
+	g.ranks = [5, 5, 5, 3]
+	var before := g.ability(0)
+	g.offered = [["basil", 0], ["truffle", 0], ["mozzarella", 0]]
+	ok("choosing one puts it on", w.top(g, 0) and g.toppings[0] == ["basil"] and g.picks == 2)
+	ok("basil: sooner again, and only that ability", is_equal_approx(Heroes.val(g.ability(0).cd, 5), Heroes.val(before.cd, 5) * 0.82) and g.ability(1) == Heroes.ability("gennaro", 1))
+	ok("no card, no topping", not w.top(g, 9) and g.picks == 2)
+	g.pos = Vector2(80, 50)
+	foe.pos = g.pos + Vector2(1.5, 0)
+	g.toppings[0] = ["mozzarella", "garlic", "chilli", "anchovy"]
+	g.hp = 300.0
+	w._top_hit(g, 0, foe, 100.0)
+	w._update_hero(foe)
+	ok("anchovies heal, mozzarella slows, garlic weakens", is_equal_approx(g.hp, 320.0) and foe.ms_now < foe.ms and foe.jinx_until > w.t, "%.0f" % g.hp)
+	var one := _helping(false)
+	var two := _helping(true)
+	ok("a second helping: once more, with 40% of it", absf(two / one - 1.4) < 0.03, "%.2f times the damage" % (two / one))
+	w.dispose()
+
+## How much a blast does to somebody who stands still, without and with a second helping.
+func _helping(again: bool) -> float:
+	for k: String in Heroes.DB:
+		for slot in 3:
+			var a := Heroes.ability(k, slot)
+			if k == "fiammetta" or a.kind != "blast" or not a.has("dmg") or a.has("stun"):      # her passive adds to every second hit
+				continue
+			var w := world(k)
+			var u: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.key == k)[0]
+			var v: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team != u.team)[0]
+			for h in w.heroes:
+				h.pos = GameMap.FOUNTAIN[h.team]
+			u.pos = Vector2(78, 50)
+			v.pos = Vector2(82, 50)
+			v.max_hp = 9000.0
+			v.hp = 9000.0
+			v.hreg = 0.0
+			u.mana = 999.0
+			u.ranks[slot] = 1
+			u.toppings[slot] = ["seconds"] if again else []
+			for i in 15:
+				w.step()
+			v.hp = 9000.0
+			w.cast(u, slot, v.pos)
+			for i in 90:
+				v.stun_until = w.t + 1.0
+				u.stun_until = w.t + 1.0 if i > 40 else u.stun_until
+				w.step()
+			var hurt := 9000.0 - v.hp
+			w.dispose()
+			return maxf(hurt, 0.01)
+	return 0.01
+
+## The items that come to the rescue do it once, and garlic makes healing weaker.
+func _last_resort() -> void:
+	var w := world()
+	var u: Unit = w.heroes[0]
+	var foe: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team != u.team)[0]
+	u.items.assign(["second_slice"])
+	w.recalc(u)
+	w.damage(foe, u, 99999.0, "true", {})
+	var once := u.alive and u.hp > 0.0
+	w.damage(foe, u, 99999.0, "true", {})
+	ok("the second slice saves you once", once and not u.alive)
+	foe.items.assign(["garlic"])
+	w.recalc(foe)
+	var v: Unit = w.heroes.filter(func(h: Unit) -> bool: return h.team == u.team and h.alive)[0]
+	v.hp = 200.0
+	w.heal(v, v, 100.0, true)
+	var whole := v.hp - 200.0
+	w.damage(foe, v, 10.0, "magic", {})
+	v.hp = 200.0
+	w.heal(v, v, 100.0, true)
+	ok("garlic breath makes healing a third weaker", absf((v.hp - 200.0) / whole - 0.65) < 0.02, "%.0f instead of %.0f" % [v.hp - 200.0, whole])
+	w.dispose()
 
 ## The slipper is for those who work the alleys, hits animals and never heroes, and an animal comes back stronger and pays guests less.
 func _hunt() -> void:

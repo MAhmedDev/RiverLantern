@@ -453,6 +453,9 @@ func hear(e: Dictionary) -> void:
 		"level":
 			if e.u == me:
 				play("level")
+		"topping":
+			if e.u == me:
+				play("cafe", 0.8, 1.25)
 		"recall":
 			if view.shown(e.u):
 				_start("recall", e.u.pos, 1.0 if e.u == me else 0.4, 1.0, 3 if e.u == me else 1, e.u)

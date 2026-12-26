@@ -4,6 +4,7 @@ class_name Hints extends RefCounted
 const TEXT := {
 	"start": ["Two pizzerias, one city", "Put out their ovens from the outside in, then the Great Oven. Kitchen hands walk each street: go with them and let them take the heat."],
 	"points": ["Learn something", "You have an ability point. Ctrl and Q, W, E or R spends it."],
+	"topping": ["Something on top?", "At levels 4, 8 and 12 you choose a topping for one of your abilities: click a card above your abilities, or press 1, 2 or 3. It stays on for the whole match."],
 	"tower": ["Hot ovens", "An oven burns kitchen hands first. Walk up without them, or hit an enemy hero beside it, and it burns you."],
 	"gold": ["Money in your apron", "You can afford something good. B takes you home when nobody is near; P opens the shop."],
 	"cafe": ["Coffee bar", "Stand by it for two seconds and it opens for your side. It shows you the streets around it and brews coffee."],
@@ -57,6 +58,7 @@ func tick(dt: float) -> void:
 	var u := game.me
 	if w.t > 4.0: tell("start")
 	if w.t > 100.0 and w.t - u.last_combat > 5.0: tell("hands")
+	if u.picks > 0: tell("topping")
 	if w.t > 30.0 and u.points > 0: tell("points")
 	if w.map.reed_at(u.pos) > 0: tell("washing")
 	for s in w.structures:

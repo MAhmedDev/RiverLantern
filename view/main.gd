@@ -424,6 +424,9 @@ func _test_run() -> void:
 		match_view.hud.shop_pick = String(opts.get("pick", ""))
 	if opts.has("board"):
 		match_view.hud.show_board = true
+	if opts.has("cards") and match_view.me:      # a topping still to be chosen
+		match_view.me.picks = 1
+		match_view.me.offered = Toppings.offers(match_view.me, w.luck)
 	if opts.has("pause"):
 		match_view.hud.escape.call_deferred()
 	if opts.has("shot"):

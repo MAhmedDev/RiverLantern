@@ -66,6 +66,9 @@ func _initialize() -> void:
 		v.world.recalc(u)
 		for team in 2:                                    # everything a team can have at once
 			v.world.siren_stacks[team] = 4
+			u.toppings.assign([["mozzarella", "truffle"], ["chilli"], [], []])
+			u.picks = 1
+			u.offered = [["seconds", 0], ["mozzarella", 1], ["garlic", 3]]
 			v.world.coat.merge({"spot": 0, "item": "long_peel", "until": v.world.t + 60.0}, true)
 			u.pos = v.world.coat_pos()
 			u.brick = true

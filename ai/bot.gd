@@ -1507,6 +1507,8 @@ func _do_cafe() -> void:
 # ---------------------------------------------------------------- growth
 
 func _level_up() -> void:
+	while me.picks > 0 and world.top(me, Toppings.best(me)):
+		pass
 	while me.points > 0:
 		var pick := -1
 		if me.can_rank(3):
@@ -1548,6 +1550,16 @@ func _build() -> Array:
 		var b := build.find("boots_guard")
 		if b >= 0:
 			build[b] = "boots_ward"
+	# Someone over there heals a lot: something against it, third in line
+	if world.heroes.any(func(h: Unit) -> bool: return h.team != me.team and (Heroes.DB[h.key].style == "healer" or h.lifesteal > 0.2)):
+		if style in ["marksman", "assassin", "fighter"] and me.role != "carry" or me.key == "gaetano":
+			build.insert(5, "garlic")
+		elif style == "mage":
+			build.insert(5, "burnt_moka")
+	if style in ["assassin", "fighter"]:
+		build.insert(6, "second_slice")
+	if me.key == "pulcinella" or me.key == "rosaria":
+		build.insert(5, "drum")
 	if tanky / 5.0 > 75.0 and style in ["marksman", "assassin"]:
 		build.erase("pizza_wheel")
 		build.insert(4, "pizza_wheel")

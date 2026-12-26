@@ -12,3 +12,4 @@ var burst := true
 var follow := false
 var next_tick := 0.0
 var dead := false
+var share := 1.0      # below 1: a second helping, weaker and without its other effects

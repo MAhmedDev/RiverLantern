@@ -8,6 +8,7 @@ const AQUA := Color(0.35, 0.86, 0.84)         # and its water
 static var HEAD: FontFile = load("res://art/rivals.ttf")      # our own letters, tools/make_font.sh
 const ABILITIES := preload("res://art/abilities.png")
 const ITEMS := preload("res://art/items.png")
+const TOPPINGS := preload("res://art/toppings.png")
 ## Drawn by tools/make_skins.sh. name -> [picture, empty rim around it, width of its border], in pixels of the screen; the pictures are twice as fine.
 const SKINS := {
 	"panel": [preload("res://art/ui/panel.png"), 10, 30], "tip": [preload("res://art/ui/tip.png"), 10, 14], "off": [preload("res://art/ui/button_off.png"), 4, 13], "hot": [preload("res://art/ui/button_hot.png"), 4, 13],
@@ -281,7 +282,7 @@ func draw_tip() -> void:
 		txt(p + Vector2(w - 12, 22), tip.right, 13, DIM, 2)
 	wrap_text(p + Vector2(12, 42), tip.body, w - 24)
 
-## Pictures from the two sheets rendered by tools/build_icons.sh, eight to a row.
+## Pictures from the sheets drawn by tools/make_icons.sh, eight to a row.
 func _picture(r: Rect2, sheet: Texture2D, n: int, lit: bool) -> void:
 	@warning_ignore("integer_division")
 	draw_texture_rect_region(sheet, r, Rect2(n % 8 * 192 + 3, n / 8 * 192 + 3, 186, 186), Color.WHITE if lit else Color(0.60, 0.60, 0.66))
@@ -343,8 +344,11 @@ func pizza(p: Vector2, r: float) -> void:
 func item_icon(r: Rect2, id: String, lit := true) -> void:
 	_picture(r, ITEMS, Items.DB.keys().find(id), lit)
 
+func topping_icon(r: Rect2, id: String) -> void:
+	_picture(r, TOPPINGS, Toppings.DB.keys().find(id), true)
+
 static func ability_text(hero: String, slot: int, u: Unit = null) -> String:
-	var a := Heroes.ability(hero, slot)
+	var a := u.ability(slot) if u else Heroes.ability(hero, slot)
 	var s: String = a.desc
 	if a.kind == "smite":
 		s += "\n%d damage, 40 more with every level." % int(Heroes.slipper(u.level if u else 1))
@@ -373,4 +377,8 @@ static func ability_text(hero: String, slot: int, u: Unit = null) -> String:
 	if a.has("aspd"): bits.append("Attack speed: +%d%%" % roundi(Heroes.val(a.aspd, rk) * 100))
 	if not bits.is_empty():
 		s += "\n" + "\n".join(bits)
+	if u and slot < 4 and not u.toppings[slot].is_empty():
+		s += "\n"
+		for id: String in u.toppings[slot]:
+			s += "\n%s: %s" % [Toppings.DB[id].name, Toppings.DB[id].desc]
 	return s

@@ -729,7 +729,14 @@ func _consume_events() -> void:
 			"gold":
 				if e.u == me:
 					hud.number({"gold": true, "pos": e.pos, "amount": e.amount})
+			"topping":
+				if shown(e.u):
+					fx.ring(e.u.pos, 1.3, Toppings.DB[e.id].color, 0.6)
+				if e.u == me:
+					hud.note("%s on %s" % [Toppings.DB[e.id].name, me.ability(e.slot).name], (Toppings.DB[e.id].color as Color).lightened(0.35), 1.6)
 			"level":
+				if e.u == me and me.picks > 0:
+					hud._choosing = hud.clock
 				if shown(e.u):
 					fx.pillar(e.u.pos, Color(1.0, 0.85, 0.4), 4.0, 0.7)
 			"recalled", "respawn":
@@ -1022,12 +1029,17 @@ func _key(e: InputEventKey) -> void:
 		KEY_P: hud.toggle_shop()
 		KEY_T: deal()
 		KEY_1, KEY_2, KEY_3, KEY_4:
-			if me.alive and world.t >= _waved:
+			if me.picks > 0 and not hud.shop_open and e.keycode < KEY_4:         # three cards lie on the table: the first three keys choose
+				pick_topping(e.keycode - KEY_1)
+			elif me.alive and world.t >= _waved:
 				_waved = world.t + 1.5
 				gesture(me, e.keycode - KEY_1)
 		KEY_G:
 			var p := hud.minimap_point(get_viewport().get_mouse_position())
 			rally(p if p != Vector2.INF else ground_at(get_viewport().get_mouse_position()))
+
+func pick_topping(i: int) -> void:
+	world.top(me, i)
 
 ## Buys from the man with the coat, or throws what he sold.
 func deal() -> void:

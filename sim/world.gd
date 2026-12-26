@@ -146,8 +146,11 @@ var brains: Array = []
 var events: Array[Dictionary] = []
 var record_events := true
 
+var luck := RandomNumberGenerator.new()      # for toppings alone, so that choosing one changes nothing else
+
 func _init(seed_value: int = 1, shared_map: GameMap = null) -> void:
 	rng.seed = seed_value
+	luck.seed = hash([seed_value, "toppings"])
 	map = shared_map if shared_map else GameMap.new()
 	_build_structures()
 	for i in 6:
@@ -496,6 +499,38 @@ func rank_up(u: Unit, slot: int) -> bool:
 	u.points -= 1
 	return true
 
+## Puts one of the three toppings on offer on its ability.
+func top(u: Unit, i: int) -> bool:
+	if u.picks <= 0 or i < 0 or i >= u.offered.size():
+		return false
+	var id: String = u.offered[i][0]
+	var slot: int = u.offered[i][1]
+	u.toppings[slot].append(id)
+	u.topped[slot] = Toppings.change(Heroes.ability(u.key, slot), u.toppings[slot])
+	u.picks -= 1
+	u.offered = Toppings.offers(u, luck) if u.picks > 0 else []
+	emit({"t": "topping", "u": u, "id": id, "slot": slot})
+	return true
+
+## What toppings do when the ability is used, whether it hits or not.
+func _top_cast(u: Unit, slot: int) -> void:
+	for id: String in u.toppings[slot]:
+		match id:
+			"oil": add_effect(u, Unit.Fx.HASTE, 1.5, 0.25, u)
+			"crust": add_effect(u, Unit.Fx.SHIELD, 2.5, 20.0 + 6.0 * u.level + 0.05 * u.max_hp, u)
+
+## And what they do to whoever it hits.
+func _top_hit(u: Unit, slot: int, v: Unit, dealt: float) -> void:
+	for id: String in u.toppings[slot]:
+		if id == "anchovy":
+			heal(u, u, dealt * (0.20 if v.kind == Unit.Kind.HERO else 0.08), true)
+		if v.kind != Unit.Kind.HERO or not v.alive:
+			continue
+		match id:
+			"chilli": add_effect(v, Unit.Fx.DOT, 3.0, (12.0 + 5.0 * u.level + 0.12 * (u.ad + u.ap)) / 3.0, u)
+			"mozzarella": add_effect(v, Unit.Fx.SLOW, 1.2, 0.25, u)
+			"garlic": v.jinx_until = maxf(v.jinx_until, t + 3.0)
+
 func can_shop(u: Unit) -> bool:
 	return not u.alive or in_fountain(u)
 
@@ -602,6 +637,16 @@ func cast(u: Unit, slot: int, aim: Vector2, tgt: Unit = null) -> bool:
 		u.spellblade = true
 		u.atk_ready = minf(u.atk_ready, t)
 	emit({"t": "cast", "u": u, "slot": slot, "aim": aim, "target": tgt})
+	if slot < 4:
+		_top_cast(u, slot)
+	if slot == 3:
+		if u.has_unique("toast"):
+			u.mana = minf(u.max_mana, u.mana + u.max_mana * 0.20)
+			heal(u, u, u.max_hp * 0.08, false)
+		if u.has_unique("march"):
+			for h in allies_of(u.team, u.pos, 9.0):
+				add_effect(h, Unit.Fx.HASTE, 4.0, 0.15, u)
+				add_effect(h, Unit.Fx.ASPD, 4.0, 0.20, u)
 	for b: Object in brains:
 		if b.team != u.team and sees(b.team, u):
 			b.note_cast(u, slot)
@@ -733,6 +778,13 @@ func _status(u: Unit) -> void:
 	u.ms_now = u.ms * (1.0 + haste) * (1.0 - slow)
 	if u.kind == Unit.Kind.HERO and map.wading(u.pos):
 		u.ms_now *= GameMap.WADE
+	if u.kind == Unit.Kind.HERO and not u.uniques.is_empty():
+		if u.has_unique("doorstep") and t - u.last_combat > 5.0:
+			u.ms_now *= 1.10
+		if tick % 15 == 0 and u.has_unique("round"):
+			for h in allies_of(u.team, u.pos, 8.0):
+				if h != u:
+					add_effect(h, Unit.Fx.HASTE, 0.6, 0.06, u)
 	u.aspd_now = minf(2.5, u.aspd * (1.0 + asp))
 	u.dmg_rate *= 0.965
 	if tick % 15 == 0:
@@ -1012,6 +1064,20 @@ func _attack_hit(u: Unit, v: Unit, dmg: float, crit: bool, extra: float) -> void
 				if u.spellblade:
 					u.spellblade = false
 					magic += Heroes.duly_noted(u.level, u.ap)
+		if v.kind == Unit.Kind.HERO:
+			if u.has_unique("frozen") and t >= u.frost_ready:
+				u.frost_ready = t + 6.0
+				add_effect(v, Unit.Fx.SLOW, 1.5, 0.30, u)
+			if u.has_unique("kickoff"):
+				add_effect(u, Unit.Fx.HASTE, 1.0, 0.08, u)
+		if u.has_unique("encore"):
+			u.strings += 1
+			if u.strings % 3 == 0:
+				var more := 0
+				for x in _hittable(u.team, v.pos, 3.5):
+					if x != v and more < 2:
+						more += 1
+						damage(u, x, u.ad * 0.45, "phys", {})
 		if u.has_unique("giant") and v.kind != Unit.Kind.TOWER and v.kind != Unit.Kind.CORE:
 			dmg += minf(v.hp * 0.04, 120.0)
 		if v.kind == Unit.Kind.TOWER or v.kind == Unit.Kind.CORE:
@@ -1064,11 +1130,15 @@ func _fire(u: Unit, slot: int, aim: Vector2, tgt: Unit) -> void:
 			if p.distance_to(u.pos) > a.range:
 				p = u.pos + dir * float(a.range)
 			_add_zone(u, slot, p, a.radius, t + float(a.delay), true, false)
+			if u.toppings[slot].has("seconds"):
+				_add_zone(u, slot, p, a.radius, t + float(a.delay) + 0.7, true, false).share = 0.4
 		"nova":
 			if a.get("delay", 0.0) > 0.0:
 				_add_zone(u, slot, u.pos, a.radius, t + float(a.delay), true, true)
 			else:
 				_burst(u, slot, u.pos, a.radius)
+			if u.toppings[slot].has("seconds"):
+				_add_zone(u, slot, u.pos, a.radius, t + a.get("delay", 0.0) + 0.7, true, true).share = 0.4
 		"cone":
 			var half := deg_to_rad(a.angle) * 0.5 + 0.12      # the edge counts when it clips a body
 			emit({"t": "cone", "u": u, "slot": slot, "dir": dir})
@@ -1192,31 +1262,31 @@ func _hittable(team: int, p: Vector2, r: float) -> Array[Unit]:
 				out.append(v)
 	return out
 
-func _burst(u: Unit, slot: int, p: Vector2, r: float) -> void:
+func _burst(u: Unit, slot: int, p: Vector2, r: float, share := 1.0) -> void:
 	_burst_at = p
 	var a := u.ability(slot)
 	emit({"t": "burst", "u": u, "slot": slot, "pos": p, "r": r})
-	var dmg := _ability_power(u, slot, "dmg") if a.has("dmg") else 0.0
+	var dmg := _ability_power(u, slot, "dmg") * share if a.has("dmg") else 0.0
 	var landed := false
 	for v in _hittable(u.team, p, r):
 		var mult := 1.0
 		if a.has("core") and v.pos.distance_to(p) <= r * a.core[0]:
 			mult = a.core[1]
 			_trick(u, v, "Direct hit")
-		if a.has("extend") and v.stunned(t):
+		if a.has("extend") and v.stunned(t) and share == 1.0:
 			v.stun_until += a.extend
 			mult = 1.4
 			_trick(u, v, "Ringing")
 		landed = landed or v.kind == Unit.Kind.HERO
-		_ability_hit(u, slot, v, dmg * mult)
+		_ability_hit(u, slot, v, dmg * mult, share < 1.0)
 		if a.has("heal_per") and v.kind == Unit.Kind.HERO:
-			heal(u, u, Heroes.val(a.heal_per, u.rank(slot)), false)
+			heal(u, u, Heroes.val(a.heal_per, u.rank(slot)) * share, false)
 	if landed and a.has("grinds") and u.hit_count % 3 < 2:
 		u.hit_count += 1      # brings the every-third-attack bonus closer without wasting it
 	if a.has("ally_heal"):
 		var mult := 1.2 if u.has_unique("healpower") else 1.0
 		for h in allies_of(u.team, p, r):
-			heal(u, h, (Heroes.val(a.ally_heal, u.rank(slot)) + 0.4 * u.ap) * mult, false)
+			heal(u, h, (Heroes.val(a.ally_heal, u.rank(slot)) + 0.4 * u.ap) * mult * share, false)
 			add_effect(h, Unit.Fx.HASTE, 2.0, 0.15, u)
 			if u.passive() == "refresh":
 				_shake_off(h)
@@ -1228,7 +1298,7 @@ func _shake_off(v: Unit) -> void:
 		if e.kind == Unit.Fx.SLOW:
 			e.until = t
 
-func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float) -> void:
+func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float, light := false) -> void:
 	var a := u.ability(slot)
 	if v.kind == Unit.Kind.HERO and u.passive() == "combo":
 		if float(u.combo_until.get(v.id, -1.0)) > t:
@@ -1241,8 +1311,10 @@ func _ability_hit(u: Unit, slot: int, v: Unit, dmg: float) -> void:
 	if v.kind == Unit.Kind.MINION:
 		dmg *= 0.85
 	if dmg > 0.0:
-		damage(u, v, dmg, a.get("type", "magic"), {"slot": slot})
-	if not v.alive:
+		var dealt := damage(u, v, dmg, a.get("type", "magic"), {"slot": slot})
+		if slot < 4 and not u.toppings[slot].is_empty():
+			_top_hit(u, slot, v, dealt)
+	if not v.alive or light:
 		return
 	if a.has("slow"):
 		add_effect(v, Unit.Fx.SLOW, a.slow[1], a.slow[0], u)
@@ -1262,6 +1334,10 @@ func add_effect(v: Unit, kind: int, dur: float, amount: float, src: Unit) -> voi
 		return
 	if v.kind == Unit.Kind.HERO and kind in [Unit.Fx.STUN, Unit.Fx.ROOT, Unit.Fx.SLOW] and v.passive() == "sturdy":
 		dur *= 0.65
+	if v.kind == Unit.Kind.HERO and kind in [Unit.Fx.STUN, Unit.Fx.ROOT, Unit.Fx.SLOW] and v.has_unique("heavy"):
+		dur *= 0.80
+	if kind == Unit.Fx.SLOW and v.kind == Unit.Kind.HERO and v.has_unique("waders"):
+		amount *= 0.70
 	match kind:
 		Unit.Fx.STUN:
 			v.stun_until = maxf(v.stun_until, t + dur)
@@ -1500,7 +1576,7 @@ func _update_zones() -> void:
 			if t >= z.at:
 				z.dead = true
 				any_dead = true
-				_burst(z.src, z.slot, z.pos, z.radius)
+				_burst(z.src, z.slot, z.pos, z.radius, z.share)
 		else:
 			if t >= z.next_tick and t < z.at - DT * 0.5:      # not once more at the very end
 				z.next_tick += 0.5
@@ -1557,6 +1633,15 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 				amount = dst.max_hp * {"melee": 0.45, "ranged": 0.7, "siege": 0.14}[dst.key]
 			elif dst.kind == Unit.Kind.HERO:
 				amount *= 1.0 + 0.4 * clampf(src.heat - 1, 0, 3)      # the shot landing now has already been counted
+	if dst.kind == Unit.Kind.HERO and src != null and src.kind == Unit.Kind.HERO:
+		if info.get("slot", -1) >= 0 and dst.has_unique("sheet") and t >= dst.sheet_ready:
+			dst.sheet_ready = t + 20.0
+			amount *= 0.5
+			_trick(src, dst, "Sheet")
+		if info.has("attack") and dst.has_unique("clogs"):
+			amount *= 0.92
+		if src.has_unique("breath"):
+			dst.breath_until = t + 3.0
 	# Shields soak first
 	var left := amount
 	if dst.shield > 0.0:
@@ -1584,6 +1669,13 @@ func damage(src: Unit, dst: Unit, amount: float, type: String, info: Dictionary)
 				src.last_hero_hit = t
 				src.dmg_heroes += amount
 				_call_for_help(src, dst)
+			if dst.has_unique("leftovers") and t >= dst.leftovers_ready and dst.hp < dst.max_hp * 0.40 and dst.hp > 0.0:
+				dst.leftovers_ready = t + 60.0
+				heal(dst, dst, dst.max_hp * 0.14, false)
+			if dst.has_unique("again") and t >= dst.again_ready and dst.hp <= 0.0:
+				dst.again_ready = t + 180.0
+				dst.hp = dst.max_hp * 0.25
+				_trick(src, dst, "Second slice")
 			if dst.passive() == "laststand" and t >= dst.passive_ready and dst.hp < dst.max_hp * 0.35 and dst.hp > 0.0:
 				dst.passive_ready = t + 70.0
 				add_effect(dst, Unit.Fx.SHIELD, 4.0, dst.max_hp * 0.22, dst)
@@ -1631,6 +1723,8 @@ func _call_for_help(attacker: Unit, victim: Unit) -> void:
 func heal(src: Unit, dst: Unit, amount: float, quiet: bool) -> void:
 	if not dst.alive or amount <= 0.0:
 		return
+	if t < dst.breath_until:
+		amount *= 0.65
 	var before := dst.hp
 	dst.hp = minf(dst.max_hp, dst.hp + amount)
 	if not quiet and dst.hp - before > 1.0:
@@ -1649,6 +1743,10 @@ func gain_xp(u: Unit, x: float) -> void:
 		u.xp -= xp_needed(u.level)
 		u.level += 1
 		u.points += 1
+		if Toppings.AT.has(u.level):
+			u.picks += 1
+			if u.offered.is_empty():
+				u.offered = Toppings.offers(u, luck)
 		recalc(u)
 		emit({"t": "level", "u": u})
 
@@ -1869,6 +1967,9 @@ func _hero_down(killer: Unit, v: Unit) -> void:
 				scorer = by_id[id]
 				latest = when
 	v.hurt_by.clear()
+	for h: Unit in helpers + ([scorer] if scorer and not helpers.has(scorer) else []):
+		if h.has_unique("omen") and h.cd[3] > t:
+			h.cd[3] = t + (h.cd[3] - t) * 0.75
 	var enemy := 1 - v.team
 	if scorer:
 		team_kills[enemy] += 1
