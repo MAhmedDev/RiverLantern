@@ -420,6 +420,7 @@ func _remember(world: World) -> void:
 
 func leave() -> void:
 	_remember(match_view.world)
+	match_view.over = true                    # it is drawn once more before it goes, but a world put away must not take another step
 	match_view.world.dispose()
 	match_view.queue_free()
 	match_view = null

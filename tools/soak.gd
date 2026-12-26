@@ -180,8 +180,12 @@ func _shown(o: Dictionary) -> void:
 			await process_frame
 			peak = maxi(peak, get_node_count())
 		print("MATCH shown, seed %d to %.1f min, at most %d nodes" % [int(o.seed) + i, main.match_view.world.t / 60.0, peak])
+		var left: World = main.match_view.world
+		var tick := left.tick
 		main.leave()
 		for k in 60:
 			await process_frame
+		if left.tick != tick:
+			note("a match goes on after it was left", "%d steps" % (left.tick - tick))
 		memory("back at menu %d" % (i + 1))
 	report()
