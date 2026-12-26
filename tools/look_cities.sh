@@ -18,19 +18,19 @@ for t in naples iquitos kinshasa; do
 done
 wait
 grep -hE 'SCRIPT ERROR|SHADER ERROR|Parse Error' "$out"/*.log | sort | uniq -c
-uv run --quiet --no-project --with pillow python - "$out" "$before" <<'PY'
-import glob, os, sys
+uv run --quiet --no-project --with pillow python - "$out" "$before" "$spots_naples" "$spots_iquitos" "$spots_kinshasa" <<'PY'
+import os, sys
 from PIL import Image
 out, before = sys.argv[1:3]
 towns = ("naples", "iquitos", "kinshasa")
-names = [os.path.relpath(f, out) for t in towns for f in sorted(glob.glob(f"{out}/{t}/*.png"))]
+names = [f"{t}/{s.split(':')[0]}.png" for t, spots in zip(towns, sys.argv[3:]) for s in spots.split("+")]
+missing = [n for n in names if not os.path.exists(f"{out}/{n}")]       # its place in the sheet stays black
 def sheet(files, to):
     im = Image.new("RGB", (1600, 450 * ((len(files) + 1) // 2)))
     for i, f in enumerate(files):
         if os.path.exists(f): im.paste(Image.open(f).convert("RGB").resize((800, 450), Image.LANCZOS), (i % 2 * 800, i // 2 * 450))
     im.save(to); print("saved", to)
-if names: sheet([f"{out}/{n}" for n in names], out + "/sheet.png")
-if names and before: sheet([f"{d}/{n}" for n in names for d in (before, out)], out + "/compare.png")
-missing = [t for t in towns if not any(n.startswith(t) for n in names)]
-if missing: sys.exit("no picture of %s, see the logs in %s" % (", ".join(missing), out))
+sheet([f"{out}/{n}" for n in names], out + "/sheet.png")
+if before: sheet([f"{d}/{n}" for n in names for d in (before, out)], out + "/compare.png")
+if missing: sys.exit("MISSING: %s, see the logs in %s" % (", ".join(missing), out))
 PY
