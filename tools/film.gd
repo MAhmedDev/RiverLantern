@@ -168,17 +168,11 @@ func _terrace(shot: String) -> void:
 		box.alignment = BoxContainer.ALIGNMENT_CENTER
 		words.get_parent().add_child(box)
 		var pic := TextureRect.new()
-		pic.texture = Menu.EMBLEM
-		pic.custom_minimum_size = Vector2(0, 330)
+		pic.texture = Menu.LOGO
+		pic.custom_minimum_size = Vector2(0, 560)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		box.add_child(pic)
-		var two := HBoxContainer.new()
-		two.alignment = BoxContainer.ALIGNMENT_CENTER
-		two.add_theme_constant_override("separation", 0)
-		box.add_child(two)
-		_text(two, 150, Color(0.52, 0.86, 0.50)).text = "River"
-		_text(two, 150, Color(1.0, 0.50, 0.30)).text = "Rivals"
 		shade.anchor_top = 0.0
 		shade.texture.gradient.set_color(0, Color(0.10, 0.04, 0.12, 0.22))
 		shade.texture.gradient.set_color(1, Color(0.08, 0.03, 0.12, 0.62))

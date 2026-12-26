@@ -103,7 +103,7 @@ func _parts() -> void:
 	lap("scenery: landmarks")
 	s.river = River.new()
 	s.add_child(s.river)
-	s.river.build(1)
+	s.river.build(1, s.map)
 	lap("scenery: river")
 	s._plant()
 	lap("scenery: plants")

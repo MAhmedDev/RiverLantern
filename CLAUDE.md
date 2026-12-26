@@ -6,6 +6,7 @@ rules that do not change from task to task. **When the user corrects something, 
 ## Always
 
 - Before a commit: `tools/test.sh` says ALL GOOD. Never push unless the user asks.
+- Nothing goes straight to `main`: always a branch and a pull request (user).
 - Judge the look from the normal match camera first, close-ups second. Show before and after pictures.
 - Browser version: look at the title and a match at 1100 x 700 or larger. At 800 x 450 the dark bands on the title hero went unnoticed.
 - Browser version: compare title and match with the desktop picture, same moment, by day, dusk and night. One sunny spot hid a brown haze and colours darkened twice.
