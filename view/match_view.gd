@@ -681,6 +681,9 @@ func _consume_events() -> void:
 					if e.slot == 3:
 						fx.ring(e.u.pos, 2.4, Heroes.DB[e.u.key].color, 0.6)
 						say(e.u, "ult", 0.6)
+					elif a.get("kind", "") == "buff":
+						fx.ring(e.u.pos, 1.9, Heroes.DB[e.u.key].color, 0.4)
+						fx.scraps(e.u.pos, e.u.key, 6, 3.5, 0.6)
 			"dmg":
 				if shown(e.v):
 					hud.number(e)
@@ -725,6 +728,8 @@ func _consume_events() -> void:
 			"dash":
 				if shown(e.u):
 					fx.ring(e.u.pos, 1.2, Heroes.DB[e.u.key].color, 0.3)
+					if views.has(e.u.id):
+						fx.brush(views[e.u.id], Heroes.DB[e.u.key].color)
 			"trick":
 				if shown(e.v) and (me == null or e.u == me or e.v == me):
 					fx.ring(e.v.pos, 1.8, Color(1.0, 0.82, 0.35), 0.35)

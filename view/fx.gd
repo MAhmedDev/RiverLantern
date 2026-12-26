@@ -53,6 +53,47 @@ static func vivid(c: Color) -> Color:
 	var o := c / maxf(v, 0.05)
 	return Color.from_hsv(o.h, minf(1.0, o.s * 1.25 + 0.08), 1.0)
 
+var strokes: Array = []         # brush strokes behind whoever is dashing: [mesh, material, view, from, when that dash began, life]
+
+## A dash leaves one stroke of the brush on the ground it really covered.
+func brush(v: UnitView, c: Color) -> void:
+	var m := MeshInstance3D.new()
+	var pl := PlaneMesh.new()
+	pl.subdivide_width = 24
+	pl.subdivide_depth = 3
+	pl.size = Vector2.ONE
+	m.mesh = pl
+	m.extra_cull_margin = 4.0
+	var sm := shader_mat("brush")
+	sm.set_shader_parameter("color", vivid(c))
+	sm.set_shader_parameter("seed", randf())
+	m.material_override = sm
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visible = false
+	add_child(m)
+	strokes.append([m, sm, v, Vector2(v.position.x, v.position.z), v.unit.dash_at, 1.0])
+
+func _process(dt: float) -> void:
+	for s: Array in strokes.duplicate():
+		var m: MeshInstance3D = s[0]
+		if s[5] >= 1.0 and is_instance_valid(s[2]) and s[2].visible and s[2].unit.alive:
+			var way := Vector2(s[2].position.x, s[2].position.z) - (s[3] as Vector2)
+			var l := way.length()
+			if l > 0.3 and l < 14.0:
+				var mid: Vector2 = s[3] + way * 0.5
+				m.visible = true
+				m.position = Vector3(mid.x, 0.1, mid.y)
+				m.rotation.y = -way.angle()
+				m.scale = Vector3(l, 1.0, 1.25)
+				s[1].set_shader_parameter("size", Vector2(l, 1.25))
+			if s[2].unit.dash_left > 0.0 and is_equal_approx(s[2].unit.dash_at, s[4]):
+				continue
+		s[5] -= dt / 0.7
+		s[1].set_shader_parameter("life", maxf(0.0, s[5]))
+		if s[5] <= 0.0:
+			m.queue_free()
+			strokes.erase(s)
+
 func _flash(m: MeshInstance3D, p: Vector2, dur: float, from: float, to: float) -> void:
 	add_child(m)
 	m.position = Vector3(p.x, 0.09, p.y)

@@ -11,6 +11,8 @@ var walk := 0.0
 var swing := 1.0
 var dying := -1.0
 var halo: MeshInstance3D
+var has_up: MeshInstance3D        # outside the halo: shield arcs, and thorns while the next blow is heavier
+var shield_top := 1.0
 var light: OmniLight3D
 var rig: Rig
 var mob: MeshInstance3D          # sculpted minion, monster or building, moved by its shader
@@ -106,6 +108,9 @@ func setup(u: Unit, my_team: int, town := "naples") -> void:
 				m.material_overlay = seen
 		halo.position.y = 0.05
 		add_child(halo)
+		has_up = Fx.disc_mesh(1.52, Color(1.0, 0.56, 0.16), 0.0, 0.05, 6.3, 7)
+		has_up.visible = false
+		halo.add_child(has_up)
 	if u.kind == Unit.Kind.TOWER or u.kind == Unit.Kind.CORE:
 		light = OmniLight3D.new()
 		light.light_color = Game.TEAM_COLOR[u.team]
@@ -257,9 +262,24 @@ func sync(alpha: float, dt: float, shown: bool) -> void:
 		light.light_energy = base_light * (1.0 + 0.10 * sin(Time.get_ticks_msec() * 0.011 + unit.id) + 0.06 * sin(Time.get_ticks_msec() * 0.023))
 		return
 	if rig:
+		_has_up()
 		_sync_hero(alpha, dt)
 	else:
 		_sync_mob(alpha, dt)
+
+## Friend and foe can see who has a shield up, how much of it is left, and who is about to hit harder.
+func _has_up() -> void:
+	var heavy := false
+	for e in unit.effects:
+		heavy = heavy or e.kind == Unit.Fx.EMPOWER
+	has_up.visible = heavy or unit.shield > 1.0
+	if unit.shield <= 1.0:
+		shield_top = 1.0
+	if has_up.visible:
+		shield_top = maxf(shield_top, unit.shield)
+		var sm: ShaderMaterial = has_up.material_override
+		sm.set_shader_parameter("fill", maxf(0.15, unit.shield / shield_top) if unit.shield > 1.0 else 0.0)
+		sm.set_shader_parameter("body", 1.0 if heavy else 0.0)
 
 func _glide(goal: Vector2, v: Vector2, dt: float, grip: float) -> void:
 	if spot == Vector2.INF or spot.distance_to(goal) > 1.5:

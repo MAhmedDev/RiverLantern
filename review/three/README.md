@@ -56,6 +56,10 @@ Cuts are one swing of a brush instead of a smooth wedge (above before, below aft
 
 ![Cuts](swing.jpg)
 
+Shields (cream arcs), a heavier next blow (orange thorns) and dashes (a brush stroke) can be seen, above before, below after:
+
+![Shield, heavier blow, dash](state.jpg)
+
 Lamps and parasols thin out over heroes (left before, right after):
 
 ![In the way](in_the_way.jpg)

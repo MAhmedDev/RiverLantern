@@ -8,7 +8,7 @@ uniform float fill = 0.0;
 uniform float wedge = 6.3;
 uniform float edge = 0.05;
 uniform float body = 0.18;
-uniform float style = 0.0;     // 0 plain ring, 1 warning with marks, 2 living field, 3 sweeping cut, 4 shock ring, 5 burning oven floor, 6 soft light under a shot
+uniform float style = 0.0;     // 0 plain ring, 1 warning with marks, 2 living field, 3 sweeping cut, 4 shock ring, 5 burning oven floor, 6 soft light under a shot, 7 what a hero has up: fill = shield left, body = the next blow is heavier
 uniform float life = 1.0;
 uniform float radius = 1.0;    // in metres
 uniform bool drape = true;     // lie on the ground, up banks and over stones, instead of cutting through them
@@ -39,6 +39,12 @@ void fragment() {
 	} else if (style < 2.5) {
 		float v = smoothstep(0.42, 0.74, n * 0.6 + n2 * 0.55); al = clamp((body * 0.9 + v * 0.55) * smoothstep(1.0, 0.75, r + (n - 0.5) * 0.25), 0.0, 0.9) * 0.48; c *= 0.75 + v * 1.7;
 		vec2 m = p * radius; float d = r * radius; float line = stroke(d - radius + 0.08 + max(stray(m), 0.0), 0.11, fwidth(d)) * mix(0.25, 1.0, grain(m)); al = max(al, line * 0.85); c = mix(c, IN(color.rgb) * 0.95, line);      // its edge in chalk
+	} else if (style > 6.5) {
+		float d = r * radius; float g = mix(0.45, 1.0, grain(p * radius)); float px = fwidth(d);                     // three arcs that get shorter as the shield is used up
+		float third = fract((a + TIME * 0.35) / 6.28318 * 3.0 + 0.5); float arcs = stroke(d - radius + 0.36, 0.11, px) * (1.0 - smoothstep(fill * 0.44, fill * 0.44 + 0.012, abs(third - 0.5)));
+		float tick = abs(fract((a - TIME * 0.5) / 6.28318 * 10.0) - 0.5) * 2.0; float out_ = (d - radius + 0.27) / 0.25;    // ten thorns pointing outwards
+		float thorns = body * step(0.0, out_) * step(out_, 1.0) * (1.0 - smoothstep(0.42 * (1.0 - out_), 0.42 * (1.0 - out_) + 0.10, tick));
+		al = max(arcs * g * step(0.01, fill), thorns); c = mix(IN(vec3(0.96, 0.94, 0.86)), c, step(arcs, thorns));
 	} else if (style > 5.5) { al = body * pow(1.0 - smoothstep(0.15, 1.0, r), 1.3); c *= 1.15;
 	} else if (style > 4.5) {       // an oven floor: coals and tongues of flame, with the side's colour round the rim
 		float v = n * 0.62 + n2 * 0.55; float hot = smoothstep(0.36, 0.86, v); float tongue = smoothstep(0.80, 1.0, r + (n2 - 0.5) * 0.34) * (1.0 - smoothstep(0.93, 1.0, r));
