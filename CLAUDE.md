@@ -20,6 +20,14 @@ rules that do not change from task to task. **When the user corrects something, 
 
 - Never stop a player at something they cannot see. Pavement is walked on; only houses, gardens, stalls and water block the way.
 
+## What is ready for you
+
+- Skills in `.claude/skills/`: `check-game` (which test answers what), `take-pictures`, `browser-build`, `balance`, `new-hero`. The user types `/pull-request` when work is to go out.
+- Agents in `.claude/agents/`: `tester` lists what is wrong, `picky-player` judges pictures. Neither changes anything.
+- Rules for `sim/`, `ai/` and shaders come up by themselves (`.claude/rules/`; without Claude Code, read them there).
+- After an edit to a `.gd` file Godot compiles it and says what is wrong (plugin in `.claude/skills/godot/`, usable in any Godot project).
+- When a tool is added or changes its options, change the skill that names it.
+
 ## How a piece of work goes
 
 - One small piece to a high standard first (one hero, one oven, one stretch of street). It spreads to the rest when the user says it is good.
