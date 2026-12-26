@@ -37,6 +37,8 @@ The user's list, worked through on its own in a loop. They let me decide looks, 
 - [x] 8. Heroes belong to a city, everybody can play everywhere; the map is chosen before the match
 - [ ] 9. Own ideas
 
+**For the user, to look through and veto: `review/three/README.md`.**
+
 Choices made on the way:
 
 - The third city is Kinshasa: a river city like Naples' bay and Iquitos, which suits the title.
