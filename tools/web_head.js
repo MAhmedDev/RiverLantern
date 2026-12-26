@@ -20,6 +20,23 @@
     const r = old.apply(this, a); if (b && r === COMPLETE) s.good.add(b); return r;
   });
 
+  // 1b. Graphics "Low" stretches the finished depth picture and "Ultra" takes it out of a picture with several samples for each point, both with
+  //     the stencil in it. Chrome on Windows cannot do that on the card: it fetches the whole picture, waits for the card, converts it point by
+  //     point and sends it back (copyDepthStencil in ANGLE's Blit11.cpp), so both ran far slower than "High". Depth alone stays on the card, and
+  //     nobody reads the copied stencil: seen.gdshader and through.gdshader use the one they are drawn into. ?stencil=1 leaves all as it was.
+  if (!new URLSearchParams(location.search).has('stencil')) {
+    const DEPTH = 256, STENCIL = 1024, several = new WeakSet(), sampled = new WeakSet(); let buffer = null;      // storage and targets with several samples
+    wrap('bindRenderbuffer', function (old, a) { buffer = a[1]; return old.apply(this, a); });
+    wrap('renderbufferStorage', function (old, a) { if (buffer) several.delete(buffer); return old.apply(this, a); });
+    wrap('renderbufferStorageMultisample', function (old, a) { if (buffer) several[a[1] > 0 ? 'add' : 'delete'](buffer); return old.apply(this, a); });
+    wrap('framebufferRenderbuffer', function (old, a) { const s = of(this), b = a[0] === READ ? s.read : s.draw; if (b && a[3]) sampled[several.has(a[3]) ? 'add' : 'delete'](b); return old.apply(this, a); });
+    wrap('blitFramebuffer', function (old, a) {
+      const b = of(this).read;
+      if ((a[8] & STENCIL) && (a[8] & DEPTH) && (a[2] - a[0] !== a[6] - a[4] || a[3] - a[1] !== a[7] - a[5] || (b && sampled.has(b)))) a[8] &= ~STENCIL;
+      return old.apply(this, a);
+    });
+  }
+
   // 2. For every material the engine first translates four general shaders with all kinds of light in them, 1 to 2 seconds each on Windows, and
   //    then draws only with special ones that leave out what is not there. The general ones become empty: nothing is ever drawn with them.
   // 3. From a general one the special ones can be foretold. They wait in a line and are translated a few at a time, side by side, and are ready when
