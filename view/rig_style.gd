@@ -21,6 +21,9 @@ const STYLE := {
 	"assunta": {"hold": "staff", "carry": "cane", "stride": 1.60, "duty": 0.52, "bounce": 0.022, "sway": 0.045, "lean": 8.0, "twist": 12.0, "lift": 0.09, "wide": 1.05, "toe": 12.0, "front": 0.05, "back": -0.08, "crouch": 0.02, "fall": "kneel", "dash": "glide"},
 	"mimi": {"hold": "aim", "carry": "strum", "stride": 2.55, "duty": 0.42, "bounce": 0.050, "sway": 0.022, "lean": 12.0, "twist": 14.0, "lift": 0.30, "wide": 1.15, "toe": 20.0, "front": 0.14, "back": -0.12, "crouch": 0.02, "fall": "back", "dash": "hop"},
 	"signal": {"hold": "staff", "carry": "cane", "stride": 1.95, "duty": 0.50, "bounce": 0.030, "sway": 0.050, "lean": 4.0, "twist": 7.0, "lift": 0.22, "wide": 1.05, "toe": 8.0, "front": 0.07, "back": -0.07, "crouch": 0.0, "fall": "plank", "dash": "glide"},
+	"ngubu": {"hold": "staff", "carry": "cane", "stride": 1.70, "duty": 0.54, "bounce": 0.040, "sway": 0.085, "lean": 3.0, "twist": 6.0, "lift": 0.10, "wide": 1.0, "toe": 12.0, "front": 0.05, "back": -0.05, "crouch": 0.0, "fall": "sit", "dash": "charge"},
+	"pelejo": {"hold": "staff", "carry": "parcel", "stride": 1.90, "duty": 0.56, "bounce": 0.030, "sway": 0.075, "lean": 9.0, "twist": 9.0, "lift": 0.12, "wide": 1.10, "toe": 20.0, "front": 0.06, "back": -0.05, "crouch": 0.01, "fall": "sit", "dash": "charge"},
+	"bufeo": {"hold": "staff", "carry": "lamp", "stride": 1.85, "duty": 0.52, "bounce": 0.018, "sway": 0.055, "lean": 2.0, "twist": 14.0, "lift": 0.14, "wide": 0.90, "toe": 22.0, "front": 0.09, "back": -0.07, "crouch": 0.0, "fall": "sink", "dash": "glide"},
 	"sasa": {"hold": "staff", "carry": "lamp", "stride": 2.15, "duty": 0.46, "bounce": 0.048, "sway": 0.040, "lean": 9.0, "twist": 10.0, "lift": 0.24, "wide": 1.10, "toe": 18.0, "front": 0.10, "back": -0.10, "crouch": 0.03, "fall": "sit", "dash": "glide"},
 }
 
@@ -40,6 +43,9 @@ const IDLE := {
 	"rosaria": {"l": ["hips", Vector3(0.05, 0.13, -0.18), Vector3(-0.5, 0.0, -1.0), Vector3(0, 0, 35)], "tw": 8.0, "fold": -3.0, "side": -5.0, "nod": 0.0, "tilt": 11.0, "hip": -0.055},
 	"pulcinella": {"l": ["chest", Vector3(0.36, -0.03, -0.20), Vector3(-0.1, -1.0, -0.7), Vector3(0, 0, 45)], "wag": Vector3(0.03, 0.055, 0.0), "beat": 11.0, "rest": 0.4, "tw": -4.0, "fold": 12.0, "nod": -14.0, "tilt": -8.0, "hip": 0.0},
 	"signal": {"l": ["chest", Vector3(0.30, 0.16, -0.36), Vector3(-0.2, -1.0, -0.6), Vector3(0, 0, 0)], "r": ["hips", Vector3(0.24, 0.20, 0.34), Vector3(-0.5, -0.2, 1.0), Vector3(0, 0, 0)], "tw": 0.0, "fold": 0.0, "nod": 0.0, "tilt": 0.0, "hip": 0.0},
+	"ngubu": {"l": ["chest", Vector3(0.62, -0.10, -0.40), Vector3(-0.2, -0.3, -1.0), Vector3(0, 0, 0)], "wag": Vector3(0.0, 0.03, 0.0), "beat": 3.0, "rest": 0.6, "tw": 0.0, "fold": -4.0, "nod": 4.0, "tilt": 0.0, "hip": 0.03},
+	"pelejo": {"l": ["chest", Vector3(0.28, 0.03, -0.33), Vector3(-0.2, -0.8, -1.0), Vector3(0, 0, 20)], "tw": -5.0, "fold": 3.0, "side": 2.0, "nod": 3.0, "tilt": 6.0, "hip": 0.03},      # a claw behind the strap
+	"bufeo": {"l": ["head", Vector3(0.10, 0.33, -0.46), Vector3(-0.2, -0.2, -1.0), Vector3(0, 0, 0)], "tw": -8.0, "fold": -5.0, "side": 3.0, "nod": 2.0, "tilt": 5.0, "hip": 0.045},      # one hand never lets go of the hat
 	"mimi": {"tw": 12.0, "fold": -9.0, "side": 4.0, "nod": 2.0, "tilt": -9.0, "hip": 0.05},
 	"sasa": {"l": ["head", Vector3(0.17, -0.01, -0.155), Vector3(-0.1, -0.7, -1.0), Vector3(0, 0, 0)], "wag": Vector3(0.012, 0.0, 0.0), "beat": 6.0, "rest": 0.5, "tw": -18.0, "fold": 5.0, "side": -4.0, "nod": -12.0, "tilt": -5.0, "hip": 0.03},
 }
@@ -49,9 +55,18 @@ const IDLE := {
 ## px: weight forward. drop: knees. step: how far the leading foot steps in.
 enum {RX, RZ, RE, LX, LZ, LE, PZ, PY, TW, FOLD, SIDE, PX, DROP, STEP, N}
 ## Heroes who carry their things and strike the way another one does.
-const LIKE := {"totonno": "concetta", "munaciello": "nunzia", "assunta": "pasquale", "mimi": "gaetano", "sasa": "rosaria", "signal": "pasquale"}      # those with STRIKES of their own only share how things are held
+const LIKE := {"totonno": "concetta", "munaciello": "nunzia", "assunta": "pasquale", "mimi": "gaetano", "sasa": "rosaria", "signal": "pasquale", "ngubu": "pasquale", "pelejo": "pasquale", "bufeo": "rosaria"}      # those with STRIKES of their own only share how things are held
 ## Each strike is three poses: drawn back, the moment it lands, and where it swings on to. A hero alternates between its strikes.
 const STRIKES := {
+	"bufeo": [        # a flick of the rose, then the back of the hand, both without creasing the suit
+		[[8, 24, 104, 26, 40, 70, 20, 0, -26, -6, -3, -0.06, 0.0, 0], [6, 88, 4, 34, 30, 60, -58, 0, 24, 8, 3, 0.12, 0.04, 0.18], [-10, 80, 10, 38, 24, 60, -66, 0, 30, 6, 4, 0.10, 0.03, 0.18]],
+		[[46, 70, 84, 20, 34, 70, 10, 40, 34, 0, 5, -0.05, 0.02, 0], [-6, 84, 6, 34, 30, 50, -50, 0, -14, 6, -3, 0.12, 0.04, 0.18], [-44, 78, 12, 40, 26, 50, -56, -40, -30, 3, -5, 0.10, 0.02, 0.18]]],
+	"pelejo": [        # with the parcel, from below; then three claws from the other side
+		[[12, -52, 18, 16, 30, 60, -46, 0, -28, -4, 0, -0.08, 0.02, 0], [8, 78, 8, -8, -14, 40, 66, 0, 26, 12, 0, 0.14, 0.06, 0.18], [10, 112, 18, -12, -20, 40, 118, 0, 32, 2, 0, 0.12, 0.02, 0.18]],
+		[[14, 10, 46, -58, 74, 40, -10, 0, 34, -4, 0, -0.06, 0.0, 0], [16, 20, 40, 2, 90, 4, 14, 0, -26, 14, 0, 0.14, 0.06, 0.18], [16, 24, 40, 40, 74, 10, 24, 0, -40, 14, 0, 0.12, 0.07, 0.18]]],
+	"ngubu": [        # the end of the pole, then the flat of the hand
+		[[10, 20, 100, 16, 30, 60, 10, 0, -20, -8, 0, -0.08, 0.0, 0], [8, 84, 10, -10, 0, 50, -62, 0, 20, 14, 0, 0.16, 0.06, 0.20], [10, 74, 14, -14, -8, 50, -66, 4, 22, 15, 0, 0.14, 0.06, 0.20]],
+		[[14, 60, 60, -50, 70, 50, 0, 0, 30, -4, 0, -0.06, 0.0, 0], [16, 44, 44, 6, 88, 6, 0, 0, -24, 12, 0, 0.14, 0.06, 0.18], [16, 40, 46, 34, 78, 14, 0, 0, -36, 10, 0, 0.12, 0.06, 0.18]]],
 	"signal": [        # points: you. And you.
 		[[34, 40, 118, 10, 62, 112, 0, 0, 24, -4, 0, -0.05, 0.0, 0], [6, 92, 2, 10, 58, 112, 0, 0, -20, 7, 0, 0.12, 0.05, 0.16], [-4, 88, 6, 10, 60, 112, 0, 0, -24, 6, 0, 0.10, 0.04, 0.16]],
 		[[-34, 120, 96, 10, 62, 112, 0, 0, -20, -6, 0, -0.05, 0.0, 0], [10, 82, 2, 10, 58, 112, 0, 0, 18, 9, 0, 0.12, 0.06, 0.16], [22, 74, 6, 10, 60, 112, 0, 0, 24, 8, 0, 0.10, 0.05, 0.16]]],
@@ -100,6 +115,24 @@ const STRIKES := {
 ## What a hero does for one ability, by its place on the keys (0 to 3). Those who have nothing here do what CASTS says for that kind of ability.
 ## Gaetano and Mimi keep their hands on the instrument: only the body counts.
 const MOVES := {
+	"bufeo": {
+		0: [[4, 6, 96, 20, 30, 60, 0, 0, -34, 6, -4, -0.10, 0.05, 0], [8, 96, 2, -40, -20, 30, -70, 0, 28, 14, 3, 0.16, 0.06, 0.26], [-14, 104, 8, -44, -26, 30, -60, 0, 36, 8, 4, 0.14, 0.03, 0.26]],         # from below, with the wrist
+		1: [[30, 30, 90, -8, 150, 96, 0, 0, 10, 10, 0, -0.04, 0.05, 0], [34, 24, 96, -14, 164, 78, 0, 0, -8, -10, 4, 0.04, -0.03, 0.06], [34, 24, 96, -10, 158, 86, 0, 0, -6, 2, 3, 0.03, 0.0, 0.06]],       # good evening
+		2: [[40, 50, 120, 10, 30, 60, 0, 0, 20, -8, 0, -0.10, 0.0, 0], [52, 46, 126, -10, 84, 6, 0, 0, -22, 34, 0, 0.10, 0.12, 0.30], [52, 46, 126, -8, 80, 10, 0, 0, -22, 38, 0, 0.09, 0.14, 0.30]],          # a deep bow, and a hand held out
+		3: [[20, 40, 100, 20, 60, 110, 0, 0, -30, 20, 0, 0.0, 0.16, 0], [-30, 150, 20, -10, 150, 90, 0, 0, 40, -14, 0, 0.0, -0.06, 0], [-34, 146, 20, -10, 152, 90, 0, 0, 60, -8, 0, 0.0, -0.02, 0]],            # one last turn, with the hat on
+	},
+	"pelejo": {
+		0: [[14, 6, 50, -26, -34, 60, -8, 0, 34, -10, 0, -0.10, 0.02, 0], [14, -8, 50, 2, 92, 2, 10, 0, -34, 14, 0, 0.16, 0.05, 0.18], [14, -4, 50, 2, 90, 6, 6, 0, -30, 6, 0, 0.10, 0.05, 0.16]],        # one moment, please
+		1: [[18, 20, 60, 18, 20, 60, 0, 0, 0, 12, 0, 0.0, 0.10, 0], [30, 44, 112, 30, 44, 112, 0, 0, 0, 26, 0, 0.0, 0.17, 0], [26, 36, 104, 26, 36, 104, 0, 0, 0, 20, 0, 0.0, 0.14, 0]],               # curled up
+		2: [[12, -24, 30, 16, 20, 50, -24, 0, -20, -6, 0, -0.06, 0.02, 0], [8, 66, 10, 8, 60, 20, 30, 0, 8, 30, 0, 0.12, 0.14, 0.14], [10, 56, 16, 10, 50, 26, 20, 0, 6, 24, 0, 0.10, 0.10, 0.14]],         # set down, not thrown
+		3: [[12, 6, 50, -4, 60, 70, 0, 0, 10, 14, 0, 0.0, 0.12, 0], [12, -6, 40, -8, 172, 4, 0, 0, -10, -18, 0, 0.0, -0.05, 0], [12, -6, 40, -8, 174, 4, 0, 0, -10, -18, 0, 0.0, -0.06, 0]],              # there is always a branch
+	},
+	"ngubu": {
+		0: [[14, 34, 60, -30, 50, 60, 0, 0, 0, -18, 0, -0.10, 0.03, 0], [16, 30, 50, -20, 30, 60, -8, 0, 0, 24, 0, 0.22, 0.08, 0.22], [16, 30, 50, -16, 30, 60, -6, 0, 0, 20, 0, 0.20, 0.07, 0.22]],       # the yawn, and shut
+		1: [[14, 34, 60, -20, 40, 60, 0, 0, 0, -12, 0, -0.05, 0.0, 0], [16, 34, 50, -20, 60, 40, -4, 0, 0, 26, 0, 0.18, 0.12, 0.16], [16, 34, 50, -10, 50, 60, -2, 0, 0, -6, 0, 0.04, 0.02, 0.10]],
+		2: [[14, 10, 60, -20, -20, 50, 0, 0, 0, 12, 0, -0.10, 0.10, 0], [-30, -10, 40, -46, -24, 24, 10, 0, 0, -20, 0, 0.16, 0.04, 0.10], [-20, 0, 40, -36, -10, 30, 6, 0, 0, -12, 0, 0.10, 0.04, 0.10]],     # belly first
+		3: [[20, 30, 90, 20, 30, 90, 0, 0, 0, 30, 0, -0.06, 0.20, 0], [-14, 150, 20, -24, 150, 14, 0, 0, 0, -16, 0, 0.12, -0.04, 0.16], [6, 84, 16, 0, 90, 14, -30, 0, 0, 14, 0, 0.14, 0.06, 0.20]],     # up from below
+	},
 	"signal": {
 		0: [[16, 62, 142, -20, 30, 40, 0, 0, 0, -14, 0, -0.06, 0.0, 0], [18, 66, 138, -46, 40, 20, 0, 0, 0, 16, 0, 0.08, 0.04, 0.08], [18, 66, 138, -40, 34, 24, 0, 0, 0, 12, 0, 0.07, 0.03, 0.08]],       # hand at the whistle
 		1: [[40, 80, 80, 40, 80, 80, 0, 0, 0, 6, 0, -0.03, 0.05, 0], [-84, 88, 4, 6, 92, 4, 0, 0, 14, -4, 0, 0.06, 0.0, 0.08], [-80, 84, 8, 8, 88, 8, 0, 0, 10, -2, 0, 0.05, 0.0, 0.08]],            # one side stops, the other goes

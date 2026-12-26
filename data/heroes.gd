@@ -252,6 +252,48 @@ const DB := {
 			{"name": "You There", "kind": "blast", "desc": "Point. The one pointed at has to pull over: pushed aside and slowed.", "range": 9, "radius": 1.5, "delay": 0.55, "cast": 0.2, "cd": [12, -1.0], "mana": [60, 5], "dmg": [70, 42], "ap": 0.6, "type": "magic", "push": [1.6, 0.3], "slow": [0.35, 1.25]},
 			{"name": "Everybody Stop", "kind": "nova", "desc": "Both hands up, all lights red. The whole crossing stands still.", "radius": 6.5, "delay": 0.45, "cast": 0.2, "cd": [120, -15], "mana": [100, 0], "dmg": [180, 105], "ap": 0.75, "type": "magic", "stun": 1.4},
 		]},
+	"ngubu": {
+		"name": "Ngubu", "city": "kinshasa", "title": "Last Ferry", "role": "support", "style": "tank",
+		"blurb": "He crosses the river when he feels like it, with whoever is standing on him. Tickets are checked by the bird.",
+		"color": Color(0.42, 0.82, 0.78), "accent": Color(1.0, 0.80, 0.26),
+		"hp": [680, 108], "mana": [310, 40], "ad": [58, 3.2], "armor": [35, 4.5], "mr": [31, 1.8], "aspd": [0.56, 0.015],
+		"ms": 3.25, "range": 1.9, "hreg": 1.9, "mreg": 1.8,
+		"trick": "Swallow your friend before the ultimate lands, not after. He gives everything back.",
+		"passive": {"id": "ferry", "name": "River Has Right of Way", "desc": "The river does not slow him or allies close to him. They walk 15% faster in it."},
+		"abilities": [
+			{"name": "Mind the Gap", "kind": "cone", "desc": "A yawn that closes. Holds everybody in front of him.", "range": 3.6, "angle": 70, "cast": 0.35, "cd": [14, -1.1], "mana": [55, 0], "dmg": [70, 42], "hp": 0.02, "type": "magic", "root": 1.0},
+			{"name": "Step Inside", "kind": "ally", "desc": "Takes an ally into his mouth, where nothing can reach them. Then he puts them down in front of him, with a shield. Whoever wants out sooner stops (S).", "range": 3.5, "cast": 0.1, "cd": [22, -2.0], "mana": [70, 0], "shield": [60, 35], "ap": 0.3, "dur": 2.5, "carry": 2.0},
+			{"name": "Fenders Out", "kind": "dash", "desc": "Belly first. Whoever is hit bounces off the tyres.", "range": 5.0, "speed": 12, "width": 1.2, "cd": [15, -1.1], "mana": [55, 0], "dmg": [55, 34], "hp": 0.02, "type": "magic", "push": [2.2, 0.35]},
+			{"name": "High Water", "kind": "line", "desc": "A wave runs ahead of him and knocks over everybody it meets.", "range": 13, "width": 2.6, "speed": 11, "pierce": true, "cast": 0.5, "cd": [115, -15], "mana": [100, 0], "dmg": [160, 95], "hp": 0.03, "type": "magic", "stun": 1.2},
+		]},
+	"pelejo": {
+		"name": "Pelejo", "city": "iquitos", "title": "Express Delivery", "role": "alleys", "style": "tank",
+		"blurb": "Every parcel arrives. Nobody has seen him run, nobody has seen him arrive, and nobody has ever complained, because by then they have forgotten what they ordered.",
+		"color": Color(0.66, 0.85, 0.42), "accent": Color(1.0, 0.84, 0.18),
+		"hp": [690, 108], "mana": [270, 34], "ad": [64, 3.4], "armor": [35, 4.4], "mr": [33, 2.0], "aspd": [0.63, 0.021],
+		"ms": 3.35, "range": 2.2, "hreg": 2.0, "mreg": 1.5,
+		"trick": "Nobody looks at a sloth who stands still. Wait in the washing until they walk past.",
+		"passive": {"id": "unhurried", "name": "In No Hurry", "desc": "Slows do nothing to him, and neither does the river: he had not noticed. While no enemy sees him he walks 20% faster."},
+		"abilities": [
+			{"name": "Sign Here", "kind": "line", "desc": "Reach out, very far, and pull the first enemy close for a signature.", "range": 8.0, "width": 0.7, "speed": 14, "cast": 0.35, "cd": [15, -1.2], "mana": [55, 0], "dmg": [80, 45], "hp": 0.03, "ad": 0.6, "type": "magic", "push": [-7.0, 0.35], "stun": 0.6},
+			{"name": "Moss", "kind": "buff", "desc": "Sit in the shade a moment. A shield that grows with his health.", "cast": 0.0, "cd": [13, -1.0], "mana": [45, 0], "shield": [70, 40], "shield_hp": 0.08, "dur": 4.0},
+			{"name": "Fragile", "kind": "blast", "desc": "Set down a parcel. It ticks, it opens, everybody near it is slowed.", "range": 7, "radius": 2.4, "delay": 0.9, "cast": 0.25, "cd": [8, -0.6], "mana": [42, 3], "dmg": [85, 45], "hp": 0.03, "ad": 0.6, "type": "magic", "slow": [0.4, 2.0]},
+			{"name": "Straight From the Branch", "kind": "blast", "desc": "Up into the trees, where nobody can reach him, and down somewhere else, on top of whoever is there.", "range": 16, "radius": 3.2, "delay": 1.0, "cast": 0.4, "cd": [120, -15], "mana": [100, 0], "dmg": [180, 105], "hp": 0.05, "ad": 0.5, "type": "magic", "stun": 1.25, "drop": true},
+		]},
+	"bufeo": {
+		"name": "Señor Bufeo", "city": "iquitos", "title": "Certainly Not a Dolphin", "role": "mid", "style": "mage",
+		"blurb": "He dances beautifully, he never sits down, he never takes off his hat, and at five in the morning there is only a puddle on the dance floor. Ask anybody's aunt.",
+		"color": Color(1.0, 0.60, 0.72), "accent": Color(0.40, 0.80, 0.98),
+		"hp": [550, 90], "mana": [400, 48], "ad": [52, 3.0], "armor": [24, 3.8], "mr": [30, 1.4], "aspd": [0.62, 0.018],
+		"ms": 3.35, "range": 5.2, "hreg": 1.2, "mreg": 2.2,
+		"trick": "Ask for This Dance first, then tip the hat. Whoever is dancing cannot step aside.",
+		"passive": {"id": "wet", "name": "Always a Little Wet", "desc": "Every ability leaves a puddle under his shoes for 4s. While he stands in one, or in the river, his abilities cost nothing and hit 12% harder."},
+		"abilities": [
+			{"name": "A Rose for You", "kind": "line", "desc": "Throw a rose. It goes through everybody: he has always been generous.", "range": 9.5, "width": 0.6, "speed": 16, "pierce": true, "cast": 0.2, "cd": [6, -0.5], "mana": [45, 5], "dmg": [75, 45], "ap": 0.65, "type": "magic"},
+			{"name": "Tip of the Hat", "kind": "blast", "desc": "Lift the hat a finger wide. What comes out was never explained.", "range": 9, "radius": 2.0, "delay": 0.6, "cast": 0.2, "cd": [10, -0.8], "mana": [60, 5], "dmg": [80, 46], "ap": 0.7, "type": "magic", "push": [1.0, 0.3], "slow": [0.3, 1.5]},
+			{"name": "May I Have This Dance?", "kind": "line", "desc": "A bow, a hand. The first hero who takes it is charmed and comes closer.", "range": 8.5, "width": 0.7, "speed": 12, "cast": 0.3, "cd": [15, -1.2], "mana": [70, 0], "dmg": [50, 32], "ap": 0.4, "type": "magic", "push": [-1.8, 1.0], "stun": 1.0},
+			{"name": "Five in the Morning", "kind": "nova", "desc": "The river comes to collect him: a great wave all round, and for a second he is gone and nothing can reach him.", "radius": 5.5, "cast": 0.35, "cd": [105, -14], "mana": [100, 0], "dmg": [210, 125], "ap": 0.85, "type": "magic", "push": [2.2, 0.4], "gone": 1.0},
+		]},
 }
 
 const BLINK := {"name": "Shortcut", "kind": "blink", "desc": "There is a door here if you know the family. Instantly appear a short distance away, even in the middle of a cast.", "anytime": true, "range": 4.2, "cd": [240, 0], "mana": [0, 0]}

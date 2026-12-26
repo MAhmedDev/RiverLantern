@@ -138,6 +138,11 @@ var party := 0:                # after the last oven goes out: 1 celebrates, -1 
 		ending = "won" if v > 0 else ("lost" if v < 0 else ending)
 var ending := ""              # "won" or "lost" once the match is over
 var end_w := 0.0
+var reaching := false           # the left arm is somewhere else, and very long (view/long_arm.gd)
+var full := false               # somebody is in there
+var cheeks := 0.0
+var gape := 0.0                 # how far the mouth is open, 0 to 1
+var gulp := 9.0                 # seconds since a mouth took somebody in or let them out
 var face: Dictionary = {"jaw": 0.0, "brow": 0.0, "sad": 0.0, "lid": 0.0}
 var blink_at := 2.0
 var dart := Vector2.ZERO      # small restless movements of the eyes
@@ -275,7 +280,7 @@ func _make_arms() -> void:
 
 ## Joints that no pose moves are cloth, hair, straps and tails: found by following the bones, so new ones need no code.
 func _make_chains() -> void:
-	var known := ["root", "hips", "spine", "spine2", "chest", "neck", "neck2", "head", "jaw", "prop", "prop_l", "grip", "float", "skirt_f", "skirt_b", "skirt_r", "skirt_l"]
+	var known := (["hair"] if key == "bufeo" else []) + ["root", "hips", "spine", "spine2", "chest", "neck", "neck2", "head", "jaw", "prop", "prop_l", "grip", "float", "skirt_f", "skirt_b", "skirt_r", "skirt_l"]
 	var limb := RegEx.create_from_string("^(clav|arm|armtwist|fore|foretwist|hand|leg|legtwist|shin|foot|toe|eye|lid|brow|thumb\\d|index\\d|middle\\d|ring\\d|pinky\\d)_[rl]$")
 	var loose := func(n: String) -> bool: return not known.has(n) and limb.search(n) == null and not n.begins_with("shard") and not n.begins_with("page")
 	for n: String in id:
@@ -1185,6 +1190,11 @@ func _arms(dt: float, p: float, breathe: float) -> void:
 			re = lerpf(58.0, 50.0, go)
 			l = Vector3(lerpf(34.0, 24.0, go), 0, lerpf(8.0, swing * 0.8, go))
 			le = lerpf(82.0, 96.0, go)
+		"parcel":                                        # a parcel hangs from the right hand, the left one is in no hurry either
+			r = Vector3(16.0, 0, lerpf(20.0, 24.0, go) - swing * 0.35)
+			re = lerpf(46.0, 54.0, go)
+			l = Vector3(14.0, 0, swing * 0.9)
+			le = lerpf(16.0, 30.0, go)
 		"lamp":
 			r = Vector3(17.0, 0, lerpf(34.0, 46.0, go) - swing * 0.22)
 			re = lerpf(58.0, 48.0, go)
@@ -1421,6 +1431,7 @@ func _weapon(dt: float) -> void:
 		"cane": e = Vector3(sway * 0.6, 0, -4.0 + sin(phase * TAU) * 14.0 * go + sway * 0.5)
 		"lamp": e = Vector3(sway * 0.6, 0, lerpf(-4.0, -16.0, go) + sway)
 		"trail": e = Vector3(0, 0, lerpf(-8.0, 60.0, go) + sway)
+		"parcel": e = Vector3(sin(clock * 1.3) * 2.0, 0, sin(phase * TAU - 0.9) * 20.0 * go + sway * 0.6 - 10.0 * go)      # it swings after him
 		"gun":
 			var low := 1.0 - _aiming()
 			e = Vector3(0, lerpf(0.0, 24.0 + sin(phase * TAU) * 7.0 * go, low), lerpf(0.0, -20.0 + sway, low) + _recoil() * 24.0 + 34.0 * cst_lob())
@@ -1531,7 +1542,22 @@ func _face_and_eyes(dt: float) -> void:
 	var k := 1.0 - exp(-dt * 26.0)
 	for n: String in goal:
 		face[n] = lerpf(face[n], goal[n], k)
-	_turn("jaw", _euler(0, 0, -clampf(face.jaw, 0.0, 26.0)))
+	if key == "pelejo":
+		sk.set_bone_pose_scale(id.fore_l, Vector3.ONE * (0.02 if reaching else 1.0))
+	if key == "bufeo":               # the hat goes up a finger wide, and once, very briefly, a hand wide
+		var tip := cst_w * _ease(0.0, cast_len * 0.8, cast_t) * (1.0 - _ease(cast_len + 0.05, cast_len + 0.26, cast_t)) * (1.0 if cast_slot == 1 else 0.0)
+		var h: int = id.hair
+		sk.set_bone_pose_position(h, sk.get_bone_rest(h).origin + sk.get_bone_global_rest(sk.get_bone_parent(h)).basis.orthonormalized().inverse() * Vector3(-0.05, 0.24, 0.0) * tip)
+	if key == "ngubu":               # a yawn as wide as a car door, and a mouth that is sometimes full
+		gulp += dt
+		var yawn := cst_w * _ease(0.0, cast_len * 0.7, cast_t) * (1.0 - _ease(cast_len, cast_len + 0.09, cast_t)) if cast_slot == 0 else 0.0
+		var wide := maxf(yawn, _ease(0.0, 0.07, gulp) * (1.0 - _ease(0.15, 0.28, gulp)))
+		gape = lerpf(gape, wide, 1.0 - exp(-dt * 30.0))
+		face.jaw = maxf(face.jaw, 46.0 * gape)              # there is a belly under it: the jaw stays level and the head goes back
+		_face("head", (turned.get("head", Quaternion.IDENTITY) as Quaternion) * _euler(0, 0, 40.0 * gape))
+		cheeks = lerpf(cheeks, 1.0 if full else 0.0, 1.0 - exp(-dt * 14.0))
+		sk.set_bone_pose_scale(id.jaw, Vector3(1.0 + 0.05 * cheeks, 1.0 + 0.30 * cheeks, 1.0 + 0.22 * cheeks))
+	_turn("jaw", _euler(0, 0, -clampf(face.jaw, 0.0, 50.0 if key == "ngubu" else 26.0)))
 	var side_look := clampf(rad_to_deg(look - head_yaw) + dart.x, -30.0, 30.0) * (1.0 - dead)
 	var up_look := clampf(rad_to_deg(look_up) + dart.y, -24.0, 18.0) * (1.0 - dead)
 	var shut := maxf(face.lid, 48.0 * (1.0 - absf(blink_at + 0.065) / 0.065) if blink_at < 0.0 else 0.0)
@@ -1601,5 +1627,5 @@ func _beast(dt: float) -> void:
 	if channeling:
 		_add("neck", 0, 0, 18.0)
 	_add("prop", 0, 0, -10.0 * cl - 12.0 * load_)
-	_add("hair", 0, 0, _spring("moss", -speed * 5.0 + sin(clock * 2.0) * 4.0, dt, 50.0, 4.0))
+	_add("hair", 0, 0, _spring("moss", -speed * 5.0 + sin(clock * 2.0) * 4.0, dt, 50.0, 4.0) * (0.12 if key == "bufeo" else 1.0))
 	_add("skirt_b", sin(clock * 2.3) * 12.0 + bank, 0, _spring("tail", -speed * 5.0 - 30.0 * load_, dt, 60.0, 5.0))
