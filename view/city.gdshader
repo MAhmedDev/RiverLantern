@@ -105,7 +105,7 @@ void fragment() {
 #ifdef TOWN_IQUITOS
 	else if (kind == 13) {        // palm thatch: long straws down the slope, laid in rows
 		float a = texture(noise_tex, vec2(u.x * 1.7, u.y * 0.16) + f.y * 5.0).g; float b = texture(noise_tex, vec2(u.x * 0.6 + f.y, 0.3)).r; float row = u.y / 0.30 + b * 0.9 + a * 0.25; float lip = fract(row); float soft = smoothstep(0.7, 0.2, fwidth(row));
-		c *= 0.52 + 0.92 * a; c *= mix(0.90, 0.62 + 0.55 * lip, soft); c = mix(c, vec3(0.150, 0.170, 0.055) * (0.6 + 0.7 * fine.g), smoothstep(0.56, 0.74, nz.g) * 0.45); add = vec3((a - 0.5) * 1.1, 0.0, 0.0); rough = 1.0;
+		c *= 0.34 + 1.24 * a; c *= mix(0.88, 0.50 + 0.70 * lip, soft); c = mix(c, vec3(0.150, 0.170, 0.055) * (0.6 + 0.7 * fine.g), smoothstep(0.56, 0.74, nz.g) * 0.45); add = vec3((a - 0.5) * 1.1, 0.0, 0.0); rough = 1.0;
 	} else if (kind == 11) {      // painted boards, the paint long past its best; openings without glass
 		bool flat_ = hash(vec2(f.y, 5.0)) < 0.55; float bd = (flat_ ? u.y : u.x) / 0.155; float n_ = floor(bd); float px = fwidth(bd); float soft = smoothstep(0.7, 0.2, px); float id = hash(vec2(n_, f.y * 31.0));
 		c *= mix(0.97, 0.80 + 0.34 * id, soft); float bare = smoothstep(0.52, 0.66, fine.g * 0.55 + nz.b * 0.45 + (id - 0.5) * 0.18); c = mix(c, vec3(0.265, 0.165, 0.090) * (0.6 + 0.8 * texture(noise_tex, flat_ ? vec2(u.x * 0.3, u.y * 3.0) : vec2(u.x * 3.0, u.y * 0.3)).g), bare * 0.80); c *= 1.0 - 0.55 * smoothstep(0.10, 0.0, min(fract(bd), 1.0 - fract(bd))) * soft;

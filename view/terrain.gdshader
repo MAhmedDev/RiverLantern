@@ -191,6 +191,25 @@ void fragment() {
 		float stay = smoothstep(7.6, 6.2, tr + (mid.r - 0.5) * 2.0); stay = max(stay, rl); stay *= smoothstep(0.30, 0.15, land); ra = mix(ra, tt, stay); road = max(road, stay); rn = mix(rn, vec3(0.5, 0.5, 1.0), stay); ro = mix(ro, vec3(1.0, 0.8, 0.5), stay);
 	}
 #endif
+#ifdef TOWN_IQUITOS
+	// Where Grandfather Island sleeps: mud dried in plates, and in it the damp print of him, head to the viewer
+	vec2 gq = p - vec2(80.0, 36.0); float gr = length(gq);
+	if (gr < 8.5) {
+		vec2 vq = gq / 0.66 + (mid.rg - 0.5) * 0.35; vec2 vi = floor(vq); float f1 = 9.0; float f2 = 9.0; vec2 who = vi;
+		for (int y_ = -1; y_ <= 1; y_++) for (int x_ = -1; x_ <= 1; x_++) { vec2 c_ = vi + vec2(float(x_), float(y_)); vec2 at_ = c_ + 0.15 + 0.7 * vec2(hash(c_), hash(c_ + 17.3)); float d_ = distance(vq, at_); if (d_ < f1) { f2 = f1; f1 = d_; who = c_; } else if (d_ < f2) { f2 = d_; } }
+		float px = fwidth(vq.x) + 0.01; float crack = smoothstep(0.055 + px, 0.01, f2 - f1) * smoothstep(0.6, 0.15, px);
+		vec3 gn = texture(noise_tex, p / 1.9).rgb; vec3 mud = vec3(0.172, 0.104, 0.058) * (0.76 + 0.34 * hash(who + 3.1)) * (0.66 + 0.62 * gn.g); mud *= 1.0 + 0.16 * smoothstep(0.30, 0.12, f2 - f1); mud = mix(mud, vec3(0.062, 0.040, 0.026), crack * 0.85);
+		vec2 bq = (gq + vec2(0.0, 0.5)) / 0.88 + (gn.rg - 0.5) * 0.12; float ax = abs(bq.x);      // the print: distance to its edge, below 0 inside
+		float body = (length(vec2(bq.x / 2.15, (bq.y + 0.5) / 2.75)) - 1.0) * 2.15; float head = max(ax - (0.62 + 0.62 * smoothstep(1.25, 0.0, abs(bq.y - 3.05)) + 0.16 * smoothstep(0.6, 0.0, abs(bq.y - 5.2))) * sqrt(clamp((5.75 - bq.y) / 0.6, 0.02, 1.0)), abs(bq.y - 3.7) - 2.05);
+		float ty = clamp((-bq.y - 2.4) / 4.4, 0.0, 1.0); float tail = max(abs(bq.x - 1.7 * sin(ty * 2.6)) - mix(1.10, 0.10, ty), max(-bq.y - 6.8, bq.y + 2.4));
+		float legs = 9.0; for (int k = 0; k < 2; k++) { vec2 foot = vec2(3.15, k == 0 ? 1.9 : -1.9); vec2 lq = vec2(ax, bq.y) - foot; legs = min(legs, length(lq * vec2(1.0, 1.25)) - 0.55); legs = min(legs, max(abs(lq.y + lq.x * 0.25) - 0.36, abs(lq.x + 0.9) - 0.9)); for (int j = -1; j <= 1; j++) { vec2 toe = lq - vec2(0.72, float(j) * 0.42); legs = min(legs, length(toe * vec2(0.6, 1.0)) - 0.14); } }
+		float print_ = min(min(body, head), min(tail, legs)); float aa = fwidth(print_) + 0.02; float in_ = smoothstep(0.05 + aa, -0.05 - aa, print_);
+		vec3 damp = vec3(0.064, 0.041, 0.026) * (0.72 + 0.6 * gn.g); float scale_ = smoothstep(0.30, 0.48, max(abs(fract(bq.x / 0.55) - 0.5), abs(fract(bq.y / 0.62) - 0.5))) * smoothstep(-0.25, -0.7, min(body, tail)); damp *= 1.0 - 0.32 * scale_;      // his back plates, pressed into it
+		mud *= 1.0 + 0.30 * smoothstep(0.34, 0.10, print_) * (1.0 - in_);      // pushed up round the edge
+		mud = mix(mud, damp, in_ * 0.92);
+		float stay = smoothstep(8.2, 6.4, gr + (mid.r - 0.5) * 2.4) * smoothstep(0.30, 0.15, land); ra = mix(ra, mud, stay); road = max(road, stay); rn = mix(rn, vec3(0.5, 0.5, 1.0), stay); ro = mix(ro, vec3(1.0, mix(0.92, 0.50, in_), 0.5), stay);
+	}
+#endif
 	// Four quarters: honey litter in the west, plum in the east
 	float east = smoothstep(56.0, 104.0, p.x + (big.g - 0.5) * 26.0); ca *= mix(vec3(0.98, 1.02, 0.97), vec3(1.06, 0.98, 0.93), east);
 	// Nobody walks here: thickets are darker and mossier than the paths, with a shadow along the foot of the bank

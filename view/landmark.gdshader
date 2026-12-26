@@ -32,7 +32,8 @@ void fragment() {
 	else if (kind == 10.0) {      // palm leaf: straws running down from the middle of the roof
 		float a = atan(p.z, p.x) * 4.0; float r = length(p.xz);
 		float straw = texture(noise_tex, vec2(a * 1.9, r * 0.10)).g * 0.6 + texture(noise_tex, vec2(a * 4.7, r * 0.16 + 0.4)).r * 0.4; float row = fract(r * 2.6 + texture(noise_tex, vec2(a * 0.8, 0.3)).r * 0.55);
-		c *= (0.42 + 1.05 * smoothstep(0.28, 0.72, straw)) * mix(0.66, 1.08, smoothstep(0.0, 0.35, row)); d = vec3((straw - 0.5) * 1.2, 0.0, 0.0); k = 0.8;
+		c *= (0.42 + 1.05 * smoothstep(0.28, 0.72, straw)) * mix(0.66, 1.08, smoothstep(0.0, 0.35, row)); float old_ = smoothstep(0.35, 0.60, texture(noise_tex, vec2(a * 0.6, r * 0.5 + 0.7)).b); c *= mix(vec3(0.80, 0.74, 0.62), vec3(0.50, 0.49, 0.50), old_);      // a year of rain turns it grey
+		d = vec3((straw - 0.5) * 1.2, 0.0, 0.0); k = 0.8;
 	}
 	else if (kind == 1.0) {
 		c *= 0.80 + 0.36 * nz;

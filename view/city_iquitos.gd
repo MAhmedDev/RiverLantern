@@ -4,7 +4,7 @@ class_name CityIquitos extends City
 
 const PAINT := [Color(0.24, 0.62, 0.62), Color(0.90, 0.56, 0.50), Color(0.94, 0.76, 0.34), Color(0.40, 0.66, 0.44), Color(0.36, 0.52, 0.74), Color(0.92, 0.86, 0.70), Color(0.70, 0.38, 0.30), Color(0.62, 0.50, 0.36), Color(0.56, 0.44, 0.32)]
 const IRON := [Color(0.62, 0.64, 0.62), Color(0.62, 0.64, 0.62), Color(0.66, 0.30, 0.20), Color(0.34, 0.52, 0.44), Color(0.54, 0.42, 0.34), Color(0.40, 0.52, 0.62)]
-const STRAW := [Color(0.74, 0.60, 0.36), Color(0.66, 0.54, 0.34), Color(0.58, 0.48, 0.32)]
+const STRAW := [Color(0.62, 0.48, 0.28), Color(0.53, 0.42, 0.28), Color(0.46, 0.39, 0.30)]
 const GLAZE := [Color(0.20, 0.36, 0.66), Color(0.18, 0.50, 0.44), Color(0.84, 0.58, 0.18), Color(0.66, 0.26, 0.20)]
 const WOOD := Color(0.42, 0.29, 0.18)
 const HAMMOCK := [Color(0.88, 0.26, 0.20), Color(0.20, 0.52, 0.62), Color(0.96, 0.70, 0.20), Color(0.42, 0.62, 0.30), Color(0.72, 0.30, 0.52)]

@@ -772,7 +772,7 @@ var prizes: Array[Dictionary] = []
 var painted := false          # first win with this hero: their figure on the stall gets its paint
 
 ## title, reason, what is counted, how many it takes
-const PRIZES := [["Lives by the dream book", "drew %d numbers", "lotto", 2], ["Employee of the month", "delivered %d pizzas", "order", 2], ["Never looks both ways", "met %d of the {vehicles}", "bonk", 2],
+const PRIZES := [["Lives by the dream book", "drew %d numbers", "lotto", 2], ["Employee of the month", "delivered %d pizzas", "order", 2], ["Never looks both ways", "hit by %d {vehicles}", "bonk", 2],
 	["Will not sleep tonight", "drank %d coffees", "coffee", 4], ["Everybody's grandchild", "emptied %d baskets", "basket", 3], ["A friend to strangers", "%d paid coffees drunk", "paid", 2], ["Helps everybody", "%d assists", "assists", 5], ["The talk of the street", "%d damage dealt", "dmg_heroes", 1],
 	["Always first at the table", "%d kitchen hands", "cs", 1], ["Best on the night", "%d kills", "kills", 1]]
 

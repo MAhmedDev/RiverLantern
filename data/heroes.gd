@@ -24,7 +24,6 @@ class_name Heroes extends RefCounted
 ##   anytime   - may be used in the middle of another cast
 
 const ROLES := ["steps", "alleys", "mid", "carry", "support"]
-const ROLE_NAMES := {"steps": "The Hundred Steps", "alleys": "The Alleys", "mid": "Spaccanapoli", "carry": "The Seafront - Carry", "support": "The Seafront - Support"}
 const TRADES := {"steps": "Top", "alleys": "Alleys", "mid": "Middle", "carry": "Carry", "support": "Support"}      # the same places in any city
 const ROLE_LANE := {"steps": 0, "mid": 1, "carry": 2, "support": 2, "alleys": -1}
 
@@ -64,7 +63,7 @@ const DB := {
 		"hp": [600, 100], "mana": [280, 38], "ad": [66, 3.7], "armor": [31, 4.0], "mr": [31, 1.6], "aspd": [0.70, 0.030],
 		"ms": 3.5, "range": 1.7, "hreg": 1.6, "mreg": 1.7,
 		"trick": "Attack, Wrong Way Down, attack. Wrong Way Down readies your weapon at once.",
-		"passive": {"id": "execute", "name": "Last Slice", "desc": "Deals 14% more damage to targets below 45% health. Scooters never hit her: they give her a tow instead."},
+		"passive": {"id": "execute", "name": "Last Slice", "desc": "Deals 14% more damage to targets below 45% health. Traffic never hits her: it gives her a tow instead."},
 		"abilities": [
 			{"name": "Loose Cutter", "kind": "line", "desc": "Throw a spinning pizza cutter that slows the first enemy hit.", "range": 8.5, "width": 0.5, "speed": 15.5, "cast": 0.2, "cd": [8, -0.7], "mana": [35, 2], "dmg": [85, 42], "ad": 0.85, "type": "phys", "slow": [0.3, 1.75]},
 			{"name": "Wrong Way Down", "kind": "buff", "desc": "One-way is a suggestion. Your weapon is ready at once, the next attack hits much harder, and you speed up.", "cast": 0.0, "cd": [11, -0.9], "mana": [35, 0], "haste": [0.32, 3.0], "empower": [55, 32], "empower_ad": 0.5, "dur": 4.0, "reset": true},
