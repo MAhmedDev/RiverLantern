@@ -17,8 +17,18 @@ rules that do not change from task to task. **When the user corrects something, 
 - Several sessions may be open. If someone else is working in this folder, use your own branch and worktree.
 - Whatever one rides is entered with one right-click and steered with the usual move click, no rules to read first (user, about the boats). Test clicks with a button held for 0.25 s, as a hand does: the old boat dropped every real click.
 - Players know League of Legends: keep its keys and habits, and do not label on the screen what they already know ("Home B", user). Every key is listed under Settings, Controls.
-
+- Keep Nunzia's original red pizza box, cream lid and slice badges visible at match distance.
+- Make male and female heroes attractive through expressive faces, flattering clothes and confident movement that suit each hero's age, build, role and city.
 - Never stop a player at something they cannot see. Pavement is walked on; only houses, gardens, stalls and water block the way.
+
+## What is ready for you
+
+- Skills in `.claude/skills/`: `check-game` (which test answers what), `take-pictures`, `browser-build`, `balance`, `new-hero`. The user types `/pull-request` when work is to go out.
+- Agents in `.claude/agents/`: `tester` lists what is wrong, `picky-player` judges pictures. Neither changes anything.
+- Rules for `sim/`, `ai/` and shaders come up by themselves (`.claude/rules/`; without Claude Code, read them there).
+- After an edit to a `.gd` file Godot compiles it and says what is wrong (plugin in `.claude/skills/godot/`, usable in any Godot project).
+- `AGENTS.md` only sends other agents, such as Codex, to this file. Rules are written here.
+- When a tool is added or changes its options, change the skill that names it.
 
 ## How a piece of work goes
 

@@ -1,18 +1,18 @@
 # Plan and progress
 
-Autonomous work, now on branch `three-rivers` (before: `squeeze-limit`, `web`). This file is the source of truth between sessions.
+What was done, decided and measured, on `main` since 26 December 2026 (before: `three-rivers`, `squeeze-limit`, `web`). This file is the source of truth between sessions.
 
 ## Rules
 
-- Commit to the local `three-rivers` branch after each tested piece of work. No pushing (see below).
+- Work on a branch of your own, commit after each tested piece of work. It reaches `main` through a pull request, which the user merges.
 - Before a commit: `tools/test.sh` says ALL GOOD (about a minute).
 - Unclear choice: pick the sensible option, write it under Decisions, move on.
 - Stuck after about three attempts: write it under Parked, take the next task.
-- Never delete work that is not mine, install system software, or touch `main`.
+- Never delete work that is not mine, or install system software.
 - Pause when the 5-hour session limit reaches 90%: commit what is finished. Carry on after it resets, as long as the
   weekly limit is below 90%. `.claude/usage.json` holds both; if `session_resets` is in the past, the session limit has reset.
 - Commands run in a sandbox: no `/mnt`, stage files by name (never `git add -A`).
-- **Never `git push`.** The user asked for local commits only (25 December 2026). This replaces any earlier note or prompt that allows it.
+- Push a branch only when the user asks for it, and never to `main` (26 December 2026; before that, nothing was pushed).
 - Theme: affectionate comedy about Naples. No organised crime, no real people, no real brands or clubs.
 
 ## Steps
@@ -24,7 +24,7 @@ Autonomous work, now on branch `three-rivers` (before: `squeeze-limit`, `web`). 
 
 ## Three rivers (from 26 December 2026, branch `three-rivers`)
 
-The user's list, worked through on its own in a loop. They let me decide looks, names, stories and jokes; every choice is logged here, they veto afterwards. Local commits only, no push. Pause at 90% of the session limit.
+The user's list, worked through on its own in a loop. They let me decide looks, names, stories and jokes; every choice is logged here, they veto afterwards. Pause at 90% of the session limit.
 
 - [x] 1. A much better logo, the same on the title and the loading screen
 - [x] 2. HUD: more modern, better (first round; icons follow with 4)

@@ -1,0 +1,6 @@
+{
+  "name": "godot",
+  "version": "0.1.0",
+  "description": "For any Godot 4 project: checks every GDScript file right after it was edited, and knows the traps of working on a Godot game without opening the editor.",
+  "author": { "name": "RiverRivals" }
+}

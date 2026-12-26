@@ -19,4 +19,10 @@ build/
 audio/voice/
 audio/originals/
 
-.claude
+# Agents: the shared set-up is kept, everything personal is not
+.claude/*
+!.claude/skills/
+!.claude/agents/
+!.claude/rules/
+!.claude/hooks/
+!.claude/settings.json
