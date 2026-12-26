@@ -1,6 +1,7 @@
 extends SceneTree
 ## Moves through the city on its own and writes down what a player would trip over. Run all three parts with tools/stroll.sh.
 ##
+## town=naples|iquitos|kinshasa    goes with every part
 ## part=walk team=0|1 [every=4]    one hero walks to every corner of the map, without a screen: places they stick, never reach or crawl through
 ## part=look hour=0|1 out=/dir [spots=12,27+29,27]     the camera looks at every street while time stands still and moves by a hair. Whatever changes then
 ##                                 is flicker. Pictures go to `out` for tools/stroll_flicker.py
@@ -13,21 +14,21 @@ const RIDE := [Vector2(8, 50), Vector2(20, 14), Vector2(80, 8), Vector2(140, 14)
 	Vector2(40, 50), Vector2(20, 86), Vector2(80, 92), Vector2(140, 86), Vector2(110, 50), Vector2(50, 30), Vector2(110, 70), Vector2(80, 50)]
 
 func _initialize() -> void:
-	var o := {"part": "walk", "team": "0", "every": "4", "hour": "0", "out": "", "spots": ""}
+	var o := {"part": "walk", "team": "0", "every": "4", "hour": "0", "out": "", "spots": "", "town": "naples"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			o[kv[0]] = kv[1]
 	match o.part:
-		"walk": _walk(int(o.team), int(o.every))
+		"walk": _walk(int(o.team), int(o.every), o.town)
 		"look": _look(float(o.hour), o.out, o.spots)
 		"ride": _ride()
 
 func say(kind: String, p: Vector2, bad: float, words: String) -> void:
 	print("STROLL %s %.0f,%.0f %.2f %s" % [kind, p.x, p.y, bad, words])
 
-func _walk(team: int, every: int) -> void:
-	var map := GameMap.new()
+func _walk(team: int, every: int, town: String) -> void:
+	var map := GameMap.new(town)
 	var w := World.new(1, map)
 	# an empty city: nobody marches, drives, calls or fights
 	w.next_wave = INF
@@ -44,7 +45,7 @@ func _walk(team: int, every: int) -> void:
 	for y in range(half, GameMap.H, every):
 		for x in range(half, GameMap.W, every):
 			var p := Vector2(x, y)
-			if map.walkable(p) and map.room(p) >= GameMap.BODY:
+			if map.walkable(p) and map.room(p) >= GameMap.BODY and not (w.structures + w.bars).any(func(v: Unit) -> bool: return v.pos.distance_to(p) < v.radius + 1.0):
 				goals.append(p)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7

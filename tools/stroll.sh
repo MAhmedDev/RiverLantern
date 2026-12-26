@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Sends a walker and a camera through the whole city and lists what is wrong, worst first. The builders fix what is on the list.
-# usage: tools/stroll.sh <output folder>       findings go to <folder>/findings.txt, pictures of each place to <folder>/day and /night
+# usage: tools/stroll.sh <output folder> [naples|iquitos|kinshasa]       findings go to <folder>/findings.txt, pictures of each place to <folder>/day and /night
 set -u
-[ $# = 1 ] || { sed -n '3p' "$0" | cut -c3-; exit 2; }
+town=${2:-naples}; [ $# = 1 ] || [ $# = 2 ] || { sed -n '3p' "$0" | cut -c3-; exit 2; }
 mkdir -p "$1/day" "$1/night"; out=$(cd "$1" && pwd); cd "$(dirname "$0")/.."
 G=${GODOT:-godot}
 $G --headless --path . --import > "$out/import.log" 2>&1
-walk() { timeout 170 $G --headless --path . -s tools/stroll.gd -- part=walk team=$1 > "$out/walk$1.log" 2>&1; }
-view() { local log=$1; shift; timeout 170 tools/screen.sh $G --path . --resolution 1600x900 --audio-driver Dummy -s tools/stroll.gd -- watch=1 seed=3 skip=150 quality=2 "$@" > "$out/$log.log" 2>&1; }
+walk() { timeout 170 $G --headless --path . -s tools/stroll.gd -- part=walk team=$1 town=$town > "$out/walk$1.log" 2>&1; }
+view() { local log=$1; shift; timeout 170 tools/screen.sh $G --path . --resolution 1600x900 --audio-driver Dummy -s tools/stroll.gd -- watch=1 seed=3 skip=150 quality=2 town=$town "$@" > "$out/$log.log" 2>&1; }
 look() { view "$1" part=look hour=$2 out="$out/$1" && uv run --quiet --no-project --with numpy python tools/stroll_flicker.py "$out/$1" > "$out/flicker_$1.log" 2>&1; }
 walk 0 & walk 1 & look day 0 & look night 1 & view ride part=ride &
 wait

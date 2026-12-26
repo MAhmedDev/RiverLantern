@@ -928,7 +928,31 @@ func _route(u: Unit, p: Vector2, avoid := false) -> PackedVector2Array:
 		for i in path.size():
 			if path[i].distance_squared_to(s.pos) < need * need:
 				path[i] = map.settle(s.pos + (path[i] - s.pos if path[i] != s.pos else u.pos - s.pos).normalized() * need)
+	for s: Unit in structures + bars:
+		if s.alive and s != u.target:
+			_open_side(u, path, s, s.radius + u.radius)
 	return path
+
+## Some towers stand so close to a house that nobody fits between the two. A way that leads through there goes round the other side instead.
+func _open_side(u: Unit, path: PackedVector2Array, s: Unit, need: float) -> void:
+	var a := u.pos
+	for i in path.size():
+		var b := path[i]
+		var near := Geometry2D.get_closest_point_to_segment(s.pos, a, b)
+		if near.distance_squared_to(s.pos) < need * need and near != a and near != b:
+			var across := (b - a).normalized().orthogonal()
+			if (near - s.pos).dot(across) < 0.0:
+				across = -across
+			if _shut(s.pos, across, need) and not _shut(s.pos, -across, need):
+				path.insert(i, map.settle(s.pos - across * (need + 0.12)))
+				return
+		a = b
+
+func _shut(at: Vector2, side: Vector2, need: float) -> bool:
+	for turn: float in [-0.7, -0.35, 0.0, 0.35, 0.7]:
+		if map.room(at + side.rotated(turn) * need) < 0.2:
+			return true
+	return false
 
 func _step_path(u: Unit) -> bool:
 	if u.path_i >= u.path.size():

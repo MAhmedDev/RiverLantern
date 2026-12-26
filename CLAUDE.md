@@ -31,7 +31,7 @@ rules that do not change from task to task. **When the user corrects something, 
 ## Working with several agents
 
 - One agent, one narrow job (trees only, water only, sound only), each in its own worktree.
-- The tester comes first. `tools/stroll.sh <folder>` (about a minute) walks to every corner, looks at every street for flicker by day and
+- The tester comes first. `tools/stroll.sh <folder> [town]` (about a minute) walks to every corner, looks at every street for flicker by day and
   night, and rides through a match looking for stutter. Its list is the work: builders fix what is on it, nothing else.
 - Run it again afterwards. A finding is closed when the list no longer has it, not when somebody says so.
 - Speed is its own job, for one or two agents, after the rest is done.

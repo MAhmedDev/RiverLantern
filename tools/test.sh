@@ -3,7 +3,7 @@
 #   tools/test.sh [folder for the logs]
 # Checks that the project imports, that every control works, that whole matches finish without script errors or impossible
 # states, that five players pressing everything at random break nothing, that the drawing code survives
-# matches, that no two surfaces of the city lie in one plane and flicker, that every place in every city can be reached, that no text on any page covers another or leaves its panel on three shapes of screen, and that one seed always plays out the same way.
+# matches, that no two surfaces of the city lie in one plane and flicker, that every place in every city can be reached and a hero really walks there without getting stuck, that no text on any page covers another or leaves its panel on three shapes of screen, and that one seed always plays out the same way.
 set -u
 cd "$(dirname "$0")/.."
 out=${1:-$(mktemp -d)}; mkdir -p "$out"
@@ -19,6 +19,7 @@ for shape in 2100x900 1600x1200; do timeout 200 $G --headless --path . -s tools/
 timeout 200 $G --headless --path . -s tools/rules_test.gd > "$out/rules.log" 2>&1 &
 for t in naples iquitos kinshasa; do timeout 200 $G --headless --path . -s tools/overlap_test.gd -- town=$t > "$out/overlap_$t.log" 2>&1 & done
 timeout 200 $G --headless --path . -s tools/town_test.gd > "$out/towns.log" 2>&1 &
+for t in naples iquitos kinshasa; do timeout 200 $G --headless --path . -s tools/stroll.gd -- part=walk town=$t > "$out/walk_$t.log" 2>&1 & done
 for t in iquitos kinshasa; do timeout 200 $G --headless --path . -s tools/soak.gd -- n=1 seed=3 town=$t > "$out/match_$t.log" 2>&1 & done
 timeout 200 $G --headless --path . -s tools/power_table.gd > "$out/power.log" 2>&1 &
 timeout 200 $G --headless --path . -s tools/same_match.gd -- seed=1 n=1 minutes=5 > "$out/same.log" 2>&1 &
@@ -37,6 +38,7 @@ for f in "$out"/text.log "$out"/text_2100x900.log "$out"/text_1600x1200.log; do 
 grep -h '^FAIL' "$out/rules.log" && bad=1; echo "rules: $(grep -c '^PASS' "$out/rules.log") pass"; [ "$(grep -c '^PASS' "$out/rules.log")" -ge 40 ] || bad=1
 for t in naples iquitos kinshasa; do grep -hE '^(PASS|FAIL)' "$out/overlap_$t.log" | sed "s/^/$t: /"; grep -q '^PASS' "$out/overlap_$t.log" || bad=1; done
 grep -hE '^(PASS|FAIL|     )' "$out/towns.log"; [ "$(grep -c '^PASS' "$out/towns.log")" = 3 ] || bad=1
+for t in naples iquitos kinshasa; do grep -hE '^(STROLL|DONE)' "$out/walk_$t.log" | sed "s/^/$t: /"; grep -q '^DONE' "$out/walk_$t.log" && ! grep -q '^STROLL' "$out/walk_$t.log" || { bad=1; echo "somebody got stuck on the way through $t"; }; done
 grep -h '^BAD' "$out/power.log" && { bad=1; echo "a price or an upgrade in the shop makes no sense"; }; grep -q 'thermos' "$out/power.log" || bad=1
 if grep -lE 'SCRIPT ERROR|SHADER ERROR|Parse Error' "$out"/*.log; then grep -hE -A4 'SCRIPT ERROR|SHADER ERROR|Parse Error' "$out"/*.log | sort | uniq -c | sort -rn | head -20; bad=1; fi
 [ $bad = 0 ] && echo "ALL GOOD" || echo "SOMETHING IS WRONG, logs in $out"
