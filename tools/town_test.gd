@@ -78,10 +78,10 @@ func check(town: String) -> void:
 			if m.water[m.cell(p)] == 0 and m.deep[m.cell(p)] == 0 and p.distance_to(m.taxi_ways[l].sample_baked(0.0)) > 1.5:
 				bad.append("boat %d runs aground at %s" % [l, p])
 				break
-		for e in 2:
-			var p := m.taxi_stop(l, e)
-			stand(m, "boat %d, steps %d" % [l, e], p)
-			if m.wading(p): bad.append("boat %d, steps %d: under water" % [l, e])
+		var home := m.taxi_ways[l].sample_baked(0.0)
+		if m.settle(home).distance_to(home) > World.TAXI_R - 0.4: bad.append("boat %d cannot be reached" % l)
+		for to: Vector2 in m.lotto_spots + [m.siren_pit, m.mountain_pit, m.fountain[0], m.fountain[1]]:
+			if m.sail(l, home, to).way.is_empty(): bad.append("boat %d finds no way towards %s" % [l, to])
 	for p in m.shortcuts[0].get_baked_points():
 		if p.y > 14.0 and p.y < 84.0 and not m.walkable(p):
 			bad.append("traffic hits a wall at %s" % p)

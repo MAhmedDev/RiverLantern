@@ -32,7 +32,7 @@ class Prop(Sculpt):
         for c, rad, g in s.lit: K[:, 1] = np.where((KG[:, 0] != GLOW) & (KG[:, 0] != GLASS) & (KG[:, 1] >= 0), np.maximum(K[:, 1], g * np.exp(-np.linalg.norm(P - c, axis=1) / rad)), K[:, 1])
         for m, q in s.owner.items():
             if m in s.blocks or m in s.bricks: r = s.courses(m, P[q])[2]; C[q, :3] *= (.72 + .5 * r)[:, None] * (1 + (hsh(r * 91.0) - .5)[:, None] * np.array([.18, .02, -.18]))
-        P = (P + V(0, getattr(s, 'lift', 0.0), 0)) * s.size; head = json.dumps(dict(verts=len(P), tris=len(t), top=float(P[:, 1].max()), foot=float(np.hypot(P[P[:, 1] < .8][:, 0], P[P[:, 1] < .8][:, 2]).max()))).encode()
+        P = (P + V(0, getattr(s, 'lift', 0.0), 0)) * s.size; head = json.dumps(dict(verts=len(P), tris=len(t), top=float(P[:, 1].max()), foot=float(np.hypot(P[P[:, 1] < .8][:, 0], P[P[:, 1] < .8][:, 2]).max(initial=0.0)))).encode()
         with open(path, "wb") as f:
             f.write(struct.pack("<I", len(head))); f.write(head)
             for a, ty in ((P, "<f4"), (N, "<f4"), (C, "<f4"), (SF, "<f4"), (K, "<f4"), (t, "<i4")): f.write(np.ascontiguousarray(a).astype(ty).tobytes())

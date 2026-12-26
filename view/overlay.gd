@@ -14,6 +14,7 @@ func _draw() -> void:
 	var t0 := Time.get_ticks_usec()
 	_cups()
 	_balconies()
+	_taxis()
 	_lotto()
 	_order()
 	_dens()
@@ -240,6 +241,23 @@ func _balconies() -> void:
 		var p := hud.game.screen_of(h.foot, h.floor + h.high + 1.5)
 		if Rect2(Vector2.ZERO, hud.size).has_point(p):
 			txt(p, h.words, 14, Color(1.0, 0.92, 0.74, clampf((5.0 - age) * 2.0, 0.0, 1.0)), 1)
+
+## What the water taxis offer.
+func _taxis() -> void:
+	var game := hud.game
+	for line in game.taxi.boats.size():
+		var s := game.taxi.says(line)
+		if s.is_empty():
+			continue
+		# on a card, below the boat while we sit in it (the health bar is above), otherwise over the boatman's head
+		var p: Vector2 = game.cam.unproject_position(s[1] + (Vector3(0, 0, 2.3) if game.me.boat == line else Vector3(0, 3.3, 0)))
+		var wide := get_theme_default_font().get_string_size(s[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 26.0
+		var card := Rect2(p - Vector2(wide * 0.5, 15), Vector2(wide, 30))
+		if Rect2(Vector2.ZERO, hud.size).encloses(card):
+			paper.bg_color = Color(0.05, 0.08, 0.16, 0.88)
+			paper.border_color = Color(Taxi.GOLD, 0.8)
+			draw_style_box(paper, card)
+			txt(p + Vector2(0, 6), s[0], 17, Color(1.0, 0.95, 0.82), 1)
 
 ## A golden saucer: the next one is paid for.
 func _saucer(p: Vector2) -> void:

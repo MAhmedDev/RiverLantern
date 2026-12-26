@@ -7,6 +7,7 @@ const FRIEND := Color(0.45, 0.85, 1.0)
 const WILD := Color(1.0, 0.80, 0.35)
 const GO := Color(0.55, 1.0, 0.72)
 var game: MatchView
+var boat := -1             # the water taxi under the pointer
 var hover: Unit
 var shape := ""
 var pan := Vector2.ZERO                  # which edge the camera is being pushed by
@@ -46,6 +47,7 @@ func refresh(dt: float) -> void:
 	var busy: bool = game.over or game.hud.modal() or game.hud.over_ui(mp) or game.hud.map_rect.has_point(mp)
 	var was := hover
 	hover = null if busy or game.intro > 0.0 else game.unit_under(mp, false)
+	boat = -1 if busy or game.intro > 0.0 or game.me == null or game.me.boat >= 0 or (hover != null and hover.team != game.my_team) else game.taxi.under(mp)
 	if hover != was:
 		_outline(was)
 		_outline(hover)
@@ -75,7 +77,7 @@ func _wanted(busy: bool) -> String:
 		return "aim"
 	if foe:
 		return "strike" if game.world.can_target(game.me, hover) else "barred"
-	return "friend" if hover != null and hover.kind == Unit.Kind.HERO else "point"
+	return "friend" if boat >= 0 or hover != null and hover.kind == Unit.Kind.HERO else "point"
 
 func _set_shape(s: String) -> void:
 	if s == shape:

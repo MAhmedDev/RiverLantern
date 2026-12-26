@@ -25,6 +25,7 @@ func _init() -> void:
 	_crossing()
 	_steps()
 	_taxi()
+	_knocked()
 	_wade()
 	_hunt()
 	_cook()
@@ -294,34 +295,101 @@ func _wade() -> void:
 			worst = maxf(worst, w.map.toil(a, way) - w.map.toil(a, PackedVector2Array([b])))
 	ok("never a slower way than straight ahead", worst < 0.6, "worst %.2f" % worst)
 
+## Knocked aside on the way, behind a corner too, a hero finds the way again without a new order.
+func _knocked() -> void:
+	var w := world()
+	var h := w.heroes[0]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var lost: Array = []
+	for i in 60:
+		h.pos = w.map.settle(Vector2(rng.randf_range(30, 130), rng.randf_range(12, 88)))
+		var to := w.map.settle(Vector2(rng.randf_range(30, 130), rng.randf_range(12, 88)))
+		w.cmd_move(h, to)
+		var most := w.t + w.map.toil(h.pos, h.path) / 3.0 + 8.0
+		var knock := w.t + rng.randf_range(1.0, 5.0)
+		while w.t < most and h.order == Unit.Order.MOVE:
+			h.hp = h.max_hp
+			w.step()
+			if w.t >= knock:
+				knock = INF
+				w.shove(h, Vector2.from_angle(rng.randf() * TAU) * 3.5)
+		if h.order == Unit.Order.MOVE or h.pos.distance_to(to) > 2.0:      # the very spot may be taken
+			lost.append(h.pos.round())
+	ok("knocked aside, a hero still arrives", lost.is_empty(), "%d of 60 did not, at %s" % [lost.size(), lost])
+
+## Get in, steer with the usual order to move, get out by going ashore.
 func _taxi() -> void:
 	for line in 2:
+		var side: String = ["north", "south"][line]
 		var w := world()
 		var h := w.heroes[line]
+		var x: Dictionary = w.taxis[line]
 		while w.t < World.TAXI_FIRST:
 			w.step()
+		var run := func(until: Callable, most: float) -> bool:
+			var stop := w.t + most
+			while w.t < stop and not until.call():
+				w.step()
+			return until.call()
 		h.pos = w.map.settle(Vector2(80, 50))
 		w.cmd_board(h, line)
 		var t0 := w.t
-		var left := -1.0
-		while w.t < t0 + 20.0 and not (left > 0.0 and h.boat < 0):
-			w.step()
-			if h.boat >= 0 and left < 0.0:
-				left = w.t
-		ok("water taxi to the %s lane" % ["top", "bottom"][line], left > 0.0 and absf(h.pos.y - [12.0, 88.0][line]) < 7.0, "aboard after %.1f s, there after %.1f s, at %s" % [left - t0, w.t - t0, h.pos])
-		# the boat goes home by itself; a knock throws the passenger into the water
-		while w.taxis[line].end != 0:
-			w.step()
-		h.pos = w.map.settle(Vector2(80, 50))
+		ok("%s boat: one order to get in" % side, run.call(func() -> bool: return h.boat == line, 4.0), "%.1f s" % (w.t - t0))
+		var out := w.map.taxi_ways[line].sample_baked(14.0)
+		w.cmd_move(h, out)
+		run.call(func() -> bool: return x.way.is_empty(), 6.0)
+		ok("%s boat: goes where one points on the water and stays there" % side, h.boat == line and h.pos.distance_to(out) < 0.5 and h.pos == x.pos, str(h.pos))
+		w.cmd_stop(h)
+		w.step()
+		ok("%s boat: S does not throw anybody out" % side, h.boat == line)
+		var lane := Vector2(66, [12.0, 88.0][line])
+		w.cmd_move(h, lane)
+		t0 = w.t
+		run.call(func() -> bool: return h.boat < 0, 8.0)
+		var bank := h.pos
+		ok("%s boat: a point on land takes it to the bank" % side, h.boat < 0 and absf(bank.y - lane.y) < 9.0, "out at %s after %.1f s" % [bank, w.t - t0])
+		ok("%s boat: and the way goes on ashore" % side, run.call(func() -> bool: return h.pos.distance_to(lane) < 0.5, 8.0), str(h.pos))
+		ok("%s boat: goes home by itself" % side, run.call(func() -> bool: return x.pos.distance_to(x.home) < 0.5, World.TAXI_BACK + 8.0), str(x.pos))
+		h.pos = w.map.settle(x.home + Vector2(0, 1.5))
 		w.cmd_board(h, line)
-		while h.boat < 0 and w.t < t0 + 90.0:
-			w.step()
+		run.call(func() -> bool: return h.boat == line, 3.0)
+		w.cmd_move(h, out)
 		for i in 45:
 			w.step()
 		w.shove(h, Vector2(1.5, 0))
 		for i in 15:
 			w.step()
-		ok("a knock ends the ride", h.boat < 0 and w.taxis[line].rider == null and w.map.walkable(h.pos), str(h.pos))
+		ok("%s boat: a knock ends the ride" % side, h.boat < 0 and x.rider == null and w.map.walkable(h.pos), str(h.pos))
+		# from anywhere on this water to anywhere in the city: there is a way, it keeps to the water, and it does not land at the wrong end
+		var lost := 0
+		var dry := 0
+		var worst := 0.0
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4
+		var cells: Array = []
+		for i in GameMap.W * GameMap.H:
+			if w.map.floats(GameMap._middle(i), line):
+				cells.append(GameMap._middle(i))
+		for i in 250:
+			var a: Vector2 = cells[rng.randi() % cells.size()]
+			var b := w.map.settle(Vector2(rng.randf_range(20, 140), rng.randf_range(10, 90)))
+			var to := w.map.sail(line, a, b)
+			if to.way.is_empty():
+				lost += 1
+				continue
+			var end: Vector2 = to.way[-1]
+			var at := a
+			for p: Vector2 in to.way:
+				for k in 9:
+					if w.map.deep[w.map.cell(at.lerp(p, k / 8.0))] == 0:
+						dry += 1
+				at = p
+			var best := INF
+			for c: Vector2 in cells:
+				best = minf(best, c.distance_to(b))
+			worst = maxf(worst, end.distance_to(b) - best)
+		ok("%s boat: every place can be headed for" % side, lost == 0 and dry == 0 and worst < 16.0, "%d places on the water, no way %d, over land %d, farthest from the nearest bank %.1f" % [cells.size(), lost, dry, worst])
 
 func _tower() -> void:
 	var w := world()

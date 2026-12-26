@@ -134,10 +134,127 @@ func _make_taxi_ways(ways: Array) -> void:
 			c.add_point(pts[i], -bend, bend)
 		taxi_ways.append(c)
 
-## The foot of the steps where one gets in and out, at end 0 or 1.
-func taxi_stop(line: int, end: int) -> Vector2:
-	var c := taxi_ways[line]
-	return c.sample_baked(0.0 if end == 0 else c.get_baked_length()) + Towns.DB[town].stops[line][end]
+## Where a boat floats: open water, a little off the banks and clear of the coffee bars, Parthenope's rock and the hungry customers.
+## Its number is the water it belongs to (a boat never passes under a bridge, and two boats may share a river); 0 is no place for a boat.
+var afloat := PackedByteArray()
+var _pool := PackedInt32Array()                   # per boat: the number of its water
+var _berths: Array[PackedVector2Array] = []       # per boat: the middle of every cell of it
+var _sea: AStarGrid2D             # any ground, with the water quick: finds the bank to land at
+var _lake: AStarGrid2D            # only where a boat floats
+
+func _make_afloat() -> void:
+	afloat.resize(W * H)
+	var open := PackedByteArray()
+	open.resize(W * H)
+	for i in range(W + 1, W * H - W - 1):
+		if deep[i] == 1 and deep[i - 1] == 1 and deep[i + 1] == 1 and deep[i - W] == 1 and deep[i + W] == 1:
+			var p := _middle(i)
+			open[i] = 1
+			for c: Vector2 in cafes:
+				if p.distance_to(c) < 2.2:
+					open[i] = 0
+			for c: Vector2 in order_spots:
+				if p.distance_to(c) < 2.0:
+					open[i] = 0
+			if p.distance_to(siren_pit) < 2.6:
+				open[i] = 0
+	for c in taxi_ways:                    # the old way of each boat is good water, also where it is narrow
+		for k in int(c.get_baked_length() / 0.2):
+			open[cell(c.sample_baked(k * 0.2))] = 1
+	var pools := 0
+	for c in taxi_ways:
+		var home := cell(c.sample_baked(0.0))
+		var todo := [home]
+		if afloat[home] == 0:
+			pools += 1
+		while not todo.is_empty():
+			var i: int = todo.pop_back()
+			if open[i] == 0 or afloat[i] != 0:
+				continue
+			afloat[i] = pools
+			for k: int in [i - 1, i + 1, i - W, i + W]:
+				if k >= 0 and k < W * H:
+					todo.append(k)
+		_pool.append(afloat[home])
+	for n in _pool:
+		var all := PackedVector2Array()
+		for i in W * H:
+			if afloat[i] == n:
+				all.append(_middle(i))
+		_berths.append(all)
+	_sea = AStarGrid2D.new()
+	_lake = AStarGrid2D.new()
+	for g: AStarGrid2D in [_sea, _lake]:
+		g.region = Rect2i(0, 0, W, H)
+		g.cell_size = Vector2.ONE
+		g.offset = Vector2(0.5, 0.5)
+		g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		g.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		g.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		g.update()
+	var slow := World.TAXI_PACE / 3.4       # what walking costs next to sailing
+	for i in W * H:
+		@warning_ignore("integer_division")
+		var at := Vector2i(i % W, i / W)
+		if afloat[i] == 0:
+			_lake.set_point_solid(at, true)
+			if walk[i] == 0:
+				_sea.set_point_solid(at, true)
+			else:
+				_sea.set_point_weight_scale(at, slow / WADE if deep[i] == 1 else slow)
+
+func floats(p: Vector2, line: int) -> bool:
+	if afloat.is_empty():
+		_make_afloat()
+	return afloat[cell(p)] == _pool[line]
+
+## The nearest spot to p where this boat floats.
+func mooring(p: Vector2, line: int) -> Vector2:
+	if floats(p, line):
+		return p
+	var best := p
+	var bd := INF
+	for c in _berths[line]:
+		var d := c.distance_squared_to(p)
+		if d < bd:
+			bd = d
+			best = c
+	return best
+
+## The way a boat takes from a towards p, and whether its passenger gets out at the end of it. On the water it goes to p itself.
+## Anywhere else it goes to the bank from where p is reached soonest, all the walking counted.
+func sail(line: int, a: Vector2, p: Vector2) -> Dictionary:
+	p = settle(p)
+	var to := mooring(p, line)
+	var land := not floats(p, line) and not (wading(p) and to.distance_to(p) < 3.0)
+	if land:
+		var raw := _sea.get_point_path(Vector2i(a), Vector2i(p), true)
+		for k in range(raw.size() - 1, -1, -1):
+			if floats(raw[k], line):
+				to = raw[k]
+				break
+	var way := PackedVector2Array()
+	var pts := _lake.get_point_path(Vector2i(a), Vector2i(to), true)
+	if pts.is_empty():
+		return {"way": way, "land": land}
+	pts[pts.size() - 1] = to
+	var at := a
+	var i := 0
+	while i < pts.size():                   # as straight as the water allows
+		var j := pts.size() - 1
+		while j > i and not _clear_water(at, pts[j], line):
+			j -= 1
+		at = pts[j]
+		way.append(at)
+		i = j + 1
+	return {"way": way, "land": land}
+
+func _clear_water(a: Vector2, b: Vector2, line: int) -> bool:
+	var n := ceili(a.distance_to(b) / 0.25)
+	for i in n:
+		if not floats(a.lerp(b, float(i + 1) / n), line):
+			return false
+	return true
 
 func _make_lanes(half: Array) -> void:
 	for h: Array in half:

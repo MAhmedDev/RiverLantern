@@ -951,7 +951,14 @@ func _held_mouse() -> void:
 		hold_move_at = world.t + 0.03
 		var mp := get_viewport().get_mouse_position()
 		if unit_under(mp) == null and me.order != Unit.Order.ATTACK:
-			world.cmd_move(me, ground_at(mp))
+			var p := ground_at(mp)
+			if me.boat >= 0 and not world.map.floats(p, me.boat):      # along the bank; getting out takes a click
+				if me.goal.distance_to(p) < 3.0:
+					return
+				p = world.map.mooring(p, me.boat)
+			elif me.boat < 0 and pointer.boat >= 0:
+				return
+			world.cmd_move(me, p)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if intro > 0.14 and e.is_pressed() and (e is InputEventMouseButton or e is InputEventKey):
@@ -976,11 +983,15 @@ func _mouse(e: InputEventMouseButton) -> void:
 			if u and world.can_target(me, u):
 				world.cmd_attack(me, u)
 				pointer.click(u.pos, Game.foe(Pointer.FOE), u)
-			elif taxi.under(p) >= 0 and me.boat < 0:
-				world.cmd_board(me, taxi.under(p))
-				pointer.click(world.taxi_at(world.taxis[taxi.under(p)]), Pointer.GO)
+			elif me.boat < 0 and taxi.under(e.position) >= 0:
+				var line := taxi.under(e.position)
+				world.cmd_board(me, line)
+				pointer.click(world.taxis[line].pos, Pointer.GO)
+				hold_move_at = world.t + 0.5        # a finger that is slow to let go must not turn this into a walk
 			else:
 				world.cmd_move(me, p)
+				if me.boat >= 0 and world.taxis[me.boat].land and not world.taxis[me.boat].way.is_empty():
+					pointer.click(world.taxis[me.boat].way[-1], Pointer.WILD)      # where we get out
 				pointer.click(me.goal, Pointer.GO)
 				hold_move_at = world.t + 0.16
 		MOUSE_BUTTON_LEFT:

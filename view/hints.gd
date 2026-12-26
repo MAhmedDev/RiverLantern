@@ -71,7 +71,8 @@ func tick(dt: float) -> void:
 		var d: float = u.pos.distance_to(c.pos)
 		if c.team != u.team and d < 9.0: tell("cafe")
 		if c.team == u.team and c.cups > 0 and d < 18.0 and (u.hp_frac() < 0.7 or u.mana < u.max_mana * 0.35): tell("cup")
-	if w.t > World.TAXI_FIRST and w.map.taxi_ways.any(func(c: Curve2D) -> bool: return c.sample_baked(0.0).distance_to(u.pos) < 5.0): tell("taxi")
+	for x in w.taxis:
+		if w.t > World.TAXI_FIRST and x.rider == null and u.pos.distance_to(x.pos) < 12.0: tell("taxi")
 	for m in w.monsters:
 		if m.alive and (m.key == "siren" or m.key == "mountain"): tell(m.key)
 	if u.gold >= 1100.0 and not w.can_shop(u): tell("gold")
