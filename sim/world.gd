@@ -945,11 +945,16 @@ func _step_path(u: Unit) -> bool:
 		d /= l
 		var way := _around(u, d, l) if t >= u.squeeze_until else d
 		if way == d:
+			var from := u.pos
 			u.pos += d * step
 			if map.room(u.pos) < 0.1:      # nudged off the path earlier, and now cutting a corner: slide round it
 				u.pos = u.pos.move_toward(map.settle(u.pos), step)
-			u.jam = 0.0
 			u.way = Vector2.ZERO
+			u.jam = u.jam + DT if (u.pos - from).dot(d) < step * 0.25 else 0.0
+			if u.jam > 0.25:               # a wall in between, after a knock: look for the way again
+				u.jam = 0.0
+				u.path = _route(u, u.path[u.path.size() - 1])
+				u.path_i = 0
 		else:
 			u.way = way
 			var from := u.pos

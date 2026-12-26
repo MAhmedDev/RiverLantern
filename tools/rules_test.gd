@@ -24,6 +24,7 @@ func _init() -> void:
 	_area()
 	_steps()
 	_taxi()
+	_knocked()
 	_wade()
 	_hunt()
 	_cook()
@@ -282,6 +283,29 @@ func _wade() -> void:
 		if w.map.walk_line(a, b):
 			worst = maxf(worst, w.map.toil(a, way) - w.map.toil(a, PackedVector2Array([b])))
 	ok("never a slower way than straight ahead", worst < 0.6, "worst %.2f" % worst)
+
+## Knocked aside on the way, behind a corner too, a hero finds the way again without a new order.
+func _knocked() -> void:
+	var w := world()
+	var h := w.heroes[0]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var lost: Array = []
+	for i in 60:
+		h.pos = w.map.settle(Vector2(rng.randf_range(30, 130), rng.randf_range(12, 88)))
+		var to := w.map.settle(Vector2(rng.randf_range(30, 130), rng.randf_range(12, 88)))
+		w.cmd_move(h, to)
+		var most := w.t + w.map.toil(h.pos, h.path) / 3.0 + 8.0
+		var knock := w.t + rng.randf_range(1.0, 5.0)
+		while w.t < most and h.order == Unit.Order.MOVE:
+			h.hp = h.max_hp
+			w.step()
+			if w.t >= knock:
+				knock = INF
+				w.shove(h, Vector2.from_angle(rng.randf() * TAU) * 3.5)
+		if h.order == Unit.Order.MOVE or h.pos.distance_to(to) > 2.0:      # the very spot may be taken
+			lost.append(h.pos.round())
+	ok("knocked aside, a hero still arrives", lost.is_empty(), "%d of 60 did not, at %s" % [lost.size(), lost])
 
 ## Get in, steer with the usual order to move, get out by going ashore.
 func _taxi() -> void:
