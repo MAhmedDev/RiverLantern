@@ -8,7 +8,7 @@ argument-hint: "[what it is about]"
 
 Only go on if the user asked for this: it pushes the branch and opens the pull request. If you got here on your own, stop and ask. Merging is always left to the user.
 
-1. `git status`: only your own changes, staged by name. `AGENTS.md`, voices (`audio/voice`, `audio/originals`) and models stay out.
+1. `git status`: only your own changes, staged by name. Voices (`audio/voice`, `audio/originals`) and models stay out.
 2. On `main`? Make a branch first. Fetch, and bring `origin/main` into the branch if it has moved.
 3. `tools/test.sh <log folder>` says ALL GOOD on exactly this state. For anything visible: pictures, old and new.
 4. Commit with a sentence that says what changed for the player.
