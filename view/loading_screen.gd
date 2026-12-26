@@ -178,7 +178,7 @@ func _scene(who: String, box: Array, r: Rect2, clip: Rect2, age: float, k: float
 
 func _hero_in(who: String, box: Array, r: Rect2, clip: Rect2, age: float, k: float, way: float, tint := Color.WHITE) -> void:
 	var pic: Texture2D = pics[who]
-	var z: float = box[3] * k * (1.0 + 0.035 * (glide(age) + 1.0)) * {"ciuccio": 0.9, "munaciello": 1.1}.get(who, 1.0)
+	var z: float = box[3] * k * (1.0 + 0.035 * (glide(age) + 1.0)) * {"ciuccio": 0.9, "munaciello": 1.1, "rosaria": 1.32}.get(who, 1.0)
 	var head := Vector2(heads[who][0], heads[who][1])
 	if _mirrored(box, who):
 		head.x = pic.get_width() - head.x

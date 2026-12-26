@@ -1,11 +1,26 @@
 extends SceneTree
 ## Step 1 of the pictures on the loading screen (tools/make_loading.sh): poses every hero and photographs them twice, in light and as the
-## direction and distance of each surface, from which step 2 draws the ink.   -- out=<folder> [only=carmela,mimi] [size=3600]
+## direction and distance of each surface, from which step 2 draws the ink. Those in DRAWN are taken apart into plain pictures instead: the paint
+## without light, weave or grime; what each spot is made of; and which way and how far off each surface is.   -- out=<folder> [only=carmela,mimi] [size=3600]
+const DRAWN := ["rosaria"]          # the new way of drawing, liked by the user "for now"; the others are photographed in light and then flattened
 const POSE := {        # what they are doing, how many seconds in, and how far they turn to us
 	"gennaro": ["line", 0.36, -58], "concetta": ["attack", 0.33, -52], "nunzia": ["zone", 0.36, -58], "ciuccio": ["", 0.0, -52], "fiammetta": ["zone", 0.36, -62],
 	"pasquale": ["zone", 0.36, -62], "carmela": ["attack", 0.33, -56], "gaetano": ["attack", 0.33, -48], "rosaria": ["nova", 0.36, -60], "pulcinella": ["zone", 0.36, -62],
 	"totonno": ["attack", 0.33, -50], "munaciello": ["zone", 0.36, -60], "assunta": ["nova", 0.36, -60], "mimi": ["", 0.0, -60], "sasa": ["line", 0.36, -60]}
-const SHAPE := "shader_type spatial; render_mode unshaded, cull_disabled; void fragment() { ALBEDO = pow(vec3(NORMAL.xy * 0.5 + 0.5, clamp((-VERTEX.z - 5.0) / 4.0, 0.0, 1.0)), vec3(2.2)); }"
+const SHAPE := "ALBEDO = pow(vec3(NORMAL.xy * 0.5 + 0.5, clamp((-VERTEX.z - 5.0) / 4.0, 0.0, 1.0)), vec3(2.2));"
+const WHOLE := "shader_type spatial; render_mode unshaded, cull_disabled; void fragment() { ALBEDO = pow(vec3(NORMAL.xy * 0.5 + 0.5, clamp((-VERTEX.z - 5.0) / 4.0, 0.0, 1.0)), vec3(2.2)); }"
+const STUFF := "ALBEDO = pow(vec3(floor(surf.z + 0.5) / 10.0, COLOR.a, surf.y), vec3(2.2));"          # kind as in view/hero.gdshader, contact shade, metal
+const PAINT := "if (floor(surf.z + 0.5) != 0.0) { c = deep(c); } ALBEDO = c;"
+
+## The heroes' own shader up to where it has the paint, prints included, and then something else instead of light.
+static func _plain(end: String) -> Shader:
+	var code := FileAccess.get_file_as_string("res://view/hero.gdshader")
+	code = code.replace("render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;", "render_mode unshaded, cull_disabled;")
+	var at := code.find("	vec3 d = vec3(0.0); float k = 0.0;")
+	assert(at > 0)
+	var s := Shader.new()
+	s.code = code.left(at) + end + "\n}\n"
+	return s
 
 func _init() -> void:
 	_go()
@@ -62,19 +77,30 @@ func _go() -> void:
 		vp.add_child(we)
 		var head := cam.unproject_position(m.transform * (m.sk.get_bone_global_pose(m.id.head).origin + Vector3(0.03, 0.05, 0)))
 		marks[key] = [head.x / n, head.y / n]
-		for i in 3:
-			await RenderingServer.frame_post_draw
-		vp.get_texture().get_image().save_png("%s/%s_light.png" % [o.out, key])
-		var sh := Shader.new()
-		sh.code = SHAPE
-		var sm := ShaderMaterial.new()
-		sm.shader = sh
-		e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-		for g: GeometryInstance3D in vp.find_children("*", "GeometryInstance3D", true, false):
-			g.material_override = sm
-		for i in 2:
-			await RenderingServer.frame_post_draw
-		vp.get_texture().get_image().save_png("%s/%s_shape.png" % [o.out, key])
+		if key in DRAWN:
+			e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+			for pass_: Array in [["paint", PAINT], ["stuff", STUFF], ["shape", SHAPE]]:
+				var sh := _plain(pass_[1])
+				for g: GeometryInstance3D in vp.find_children("*", "GeometryInstance3D", true, false):
+					if g.material_override is ShaderMaterial:
+						(g.material_override as ShaderMaterial).shader = sh
+				for i in 2:
+					await RenderingServer.frame_post_draw
+				vp.get_texture().get_image().save_png("%s/%s_%s.png" % [o.out, key, pass_[0]])
+		else:
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			vp.get_texture().get_image().save_png("%s/%s_light.png" % [o.out, key])
+			var sh := Shader.new()
+			sh.code = WHOLE
+			var sm := ShaderMaterial.new()
+			sm.shader = sh
+			e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+			for g: GeometryInstance3D in vp.find_children("*", "GeometryInstance3D", true, false):
+				g.material_override = sm
+			for i in 2:
+				await RenderingServer.frame_post_draw
+			vp.get_texture().get_image().save_png("%s/%s_shape.png" % [o.out, key])
 		vp.queue_free()
 		print("posed ", key)
 	var f := FileAccess.open(o.out + "/heads.json", FileAccess.WRITE)
