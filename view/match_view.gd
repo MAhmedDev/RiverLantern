@@ -327,6 +327,15 @@ func ground_at(screen: Vector2) -> Vector2:
 func screen_of(p: Vector2, h := 0.0) -> Vector2:
 	return cam.unproject_position(Vector3(p.x, h, p.y))
 
+## Practice: another hero steps in for the one there is.
+func swap(key: String) -> void:
+	var old := me
+	me = world.yard.swap(key)
+	settings.hero = key
+	if views.has(old.id):
+		views[old.id].queue_free()
+		views.erase(old.id)
+
 func shown(u: Unit) -> bool:
 	return me == null or world.sees(my_team, u)
 

@@ -38,7 +38,9 @@ At levels 4, 8 and 12 a hero chooses a topping for one ability. Items that were 
 
 ## 6. Movement
 
-Strikes before, strikes after, ultimates after. This has to be felt, not seen: play two minutes with Carmela and two with Totonno.
+Strikes before, strikes after, ultimates after. This has to be felt, not seen: press **Practice** beside PLAY, hit somebody, and go through the heroes with the arrows on the left (Carmela and Totonno first).
+
+![Practice](practice.jpg)
 
 ![Strikes](strikes.jpg)
 

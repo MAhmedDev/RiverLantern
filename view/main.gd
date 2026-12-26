@@ -51,7 +51,7 @@ func _ready() -> void:
 			await get_tree().process_frame
 		await _make_portraits()
 		settings.merge({"hero": opts.get("hero", "carmela"), "enemy": opts.get("enemy", "hard"), "ally": opts.get("ally", "hard")}, true)
-		start(opts.has("watch"))
+		start(opts.has("watch"), opts.has("yard"))
 		await _test_run()
 		if opts.has("bench"):
 			add_child(Bench.new(self))
@@ -345,7 +345,7 @@ func town() -> String:
 	var t := str(opts.get("town", "naples" if opts.has("hero") or opts.has("watch") else settings.town))
 	return t if Towns.DB.has(t) else lot if t == "any" else "naples"
 
-func start(watch := false) -> void:
+func start(watch := false, practice := false) -> void:
 	TabGuard.hold(false)
 	_save()
 	if menu and menu.wall:
@@ -356,14 +356,16 @@ func start(watch := false) -> void:
 		get_node("MenuLayer").queue_free()
 		menu = null
 	var world := World.new(int(opts.get("seed", str(randi()))), GameMap.new(town()))
-	if settings.short or opts.has("short"):
+	if not practice and (settings.short or opts.has("short")):
 		world.hurry()
 	var side: int = settings.side
 	var levels := [settings.ally, settings.enemy] if side == 0 else [settings.enemy, settings.ally]
 	for team in 2:
 		world.brains.append(TeamBrain.new(world, team, _weights()))
 	var me: Unit = null
-	for role: String in Heroes.ROLES:
+	if practice:
+		me = Yard.new(world, settings.hero, side).me
+	for role: String in Heroes.ROLES if not practice else []:
 		var two := Heroes.pair(role, world.rng, [settings.hero] if not watch else Array(str(opts.get("roster", "")).split(",")))
 		if not watch and two.has(settings.hero) and two[side] != settings.hero:
 			two.reverse()
@@ -380,13 +382,15 @@ func start(watch := false) -> void:
 	match_view = MatchView.new()
 	match_view.main = self
 	match_view.setup(world, me, settings, sfx)
-	if opts.is_empty() or opts.has("intro"):
+	if opts.is_empty() and not practice or opts.has("intro"):
 		match_view.intro = 1.0
 	add_child(match_view)
 	match_view.hud.portraits = portraits
 	match_view.hud.leave.connect(leave)
 	match_view.finished.connect(_remember)
-	if me and me.is_player:
+	if practice:
+		match_view.hud.announce("Practice: nobody moves until you say so", Color(1, 0.9, 0.7), 4.0)
+	elif me and me.is_player:
 		match_view.hud.shop_open = match_view.intro <= 0.0
 		match_view.hud.announce("Learn an ability and buy a first item", Color(1, 0.9, 0.7), 4.0)
 
@@ -398,6 +402,9 @@ func _weights() -> Dictionary:
 	return {}
 
 func _remember(world: World) -> void:
+	if world.yard:
+		_save()
+		return
 	if match_view.me and match_view.me.is_player:
 		var h: Dictionary = world.brains[1 - match_view.my_team].habits.get(match_view.me.id, {})
 		if not h.is_empty():

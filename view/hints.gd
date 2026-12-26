@@ -28,7 +28,7 @@ static func text(id: String, town: String) -> Array:
 	return TEXT[id] if TEXT.has(id) else TownWords.say(town, "hint_" + id)
 
 func on() -> bool:
-	return game.me != null and game.me.is_player and game.settings.get("hints", true) and game.hud.result < 0
+	return game.me != null and game.me.is_player and game.world.yard == null and game.settings.get("hints", true) and game.hud.result < 0
 
 func seen() -> Array:
 	if not game.settings.get("seen") is Array:

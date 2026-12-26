@@ -138,6 +138,7 @@ var towers_down := [0, 0]      # towers lost by each team
 var gate_open := [[false, false, false], [false, false, false]]
 var first_blood := false
 var brains: Array = []
+var yard: Yard = null          # practice, see there
 ## Things that happened this step, for effects, sound and the kill feed. Consumer clears it.
 var events: Array[Dictionary] = []
 var record_events := true
@@ -188,6 +189,9 @@ func dispose() -> void:
 	for b: Object in brains:
 		b.dispose()
 	brains.clear()
+	if yard:
+		yard.dispose()
+		yard = null
 	shots.clear()
 	_fresh.clear()
 	shoved.clear()
@@ -526,7 +530,7 @@ func _top_hit(u: Unit, slot: int, v: Unit, dealt: float) -> void:
 			"garlic": v.jinx_until = maxf(v.jinx_until, t + 3.0)
 
 func can_shop(u: Unit) -> bool:
-	return not u.alive or in_fountain(u)
+	return not u.alive or in_fountain(u) or yard != null
 
 func buy(u: Unit, id: String) -> bool:
 	return can_shop(u) and _take(u, id, Items.price(id, u.items))
@@ -710,6 +714,8 @@ func step() -> void:
 					recalc(h)
 	for b: Object in brains:
 		b.think()
+	if yard:
+		yard.think()
 	for h in heroes:
 		_update_hero(h)
 	for m in minions:

@@ -44,7 +44,7 @@ func _process(dt: float) -> void:
 	if going >= 0:
 		wall.progress = maxf(wall.progress, minf(Warmup.done() * 0.85 + main.faces * 0.15, 1.0 if City.ready_for(main.town()) else 0.9))
 		if (wall.shown >= 1.0 and wall.t > 2.4) or (Time.get_ticks_msec() > patience and (main.arrived or main.town() == "naples")):
-			main.start(going == 1)
+			main.start(going == 1, going == 2)
 
 ## The city that is picked gets built meanwhile. A browser has no other core for that: there it waits until the loading screen hides it.
 func _prepare() -> void:
@@ -57,18 +57,18 @@ func _prepare() -> void:
 		City.plan(t)
 	City.tend()
 
-var going := -1               # 0 a match, 1 watching one: chosen, and waiting until the browser is ready for it
+var going := -1               # 0 a match, 1 watching one, 2 practice: chosen, and waiting until the browser is ready for it
 var wall: LoadingScreen       # what is shown meanwhile
 var patience := 0
 
-func _go(watch: bool) -> void:
-	if soon != "" and not watch:
+func _go(what: int) -> void:
+	if soon != "" and what != 1:
 		_meet("")
 		return
 	if not OS.has_feature("web") and not main.opts.has("wall") and City.ready_for(main.town()):      # wall=1 shows it outside a browser every time
-		main.start(watch)
+		main.start(what == 1, what == 2)
 	elif going < 0:
-		going = int(watch)
+		going = what
 		TabGuard.hold(true)
 		patience = Time.get_ticks_msec() + 60000
 		wall = main.show_wall(main.settings.hero)
@@ -91,7 +91,7 @@ func _input(e: InputEvent) -> void:
 			KEY_UP: _walk_grid(Vector2i(0, -1))
 			KEY_ENTER, KEY_KP_ENTER:
 				if not e.alt_pressed and not e.echo:
-					_go(false)
+					_go(0)
 
 const LOGO := preload("res://art/logo.webp")
 const SOFT := Color(0.76, 0.82, 0.95)      # quieter than PAPER but still clear over scenery
@@ -115,7 +115,11 @@ func _draw() -> void:
 	_between(who)
 	_hero(Rect2(size.x - 496, 72, 460, size.y - 214), who)
 	if soon == "":
-		button(Rect2(size.x - 496, size.y - 126, 460, 90), "PLAY", _go.bind(false), true, 46)
+		button(Rect2(size.x - 496, size.y - 126, 318, 90), "PLAY", _go.bind(0), true, 46)
+		var yard := Rect2(size.x - 168, size.y - 126, 132, 90)
+		button(yard, "Practice", _go.bind(2), false, 21)
+		if yard.has_point(mouse()):
+			tip = {"title": "Practice", "body": "Three rivals who stand still and get up again. Abilities come back at once, every level and all the gold are yours, and you can change heroes on the spot.", "pos": Vector2(yard.position.x - 120, yard.position.y)}
 	else:
 		button(Rect2(size.x - 496, size.y - 126, 460, 90), "Back to " + Heroes.DB[s.hero].name, _meet.bind(""), false, 28)
 	_corner(s)
@@ -124,7 +128,7 @@ func _draw() -> void:
 
 ## The side things, small, along the top right.
 func _corner(s: Dictionary) -> void:
-	var row: Array = [["The stall", _visit.bind(true), "A figure of everybody you have won with."], ["Watch bots", _go.bind(true), "Ten computer players, and you in the stands."],
+	var row: Array = [["The stall", _visit.bind(true), "A figure of everybody you have won with."], ["Watch bots", _go.bind(1), "Ten computer players, and you in the stands."],
 		["Graphics: " + GRAPHICS[int(s.get("quality", 2))], func() -> void: _graphics((int(s.get("quality", 2)) + 1) % 3), "Low, High or Ultra. Click for the next one."]]
 	if not OS.has_feature("web"):      # a browser tab closes itself
 		row.append(["Quit", func() -> void: get_tree().quit(), ""])

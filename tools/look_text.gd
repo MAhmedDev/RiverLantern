@@ -159,6 +159,23 @@ func _initialize() -> void:
 		main.leave()
 		for i in 3:
 			await process_frame
+	main.settings.hero = "carmela"                       # practice, with everybody stepping in once
+	main.start(false, true)
+	for i in 3:
+		await process_frame
+	var yard: MatchView = main.match_view
+	yard.paused = true
+	for k: String in Heroes.DB:
+		yard.swap(k)
+		yard.world.yard.raise(18)
+		yard.world.yard.dealt = 88888.0
+		yard.world.yard.since = 0.0
+		yard.world.yard.last = 59.9
+		yard.world.yard.fierce = not yard.world.yard.fierce
+		for i in 2:
+			await process_frame
+		await _look(yard.hud, "practice, " + k)
+	main.leave()
 	print("TEXT looked at %d pages and %d texts of %s" % [pages, texts, shape])
 	print("TEXT good" if faults.is_empty() else "TEXT %d faults" % faults.size())
 	quit(0 if faults.is_empty() else 1)

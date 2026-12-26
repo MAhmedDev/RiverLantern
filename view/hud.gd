@@ -222,6 +222,8 @@ func _draw() -> void:
 	_feed()
 	if game.me:
 		_team()
+		if game.world.yard and not modal():
+			_yard(game.world.yard)
 	if game.me:
 		_dock()
 	else:
@@ -357,6 +359,39 @@ func _team() -> void:
 				dot(q, 9.0, Color(0.05, 0.05, 0.08, 0.9))
 				txt(q + Vector2(0, 4), str(ceili(wait)), 10, DIM, 1, null, 0)
 		y += 70.0
+
+## Practice: who steps in, how strong, what the others may do, and what the last exchange was worth.
+func _yard(y: Yard) -> void:
+	var r := Rect2(12, 158, 232, 252)
+	panels.append(r)
+	slab(r, Color(0.05, 0.08, 0.17, 0.92), Color(0.24, 0.31, 0.52), 1.5, 10.0)
+	var x := r.position.x + 10
+	var all: Array = Heroes.DB.keys()
+	var i := all.find(game.me.key)
+	button(Rect2(x, r.position.y + 10, 30, 34), "<", game.swap.bind(all[posmod(i - 1, all.size())]), false, 18)
+	button(Rect2(r.end.x - 40, r.position.y + 10, 30, 34), ">", game.swap.bind(all[(i + 1) % all.size()]), false, 18)
+	txt(Vector2(r.get_center().x, r.position.y + 33), game.me.name, 17, PAPER, 1, serif, 0)
+	txt(Vector2(x, r.position.y + 72), "Level", 13, DIM, 0, null, 0)
+	for k in Yard.LEVELS.size():
+		button(Rect2(x + 48 + k * 41, r.position.y + 54, 38, 27), str(Yard.LEVELS[k]), y.raise.bind(Yard.LEVELS[k]), y.level == Yard.LEVELS[k], 14)
+	var rows := [["Abilities", "at once" if y.free else "as in a match", y.free, func() -> void: y.free = not y.free],
+		["Rivals", "hit back" if y.fierce else "stand still", y.fierce, func() -> void: y.fierce = not y.fierce],
+		["Kitchen hands", "marching" if y.hands else "at home", y.hands, func() -> void: y.march(not y.hands)]]
+	for k in rows.size():
+		var at := r.position.y + 90 + k * 32
+		txt(Vector2(x, at + 19), rows[k][0], 13, DIM, 0, null, 0)
+		button(Rect2(x + 98, at, 114, 27), rows[k][1], rows[k][3], rows[k][2], 13)
+	var top := r.position.y + 192
+	draw_line(Vector2(x, top), Vector2(r.end.x - 10, top), Color(0.24, 0.31, 0.52), 1.0)
+	txt(Vector2(x, top + 20), "Last exchange", 12, DIM, 0, null, 0)
+	var time := maxf(y.last - y.since, 0.0)
+	if y.dealt > 0.0:
+		txt(Vector2(x, top + 47), str(int(y.dealt)), 26, Color(1.0, 0.82, 0.45), 0, serif, 0)
+		txt(Vector2(r.end.x - 10, top + 45), "in %.1f s,  %d a second" % [time, int(y.dealt / maxf(time, 1.0))], 13, PAPER, 2, null, 0)
+	else:
+		txt(Vector2(x, top + 45), "hit somebody", 13, SOFT_, 0, null, 0)
+
+const SOFT_ := Color(0.76, 0.82, 0.95)
 
 func _face(r: Rect2, u: Unit, gray := false) -> void:
 	round_face(r.get_center(), r.size.x * 0.5, portraits.get(u.key), Heroes.DB[u.key].color.darkened(0.45), _hue(u), Color(0.4, 0.4, 0.45) if gray else Color.WHITE)
