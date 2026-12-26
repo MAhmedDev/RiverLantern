@@ -173,7 +173,7 @@ func rel_point(lane: int, r: float) -> Vector2:
 func think() -> void:
 	if world.tick % 6 == team * 3:
 		_observe()
-	if world.tick % 30 == 10 + team * 5:
+	if world.tick % 30 == 10 + team * 5 and world.yard == null:      # nobody to give orders to in practice
 		_strategize()
 	for b in bots:
 		b.think()

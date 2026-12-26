@@ -331,6 +331,7 @@ func screen_of(p: Vector2, h := 0.0) -> Vector2:
 func swap(key: String) -> void:
 	var old := me
 	me = world.yard.swap(key)
+	aim_slot = -1
 	settings.hero = key
 	if views.has(old.id):
 		views[old.id].queue_free()

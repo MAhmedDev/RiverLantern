@@ -6,7 +6,8 @@ func _init() -> void:
 		var w := World.new(3, GameMap.new(town))
 		for team in 2:
 			w.brains.append(TeamBrain.new(w, team))
-		var y := Yard.new(w, "carmela", 0)
+		var side := Towns.DB.keys().find(town) % 2       # one of the cities from the east
+		var y := Yard.new(w, "carmela", side)
 		for key: String in Heroes.DB:
 			if key != y.me.key:
 				y.swap(key)
@@ -27,7 +28,7 @@ func _init() -> void:
 				_ok(cast >= (3 if n == 1 else 6), "%s %s: only %d casts at level %d" % [town, key, cast, n])
 				_ok(y.dealt > 0.0 or n < 6, "%s %s: no damage counted at level %d" % [town, key, n])
 		y.fierce = false
-		w.cmd_move(y.me, w.map.fountain[0])
+		w.cmd_move(y.me, w.map.fountain[side])
 		for i in 30 * 12:
 			w.step()
 		for u: Unit in y.rivals:
